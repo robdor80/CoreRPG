@@ -1,0 +1,2 @@
+* text eol=lf
+reference/** -text whitespace=-blank-at-eof,cr-at-eol
