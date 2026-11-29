@@ -17,6 +17,7 @@ add_executable(
     corerpg_tests
     timeline_test.cpp
     typed_schema_test.cpp
+    typed_state_test.cpp
     history_test.cpp
     action_test.cpp
     action_persistence_test.cpp
@@ -101,6 +102,16 @@ else()
     target_compile_options(corerpg_typed_schema_allocation_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 gtest_discover_tests(corerpg_typed_schema_allocation_tests)
+
+add_executable(corerpg_typed_state_process typed_state_process.cpp)
+target_link_libraries(corerpg_typed_state_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_typed_state_process PRIVATE cxx_std_20)
+set_target_properties(corerpg_typed_state_process PROPERTIES CXX_EXTENSIONS NO)
+set(typed_archive "${CMAKE_CURRENT_BINARY_DIR}/typed-state-v4-process.bin")
+add_test(NAME TypedStateProcess.write COMMAND corerpg_typed_state_process write "${typed_archive}")
+set_tests_properties(TypedStateProcess.write PROPERTIES FIXTURES_SETUP typed_archive)
+add_test(NAME TypedStateProcess.read COMMAND corerpg_typed_state_process read "${typed_archive}")
+set_tests_properties(TypedStateProcess.read PROPERTIES FIXTURES_REQUIRED typed_archive)
 
 # Keep allocation failure instrumentation isolated from all other test executables.
 add_executable(corerpg_world_state_allocation_tests world_state_allocation_test.cpp)
