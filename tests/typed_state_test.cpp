@@ -239,6 +239,33 @@ TEST(TypedState, ImmutableStateCopiesMoveAndSwapPreserveTypedValues) {
     EXPECT_EQ(decoded.snapshot->campaign, after);
 }
 
+TEST(TypedState, BootstrapDomainScopeIsLocalWhileApplyScopesAffectedEntities) {
+    const auto validate = +[](const DomainValidation& check) {
+        if (check.phase == ValidationPhase::apply) {
+            return check.transaction && check.scope.size() == 2 && check.before.entity(actor) &&
+                check.before.entity(second) && check.after.entity(actor) && check.after.entity(second) &&
+                !check.after.entity(unregistered);
+        }
+        if (check.transaction || check.scope.size() != 1) return false;
+        const auto id = check.scope.front();
+        const auto other = id == actor ? second : actor;
+        return check.after.entity(id) && !check.before.entity(id) && !check.after.entity(other) &&
+            check.after.property(id, charge).status == ReadStatus::present &&
+            check.after.property(other, charge).status == ReadStatus::entity_not_found;
+    };
+    Campaign campaign;
+    campaign.profile = trek_profile(validate);
+    ASSERT_EQ(enroll_trek(campaign.world, campaign.time, campaign.profile), StateStatus::ok);
+    const std::array effects{Effect{second, SetProperty{fixed, thermal(1)}}};
+    ASSERT_EQ(campaign.apply(effects), StateStatus::ok);
+    const auto bytes = campaign.save();
+    WorldState restored;
+    RandomStreams rng{0};
+    Timeline time;
+    EXPECT_EQ(CampaignPersistence::load_typed(bytes, restored, rng, time, campaign.profile),
+              CampaignArchiveStatus::success);
+}
+
 TEST(TypedState, ToolRepairUsesAnIndependentDomainPolicy) {
     constexpr auto tool = TypeId{"tool"};
     constexpr auto material = PropertyId{"material"};
@@ -413,6 +440,103 @@ TEST(TypedHistory, RejectionPreservesRootAndLegacyRestoreCannotLaunderProjection
     WorldState unmarked;
     ASSERT_EQ(CampaignPersistence::load(projection.bytes, unmarked, rng, time), CampaignArchiveStatus::success);
     EXPECT_EQ(TypedState::activate(unmarked, time, typed.profile, {}), StateStatus::ineligible_world);
+}
+
+TEST(TypedHistory, UncertainPublicationBlocksActivationAcrossWorldReplacements) {
+    const auto profile = golden_profile();
+    const auto seed = [](WorldState& world, RandomStreams& rng, Timeline& time) {
+        EXPECT_EQ(world.create_entity(), actor);
+        EXPECT_EQ(world.create_entity(), second);
+        EXPECT_EQ(time.advance(world, rng, 10).status, TimelineStatus::completed);
+    };
+    const auto name = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto typed_save = std::span<const std::uint8_t>{golden_v4};
+    const std::array faults{HistoryFault::after_publish, HistoryFault::publish_io_after_replace};
+
+    for (const auto fault : faults) {
+        for (const std::string_view operation : {"migrate", "publish", "consolidate"}) {
+            SCOPED_TRACE(operation);
+            SCOPED_TRACE(static_cast<int>(fault));
+            const auto path = std::filesystem::temp_directory_path() /
+                ("corerpg-uncertain-" + name + "-" + std::string(operation) + "-" +
+                 std::to_string(static_cast<int>(fault)));
+            WorldState world;
+            RandomStreams rng{42};
+            Timeline time;
+            seed(world, rng, time);
+            HistoryArchive history;
+            if (operation != "migrate") {
+                // The separate input to publish/consolidate starts without a mark.
+                auto initial = world;
+                ASSERT_EQ(HistoryPersistence::migrate(path, {1}, initial, rng, time, history),
+                          HistoryStatus::success);
+            }
+            const auto previous = history.generation();
+            const auto checkpoint = CampaignPersistence::capture(world, rng, time);
+            const auto before = CampaignPersistence::serialize(checkpoint).bytes;
+            HistoryStatus result;
+            if (operation == "migrate") {
+                result = HistoryPersistence::migrate(path, {1}, world, rng, time, history, {}, {}, fault);
+            } else if (operation == "publish") {
+                result = HistoryPersistence::publish(history, world, rng, time, {}, fault);
+            } else {
+                const std::array chosen{HistorySelection{actor, 0, 5}};
+                result = HistoryPersistence::consolidate(history, world, rng, time, chosen, 5, nullptr, {}, fault);
+            }
+            ASSERT_EQ(result, fault == HistoryFault::after_publish
+                              ? HistoryStatus::injected_failure : HistoryStatus::io_error);
+            EXPECT_EQ(history.generation(), previous);
+            EXPECT_EQ(CampaignPersistence::serialize(CampaignPersistence::capture(world, rng, time)).bytes, before);
+            EXPECT_TRUE(std::filesystem::exists(path / "CURRENT"));
+
+            const auto blocked = [&](WorldState& attempt) {
+                EXPECT_EQ(TypedState::activate(attempt, time, profile, {}), StateStatus::ineligible_world);
+                EXPECT_EQ(CampaignPersistence::load_typed(typed_save, attempt, rng, time, profile),
+                          CampaignArchiveStatus::profile_incompatible);
+            };
+            blocked(world);
+            WorldState copied{world};
+            blocked(copied);
+            WorldState moved{std::move(copied)};
+            blocked(moved);
+            copied = world;
+            blocked(copied);
+            WorldState assigned;
+            assigned = std::move(moved);
+            blocked(assigned);
+            WorldState swapped;
+            std::swap(swapped, assigned);
+            blocked(swapped);
+            EXPECT_EQ(CampaignPersistence::restore(checkpoint, swapped, rng, time), CampaignArchiveStatus::success);
+            blocked(swapped);
+            WorldState restored;
+            EXPECT_EQ(CampaignPersistence::load(before, restored, rng, time), CampaignArchiveStatus::success);
+            blocked(restored);
+
+            EXPECT_EQ(HistoryPersistence::recover(path, history, world, rng, time, nullptr, {}, HistoryFault::read),
+                      HistoryStatus::injected_failure);
+            blocked(world);
+            ASSERT_EQ(HistoryPersistence::recover(path, history, world, rng, time), HistoryStatus::success);
+            EXPECT_EQ(history.generation(), previous + 1U);
+            EXPECT_EQ(history.locate(actor, world.entity_count()), operation == "consolidate"
+                ? HistoryLocation::archived : HistoryLocation::resident);
+            blocked(world);
+        }
+    }
+}
+
+TEST(TypedHistory, AConfirmedPrepublicationFailureDoesNotMarkAnUnpublishedWorld) {
+    const auto name = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto path = std::filesystem::temp_directory_path() / ("corerpg-unpublished-" + name);
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    HistoryArchive history;
+    ASSERT_EQ(world.create_entity(), actor);
+    ASSERT_EQ(HistoryPersistence::migrate(path, {1}, world, rng, time, history, {}, {},
+                                         HistoryFault::before_publish), HistoryStatus::injected_failure);
+    EXPECT_FALSE(std::filesystem::exists(path / "CURRENT"));
+    EXPECT_EQ(TypedState::activate(world, time, golden_profile(), {}), StateStatus::ok);
 }
 
 TEST(TypedHistory, VersionGuardsRejectRehashedCheckpointAndSegment) {

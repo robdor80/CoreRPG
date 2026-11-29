@@ -22,13 +22,22 @@ inline constexpr std::size_t save_v3_header_size = 96;
 inline constexpr std::size_t save_v3_minimum_size = 100;
 inline constexpr std::size_t knowledge_record_size = 62;
 
-[[nodiscard]] inline std::uint32_t save_checksum(std::span<const std::uint8_t> bytes) noexcept {
-    std::uint32_t crc = 0xFFFFFFFFU;
-    for (const auto byte : bytes) {
-        crc ^= byte;
+inline constexpr auto crc32c_table = [] {
+    std::array<std::uint32_t, 256> table{};
+    for (std::uint32_t index = 0; index < table.size(); ++index) {
+        auto crc = index;
         for (unsigned bit = 0; bit < 8; ++bit) {
             crc = (crc >> 1U) ^ ((crc & 1U) ? 0x82F63B78U : 0U);
         }
+        table[index] = crc;
+    }
+    return table;
+}();
+
+[[nodiscard]] inline std::uint32_t save_checksum(std::span<const std::uint8_t> bytes) noexcept {
+    std::uint32_t crc = 0xFFFFFFFFU;
+    for (const auto byte : bytes) {
+        crc = (crc >> 8U) ^ crc32c_table[(crc ^ byte) & 0xFFU];
     }
     return crc ^ 0xFFFFFFFFU;
 }

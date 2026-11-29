@@ -208,18 +208,19 @@ SerializedSnapshot Persistence::serialize(const CampaignSnapshot& snapshot,
 
 DecodedSnapshot Persistence::deserialize(std::span<const std::uint8_t> bytes,
                                          PersistenceLimits limits) {
-    return decode(bytes, limits, nullptr);
+    return decode<false>(bytes, limits, nullptr);
 }
 
 DecodedSnapshot Persistence::deserialize_typed(std::span<const std::uint8_t> bytes,
                                                const typed::Profile& profile, PersistenceLimits limits) {
     try {
-        return decode(bytes, limits, &profile);
+        return decode<true>(bytes, limits, &profile);
     } catch (const std::bad_alloc&) {
         return {PersistenceStatus::allocation_failure, {}};
     }
 }
 
+template<bool typed_save>
 DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, PersistenceLimits limits,
                                      const typed::Profile* profile) {
     if (bytes.size() > limits.max_bytes) {
@@ -241,12 +242,16 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         return value;
     };
     const auto version = static_cast<std::uint32_t>(read(4));
-    const bool typed_save = version == save_format_version_v4;
-    if (version != save_format_version && version != save_format_version_v2 &&
-        version != save_format_version_v3 && (!typed_save || !profile)) {
-        return {PersistenceStatus::unsupported_version, std::nullopt};
+    if constexpr (typed_save) {
+        if (version != save_format_version_v4) {
+            return {version >= save_format_version && version <= save_format_version_v3
+                        ? PersistenceStatus::profile_required : PersistenceStatus::unsupported_version, {}};
+        }
+    } else {
+        if (version < save_format_version || version > save_format_version_v3) {
+            return {PersistenceStatus::unsupported_version, {}};
+        }
     }
-    if (profile && !typed_save) return {PersistenceStatus::profile_required, {}};
     const bool extended = version >= save_format_version_v2;
     const bool with_knowledge = version >= save_format_version_v3;
     const auto header_size = with_knowledge ? detail::save_v3_header_size
@@ -269,12 +274,14 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     const auto population_count = extended ? read(8) : 0;
     const auto membership_count = extended ? read(8) : 0;
     const auto knowledge_count = with_knowledge ? read(8) : 0;
-    const auto typed_size = typed_save ? read(8) : 0;
-    if (typed_save && typed_size > typed::detail::max_typed_bytes)
-        return {PersistenceStatus::limit_exceeded, {}};
-    if (typed_size > bytes.size() - body_start - 4 ||
-        (typed_save && typed_size < typed::detail::typed_header_size))
-        return {PersistenceStatus::invalid_size, {}};
+    std::size_t typed_size = 0;
+    if constexpr (typed_save) {
+        const auto section = read(8);
+        if (section > typed::detail::max_typed_bytes) return {PersistenceStatus::limit_exceeded, {}};
+        if (section < typed::detail::typed_header_size || section > bytes.size() - body_start - 4)
+            return {PersistenceStatus::invalid_size, {}};
+        typed_size = static_cast<std::size_t>(section);
+    }
     auto expected_size =
         extended ? detail::save_v2_minimum_size_for(link_count, stream_count, definition_count,
                                                     relation_count, population_count,
@@ -345,19 +352,18 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         if (position != body_end) return {PersistenceStatus::invalid_size, std::nullopt};
     }
 
-    std::shared_ptr<const typed::detail::State> decoded_state;
-    if (typed_save) {
-        auto decoded = typed::detail::decode_state(bytes.subspan(body_end, static_cast<std::size_t>(typed_size)),
+    DecodedSnapshot result{PersistenceStatus::success, std::optional<CampaignSnapshot>{std::in_place}};
+    auto& snapshot = *result.snapshot;
+    if constexpr (typed_save) {
+        auto decoded = typed::detail::decode_state(bytes.subspan(body_end, typed_size),
                                                  last, *profile);
         if (decoded.status != PersistenceStatus::success) return {decoded.status, {}};
-        decoded_state = std::move(decoded.state);
+        snapshot.typed_ = std::move(decoded.state);
     }
-    CampaignSnapshot snapshot;
     snapshot.format_version = version;
     snapshot.last_entity_id = last;
     snapshot.revision = revision;
     snapshot.master_seed = master_seed;
-    snapshot.typed_ = std::move(decoded_state);
     if (link_count > snapshot.containment.max_size() ||
         stream_count > snapshot.streams.max_size() ||
         definition_count > snapshot.definitions.max_size() ||
@@ -428,11 +434,13 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         position += length;
         snapshot.knowledge.push_back(std::move(record));
     }
-    const auto status = validate(snapshot, limits);
+    // The wire preflight has checked the section sizes, ordering of fields and
+    // version policy. Check decoded world invariants without sizing it again.
+    const auto status = detail::validate_world_structure(snapshot);
     if (status != PersistenceStatus::success) {
         return {status, std::nullopt};
     }
-    return {PersistenceStatus::success, std::move(snapshot)};
+    return result;
 }
 
 PersistenceStatus Persistence::restore(const CampaignSnapshot& snapshot, WorldState& world,

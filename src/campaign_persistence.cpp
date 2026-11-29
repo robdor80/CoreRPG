@@ -74,11 +74,15 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
     if (bytes.size()!=overhead+core_size+count*record_size) return {CampaignArchiveStatus::invalid_size,{}};
     pos=bytes.size()-4;
     if (read(4)!=detail::save_checksum(bytes.first(bytes.size()-4))) return {CampaignArchiveStatus::checksum_mismatch,{}};
-    const auto decoded=Persistence::decode(bytes.subspan(header,static_cast<std::size_t>(core_size)),limits,profile);
+    const auto core=bytes.subspan(header,static_cast<std::size_t>(core_size));
+    auto decoded=profile ? Persistence::deserialize_typed(core,*profile,limits) : Persistence::deserialize(core,limits);
+    if (decoded.status==PersistenceStatus::allocation_failure) return {CampaignArchiveStatus::allocation_failure,{}};
     if (decoded.status==PersistenceStatus::profile_incompatible || decoded.status==PersistenceStatus::profile_required)
         return {CampaignArchiveStatus::profile_incompatible,{}};
     if (decoded.status!=PersistenceStatus::success) return {CampaignArchiveStatus::core_rejected,{}};
-    CampaignArchiveSnapshot s{*decoded.snapshot,{}};
+    DecodedCampaignArchive result{CampaignArchiveStatus::success,std::optional<CampaignArchiveSnapshot>{std::in_place}};
+    auto& s=*result.snapshot;
+    s.campaign=std::move(*decoded.snapshot);
     s.timeline.now=now; s.timeline.records.reserve(static_cast<std::size_t>(count));
     pos=header+static_cast<std::size_t>(core_size);
     for (std::uint64_t i=0;i<count;++i) {
@@ -102,7 +106,7 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
     }
     const auto status=validate(s,limits);
     if(status!=CampaignArchiveStatus::success) return {status,{}};
-    return {status,std::move(s)};
+    return result;
 }
 CampaignArchiveStatus CampaignPersistence::restore(const CampaignArchiveSnapshot& s,WorldState& w,RandomStreams& r,
                                                     Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog) {

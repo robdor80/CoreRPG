@@ -189,6 +189,7 @@ class Persistence final {
                                                 const ContentCatalog* catalog = nullptr);
 private:
     friend class CampaignPersistence;
+    template<bool typed_save>
     static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*);
     static PersistenceStatus restore_checked(const CampaignSnapshot&, WorldState&, RandomStreams&,
                                               PersistenceLimits, const ContentCatalog*, const typed::Profile*);

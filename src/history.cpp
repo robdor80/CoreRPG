@@ -72,7 +72,8 @@ struct WriterLock {
 };
 // Flush file contents, then atomically replace one pointer. POSIX also flushes the
 // directory. Windows uses the documented write-through move; failures are surfaced.
-void durable_write(const std::filesystem::path& path,std::span<const std::uint8_t> bytes) {
+void durable_write(const std::filesystem::path& path,std::span<const std::uint8_t> bytes,
+                   bool fail_after_replace=false) {
     static std::atomic<U> nonce{};
 #ifdef _WIN32
     const auto pid=GetCurrentProcessId();
@@ -89,12 +90,14 @@ void durable_write(const std::filesystem::path& path,std::span<const std::uint8_
     ok=ok && FlushFileBuffers(h)!=0;const auto closed=CloseHandle(h)!=0;
     require(ok && closed,HistoryStatus::io_error);
     require(MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0,HistoryStatus::io_error);
+    require(!fail_after_replace,HistoryStatus::io_error);
 #else
     int fd=::open(tmp.c_str(),O_WRONLY|O_CREAT|O_EXCL,0600);require(fd>=0,HistoryStatus::io_error);
     bool ok=true;std::size_t offset=0;
     while(offset<bytes.size()){auto n=::write(fd,bytes.data()+offset,bytes.size()-offset);if(n<=0){ok=false;break;}offset+=static_cast<std::size_t>(n);}
     ok=ok && ::fsync(fd)==0;const auto closed=::close(fd)==0;require(ok && closed,HistoryStatus::io_error);
     require(::rename(tmp.c_str(),path.c_str())==0,HistoryStatus::io_error);
+    require(!fail_after_replace,HistoryStatus::io_error);
     fd=::open(path.parent_path().c_str(),O_RDONLY|O_DIRECTORY);require(fd>=0,HistoryStatus::io_error);
     ok=::fsync(fd)==0;const auto dir_closed=::close(fd)==0;require(ok && dir_closed,HistoryStatus::io_error);
 #endif
@@ -267,7 +270,8 @@ HistoryStatus HistoryPersistence::validate_active(const HistoryArchive& a,const 
     return HistoryStatus::success;
 }
 
-HistoryStatus HistoryPersistence::commit(HistoryArchive& a,const CampaignArchiveSnapshot& snapshot,const Segment* segment,HistoryLimits limits,HistoryFault fault) {
+HistoryStatus HistoryPersistence::commit(HistoryArchive& a,const WorldState& world,
+    const CampaignArchiveSnapshot& snapshot,const Segment* segment,HistoryLimits limits,HistoryFault fault) {
     try {
         WriterLock lock(a.directory_);const auto current=a.directory_/"CURRENT";
         if(a.generation_){auto pointer=read_file(current,128);Decoder d{pointer};version(d,"CRPGROOT");require(d.get()==a.generation_ && d.array<32>()==a.root_,HistoryStatus::conflict);d.done();}
@@ -289,7 +293,12 @@ HistoryStatus HistoryPersistence::commit(HistoryArchive& a,const CampaignArchive
         // Round-trip validation checks rules, descriptor ownership, and canonical ranges.
         HistoryArchive decoded;status=decode_manifest(manifest,decoded,limits);require(status==HistoryStatus::success,status);
         next.root_=hash(manifest);store_object(a.directory_,next.root_,manifest);Encoder pointer;magic(pointer,"CRPGROOT");pointer.put(next.generation_);pointer.bytes(next.root_);
-        inject(fault,HistoryFault::before_publish);durable_write(current,pointer.data);inject(fault,HistoryFault::after_publish);
+        inject(fault,HistoryFault::before_publish);
+        // Once publication starts, a replace or flush error cannot establish that the
+        // old root is still current. Keep legacy bytes unchanged and bar typed activation.
+        world.activation_blocked_=true;
+        durable_write(current,pointer.data,fault==HistoryFault::publish_io_after_replace);
+        inject(fault,HistoryFault::after_publish);
         a=std::move(next);return HistoryStatus::success;
     }catch(const Invalid& e){return e.status;}catch(const std::filesystem::filesystem_error&){return HistoryStatus::io_error;}
 }
@@ -302,8 +311,8 @@ HistoryStatus HistoryPersistence::migrate(const std::filesystem::path& path,Hist
         HistoryArchive next;next.directory_=std::filesystem::absolute(path);next.campaign_=campaign;next.rules_=std::move(rules);
         // Never adopt, overwrite or clean up a pre-existing destination, even if empty.
         require(std::filesystem::create_directory(next.directory_),HistoryStatus::conflict);
-        auto status=commit(next,snapshot,nullptr,limits,fault);
-        if(status==HistoryStatus::success){out=std::move(next);w.activation_blocked_=true;}
+        auto status=commit(next,w,snapshot,nullptr,limits,fault);
+        if(status==HistoryStatus::success)out=std::move(next);
         return status;
     }catch(const Invalid& e){return e.status;}catch(const std::filesystem::filesystem_error&){return HistoryStatus::io_error;}
 }
@@ -334,16 +343,14 @@ HistoryStatus HistoryPersistence::consolidate(HistoryArchive& a,WorldState& w,Ra
         WorldState nw;RandomStreams nr{0};Timeline nt;
         require(CampaignPersistence::restore(original,nw,nr,nt,limits.records,catalog)==CampaignArchiveStatus::success,HistoryStatus::invalid_projection);
         require(!validate_projection || validate_projection(original),HistoryStatus::invalid_projection);
-        status=commit(a,original,&segment,limits,fault);if(status!=HistoryStatus::success)return status;
+        status=commit(a,w,original,&segment,limits,fault);if(status!=HistoryStatus::success)return status;
         w=std::move(nw);r=std::move(nr);t.state_.records.swap(nt.state_.records);std::swap(t.state_.now,nt.state_.now);return HistoryStatus::success;
     }catch(const Invalid& e){return e.status;}
 }
 HistoryStatus HistoryPersistence::publish(HistoryArchive& a,const WorldState& w,const RandomStreams& r,const Timeline& t,HistoryLimits limits,HistoryFault fault) {
     if(w.typed_profile_active()) return HistoryStatus::unsupported_version;
     auto snapshot=CampaignPersistence::capture(w,r,t);auto status=validate_active(a,snapshot,limits);if(status!=HistoryStatus::success)return status;
-    status=commit(a,snapshot,nullptr,limits,fault);
-    if(status==HistoryStatus::success)w.activation_blocked_=true;
-    return status;
+    return commit(a,w,snapshot,nullptr,limits,fault);
 }
 
 HistoryStatus HistoryPersistence::recover(const std::filesystem::path& path,HistoryArchive& out,WorldState& w,RandomStreams& r,Timeline& t,const ContentCatalog* catalog,HistoryLimits limits,HistoryFault fault) {
