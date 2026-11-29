@@ -26,6 +26,7 @@ target_sources(
     CoreRPG
     PRIVATE
         src/timeline.cpp
+        src/typed_schema.cpp
         src/history.cpp
         src/campaign_persistence.cpp
         src/action.cpp
@@ -55,6 +56,7 @@ target_sources(
         BASE_DIRS include
         FILES
             include/corerpg/timeline.hpp
+            include/corerpg/typed_schema.hpp
             include/corerpg/history.hpp
             include/corerpg/campaign_persistence.hpp
             include/corerpg/action.hpp
