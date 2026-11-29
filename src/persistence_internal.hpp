@@ -105,7 +105,7 @@ encoded_save_size(const CampaignSnapshot& snapshot, PersistenceLimits limits) no
                                          snapshot.definitions.size(), snapshot.relations.size(),
                                          snapshot.populations.size(),
                                          snapshot.population_memberships.size(), limits);
-    if (snapshot.format_version == save_format_version_v3)
+    if (snapshot.format_version >= save_format_version_v3)
         size = save_v3_minimum_size_for(snapshot.containment.size(), snapshot.streams.size(),
             snapshot.definitions.size(), snapshot.relations.size(), snapshot.populations.size(),
             snapshot.population_memberships.size(), snapshot.knowledge.size(), limits);

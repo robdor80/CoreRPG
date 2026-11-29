@@ -7,6 +7,7 @@
 
 namespace corerpg {
 TimelineStatus Timeline::schedule(const WorldState& world,const TimedAction& action) {
+    if (world.typed_profile_active()) return TimelineStatus::profile_requires_transaction;
     if (action.id>0 && action.id<=state_.records.size())
         return detail::timed_equal(state_.records[static_cast<std::size_t>(action.id-1)].action,action)
             ? TimelineStatus::no_change : TimelineStatus::key_conflict;
@@ -21,6 +22,7 @@ TimelineStatus Timeline::schedule(const WorldState& world,const TimedAction& act
 }
 TimelineResult Timeline::advance(WorldState& world,RandomStreams& random,std::uint64_t horizon,
                                   std::size_t limit) noexcept {
+    if (world.typed_profile_active()) return {TimelineStatus::profile_requires_transaction,0};
     if (horizon<state_.now) return {TimelineStatus::backwards_time,0};
     std::size_t processed=0;
     for (;;) {

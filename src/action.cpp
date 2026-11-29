@@ -24,6 +24,8 @@ ActionRejection rejection_of(ContainmentChange change) noexcept {
         return ActionRejection::cycle_detected;
     case ContainmentChange::revision_exhausted:
         return ActionRejection::revision_exhausted;
+    case ContainmentChange::profile_requires_transaction:
+        return ActionRejection::invalid_operation;
     }
     return ActionRejection::invalid_operation;
 }
@@ -41,6 +43,8 @@ ActionRejection rejection_of(RelationChange change) noexcept {
         return ActionRejection::invalid_relation_kind;
     case RelationChange::revision_exhausted:
         return ActionRejection::revision_exhausted;
+    case RelationChange::profile_requires_transaction:
+        return ActionRejection::invalid_operation;
     }
     return ActionRejection::invalid_operation;
 }
@@ -79,6 +83,7 @@ ActionResult ActionEngine::process(WorldState& world, RandomStreams& random,
     static_assert(std::is_nothrow_constructible_v<ActionConsequence, RollConsequence>);
     ActionResult result;
     result.revision_before = result.revision_after = world.revision();
+    if (world.typed_profile_active()) return result;
     if (request.preconditions.size() > limits.max_preconditions) {
         result.rejection = ActionRejection::precondition_limit_exceeded;
         return result;

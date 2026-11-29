@@ -36,7 +36,7 @@ struct TimelineSnapshot final {
 };
 enum class TimelineStatus : std::uint8_t {
     completed, no_change, invalid_request, key_conflict, limit_exceeded,
-    backwards_time, action_limit, allocation_failure, capacity_failure
+    backwards_time, action_limit, allocation_failure, capacity_failure, profile_requires_transaction
 };
 struct TimelineResult final {
     TimelineStatus status{TimelineStatus::completed};

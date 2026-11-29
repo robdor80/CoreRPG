@@ -13,6 +13,7 @@
 
 namespace corerpg {
 
+namespace typed { class TypedState; namespace detail { struct State; } }
 struct CampaignSnapshot;
 class ContentCatalog;
 class DefinitionId;
@@ -36,6 +37,7 @@ enum class ContainmentChange : std::uint8_t {
     self_containment,
     cycle_detected,
     revision_exhausted,
+    profile_requires_transaction,
 };
 
 /// Owns the identities and mutation revision of the live campaign state.
@@ -46,17 +48,13 @@ class WorldState final {
 
     constexpr WorldState() noexcept = default;
     constexpr WorldState(const WorldState&) = default;
-    constexpr WorldState(WorldState&&) noexcept = default;
-    constexpr WorldState& operator=(WorldState&&) noexcept = default;
+    WorldState(WorldState&&);
+    WorldState& operator=(WorldState&&) noexcept;
 
     /// Replaces the whole value; allocation failure preserves the previous world.
-    constexpr WorldState& operator=(const WorldState& other) {
-        if (this != &other) {
-            WorldState replacement{other};
-            swap_state(replacement);
-        }
-        return *this;
-    }
+    /// A bound typed world is replaced through an opt-in campaign restore.
+    WorldState& operator=(const WorldState& other);
+    [[nodiscard]] constexpr bool typed_profile_active() const noexcept { return static_cast<bool>(typed_state_); }
 
     /// Creates an entity, or returns an invalid ID if IDs or revisions are exhausted.
     /// Rejection leaves the world unchanged.
@@ -133,12 +131,37 @@ class WorldState final {
     [[nodiscard]] std::span<const KnowledgeRecord> knowledge_of(EntityId observer) const noexcept;
 
   private:
+    // Preserve literal empty legacy worlds in C++20, where shared_ptr is not constexpr.
+    // The owning slot is allocated only when a world has a typed profile.
+    class TypedSlot {
+      public:
+        using Shared = std::shared_ptr<const typed::detail::State>;
+        constexpr TypedSlot() noexcept = default;
+        explicit TypedSlot(const Shared& source) : slot_{source ? new Shared(source) : nullptr} {}
+        constexpr TypedSlot(const TypedSlot& source)
+            : slot_{source.slot_ ? new Shared(*source.slot_) : nullptr} {}
+        constexpr ~TypedSlot() { if (slot_) delete slot_; }
+        TypedSlot& operator=(const TypedSlot&) = delete;
+
+        constexpr explicit operator bool() const noexcept { return slot_ != nullptr; }
+        const typed::detail::State* operator->() const noexcept { return slot_->get(); }
+        const typed::detail::State& operator*() const noexcept { return **slot_; }
+        const Shared& share() const noexcept { return *slot_; }
+        void publish(Shared candidate) noexcept { slot_->swap(candidate); }
+        constexpr void swap(TypedSlot& other) noexcept { std::swap(slot_, other.slot_); }
+
+      private:
+        Shared* slot_{};
+    };
+
     friend class Persistence;
     friend class HistoryPersistence;
     friend class Inspector;
+    friend class typed::TypedState;
+    friend class CampaignPersistence;
     /// Private validated staging path; may throw without touching an existing world.
     explicit WorldState(const CampaignSnapshot& snapshot, const ContentCatalog* catalog);
-    constexpr void swap_state(WorldState& other) noexcept {
+    void swap_state(WorldState& other) noexcept {
         std::swap(last_entity_id_, other.last_entity_id_);
         std::swap(revision_, other.revision_);
         containment_.swap(other.containment_);
@@ -147,6 +170,8 @@ class WorldState final {
         populations_.swap(other.populations_);
         population_memberships_.swap(other.population_memberships_);
         knowledge_.swap(other.knowledge_);
+        typed_state_.swap(other.typed_state_);
+        std::swap(activation_blocked_, other.activation_blocked_);
     }
     EntityId::value_type last_entity_id_{0};
     revision_type revision_{0};
@@ -157,6 +182,9 @@ class WorldState final {
     std::vector<PopulationRecord> populations_;
     std::vector<PopulationMembership> population_memberships_;
     std::vector<KnowledgeRecord> knowledge_;
+    TypedSlot typed_state_;
+    // History v1 checkpoints and full legacy saves have indistinguishable payloads.
+    mutable bool activation_blocked_{false};
 };
 
 } // namespace corerpg

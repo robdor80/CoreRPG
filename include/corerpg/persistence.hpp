@@ -13,10 +13,13 @@
 
 namespace corerpg {
 
+namespace typed { struct Profile; }
+
 inline constexpr std::uint32_t save_format_version = 1;
 inline constexpr std::uint32_t save_rng_policy = 1;
 inline constexpr std::uint32_t save_format_version_v2 = 2;
 inline constexpr std::uint32_t save_format_version_v3 = 3;
+inline constexpr std::uint32_t save_format_version_v4 = 4;
 
 /// Owned canonical text, resolved to a strong DefinitionId against the supplied catalog at load.
 struct DefinitionBindingSnapshot final {
@@ -79,8 +82,15 @@ struct CampaignSnapshot final {
         populations.swap(other.populations);
         population_memberships.swap(other.population_memberships);
         knowledge.swap(other.knowledge);
+        typed_.swap(other.typed_);
     }
-    bool operator==(const CampaignSnapshot&) const = default;
+    bool operator==(const CampaignSnapshot&) const;
+    [[nodiscard]] bool has_typed_profile() const noexcept { return static_cast<bool>(typed_); }
+
+private:
+    friend class Persistence;
+    friend class WorldState;
+    std::shared_ptr<const typed::detail::State> typed_;
 };
 
 /// Resource policy, not gameplay limits. Applied before allocating decoded records.
@@ -122,6 +132,10 @@ enum class PersistenceStatus : std::uint8_t {
     definition_not_found,
     invalid_knowledge,
     noncanonical_knowledge,
+    profile_required,
+    profile_incompatible,
+    invalid_typed_state,
+    allocation_failure,
 };
 
 struct SerializedSnapshot final {
@@ -154,6 +168,9 @@ class Persistence final {
     /// Chooses the minimum lossless format: v1, v2 structural state, v3 knowledge.
     [[nodiscard]] static CampaignSnapshot capture(const WorldState& world,
                                                   const RandomStreams& random);
+    /// SAVE v4 decoding requires an expected campaign, schema and validator.
+    [[nodiscard]] static DecodedSnapshot deserialize_typed(std::span<const std::uint8_t>,
+                                                            const typed::Profile&, PersistenceLimits = {});
     [[nodiscard]] static PersistenceStatus validate(const CampaignSnapshot& snapshot,
                                                     PersistenceLimits limits = {});
     [[nodiscard]] static SerializedSnapshot serialize(const CampaignSnapshot& snapshot,
@@ -170,6 +187,12 @@ class Persistence final {
                                                 WorldState& world, RandomStreams& random,
                                                 PersistenceLimits limits = {},
                                                 const ContentCatalog* catalog = nullptr);
+private:
+    friend class CampaignPersistence;
+    static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*);
+    static PersistenceStatus restore_checked(const CampaignSnapshot&, WorldState&, RandomStreams&,
+                                              PersistenceLimits, const ContentCatalog*, const typed::Profile*);
+    static std::optional<std::size_t> encoded_size(const CampaignSnapshot&, PersistenceLimits) noexcept;
 };
 
 } // namespace corerpg

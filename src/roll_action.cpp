@@ -7,6 +7,7 @@ namespace corerpg {
 
 RollResult resolve_roll(const WorldState& world, DeterministicRandom& random,
                         const RollAction& action) noexcept {
+    if (world.typed_profile_active()) return {RollStatus::profile_requires_transaction, 0};
     if (!world.contains(action.entity_id)) {
         return RollResult{RollStatus::entity_not_found, 0};
     }

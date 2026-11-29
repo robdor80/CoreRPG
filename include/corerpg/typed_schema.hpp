@@ -114,18 +114,32 @@ struct SchemaSpec {
 
 class BooleanValue final {
 public:
+    constexpr BooleanValue() noexcept = default;
     template <std::same_as<bool> Input>
     constexpr explicit BooleanValue(Input value) noexcept : value_{value} {}
     [[nodiscard]] constexpr bool value() const noexcept { return value_; }
+    constexpr bool operator==(const BooleanValue&) const noexcept = default;
 
 private:
-    bool value_;
+    bool value_{};
 };
 
-struct SignedValue { SignedInteger amount; UnitId unit; };
-struct UnsignedValue { UnsignedInteger amount; UnitId unit; };
-struct FixedValue { SignedInteger raw; DecimalScale scale{}; UnitId unit; };
-struct ReferenceValue { EntityId entity; TypeId type; };
+struct SignedValue {
+    SignedInteger amount; UnitId unit;
+    bool operator==(const SignedValue&) const = default;
+};
+struct UnsignedValue {
+    UnsignedInteger amount; UnitId unit;
+    bool operator==(const UnsignedValue&) const = default;
+};
+struct FixedValue {
+    SignedInteger raw; DecimalScale scale{}; UnitId unit;
+    bool operator==(const FixedValue&) const = default;
+};
+struct ReferenceValue {
+    EntityId entity; TypeId type;
+    bool operator==(const ReferenceValue&) const = default;
+};
 using ScalarValue = std::variant<BooleanValue, SignedValue, UnsignedValue, FixedValue, EnumId, ReferenceValue>;
 using ValueView = std::variant<ScalarValue, std::span<const ScalarValue>>;
 

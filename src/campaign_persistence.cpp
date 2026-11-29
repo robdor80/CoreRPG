@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <new>
 
 namespace corerpg {
 namespace {
@@ -20,8 +21,9 @@ CampaignArchiveSnapshot CampaignPersistence::capture(const WorldState& w,const R
 }
 CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapshot& s,PersistenceLimits limits) {
     if (Persistence::validate(s.campaign,limits)!=PersistenceStatus::success) return CampaignArchiveStatus::core_rejected;
+    if (s.campaign.has_typed_profile() && !s.timeline.records.empty()) return CampaignArchiveStatus::invalid_timeline;
     if (!Timeline::validate(s.timeline,s.campaign.last_entity_id,s.campaign.revision)) return CampaignArchiveStatus::invalid_timeline;
-    const auto size=detail::encoded_save_size(s.campaign,limits);
+    const auto size=Persistence::encoded_size(s.campaign,limits);
     return size && fits(*size,s.timeline.records.size(),limits) ? CampaignArchiveStatus::success : CampaignArchiveStatus::limit_exceeded;
 }
 CampaignArchiveBytes CampaignPersistence::serialize(const CampaignArchiveSnapshot& s,PersistenceLimits limits) {
@@ -34,7 +36,8 @@ CampaignArchiveBytes CampaignPersistence::serialize(const CampaignArchiveSnapsho
     bytes.reserve(overhead+core.bytes.size()+record_size*s.timeline.records.size());
     bytes.insert(bytes.end(),magic.begin(),magic.end());
     const auto put=[&](auto v,unsigned width=8) { detail::append_integer(bytes,static_cast<std::uint64_t>(v),width); };
-    put(1,4); put(core.bytes.size()); put(s.timeline.now); put(s.timeline.records.size()); put(1); // tick policy 1: opaque uint64
+    put(s.campaign.has_typed_profile() ? 2U : 1U,4);
+    put(core.bytes.size()); put(s.timeline.now); put(s.timeline.records.size()); put(1); // tick policy 1: opaque uint64
     bytes.insert(bytes.end(),core.bytes.begin(),core.bytes.end());
     for (const auto& r:s.timeline.records) {
         put(r.action.id); put(r.action.due); put(r.action.parent); put(r.action.actor.value());
@@ -45,19 +48,35 @@ CampaignArchiveBytes CampaignPersistence::serialize(const CampaignArchiveSnapsho
     return result;
 }
 DecodedCampaignArchive CampaignPersistence::deserialize(std::span<const std::uint8_t> bytes,PersistenceLimits limits) {
+    return decode(bytes, limits, nullptr);
+}
+DecodedCampaignArchive CampaignPersistence::deserialize_typed(std::span<const std::uint8_t> bytes,
+        const typed::Profile& profile, PersistenceLimits limits) {
+    try {
+        return decode(bytes, limits, &profile);
+    } catch (const std::bad_alloc&) {
+        return {CampaignArchiveStatus::allocation_failure,{}};
+    }
+}
+DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t> bytes,PersistenceLimits limits,
+                                                    const typed::Profile* profile) {
     if (bytes.size()>limits.max_bytes) return {CampaignArchiveStatus::limit_exceeded,{}};
     if (bytes.size()<overhead) return {CampaignArchiveStatus::invalid_size,{}};
     if (!std::equal(magic.begin(),magic.end(),bytes.begin())) return {CampaignArchiveStatus::invalid_magic,{}};
     std::size_t pos=8;
     const auto read=[&](unsigned width=8) { std::uint64_t v=0; for (unsigned i=0;i<width;++i) v|=static_cast<std::uint64_t>(bytes[pos++])<<(8*i); return v; };
-    if (read(4)!=1) return {CampaignArchiveStatus::unsupported_version,{}};
+    const auto version=read(4);
+    if (version!=(profile ? 2U : 1U)) return {CampaignArchiveStatus::unsupported_version,{}};
     const auto core_size=read(), now=read(), count=read(), policy=read();
     if (policy!=1) return {CampaignArchiveStatus::unsupported_version,{}};
+    if (profile && count) return {CampaignArchiveStatus::invalid_timeline,{}};
     if (!fits(core_size,count,limits)) return {CampaignArchiveStatus::limit_exceeded,{}};
     if (bytes.size()!=overhead+core_size+count*record_size) return {CampaignArchiveStatus::invalid_size,{}};
     pos=bytes.size()-4;
     if (read(4)!=detail::save_checksum(bytes.first(bytes.size()-4))) return {CampaignArchiveStatus::checksum_mismatch,{}};
-    const auto decoded=Persistence::deserialize(bytes.subspan(header,static_cast<std::size_t>(core_size)),limits);
+    const auto decoded=Persistence::decode(bytes.subspan(header,static_cast<std::size_t>(core_size)),limits,profile);
+    if (decoded.status==PersistenceStatus::profile_incompatible || decoded.status==PersistenceStatus::profile_required)
+        return {CampaignArchiveStatus::profile_incompatible,{}};
     if (decoded.status!=PersistenceStatus::success) return {CampaignArchiveStatus::core_rejected,{}};
     CampaignArchiveSnapshot s{*decoded.snapshot,{}};
     s.timeline.now=now; s.timeline.records.reserve(static_cast<std::size_t>(count));
@@ -87,16 +106,41 @@ DecodedCampaignArchive CampaignPersistence::deserialize(std::span<const std::uin
 }
 CampaignArchiveStatus CampaignPersistence::restore(const CampaignArchiveSnapshot& s,WorldState& w,RandomStreams& r,
                                                     Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog) {
+    return restore_checked(s,w,r,t,limits,catalog,nullptr);
+}
+CampaignArchiveStatus CampaignPersistence::restore_typed(const CampaignArchiveSnapshot& s,WorldState& w,RandomStreams& r,
+        Timeline& t,const typed::Profile& profile,PersistenceLimits limits,const ContentCatalog* catalog) {
+    try {
+        return restore_checked(s,w,r,t,limits,catalog,&profile);
+    } catch (const std::bad_alloc&) {
+        return CampaignArchiveStatus::allocation_failure;
+    }
+}
+CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchiveSnapshot& s,WorldState& w,RandomStreams& r,
+        Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog,const typed::Profile* profile) {
+    if (!profile && (w.typed_profile_active() || s.campaign.has_typed_profile()))
+        return CampaignArchiveStatus::profile_incompatible;
     const auto status=validate(s,limits);
     if (status!=CampaignArchiveStatus::success) return status;
     auto timeline=s.timeline; // All timeline allocations precede Core's atomic publication.
-    if (Persistence::restore(s.campaign,w,r,limits,catalog)!=PersistenceStatus::success) return CampaignArchiveStatus::core_rejected;
+    const auto restored=Persistence::restore_checked(s.campaign,w,r,limits,catalog,profile);
+    if (restored==PersistenceStatus::profile_incompatible || restored==PersistenceStatus::profile_required)
+        return CampaignArchiveStatus::profile_incompatible;
+    if (restored==PersistenceStatus::allocation_failure) return CampaignArchiveStatus::allocation_failure;
+    if (restored!=PersistenceStatus::success) return CampaignArchiveStatus::core_rejected;
     t.state_.records.swap(timeline.records); t.state_.now=timeline.now;
     return CampaignArchiveStatus::success;
 }
 CampaignArchiveStatus CampaignPersistence::load(std::span<const std::uint8_t> bytes,WorldState& w,RandomStreams& r,
                                                  Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog) {
+    if (w.typed_profile_active()) return CampaignArchiveStatus::profile_incompatible;
     const auto decoded=deserialize(bytes,limits);
     return decoded.status==CampaignArchiveStatus::success ? restore(*decoded.snapshot,w,r,t,limits,catalog) : decoded.status;
+}
+CampaignArchiveStatus CampaignPersistence::load_typed(std::span<const std::uint8_t> bytes,WorldState& w,RandomStreams& r,
+        Timeline& t,const typed::Profile& profile,PersistenceLimits limits,const ContentCatalog* catalog) {
+    const auto decoded=deserialize_typed(bytes,profile,limits);
+    return decoded.status==CampaignArchiveStatus::success ? restore_typed(*decoded.snapshot,w,r,t,profile,limits,catalog)
+                                                            : decoded.status;
 }
 } // namespace corerpg

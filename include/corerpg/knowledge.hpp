@@ -63,6 +63,7 @@ enum class KnowledgeChange : std::uint8_t {
     subject_unknown,
     reference_unknown,
     revision_exhausted,
+    profile_requires_transaction,
 };
 
 } // namespace corerpg

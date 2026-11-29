@@ -3,11 +3,11 @@
 #include <corerpg/timeline.hpp>
 
 namespace corerpg {
-/// Additive archive: unchanged Core SAVE v1-v3 plus a versioned generic timeline.
-/// Old Persistence remains source/wire compatible; it cannot silently discard time.
+/// CRPGTIME v1 carries Core SAVE v1-v3. Opt-in v2 carries SAVE v4 and an empty agenda.
+/// The clock remains authoritative and uses the same tick policy in both envelopes.
 enum class CampaignArchiveStatus : std::uint8_t {
     success, invalid_magic, unsupported_version, invalid_size, checksum_mismatch,
-    limit_exceeded, invalid_timeline, core_rejected
+    limit_exceeded, invalid_timeline, core_rejected, profile_incompatible, allocation_failure
 };
 struct CampaignArchiveSnapshot final {
     CampaignSnapshot campaign;
@@ -32,10 +32,20 @@ public:
     [[nodiscard]] static CampaignArchiveStatus validate(const CampaignArchiveSnapshot&,PersistenceLimits = {});
     [[nodiscard]] static CampaignArchiveBytes serialize(const CampaignArchiveSnapshot&,PersistenceLimits = {});
     [[nodiscard]] static DecodedCampaignArchive deserialize(std::span<const std::uint8_t>,PersistenceLimits = {});
+    [[nodiscard]] static DecodedCampaignArchive deserialize_typed(std::span<const std::uint8_t>,
+                                                                   const typed::Profile&, PersistenceLimits = {});
     /// Allocation/validation failure preserves all three live destinations together.
     [[nodiscard]] static CampaignArchiveStatus restore(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
                                                        Timeline&,PersistenceLimits = {},const ContentCatalog* = nullptr);
     [[nodiscard]] static CampaignArchiveStatus load(std::span<const std::uint8_t>,WorldState&,RandomStreams&,
                                                     Timeline&,PersistenceLimits = {},const ContentCatalog* = nullptr);
+    [[nodiscard]] static CampaignArchiveStatus restore_typed(const CampaignArchiveSnapshot&,WorldState&,
+        RandomStreams&,Timeline&,const typed::Profile&,PersistenceLimits = {},const ContentCatalog* = nullptr);
+    [[nodiscard]] static CampaignArchiveStatus load_typed(std::span<const std::uint8_t>,WorldState&,
+        RandomStreams&,Timeline&,const typed::Profile&,PersistenceLimits = {},const ContentCatalog* = nullptr);
+private:
+    static DecodedCampaignArchive decode(std::span<const std::uint8_t>,PersistenceLimits,const typed::Profile*);
+    static CampaignArchiveStatus restore_checked(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
+        Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*);
 };
 } // namespace corerpg

@@ -27,6 +27,8 @@ target_sources(
     PRIVATE
         src/timeline.cpp
         src/typed_schema.cpp
+        src/typed_state.cpp
+        src/typed_persistence.cpp
         src/history.cpp
         src/campaign_persistence.cpp
         src/action.cpp
@@ -57,6 +59,7 @@ target_sources(
         FILES
             include/corerpg/timeline.hpp
             include/corerpg/typed_schema.hpp
+            include/corerpg/typed_state.hpp
             include/corerpg/history.hpp
             include/corerpg/campaign_persistence.hpp
             include/corerpg/action.hpp

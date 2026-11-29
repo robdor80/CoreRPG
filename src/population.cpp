@@ -9,6 +9,7 @@
 namespace corerpg {
 
 PopulationChange WorldState::declare_population(EntityId group, std::uint64_t total) {
+    if (typed_profile_active()) return PopulationChange::profile_requires_transaction;
     if (!contains(group)) {
         return PopulationChange::group_not_found;
     }
@@ -48,6 +49,7 @@ std::optional<EntityId> WorldState::population_origin(EntityId entity) const noe
 
 MaterializationResult WorldState::materialize_population(EntityId group, std::uint64_t count,
                                                          std::uint64_t max_batch) {
+    if (typed_profile_active()) return {MaterializationStatus::profile_requires_transaction, {}, 0};
     if (!contains(group)) {
         return {MaterializationStatus::group_not_found, {}, 0};
     }
