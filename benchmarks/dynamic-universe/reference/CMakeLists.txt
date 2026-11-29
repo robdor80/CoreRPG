@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.25)
+project(CoreRPGBenchmark LANGUAGES CXX)
+if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "The UD-03.01 baseline requires Windows x64 and MSVC")
+endif()
+set(CORERPG_SOURCE "" CACHE PATH "Clean checkout of the functional baseline")
+find_package(Git REQUIRED)
+execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CORERPG_SOURCE}" rev-parse HEAD
+    OUTPUT_VARIABLE CORE_SHA OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${CORERPG_SOURCE}" status --porcelain --untracked-files=normal
+    OUTPUT_VARIABLE CORE_STATUS OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+if(NOT CORE_SHA STREQUAL "76a7b7b485616d8c4994f384a90f123bf333591d" OR CORE_STATUS)
+    message(FATAL_ERROR "CoreRPG must match the clean functional baseline")
+endif()
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(CORERPG_BUILD_CONTENT_JSON OFF CACHE BOOL "" FORCE)
+add_subdirectory("${CORERPG_SOURCE}" core)
+add_executable(ud_bench benchmark.cpp)
+target_compile_features(ud_bench PRIVATE cxx_std_20)
+target_compile_options(ud_bench PRIVATE /W4 /permissive- /utf-8)
+target_link_libraries(ud_bench PRIVATE CoreRPG::CoreRPG Psapi)
+
