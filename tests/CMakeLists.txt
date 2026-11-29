@@ -16,6 +16,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(
     corerpg_tests
     timeline_test.cpp
+    typed_schema_test.cpp
     history_test.cpp
     action_test.cpp
     action_persistence_test.cpp
@@ -89,6 +90,17 @@ add_executable(corerpg_timeline_allocation_tests timeline_allocation_test.cpp)
 target_link_libraries(corerpg_timeline_allocation_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
 target_compile_features(corerpg_timeline_allocation_tests PRIVATE cxx_std_20)
 gtest_discover_tests(corerpg_timeline_allocation_tests)
+
+add_executable(corerpg_typed_schema_allocation_tests typed_schema_allocation_test.cpp)
+target_link_libraries(corerpg_typed_schema_allocation_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
+target_compile_features(corerpg_typed_schema_allocation_tests PRIVATE cxx_std_20)
+set_target_properties(corerpg_typed_schema_allocation_tests PROPERTIES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(corerpg_typed_schema_allocation_tests PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(corerpg_typed_schema_allocation_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+gtest_discover_tests(corerpg_typed_schema_allocation_tests)
 
 # Keep allocation failure instrumentation isolated from all other test executables.
 add_executable(corerpg_world_state_allocation_tests world_state_allocation_test.cpp)
