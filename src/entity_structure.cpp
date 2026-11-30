@@ -11,6 +11,7 @@ namespace corerpg {
 
 DefinitionBindingChange WorldState::bind_definition(EntityId entity, const ContentCatalog& catalog,
                                                     const DefinitionId& definition) {
+    if (typed_profile_active()) return DefinitionBindingChange::profile_requires_transaction;
     if (!contains(entity)) {
         return DefinitionBindingChange::entity_not_found;
     }
@@ -43,6 +44,7 @@ const DefinitionId* WorldState::definition_of(EntityId entity) const noexcept {
 }
 
 RelationChange WorldState::add_relation(EntityRelation relation) {
+    if (typed_profile_active()) return RelationChange::profile_requires_transaction;
     if (!contains(relation.source)) {
         return RelationChange::source_not_found;
     }
@@ -67,6 +69,7 @@ RelationChange WorldState::add_relation(EntityRelation relation) {
 }
 
 RelationChange WorldState::remove_relation(EntityRelation relation) noexcept {
+    if (typed_profile_active()) return RelationChange::profile_requires_transaction;
     if (!contains(relation.source)) {
         return RelationChange::source_not_found;
     }

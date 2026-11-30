@@ -1,0 +1,459 @@
+#include <corerpg/typed_state.hpp>
+#include <corerpg/timeline.hpp>
+#include <corerpg/world_state.hpp>
+
+#include "typed_state_internal.hpp"
+#include "world_state_internal.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <limits>
+#include <new>
+
+namespace corerpg::typed {
+namespace {
+
+using detail::PropertyRecord;
+using detail::RecordKey;
+using detail::State;
+
+const ScalarSpec& scalar_spec(const PropertySpec& property) noexcept {
+    if (const auto* scalar = std::get_if<ScalarSpec>(&property.value)) return *scalar;
+    return std::get<CollectionSpec>(property.value).element;
+}
+
+std::size_t items(const ValueView& value) noexcept {
+    const auto* list = std::get_if<std::span<const ScalarValue>>(&value);
+    return list == nullptr ? 0 : list->size();
+}
+
+ValueStatus validate_value(const State& state, PropertyKey key, const PropertySpec& property,
+                           const ValueView& value) noexcept {
+    if (items(value) > SchemaLimits::max_collection_items) return ValueStatus::limit_exceeded;
+    if (!std::holds_alternative<ReferenceSpec>(scalar_spec(property))) {
+        return state.profile.schema.validate(key, value);
+    }
+    std::array<EntityTypeBinding, SchemaLimits::max_reference_bindings> bindings;
+    std::size_t count = 0;
+    auto add_binding = [&](const ScalarValue& scalar) {
+        if (const auto* ref = std::get_if<ReferenceValue>(&scalar)) {
+            if (const auto* target = state.entity(ref->entity)) {
+                bindings[count++] = {target->id, target->type};
+            }
+        }
+    };
+    if (const auto* scalar = std::get_if<ScalarValue>(&value)) {
+        add_binding(*scalar);
+    } else if (const auto* list = std::get_if<std::span<const ScalarValue>>(&value)) {
+        for (const auto& item : *list) add_binding(item);
+    }
+    auto selected = std::span{bindings}.first(count);
+    std::ranges::sort(selected, {}, &EntityTypeBinding::entity);
+    const auto unique = std::ranges::unique(selected, {}, &EntityTypeBinding::entity);
+    return state.profile.schema.validate(key, value, std::span{selected.begin(), unique.begin()});
+}
+
+// These keys all point into the immutable schema held by State.
+ScalarValue intern(const ScalarSpec& spec, const ScalarValue& value) noexcept {
+    return std::visit([&](auto scalar) -> ScalarValue {
+        using Scalar = decltype(scalar);
+        if constexpr (std::same_as<Scalar, SignedValue>) {
+            scalar.unit = std::get<SignedSpec>(spec).unit;
+        } else if constexpr (std::same_as<Scalar, UnsignedValue>) {
+            scalar.unit = std::get<UnsignedSpec>(spec).unit;
+        } else if constexpr (std::same_as<Scalar, FixedValue>) {
+            scalar.unit = std::get<FixedSpec>(spec).unit;
+        } else if constexpr (std::same_as<Scalar, EnumId>) {
+            scalar = *std::ranges::lower_bound(std::get<EnumSpec>(spec).symbols, scalar);
+        } else if constexpr (std::same_as<Scalar, ReferenceValue>) {
+            scalar.type = std::get<ReferenceSpec>(spec).target;
+        }
+        return scalar;
+    }, value);
+}
+
+auto property_position(State& state, RecordKey key) noexcept {
+    return std::ranges::lower_bound(state.properties, key, {}, &PropertyRecord::key);
+}
+
+constexpr std::uint64_t sign_bias = std::uint64_t{1} << 63U;
+
+std::uint64_t ordered_integer(SignedInteger value) noexcept {
+    return static_cast<std::uint64_t>(value.value()) ^ sign_bias;
+}
+
+bool translate(std::uint64_t& value, const AdjustProperty& adjust) noexcept {
+    if (adjust.subtract) {
+        if (adjust.magnitude > value) return false;
+        value -= adjust.magnitude;
+    } else {
+        if (adjust.magnitude > std::numeric_limits<std::uint64_t>::max() - value) return false;
+        value += adjust.magnitude;
+    }
+    return true;
+}
+
+StateStatus adjustment(ScalarValue& scalar, const AdjustProperty& adjust) noexcept {
+    if (auto* number = std::get_if<UnsignedValue>(&scalar)) {
+        auto raw = number->amount.value();
+        if (!translate(raw, adjust)) return StateStatus::arithmetic_overflow;
+        number->amount = UnsignedInteger{raw};
+        return StateStatus::ok;
+    }
+    auto* signed_value = std::get_if<SignedValue>(&scalar);
+    auto* fixed_value = std::get_if<FixedValue>(&scalar);
+    if (signed_value == nullptr && fixed_value == nullptr) return StateStatus::invalid_property;
+    auto& amount = signed_value == nullptr ? fixed_value->raw : signed_value->amount;
+    auto ordered = ordered_integer(amount);
+    if (!translate(ordered, adjust)) return StateStatus::arithmetic_overflow;
+    amount = SignedInteger{std::bit_cast<std::int64_t>(ordered ^ sign_bias)};
+    return StateStatus::ok;
+}
+
+StateStatus edit(State& state, const Effect& effect) {
+    auto entity = std::ranges::lower_bound(state.entities, effect.entity, {}, &detail::EntityRecord::id);
+    if (entity == state.entities.end() || entity->id != effect.entity) return StateStatus::unregistered_entity;
+    if (entity->lifecycle == Lifecycle::deceased) return StateStatus::invalid_lifecycle;
+    if (effect.operation.valueless_by_exception()) return StateStatus::invalid_transaction;
+    return std::visit([&](const auto& operation) -> StateStatus {
+        using Operation = std::decay_t<decltype(operation)>;
+        if constexpr (std::same_as<Operation, TransitionLifecycle>) {
+            if (!detail::valid_lifecycle(operation.target)) return StateStatus::invalid_lifecycle;
+            entity->lifecycle = operation.target;
+            return StateStatus::ok;
+        } else {
+            const auto* spec = state.profile.schema.find_property({entity->type, operation.id});
+            if (spec == nullptr) return StateStatus::invalid_property;
+            if (spec->mutability != Mutability::effect_mutable) return StateStatus::read_only;
+            if constexpr (std::same_as<Operation, SetProperty>) {
+                return detail::set_property(state, effect.entity, *spec, operation.value);
+            } else {
+                const RecordKey key{effect.entity, spec->id};
+                const auto pos = property_position(state, key);
+                const bool exists = pos != state.properties.end() && pos->key == key;
+                if constexpr (std::same_as<Operation, UnsetProperty>) {
+                    if (spec->presence == Presence::required) return StateStatus::missing_property;
+                    if (exists) {
+                        state.collection_items -= items(detail::view(pos->value));
+                        state.properties.erase(pos);
+                    }
+                    return StateStatus::ok;
+                } else {
+                    if (!exists) return StateStatus::missing_property;
+                    const auto* value = std::get_if<ScalarValue>(&pos->value);
+                    if (value == nullptr) return StateStatus::invalid_property;
+                    auto candidate = *value;
+                    const auto status = adjustment(candidate, operation);
+                    return status == StateStatus::ok
+                        ? detail::set_property(state, effect.entity, *spec, candidate) : status;
+                }
+            }
+        }
+    }, effect.operation);
+}
+
+struct ExactSum {
+    std::uint64_t low{};
+    std::uint32_t carry{};
+    void append(std::uint64_t value) noexcept {
+        const auto previous = low;
+        low += value;
+        carry += low < previous ? 1U : 0U;
+    }
+    bool operator==(const ExactSum&) const = default;
+};
+
+std::uint64_t conserved_amount(const State& state, RecordKey key) noexcept {
+    // The registry and the complete pre-state assure required numeric scalar members.
+    const auto& scalar = std::get<ScalarValue>(state.property(key)->value);
+    if (const auto* value = std::get_if<SignedValue>(&scalar)) return ordered_integer(value->amount);
+    if (const auto* value = std::get_if<UnsignedValue>(&scalar)) return value->amount.value();
+    return ordered_integer(std::get<FixedValue>(scalar).raw);
+}
+
+bool conserved(const State& before, const State& after, std::span<const EntityId> affected) noexcept {
+    for (const auto id : affected) {
+        const auto type = before.entity(id)->type;
+        for (const auto& rule : before.profile.schema.schema().conservation) {
+            ExactSum old_sum;
+            ExactSum new_sum;
+            for (const auto member : rule.members) {
+                if (member.type == type) {
+                    const RecordKey key{id, member.property};
+                    old_sum.append(conserved_amount(before, key));
+                    new_sum.append(conserved_amount(after, key));
+                }
+            }
+            if (old_sum != new_sum) return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+namespace detail {
+
+bool valid_campaign(const CampaignId& id) noexcept {
+    return std::ranges::any_of(id, [](std::uint8_t byte) { return byte != 0; });
+}
+
+bool valid_profile(const Profile& profile) noexcept {
+    return valid_campaign(profile.campaign) && profile.validator && profile.validator_id && profile.validator_version;
+}
+
+bool valid_lifecycle(Lifecycle lifecycle) noexcept {
+    return lifecycle == Lifecycle::active || lifecycle == Lifecycle::inactive || lifecycle == Lifecycle::deceased;
+}
+
+ValueView view(const StoredValue& value) noexcept {
+    if (const auto* scalar = std::get_if<ScalarValue>(&value)) return *scalar;
+    return std::span<const ScalarValue>{*std::get<std::shared_ptr<const Collection>>(value)};
+}
+
+bool PropertyRecord::operator==(const PropertyRecord& other) const noexcept {
+    if (key != other.key || value.index() != other.value.index()) return false;
+    if (const auto* scalar = std::get_if<ScalarValue>(&value)) {
+        return *scalar == std::get<ScalarValue>(other.value);
+    }
+    using List = std::shared_ptr<const Collection>;
+    return *std::get<List>(value) == *std::get<List>(other.value);
+}
+
+State::State(const Profile& config) : profile{config}, descriptor{canonical_descriptor(config.schema)} {}
+
+const EntityRecord* State::entity(EntityId id) const noexcept {
+    const auto found = std::ranges::lower_bound(entities, id, {}, &EntityRecord::id);
+    return found != entities.end() && found->id == id ? &*found : nullptr;
+}
+
+const PropertyRecord* State::property(RecordKey key) const noexcept {
+    const auto found = std::ranges::lower_bound(properties, key, {}, &PropertyRecord::key);
+    return found != properties.end() && found->key == key ? &*found : nullptr;
+}
+
+PropertyRead State::read(EntityId id, PropertyId key) const noexcept {
+    const auto* entry = entity(id);
+    if (entry == nullptr) return {ReadStatus::unregistered_entity, {}};
+    const auto* spec = profile.schema.find_property({entry->type, key});
+    if (spec == nullptr) return {ReadStatus::unknown_property, {}};
+    const auto* found = property({id, spec->id});
+    return found == nullptr ? PropertyRead{ReadStatus::absent, {}}
+                            : PropertyRead{ReadStatus::present, view(found->value)};
+}
+
+StateStatus State::domain(ValidationPhase phase, const State* before, const Transaction* transaction,
+                          std::span<const EntityId> scope) const noexcept {
+    if (!valid_profile(profile)) return StateStatus::missing_validator;
+    try {
+        const DomainValidation validation{phase, transaction, scope, {before, scope}, {this, scope}};
+        return profile.validator(validation) ? StateStatus::ok : StateStatus::domain_rejected;
+    } catch (const std::bad_alloc&) {
+        return StateStatus::allocation_failure;
+    } catch (...) {
+        return StateStatus::domain_exception;
+    }
+}
+
+StateStatus State::domain_bootstrap(ValidationPhase phase) const noexcept {
+    if (entities.empty()) return domain(phase, nullptr, nullptr, {});
+    for (const auto& record : entities) {
+        const auto status = domain(phase, nullptr, nullptr, std::span{&record.id, 1U});
+        if (status != StateStatus::ok) return status;
+    }
+    return StateStatus::ok;
+}
+
+bool State::same_wire_state(const State& other) const noexcept {
+    return profile.campaign == other.profile.campaign &&
+        profile.validator_id == other.profile.validator_id &&
+        profile.validator_version == other.profile.validator_version &&
+        *descriptor == *other.descriptor && entities == other.entities && properties == other.properties;
+}
+
+StateStatus set_property(State& state, EntityId id, const PropertySpec& spec, const ValueView& value) {
+    const auto* entity = state.entity(id);
+    if (entity == nullptr) return StateStatus::unregistered_entity;
+    const auto status = validate_value(state, {entity->type, spec.id}, spec, value);
+    if (status == ValueStatus::limit_exceeded) return StateStatus::limit_exceeded;
+    if (status != ValueStatus::ok) return StateStatus::invalid_property;
+
+    const RecordKey key{id, spec.id};
+    const auto pos = property_position(state, key);
+    const bool exists = pos != state.properties.end() && pos->key == key;
+    if (!exists && state.properties.size() == StateLimits::max_properties) return StateStatus::limit_exceeded;
+    const auto other_items = state.collection_items - (exists ? items(view(pos->value)) : 0);
+    if (items(value) > StateLimits::max_collection_items - other_items) return StateStatus::limit_exceeded;
+
+    const auto& element = scalar_spec(spec);
+    StoredValue owned;
+    if (const auto* scalar = std::get_if<ScalarValue>(&value)) {
+        owned = intern(element, *scalar);
+    } else {
+        const auto list = std::get<std::span<const ScalarValue>>(value);
+        auto copy = std::make_shared<Collection>(list.size());
+        std::ranges::transform(list, copy->begin(), [&](const auto& scalar) { return intern(element, scalar); });
+        owned = std::move(copy);
+    }
+    if (exists) pos->value = std::move(owned);
+    else state.properties.insert(pos, {key, std::move(owned)});
+    state.collection_items = other_items + items(value);
+    return StateStatus::ok;
+}
+
+StateStatus validate_complete(const State& state, std::uint64_t issued) noexcept {
+    if (!valid_profile(state.profile)) return StateStatus::missing_validator;
+    if (state.entities.size() > StateLimits::max_entities ||
+        state.properties.size() > StateLimits::max_properties ||
+        state.collection_items > StateLimits::max_collection_items) return StateStatus::limit_exceeded;
+    EntityId previous;
+    for (const auto& entry : state.entities) {
+        if (entry.id <= previous || entry.id.value() > issued) return StateStatus::invalid_entity;
+        if (!valid_lifecycle(entry.lifecycle)) return StateStatus::invalid_lifecycle;
+        const auto* type = state.profile.schema.find_type(entry.type);
+        if (type == nullptr) return StateStatus::unknown_type;
+        for (const auto& property : type->properties) {
+            if (property.presence == Presence::required && state.property({entry.id, property.id}) == nullptr) {
+                return StateStatus::missing_property;
+            }
+        }
+        previous = entry.id;
+    }
+    // Only set_property can insert records. It already validates keys, references and values
+    // against this fixed enrollment table. The codec builds enrollments before any property.
+    return StateStatus::ok;
+}
+} // namespace detail
+
+std::optional<EntityProfile> ValidationView::entity(EntityId id) const noexcept {
+    if (state_ == nullptr || !std::ranges::binary_search(scope_, id)) return std::nullopt;
+    const auto* found = state_->entity(id);
+    return found == nullptr ? std::nullopt : std::optional{EntityProfile{found->type, found->lifecycle}};
+}
+
+PropertyRead ValidationView::property(EntityId id, PropertyId key) const noexcept {
+    if (state_ == nullptr || !std::ranges::binary_search(scope_, id)) return {ReadStatus::entity_not_found, {}};
+    return state_->read(id, key);
+}
+
+StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, const Profile& profile,
+                                 std::span<const EntityEnrollment> enrollment) noexcept {
+    if (world.typed_profile_active()) return StateStatus::profile_conflict;
+    if (world.activation_blocked_ || !timeline.records().empty()) return StateStatus::ineligible_world;
+    if (!detail::valid_campaign(profile.campaign)) return StateStatus::invalid_campaign;
+    if (!detail::valid_profile(profile)) return StateStatus::missing_validator;
+    if (enrollment.size() > StateLimits::max_entities) return StateStatus::limit_exceeded;
+    if (!corerpg::detail::revision_available(world.revision_)) return StateStatus::revision_exhausted;
+    std::size_t properties = 0;
+    std::size_t collection_items = 0;
+    EntityId previous;
+    for (const auto& entry : enrollment) {
+        if (!world.contains(entry.entity)) return StateStatus::invalid_entity;
+        if (entry.entity <= previous) return StateStatus::noncanonical;
+        if (!detail::valid_lifecycle(entry.lifecycle)) return StateStatus::invalid_lifecycle;
+        const auto* type = profile.schema.find_type(entry.type);
+        if (type == nullptr) return StateStatus::unknown_type;
+        if (entry.properties.size() > type->properties.size() ||
+            entry.properties.size() > StateLimits::max_properties - properties) return StateStatus::limit_exceeded;
+        properties += entry.properties.size();
+        PropertyId last_key;
+        for (const auto& initial : entry.properties) {
+            const auto* spec = profile.schema.find_property({type->id, initial.id});
+            if (spec == nullptr) return StateStatus::invalid_property;
+            if (!(last_key < spec->id)) return StateStatus::noncanonical;
+            if (items(initial.value) > SchemaLimits::max_collection_items ||
+                items(initial.value) > StateLimits::max_collection_items - collection_items) {
+                return StateStatus::limit_exceeded;
+            }
+            collection_items += items(initial.value);
+            last_key = spec->id;
+        }
+        previous = entry.entity;
+    }
+    try {
+        auto candidate = std::make_shared<State>(profile);
+        candidate->entities.reserve(enrollment.size());
+        candidate->properties.reserve(properties);
+        for (const auto& entry : enrollment) {
+            candidate->entities.push_back({entry.entity, profile.schema.find_type(entry.type)->id, entry.lifecycle});
+        }
+        for (const auto& entry : enrollment) {
+            for (const auto& initial : entry.properties) {
+                const auto& spec = *profile.schema.find_property({entry.type, initial.id});
+                const auto status = detail::set_property(*candidate, entry.entity, spec, initial.value);
+                if (status != StateStatus::ok) return status;
+            }
+        }
+        auto status = detail::validate_complete(*candidate, world.entity_count());
+        if (status == StateStatus::ok) status = candidate->domain_bootstrap(ValidationPhase::activate);
+        if (status != StateStatus::ok) return status;
+        WorldState::TypedSlot prepared{candidate};
+        world.typed_state_.swap(prepared);
+        ++world.revision_;
+        return StateStatus::ok;
+    } catch (const std::bad_alloc&) {
+        return StateStatus::allocation_failure;
+    }
+}
+
+TransactionResult TypedState::apply(WorldState& world, const Transaction& tx) noexcept {
+    const auto revision = world.revision();
+    const auto reject = [revision](StateStatus status) { return TransactionResult{status, revision, revision}; };
+    if (!world.typed_profile_active()) return reject(StateStatus::profile_required);
+    const auto& before = *world.typed_state_;
+    if (tx.campaign != before.profile.campaign) return reject(StateStatus::invalid_campaign);
+    if (tx.expected_revision != revision) return reject(StateStatus::stale_revision);
+    if (!corerpg::detail::revision_available(revision)) return reject(StateStatus::revision_exhausted);
+    if (tx.effects.size() > StateLimits::max_effects) return reject(StateStatus::limit_exceeded);
+    if (tx.contract_version != 1 || !tx.request_id || !tx.principal || !tx.authority ||
+        !tx.provenance || tx.effects.empty()) return reject(StateStatus::invalid_transaction);
+    if (!detail::valid_profile(before.profile)) return reject(StateStatus::missing_validator);
+    const auto* actor = before.entity(tx.actor);
+    if (actor == nullptr || actor->lifecycle != Lifecycle::active) return reject(StateStatus::invalid_entity);
+    std::array<EntityId, StateLimits::max_effects + 1> affected;
+    affected[0] = tx.actor;
+    std::size_t count = 1;
+    for (const auto& effect : tx.effects) {
+        if (!world.contains(effect.entity)) return reject(StateStatus::invalid_entity);
+        if (before.entity(effect.entity) == nullptr) return reject(StateStatus::unregistered_entity);
+        affected[count++] = effect.entity;
+    }
+    auto selected = std::span{affected}.first(count);
+    std::ranges::sort(selected);
+    const auto unique = std::ranges::unique(selected);
+    const std::span<const EntityId> scope{selected.begin(), unique.begin()};
+    try {
+        auto candidate = std::make_shared<State>(before);
+        for (const auto& effect : tx.effects) {
+            if (const auto status = edit(*candidate, effect); status != StateStatus::ok) return reject(status);
+        }
+        if (!conserved(before, *candidate, scope)) return reject(StateStatus::conservation_violation);
+        if (const auto status = candidate->domain(ValidationPhase::apply, &before, &tx, scope); status != StateStatus::ok) {
+            return reject(status);
+        }
+        world.typed_state_.publish(std::move(candidate));
+        ++world.revision_;
+        return {StateStatus::ok, revision, world.revision_};
+    } catch (const std::bad_alloc&) {
+        return reject(StateStatus::allocation_failure);
+    }
+}
+
+std::optional<CampaignId> TypedState::campaign(const WorldState& world) noexcept {
+    if (!world.typed_profile_active()) return std::nullopt;
+    return world.typed_state_->profile.campaign;
+}
+
+std::optional<EntityProfile> TypedState::entity(const WorldState& world, EntityId id) noexcept {
+    if (!world.typed_profile_active()) return std::nullopt;
+    const auto* found = world.typed_state_->entity(id);
+    return found == nullptr ? std::nullopt : std::optional{EntityProfile{found->type, found->lifecycle}};
+}
+
+PropertyRead TypedState::property(const WorldState& world, EntityId id, PropertyId property) noexcept {
+    if (!world.typed_profile_active()) return {ReadStatus::profile_required, {}};
+    if (!world.contains(id)) return {ReadStatus::entity_not_found, {}};
+    return world.typed_state_->read(id, property);
+}
+
+} // namespace corerpg::typed

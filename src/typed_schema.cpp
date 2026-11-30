@@ -1,5 +1,7 @@
 #include "corerpg/typed_schema.hpp"
 
+#include "typed_state_internal.hpp"
+
 #include <algorithm>
 #include <functional>
 #include <new>
@@ -242,23 +244,25 @@ SchemaStatus validate_links(const SchemaSpec& schema) noexcept {
 }
 
 // Canonical schema encoding v1. Hash bytes as they are produced, without a staging buffer.
-class Fingerprint final {
+template <class Sink>
+class SchemaEncoding final {
 public:
-    void integer(std::uint64_t value, unsigned bytes) noexcept {
+    explicit SchemaEncoding(Sink sink) : sink_{sink} {}
+    void integer(std::uint64_t value, unsigned bytes) {
         for (unsigned index = 0; index < bytes; ++index) {
             byte(static_cast<std::uint8_t>(value & 0xffU));
             value >>= 8U;
         }
     }
 
-    void key(std::string_view value) noexcept {
+    void key(std::string_view value) {
         integer(value.size(), 4);
         for (const char character : value) {
             byte(static_cast<std::uint8_t>(character));
         }
     }
 
-    void add(const ScalarSpec& spec) noexcept {
+    void add(const ScalarSpec& spec) {
         std::visit([this](const auto& scalar) {
             using Spec = std::decay_t<decltype(scalar)>;
             if constexpr (std::same_as<Spec, BooleanSpec>) {
@@ -286,24 +290,22 @@ public:
         }, spec);
     }
 
-    std::uint64_t value() const noexcept { return hash_; }
-
 private:
-    void byte(std::uint8_t value) noexcept {
-        hash_ = (hash_ ^ value) * std::uint64_t{1099511628211};
+    void byte(std::uint8_t value) {
+        sink_(value);
     }
 
-    void range(const auto& spec) noexcept {
+    void range(const auto& spec) {
         integer(static_cast<std::uint64_t>(spec.min.value()), 8);
         integer(static_cast<std::uint64_t>(spec.max.value()), 8);
         key(spec.unit.value());
     }
 
-    std::uint64_t hash_{14695981039346656037ULL};
+    Sink sink_;
 };
 
-std::uint64_t schema_fingerprint(const SchemaSpec& schema) noexcept {
-    Fingerprint hash;
+void encode_schema(const SchemaSpec& schema, auto sink) {
+    SchemaEncoding hash{sink};
     hash.key("corerpg.typed.schema");
     hash.integer(1, 4);
     hash.key(schema.name_space.value());
@@ -335,7 +337,14 @@ std::uint64_t schema_fingerprint(const SchemaSpec& schema) noexcept {
             hash.key(member.property.value());
         }
     }
-    return hash.value();
+}
+
+std::uint64_t schema_fingerprint(const SchemaSpec& schema) noexcept {
+    std::uint64_t hash{14695981039346656037ULL};
+    encode_schema(schema, [&hash](std::uint8_t byte) {
+        hash = (hash ^ byte) * std::uint64_t{1099511628211};
+    });
+    return hash;
 }
 
 ValueStatus validate_reference(const ReferenceSpec& spec, const ReferenceValue& value,
@@ -409,6 +418,16 @@ bool sort_unique(std::span<Value> values, Projection projection = {}) {
 }
 
 } // namespace
+
+std::shared_ptr<const std::vector<std::uint8_t>>
+detail::canonical_descriptor(const SchemaRegistry& registry) {
+    std::size_t size = 0;
+    encode_schema(registry.schema(), [&size](std::uint8_t) { ++size; });
+    auto bytes = std::make_shared<std::vector<std::uint8_t>>(size);
+    auto next = bytes->begin();
+    encode_schema(registry.schema(), [&next](std::uint8_t byte) { *next++ = byte; });
+    return bytes;
+}
 
 struct SchemaRegistry::Storage {
     explicit Storage(const SchemaSpec& input, const Counts& counts)

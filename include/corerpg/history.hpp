@@ -17,7 +17,9 @@ enum class HistoryStatus : std::uint8_t {
 enum class HistoryLocation : std::uint8_t { nonexistent, resident, archived };
 enum class HistoryFault : std::uint8_t {
     none, before_segment, after_segment, after_checkpoint, before_manifest,
-    before_publish, after_publish, read
+    before_publish, after_publish, read,
+    // Emulates an I/O failure after replacing CURRENT, before durable acknowledgement.
+    publish_io_after_replace
 };
 struct HistoryLimits final {
     PersistenceLimits records{};
@@ -136,7 +138,7 @@ public:
         HistoryLimits = {},HistoryFault = {});
 private:
     struct Segment;
-    static HistoryStatus commit(HistoryArchive&,const CampaignArchiveSnapshot&,
+    static HistoryStatus commit(HistoryArchive&,const WorldState&,const CampaignArchiveSnapshot&,
         const Segment*,HistoryLimits,HistoryFault);
     static HistoryStatus read_segment(const HistoryArchive&,const HistoryDescriptor&,Segment&,HistoryLimits,HistoryFault);
     static std::vector<std::uint8_t> encode_manifest(const HistoryArchive&);

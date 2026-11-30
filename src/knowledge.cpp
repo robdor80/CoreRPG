@@ -18,6 +18,7 @@ std::span<const KnowledgeRecord> WorldState::knowledge_of(EntityId observer) con
 }
 
 KnowledgeChange WorldState::learn_fact(EntityId observer, FactKey key) {
+    if (typed_profile_active()) return KnowledgeChange::profile_requires_transaction;
     if (!contains(observer)) return KnowledgeChange::observer_not_found;
     if (!contains(key.subject)) return KnowledgeChange::subject_not_found;
     if (!detail::valid_fact_key(key) ||
@@ -57,6 +58,7 @@ KnowledgeChange WorldState::learn_fact(EntityId observer, FactKey key) {
 }
 
 KnowledgeChange WorldState::revoke_fact(EntityId observer, FactKey key) noexcept {
+    if (typed_profile_active()) return KnowledgeChange::profile_requires_transaction;
     if (!contains(observer)) return KnowledgeChange::observer_not_found;
     if (!contains(key.subject)) return KnowledgeChange::subject_not_found;
     if (!detail::valid_fact_key(key) ||
@@ -75,6 +77,7 @@ KnowledgeChange WorldState::revoke_fact(EntityId observer, FactKey key) noexcept
 }
 
 KnowledgeChange WorldState::revoke_knowledge(EntityId observer) noexcept {
+    if (typed_profile_active()) return KnowledgeChange::profile_requires_transaction;
     if (!contains(observer)) return KnowledgeChange::observer_not_found;
     if (knowledge_of(observer).empty()) return KnowledgeChange::no_change;
     if (!detail::revision_available(revision_)) return KnowledgeChange::revision_exhausted;

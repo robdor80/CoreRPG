@@ -19,6 +19,7 @@ enum class RollStatus : std::uint8_t {
     success,
     entity_not_found,
     invalid_range,
+    profile_requires_transaction,
 };
 
 struct RollResult final {

@@ -40,6 +40,7 @@ enum class DefinitionBindingChange : std::uint8_t {
     definition_not_found,
     definition_conflict,
     revision_exhausted,
+    profile_requires_transaction,
 };
 
 enum class RelationChange : std::uint8_t {
@@ -49,6 +50,7 @@ enum class RelationChange : std::uint8_t {
     target_not_found,
     invalid_kind,
     revision_exhausted,
+    profile_requires_transaction,
 };
 
 /// A declared logical reserve. total is immutable; latent decreases on individualization.
@@ -72,6 +74,7 @@ enum class PopulationChange : std::uint8_t {
     group_not_found,
     population_conflict,
     revision_exhausted,
+    profile_requires_transaction,
 };
 
 enum class MaterializationStatus : std::uint8_t {
@@ -83,6 +86,7 @@ enum class MaterializationStatus : std::uint8_t {
     insufficient_latent,
     identity_exhausted,
     revision_exhausted,
+    profile_requires_transaction,
 };
 
 /// Successful batch issues the contiguous range [first, first + count - 1].
