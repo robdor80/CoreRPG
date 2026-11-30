@@ -25,7 +25,7 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | UD-03.02 diseño | Cerrado documental | [PR #18](https://github.com/robdor80/CoreRPG/pull/18) |
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
-| UD-03.02-I3 | Próxima; no iniciada | [Diseño I3](../phases/ud-03-02-typed-state-effects.md); cierre documental I+D primero |
+| UD-03.02-I3 | Encargada a Codex Local; ejecución comunicada por el propietario | [Diseño I3](../phases/ud-03-02-typed-state-effects.md); candidato y evidencias pendientes; no interferir desde I+D |
 | UD-03.03 | Pendiente | Admisión procedural; depende del cierre .02 |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
@@ -44,9 +44,9 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | ID | Investigación | Estado / siguiente acción |
 | --- | --- | --- |
 | INV-00 | Control maestro | Activo; sincronizar con este registro |
-| INV-01 | Dwarf Fortress / DFHack | Investigación y transferencia recibidas y evaluadas; [diseño](../proposals/inv-01-02-dwarf-fortress-implementation-design.md), PR #21 |
-| INV-02 | Stanford/Google Generative Agents | Comunicado recibido y evaluado; coordinar referencias y diseño detallado con INV-01 en la misma arquitectura; documentación técnica independiente por localizar/publicar si existe |
-| INV-03 | RimWorld | Siguiente investigación recomendada |
+| INV-01 | Dwarf Fortress / DFHack | Archivada y evaluada; [inventario](../investigacion/INV-01_Dwarf_Fortress/README.md), PR #21/#22 cerradas |
+| INV-02 | Stanford/Google Generative Agents | Archivada y evaluada; originales recuperados, PR #23 fusionada, CI posfusión 6/6; [inventario](../investigacion/INV-02_Stanford_Google/README.md) |
+| INV-03 | RimWorld | Evaluación documental favorable; [informe](../investigacion/INV-03_RimWorld/README.md), PR #24; RW06+RW09 prioritarios, sin experimentos ejecutados |
 | INV-04 | Shadows of Doubt | Pendiente |
 | INV-05 | X4: Foundations | Pendiente |
 | INV-06 | Crusader Kings III | Pendiente |
@@ -54,7 +54,7 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | INV-08 | Kenshi | Pendiente |
 | INV-09 | Investigaciones científicas adicionales | Pendiente |
 | INV-10 | Motores abiertos | Pendiente |
-| INV-11 | Optimización y escalabilidad | Pendiente; adelantar antes de decisiones de almacenamiento .05/.07 |
+| INV-11 | Optimización y escalabilidad | Adelantar estudio focalizado RW06+RW09 antes del diseño .04; ampliar almacenamiento y escala antes de .05/.07 |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
 
@@ -69,16 +69,27 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 - Límite actual I2: 65.536 entidades registradas, 262.144 propiedades presentes, 262.144 elementos de listas, 64 efectos/lote, 16 MiB sección tipada. Antes de .05 estudiar y prototipar representación compacta/dispersa de psicología, episodios y relaciones; medir copia de tablas, índices y staging. No crear entidad por recuerdo, matriz N² ni segundo almacén autoritativo. No elevar constantes para ocultar un problema. Escenarios escalonados 1k/10k/30k/100k individuos como objetivos de investigación, no capacidades certificadas. Mantener presupuestos C07, medir latencia/CPU/RSS/save/load/continuidad, preservar recuerdos relevantes y relaciones de individuos emitidos. Los límites, pesos, escalas y fórmulas se ratifican en su puerta, no ahora.
 - Prioridad del propietario: integridad, profundidad, persistencia, coherencia y rendimiento por encima de velocidad de desarrollo o presentación gráfica. Autoriza dedicar tiempo/cuota a investigación y pruebas; no es autorización automática de cambios funcionales.
 
+## 4.1 Decisión de dirección — INV-03 (RimWorld)
+
+- RW03: separar episodio causal de efecto emocional temporal agrupado, con vencimiento y saturación propios; no borrar recuerdo al caducar afecto. Diseñar y medir en .05, preparar fronteras de vencimiento en .04.
+- RW06: una sola agenda, vía ordinaria y preempción urgente; actividades por pasos confirmados, cursor persistente, pausa/reanudación/cancelación y liberación única de reservas. Un paso ya confirmado no se deshace por una interrupción posterior. Considerar causalidad, orden, presupuesto y checkpoints en .04; ejecución de dominio en .06.
+- RW07: saciedad por categoría, recuperación temporal y diversidad de ocio sin confundir gusto con competencia ni romper compromisos; .05/.06.
+- RW09: actualización selectiva por subsistema y próxima frontera relevante, integración anclada y exacta cuando proceda; no omitir citas, vencimientos, cambios de tasa, compromisos ni eventos cruzados. No descartar individuos emitidos ni vincular realidad a cámara. .04/.05/.07.
+- RW10: índices/cachés derivados, invalidación por dependencias y permisos; demostrar equivalencia antes de medir velocidad. RW01/02/04/05/08 quedan como referencias, no implementación aprobada ni parámetros ratificados.
+- Adelantar INV-11 de forma focalizada (Instant) sobre RW06+RW09: comparar referencia paso a paso frente a integración diferida, eventos simultáneos, interrupción antes/después de consumo, restore intermedio, presupuesto y RNG, con mismo horizonte y entradas. Diseñar pruebas y criterios; no ejecutar Codex ni escalar razonamiento sin decisión. Revisar resultados antes de cerrar diseño .04. No bloquear I3. Después retomar INV-04. Evidencia RimWorld parcial, de distintas versiones y sin ejecución; no atribuir mejoras cuantitativas a CoreRPG. El [informe original](../investigacion/INV-03_RimWorld/01_Informe_tecnico_RimWorld.md) se conserva intacto.
+
 ## 5. Pendientes independientes y límites
 
 Android/ARM64 físico; History tipada y migración de campañas legacy; agenda tipada; exposición autorizada de datos nuevos; integración y pins de producción; aceptaciones visuales HOST H06/H07/F06 en MSI. No bloquear I3 por aceptaciones gráficas ni atribuirles cierre aquí. History v1 permanece fail-closed. No activar producto con I2/I3. Los seis rechazos oficiales iniciales de procedencia se conservan como evidencia anterior a HOST #238.
 
 ## 6. Próxima orden
 
-1. Cerrar revisión documental PR #21 (sin código ni pins); verificar diff y CI aplicable, fusionar según autorización. Este fichero y el diseño coordinado son el traspaso; no crear un roadmap paralelo.
-2. Preparar y ejecutar I3 únicamente sobre main vigente y base funcional I2 certificada, con diseño aprobado y checklist INV-01/02. Codex Local, GPT-6.2 High si disponible, para implementación y pruebas críticas; ChatGPT prepara prompt y audita. No iniciar .03 hasta cerrar .02.
-3. I+D puede iniciar INV-03 (RimWorld) como siguiente estudio; comunicar hallazgos con evidencia y propuesta de fase. No ejecutar encargos Codex de fases futuras sin orden de coordinación.
+1. I3: encargo lanzado a Codex Local, GPT-6.2 High recomendado; esperar informe y SHA candidato para auditoría y nueva autorización HOST si procede. No iniciar .03 hasta cerrar .02.
+2. PR #24: evaluación favorable y coordinación documental; comprobar CI de revisión final y solicitar autorización de fusión. PR #21/#22/#23 cerradas con CI posterior aprobada.
+3. I+D: INV-11 focalizada RW06+RW09 antes de diseñar .04; después retomar INV-04. No ejecutar encargos Codex de fases futuras sin orden de coordinación.
 
 ## 7. Historial breve
 
 - 2026-11-30: I2 fusionada, CI posfusión 6/6; certificación PC; aceptación HOST verificada. INV-01 e INV-02 recibidas y evaluadas, ajustes al diseño documental; se centraliza el seguimiento por delegación del propietario. I3 sin iniciar.
+
+- 2026-11-30: PR #21/#22/#23 fusionadas, CI posfusión 6/6 cada una; originales INV-02 recuperados. I3 encargada a Codex Local según propietario. INV-03 evaluada; priorizar estudio RW06+RW09 antes de .04, sin alterar I3. PR #24 pendiente de autorización y CI de revisión coordinada.

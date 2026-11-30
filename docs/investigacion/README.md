@@ -4,15 +4,16 @@ Creación: 2026-11-30. Biblioteca documental de CoreRPG, Star Trek Legends y Nim
 
 ## Autoridad y coordinación
 
-La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y encargos a Codex. I+D investiga y propone. El registro central es `docs/control/ud-id-control-maestro.md`; mientras la PR #21 esté abierta, consultar [la revisión coordinada](https://github.com/robdor80/CoreRPG/blob/d69456ebcd4c5d8b858674a5e8198fd39d83db20/docs/control/ud-id-control-maestro.md) y [PR #21](https://github.com/robdor80/CoreRPG/pull/21). No duplicar sus decisiones o diseños: enlazarlos.
+La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y encargos a Codex. I+D investiga y propone. El registro central es `docs/control/ud-id-control-maestro.md`; como referencia histórica, consultar [la revisión coordinada](https://github.com/robdor80/CoreRPG/blob/d69456ebcd4c5d8b858674a5e8198fd39d83db20/docs/control/ud-id-control-maestro.md) y [PR #21](https://github.com/robdor80/CoreRPG/pull/21). No duplicar sus decisiones o diseños: enlazarlos.
 
 ## Índice
 
 | ID | Investigación | Archivo | Estado documental |
 | --- | --- | --- | --- |
 | INV-01 | Dwarf Fortress y DFHack | [Carpeta e inventario](INV-01_Dwarf_Fortress/README.md) | Archivo permanente completo: seis originales; comparación Git SHA 6/6 comunicada por INV-01 |
-| INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Archivo parcial: tres documentos técnicos recuperados; dos originales pendientes |
-| INV-03 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
+| INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Archivo documental: tres documentos técnicos y dos originales v1.0 recuperados; huellas Git de los dos originales verificadas 2/2 |
+| INV-03 | RimWorld | [Carpeta e inventario](INV-03_RimWorld/README.md) | Informe completo, evaluación favorable; experimentos pendientes |
+| INV-04 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
 
 Los estados anteriores se refieren a archivo documental, no al cierre científico ni a la implementación. El control maestro de UD conserva el estado oficial.
 
@@ -40,8 +41,8 @@ Cuando un hallazgo aporte una ventaja técnica especialmente importante, comunic
 
 ## Publicación
 
-PR exclusivamente documental; revisar alcance y referencias con dirección. No cambiar código funcional, contratos normativos, pins, oráculos ni archivos del control maestro sin autorización. No fusionar sin coordinación. Esta biblioteca inicial se prepara desde la base de PR #21, pero en rama independiente: añade únicamente rutas bajo docs/investigacion/. Los documentos de PR #21 permanecen en sus rutas originales. Tras su fusión, revisar referencias y compatibilidad antes de fusionar la biblioteca.
+PR exclusivamente documental; revisar alcance y referencias con dirección. No cambiar código funcional, contratos normativos, pins, oráculos ni archivos del control maestro sin autorización. No fusionar sin coordinación. La biblioteca inicial (#22) y la PR de coordinación #21 están fusionadas; los documentos de #21 permanecen en sus rutas originales. La recuperación de INV-02 se publica en una PR documental independiente desde main actualizado.
 
 ## Recuperación inicial
 
-INV-01: los seis originales identificados fueron publicados; verificación individual Git SHA 6/6 según comunicado de cierre (commit `a8e5e326c90adde251b52fcd1f7794cee4455599`). INV-02: informe de conversación, fragmentos de transferencia y comunicado técnico publicados (commit `6fa98026b172b1f428eeb36505cf70528ab6f0c1`); faltan los dos Markdown independientes de especificación técnica y prompts de Codex. Consultar los inventarios respectivos. No sustituir originales faltantes por reconstrucciones sin identificarlas como tales. INV-00 verificó presencia de archivos y SHA de cabecera de la PR en ambos cierres, no la comparación independiente de bytes originales.
+INV-01: los seis originales identificados fueron publicados; verificación individual Git SHA 6/6 según comunicado de cierre (commit `a8e5e326c90adde251b52fcd1f7794cee4455599`). INV-02: informe de conversación, fragmentos de transferencia y comunicado técnico publicados (commit `6fa98026b172b1f428eeb36505cf70528ab6f0c1`); los dos Markdown originales v1.0 de especificación técnica y prompts de Codex han sido recuperados por el propietario y publicados íntegramente, con cotejo de huellas Git 2/2. Consultar el [inventario de INV-02](INV-02_Stanford_Google/README.md) para procedencia, huellas y carencias residuales de la interfaz de conversación. No confundir recuperación documental con certificación técnica ni autorización de implementación.
