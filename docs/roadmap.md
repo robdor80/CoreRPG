@@ -5,6 +5,8 @@
 
 Este documento añade **criterios transversales** a la hoja de ruta incremental. No renumera fases ni atribuye al Core capacidades no implementadas. El Core seguirá siendo un único núcleo C++20 independiente de la tecnología de presentación.
 
+**Seguimiento vigente del Universo Dinámico y de I+D:** [control maestro UD / I+D](control/ud-id-control-maestro.md). El presente roadmap conserva la planificación histórica y los criterios transversales; el registro maestro contiene el estado actual de UD.
+
 ## Estado de partida
 
 - Fases **4.1–4.5 cerradas**. La fase 4.5 (Generic World State) se integró en `main` mediante PR #3, merge `d23c400`, con CI de `main` Windows/MSVC y Linux/GCC superada (run `38365231770`). Véase el [acta 4.5](phases/4.5-generic-world-state.md).
