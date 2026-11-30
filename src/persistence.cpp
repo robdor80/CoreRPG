@@ -456,10 +456,14 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
         if (world.typed_profile_active() || snapshot.has_typed_profile())
             return PersistenceStatus::profile_required;
     } else {
+        const auto same_callbacks = [profile](const typed::Profile& bound) noexcept {
+            return bound.validator == profile->validator && bound.composite_validator == profile->composite_validator &&
+                bound.bootstrap_dependencies == profile->bootstrap_dependencies;
+        };
         if (!snapshot.typed_ || (world.activation_blocked_ && !world.typed_state_) ||
             !typed::detail::same_profile(*snapshot.typed_, *profile) ||
             (world.typed_state_ && (!typed::detail::same_profile(*world.typed_state_, *profile) ||
-                                   world.typed_state_->profile.validator != profile->validator))) {
+                                   !same_callbacks(world.typed_state_->profile)))) {
             return PersistenceStatus::profile_incompatible;
         }
     }
@@ -485,12 +489,17 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
     WorldState replacement_world{snapshot, catalog};
     RandomStreams replacement_random{snapshot};
     if (profile != nullptr) {
-        if (replacement_world.typed_state_->profile.validator != profile->validator) {
+        const auto& bound = replacement_world.typed_state_->profile;
+        if (bound.validator != profile->validator || bound.composite_validator != profile->composite_validator ||
+            bound.bootstrap_dependencies != profile->bootstrap_dependencies) {
             auto configured = std::make_shared<typed::detail::State>(*replacement_world.typed_state_);
             configured->profile.validator = profile->validator;
+            configured->profile.composite_validator = profile->composite_validator;
+            configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
             replacement_world.typed_state_.publish(std::move(configured));
         }
-        const auto domain = replacement_world.typed_state_->domain_bootstrap(typed::ValidationPhase::restore);
+        const auto domain = replacement_world.typed_state_->domain_bootstrap(
+            typed::ValidationPhase::restore, replacement_world);
         if (domain == typed::StateStatus::allocation_failure) return PersistenceStatus::allocation_failure;
         if (domain != typed::StateStatus::ok) return PersistenceStatus::invalid_typed_state;
     }

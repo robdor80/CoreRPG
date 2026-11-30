@@ -28,6 +28,7 @@ target_sources(
         src/timeline.cpp
         src/typed_schema.cpp
         src/typed_state.cpp
+        src/composite_effects.cpp
         src/typed_persistence.cpp
         src/history.cpp
         src/campaign_persistence.cpp

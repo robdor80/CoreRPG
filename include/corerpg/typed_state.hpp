@@ -1,6 +1,7 @@
 #pragma once
 
 #include <corerpg/typed_schema.hpp>
+#include <corerpg/knowledge.hpp>
 
 #include <array>
 
@@ -55,6 +56,9 @@ struct StateLimits final {
     static constexpr std::size_t max_properties = 262'144;
     static constexpr std::size_t max_collection_items = 262'144;
     static constexpr std::size_t max_effects = 64;
+    // A move can name the subject, previous container, and new container.
+    static constexpr std::size_t max_participants = 3 * max_effects + 1;
+    static constexpr std::size_t max_read_dependencies = max_effects;
 };
 
 enum class StateStatus : std::uint8_t {
@@ -63,6 +67,7 @@ enum class StateStatus : std::uint8_t {
     invalid_lifecycle, noncanonical, invalid_property, missing_property, read_only,
     arithmetic_overflow, conservation_violation, invalid_transaction, stale_revision,
     revision_exhausted, domain_rejected, domain_exception, allocation_failure,
+    invalid_scope, invalid_structure, invalid_observation,
 };
 
 enum class ReadStatus : std::uint8_t {
@@ -79,21 +84,30 @@ struct EntityProfile {
     Lifecycle lifecycle;
 };
 
-enum class ValidationPhase : std::uint8_t { activate, apply, restore };
+enum class ValidationPhase : std::uint8_t { activate, apply, restore, candidate };
 
 class ValidationView final {
 public:
     // Only the supplied scope can be queried. The view is valid during the call.
     [[nodiscard]] std::optional<EntityProfile> entity(EntityId id) const noexcept;
     [[nodiscard]] PropertyRead property(EntityId id, PropertyId key) const noexcept;
+    [[nodiscard]] bool contains(EntityId id) const noexcept;
+    [[nodiscard]] bool contained_in(EntityId entity, EntityId container) const noexcept;
+    [[nodiscard]] bool has_relation(EntityRelation relation) const noexcept;
+    [[nodiscard]] const KnownFact* observation(EntityId observer, FactKey key) const noexcept;
 
 private:
     friend struct detail::State;
-    ValidationView(const detail::State* state, std::span<const EntityId> scope) noexcept
-        : state_{state}, scope_{scope} {}
+    friend class TypedState;
+    ValidationView(const detail::State* state, std::span<const EntityId> scope,
+                   const WorldState* world = nullptr) noexcept
+        : state_{state}, scope_{scope}, world_{world} {}
+
+    [[nodiscard]] bool permits(EntityId id) const noexcept;
 
     const detail::State* state_;
     std::span<const EntityId> scope_;
+    const WorldState* world_;
 };
 
 struct DomainValidation {
@@ -106,18 +120,108 @@ struct DomainValidation {
 
 using DomainValidator = bool (*)(const DomainValidation&);
 
+struct LocalEntity {
+    std::uint32_t key{};
+    auto operator<=>(const LocalEntity&) const noexcept = default;
+};
+using EntityTarget = std::variant<EntityId, LocalEntity>;
+struct LocalReference { LocalEntity entity; TypeId type; };
+using CompositeScalar = std::variant<ScalarValue, LocalReference>;
+using CompositeValue = std::variant<CompositeScalar, std::span<const CompositeScalar>>;
+
+struct CompositeProperty { PropertyId id; CompositeValue value; };
+struct CreateEntity {
+    LocalEntity entity;
+    TypeId type;
+    Lifecycle lifecycle{};
+    std::span<const CompositeProperty> properties;
+};
+using CompositeEdit = std::variant<CompositeProperty, UnsetProperty, AdjustProperty, TransitionLifecycle>;
+struct EditEntity { EntityTarget entity; CompositeEdit operation; };
+struct SetContainment { EntityTarget entity; std::optional<EntityTarget> container; };
+enum class StructuralChange : std::uint8_t { add = 1, remove = 2 };
+struct ChangeRelation {
+    EntityTarget source;
+    RelationKind kind;
+    EntityTarget target;
+    StructuralChange change{};
+};
+struct TransferProperty {
+    EntityTarget source;
+    PropertyId debit;
+    EntityTarget target;
+    PropertyId credit;
+    std::uint64_t magnitude{};
+};
+struct ChangeObservation {
+    EntityTarget observer;
+    EntityTarget subject;
+    FactKind kind{};
+    RelationKind relation_kind;
+    std::optional<EntityTarget> target;
+    StructuralChange change{};
+};
+
+using CompositeEffect = std::variant<CreateEntity, EditEntity, SetContainment, ChangeRelation,
+                                     TransferProperty, ChangeObservation>;
+
+// Privileged input. Participants and dependencies are disjoint and unique.
+// The actor and every creation must participate. Dependencies cannot be edited.
+struct CompositeTransaction {
+    std::uint32_t contract_version{1};
+    CampaignId campaign{};
+    std::uint64_t request_id{};
+    std::uint64_t principal{};
+    EntityId actor;
+    std::uint64_t authority{};
+    std::uint64_t provenance{};
+    std::uint64_t expected_revision{};
+    std::uint64_t action_kind{};
+    std::span<const EntityTarget> participants;
+    std::span<const EntityId> read_dependencies;
+    std::span<const CompositeEffect> effects;
+};
+
+struct CreatedEntity { LocalEntity local; EntityId entity; };
+
+struct CompositeValidation {
+    ValidationPhase phase;
+    const CompositeTransaction* transaction;
+    EntityId anchor; // Enrollment being validated outside the apply phase.
+    std::span<const EntityId> participants;
+    std::span<const EntityId> read_dependencies;
+    std::span<const CreatedEntity> created;
+    ValidationView before;
+    ValidationView after;
+};
+
+using CompositeValidator = bool (*)(const CompositeValidation&);
+// Select snapshot-invariant dependencies of one enrollment from trusted rules
+// and its anchor-only view. Return the number of IDs written.
+using BootstrapDependencies = std::size_t (*)(EntityId, const ValidationView&, std::span<EntityId>);
+
 struct Profile final {
     CampaignId campaign;
     SchemaRegistry schema;
     std::uint64_t validator_id{};
     std::uint32_t validator_version{};
     DomainValidator validator{};
+    CompositeValidator composite_validator{};
+    BootstrapDependencies bootstrap_dependencies{};
 };
 
 struct TransactionResult {
     StateStatus status;
     std::uint64_t revision_before;
     std::uint64_t revision_after;
+};
+
+struct CompositeResult : TransactionResult {
+    std::array<CreatedEntity, StateLimits::max_effects> creations{};
+    std::size_t creation_count{};
+    [[nodiscard]] std::span<const CreatedEntity> created() const noexcept {
+        return std::span{creations}.first(creation_count);
+    }
 };
 
 class TypedState final {
@@ -127,6 +231,7 @@ public:
     [[nodiscard]] static StateStatus activate(
         WorldState&, const Timeline&, const Profile&, std::span<const EntityEnrollment>) noexcept;
     [[nodiscard]] static TransactionResult apply(WorldState&, const Transaction&) noexcept;
+    [[nodiscard]] static CompositeResult apply(WorldState&, const CompositeTransaction&) noexcept;
 
     [[nodiscard]] static std::optional<CampaignId> campaign(const WorldState&) noexcept;
     [[nodiscard]] static std::optional<EntityProfile> entity(const WorldState&, EntityId) noexcept;

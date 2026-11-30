@@ -247,6 +247,7 @@ bool same_profile(const State& state, const Profile& profile) {
     return valid_profile(profile) && profile.campaign == state.profile.campaign &&
         profile.validator_id == state.profile.validator_id &&
         profile.validator_version == state.profile.validator_version &&
+        static_cast<bool>(profile.composite_validator) == static_cast<bool>(state.profile.composite_validator) &&
         profile.schema.fingerprint() == state.profile.schema.fingerprint() &&
         (&state.profile.schema.schema() == &profile.schema.schema() ||
          *state.descriptor == *canonical_descriptor(profile.schema));

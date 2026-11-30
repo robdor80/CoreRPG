@@ -18,6 +18,7 @@ add_executable(
     timeline_test.cpp
     typed_schema_test.cpp
     typed_state_test.cpp
+    composite_effects_test.cpp
     history_test.cpp
     action_test.cpp
     action_persistence_test.cpp
@@ -112,6 +113,18 @@ add_test(NAME TypedStateProcess.write COMMAND corerpg_typed_state_process write 
 set_tests_properties(TypedStateProcess.write PROPERTIES FIXTURES_SETUP typed_archive)
 add_test(NAME TypedStateProcess.read COMMAND corerpg_typed_state_process read "${typed_archive}")
 set_tests_properties(TypedStateProcess.read PROPERTIES FIXTURES_REQUIRED typed_archive)
+
+add_executable(corerpg_composite_process composite_process.cpp)
+target_link_libraries(corerpg_composite_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_composite_process PRIVATE cxx_std_20)
+set_target_properties(corerpg_composite_process PROPERTIES CXX_EXTENSIONS NO)
+foreach(domain IN ITEMS energy repair)
+    set(archive "${CMAKE_CURRENT_BINARY_DIR}/composite-${domain}.bin")
+    add_test(NAME CompositeProcess.${domain}.write COMMAND corerpg_composite_process write "${domain}" "${archive}")
+    set_tests_properties(CompositeProcess.${domain}.write PROPERTIES FIXTURES_SETUP composite_${domain})
+    add_test(NAME CompositeProcess.${domain}.read COMMAND corerpg_composite_process read "${domain}" "${archive}")
+    set_tests_properties(CompositeProcess.${domain}.read PROPERTIES FIXTURES_REQUIRED composite_${domain})
+endforeach()
 
 # Keep allocation failure instrumentation isolated from all other test executables.
 add_executable(corerpg_world_state_allocation_tests world_state_allocation_test.cpp)
