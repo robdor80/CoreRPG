@@ -10,8 +10,8 @@ La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y enca
 
 | ID | Investigación | Archivo | Estado documental |
 | --- | --- | --- | --- |
-| INV-01 | Dwarf Fortress y DFHack | [Carpeta e inventario](INV-01_Dwarf_Fortress/README.md) | Diseño de transferencia localizado en PR #21; originales por incorporar |
-| INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Comunicado recibido por dirección; informe íntegro por incorporar |
+| INV-01 | Dwarf Fortress y DFHack | [Carpeta e inventario](INV-01_Dwarf_Fortress/README.md) | Archivo permanente completo: seis originales; comparación Git SHA 6/6 comunicada por INV-01 |
+| INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Archivo parcial: tres documentos técnicos recuperados; dos originales pendientes |
 | INV-03 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
 
 Los estados anteriores se refieren a archivo documental, no al cierre científico ni a la implementación. El control maestro de UD conserva el estado oficial.
@@ -32,10 +32,16 @@ Organización recomendada (adaptable al formato original; no duplicar texto):
 
 No crear archivos vacíos para simular completitud. Si el informe original ya contiene varias categorías, conservarlo completo y referenciar sus secciones. Clasificar hechos documentados, inferencias e hipótesis; identificar fuente y revisión de código; no confundir propuestas con capacidades certificadas. Distinguir experimentos propuestos de ejecutados.
 
+## Eficiencia de cuota — directriz de dirección técnica (2026-11-30)
+
+Todas las investigaciones comienzan en ChatGPT Instant. No utilizar Medio, Alto ni Codex por el mero hecho de profundizar. Evitar redundancias: si una tecnología está suficientemente estudiada o ya contemplada, referenciarla y continuar. Priorizar calidad y utilidad frente a cantidad.
+
+Cuando un hallazgo aporte una ventaja técnica especialmente importante, comunicar a dirección la tecnología, beneficio potencial, aplicación en CoreRPG, riesgos y limitaciones, y justificación del análisis adicional. CoreRPG decidirá si autoriza razonamiento superior o cuota de Codex. No escatimar recursos autorizados cuando puedan mejorar significativamente arquitectura, persistencia, profundidad, autonomía o rendimiento del universo dinámico.
+
 ## Publicación
 
 PR exclusivamente documental; revisar alcance y referencias con dirección. No cambiar código funcional, contratos normativos, pins, oráculos ni archivos del control maestro sin autorización. No fusionar sin coordinación. Esta biblioteca inicial se prepara desde la base de PR #21, pero en rama independiente: añade únicamente rutas bajo docs/investigacion/. Los documentos de PR #21 permanecen en sus rutas originales. Tras su fusión, revisar referencias y compatibilidad antes de fusionar la biblioteca.
 
 ## Recuperación inicial
 
-Los originales de INV-01/02 no están disponibles íntegros en el contexto de recuperación de INV-00. Se registran inventarios y referencias comprobables, no supuestos informes completos. Las conversaciones originales deberán exportar/publicar sus textos íntegros en esta misma biblioteca y declarar cualquier sección que no puedan recuperar.
+INV-01: los seis originales identificados fueron publicados; verificación individual Git SHA 6/6 según comunicado de cierre (commit `a8e5e326c90adde251b52fcd1f7794cee4455599`). INV-02: informe de conversación, fragmentos de transferencia y comunicado técnico publicados (commit `6fa98026b172b1f428eeb36505cf70528ab6f0c1`); faltan los dos Markdown independientes de especificación técnica y prompts de Codex. Consultar los inventarios respectivos. No sustituir originales faltantes por reconstrucciones sin identificarlas como tales. INV-00 verificó presencia de archivos y SHA de cabecera de la PR en ambos cierres, no la comparación independiente de bytes originales.
