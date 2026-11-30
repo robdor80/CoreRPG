@@ -1,0 +1,47 @@
+# Biblioteca permanente de I+D — CoreRPG
+
+Creación: 2026-11-30. Biblioteca documental de CoreRPG, Star Trek Legends y Nimroel RPG. No constituye un contrato normativo, certificación, autorización de implementación ni roadmap paralelo.
+
+## Autoridad y coordinación
+
+La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y encargos a Codex. I+D investiga y propone. El registro central es `docs/control/ud-id-control-maestro.md`; mientras la PR #21 esté abierta, consultar [la revisión coordinada](https://github.com/robdor80/CoreRPG/blob/d69456ebcd4c5d8b858674a5e8198fd39d83db20/docs/control/ud-id-control-maestro.md) y [PR #21](https://github.com/robdor80/CoreRPG/pull/21). No duplicar sus decisiones o diseños: enlazarlos.
+
+## Índice
+
+| ID | Investigación | Archivo | Estado documental |
+| --- | --- | --- | --- |
+| INV-01 | Dwarf Fortress y DFHack | [Carpeta e inventario](INV-01_Dwarf_Fortress/README.md) | Archivo permanente completo: seis originales; comparación Git SHA 6/6 comunicada por INV-01 |
+| INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Archivo parcial: tres documentos técnicos recuperados; dos originales pendientes |
+| INV-03 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
+
+Los estados anteriores se refieren a archivo documental, no al cierre científico ni a la implementación. El control maestro de UD conserva el estado oficial.
+
+## Norma de conservación
+
+Cada carpeta tiene un README con inventario, procedencia, estado, fuentes, referencias a decisiones y documentos pendientes. Guardar los originales íntegros en Markdown con fecha, revisión y procedencia; no reemplazarlos por resúmenes ni reescribirlos silenciosamente. Si se produce una revisión, conservar la versión anterior o su commit verificable. No usar enlaces temporales de descarga como referencias permanentes.
+
+Organización recomendada (adaptable al formato original; no duplicar texto):
+
+- `01-investigacion.md`: informe íntegro original.
+- `02-fuentes.md`: fuentes primarias, enlaces, fecha de consulta y revisión/commit cuando proceda.
+- `03-analisis-tecnico.md`: algoritmos, estructuras, evidencia, límites y riesgos.
+- `04-aplicacion-corerpg.md`: comparativa con código y contratos, adaptaciones y fases propuestas.
+- `05-experimentos.md`: hipótesis, método, entorno, métricas y resultados reales; separar pendientes.
+- `06-decisiones.md`: referencias a decisiones de dirección, no decisiones autónomas.
+- `07-implementacion.md`: diseños y borradores de encargos Codex, no autorizaciones.
+
+No crear archivos vacíos para simular completitud. Si el informe original ya contiene varias categorías, conservarlo completo y referenciar sus secciones. Clasificar hechos documentados, inferencias e hipótesis; identificar fuente y revisión de código; no confundir propuestas con capacidades certificadas. Distinguir experimentos propuestos de ejecutados.
+
+## Eficiencia de cuota — directriz de dirección técnica (2026-11-30)
+
+Todas las investigaciones comienzan en ChatGPT Instant. No utilizar Medio, Alto ni Codex por el mero hecho de profundizar. Evitar redundancias: si una tecnología está suficientemente estudiada o ya contemplada, referenciarla y continuar. Priorizar calidad y utilidad frente a cantidad.
+
+Cuando un hallazgo aporte una ventaja técnica especialmente importante, comunicar a dirección la tecnología, beneficio potencial, aplicación en CoreRPG, riesgos y limitaciones, y justificación del análisis adicional. CoreRPG decidirá si autoriza razonamiento superior o cuota de Codex. No escatimar recursos autorizados cuando puedan mejorar significativamente arquitectura, persistencia, profundidad, autonomía o rendimiento del universo dinámico.
+
+## Publicación
+
+PR exclusivamente documental; revisar alcance y referencias con dirección. No cambiar código funcional, contratos normativos, pins, oráculos ni archivos del control maestro sin autorización. No fusionar sin coordinación. Esta biblioteca inicial se prepara desde la base de PR #21, pero en rama independiente: añade únicamente rutas bajo docs/investigacion/. Los documentos de PR #21 permanecen en sus rutas originales. Tras su fusión, revisar referencias y compatibilidad antes de fusionar la biblioteca.
+
+## Recuperación inicial
+
+INV-01: los seis originales identificados fueron publicados; verificación individual Git SHA 6/6 según comunicado de cierre (commit `a8e5e326c90adde251b52fcd1f7794cee4455599`). INV-02: informe de conversación, fragmentos de transferencia y comunicado técnico publicados (commit `6fa98026b172b1f428eeb36505cf70528ab6f0c1`); faltan los dos Markdown independientes de especificación técnica y prompts de Codex. Consultar los inventarios respectivos. No sustituir originales faltantes por reconstrucciones sin identificarlas como tales. INV-00 verificó presencia de archivos y SHA de cabecera de la PR en ambos cierres, no la comparación independiente de bytes originales.

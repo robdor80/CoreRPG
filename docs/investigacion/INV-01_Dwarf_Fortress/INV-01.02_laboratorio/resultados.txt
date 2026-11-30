@@ -1,0 +1,23 @@
+test_bounded_retention (test_social_reference.TestOracle.test_bounded_retention) ... ok
+test_conflicting_id (test_social_reference.TestOracle.test_conflicting_id) ... ok
+test_decision_pure_and_eligibility (test_social_reference.TestOracle.test_decision_pure_and_eligibility) ... ok
+test_different_reactions (test_social_reference.TestOracle.test_different_reactions) ... ok
+test_direction (test_social_reference.TestOracle.test_direction) ... ok
+test_duplicate_no_mutation (test_social_reference.TestOracle.test_duplicate_no_mutation) ... ok
+test_exact_restore_and_continuation (test_social_reference.TestOracle.test_exact_restore_and_continuation) ... ok
+test_experience_changes_decision (test_social_reference.TestOracle.test_experience_changes_decision) ... ok
+test_fundamental_change (test_social_reference.TestOracle.test_fundamental_change) ... ok
+test_no_omniscience (test_social_reference.TestOracle.test_no_omniscience) ... ok
+test_order_canonical (test_social_reference.TestOracle.test_order_canonical) ... ok
+test_rejected_no_mutation (test_social_reference.TestOracle.test_rejected_no_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.004s
+
+OK
+Antes: {'action': 'rest', 'score': 0, 'cause': None}
+Después: {'action': 'social:B', 'score': 84, 'cause': 'E1'}
+Confianza A→B: 84 B→A: 0
+Recuerdos de C (ausente): 0
+Cambio fundamental: [{'id': 'E1', 'trait': 'sensitivity', 'old': 80, 'new': 75, 'tick': 1}]
+Continuidad exacta: True
