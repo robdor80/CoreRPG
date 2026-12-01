@@ -1,6 +1,6 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
-Última actualización: 2026-11-30. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
+Última actualización: 2026-12-01. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
 
@@ -48,7 +48,7 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | INV-02 | Stanford/Google Generative Agents | Archivada y evaluada; originales recuperados, PR #23 fusionada, CI posfusión 6/6; [inventario](../investigacion/INV-02_Stanford_Google/README.md) |
 | INV-03 | RimWorld | Evaluación documental favorable; [informe](../investigacion/INV-03_RimWorld/README.md), PR #24; RW06+RW09 prioritarios, sin experimentos ejecutados |
 | INV-04 | Shadows of Doubt | Pendiente |
-| INV-05 | X4: Foundations | Pendiente |
+| INV-05 | X4: Foundations | Evaluación documental favorable; PR #28; experimentos pendientes, sin certificación funcional |
 | INV-06 | Crusader Kings III | Pendiente |
 | INV-07 | Caves of Qud | Pendiente |
 | INV-08 | Kenshi | Pendiente |
@@ -78,6 +78,29 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 - RW10: índices/cachés derivados, invalidación por dependencias y permisos; demostrar equivalencia antes de medir velocidad. RW01/02/04/05/08 quedan como referencias, no implementación aprobada ni parámetros ratificados.
 - Adelantar INV-11 de forma focalizada (Instant) sobre RW06+RW09: comparar referencia paso a paso frente a integración diferida, eventos simultáneos, interrupción antes/después de consumo, restore intermedio, presupuesto y RNG, con mismo horizonte y entradas. Diseñar pruebas y criterios; no ejecutar Codex ni escalar razonamiento sin decisión. Revisar resultados antes de cerrar diseño .04. No bloquear I3. Después retomar INV-04. Evidencia RimWorld parcial, de distintas versiones y sin ejecución; no atribuir mejoras cuantitativas a CoreRPG. El [informe original](../investigacion/INV-03_RimWorld/01_Informe_tecnico_RimWorld.md) se conserva intacto.
 
+## 4.2 Directriz transversal de I+D y capacidades multiproyecto (2026-12-01)
+
+- Aprovechar la etapa de cimientos de UD para investigar y consolidar hallazgos antes de cerrar cada puerta de diseño. UD es un plan evolutivo: ampliar alcance futuro con evidencia, dependencias, coste y criterios de aceptación; no reabrir fases certificadas ni alterar contratos sin revisión explícita. Mantener una sola fase funcional activa y no interferir con I3.
+- Toda investigación debe publicar informes íntegros, fuentes, propuestas, limitaciones y protocolos en PR documental, para revisión de dirección técnica antes de cierre. Distinguir evidencia, hipótesis, diseño y resultados ejecutados.
+- CoreRPG es genérico y reutilizable para Star Trek, Nimroel y futuros RPG. Evaluar capacidades independientemente de las prioridades de cada producto. No descartar economía, producción o logística porque Star Trek no las necesite en profundidad. Implementar mecanismos reutilizables progresivamente, con reglas de dominio fuera del núcleo cuando corresponda.
+- Diseñar perfiles de capacidades versionados, activación selectiva y niveles de profundidad cuando sean semánticamente válidos; validar dependencias y rechazar configuraciones incompatibles. Un sistema desactivado no debe programar trabajo periódico innecesario. Mantener un estado autoritativo, reloj, RNG y agenda; definir persistencia y compatibilidad de perfiles antes de permitir cambios en campañas existentes. No prometer desactivación arbitraria en caliente.
+- INV-05 (PR #28): evaluación documental favorable de X4-01–13, no certificación de algoritmos nativos ni de rendimiento. E01–E14 pendientes. Conservar propuestas económicas completas; coordinar X4-03/04/07/13 con RW06/RW09 e INV-11.01 antes de .04. No crear motor económico paralelo.
+
+| Puerta | Ampliación prevista, pendiente de diseño y autorización funcional |
+| --- | --- |
+| UD-03.02 | Conservar alcance I3; reutilizar transacciones, conservación y efectos multi-entidad. |
+| UD-03.03 | Admisión procedural de recursos, infraestructuras, poblaciones y organizaciones; claves, origen y recetas declarativas; revisar necesidades de perfiles sin implementar economía. |
+| UD-03.04 | Agenda única durable, causalidad, vencimientos, interrupciones, dedup, fronteras temporales, presupuestos y soporte de compromisos/reservas; contrastar INV-11.01 y E04/E05/E13/E14. |
+| UD-03.05 | Psicología, memoria, relaciones y necesidades; integración selectiva sobre la agenda común. |
+| UD-03.06 | Actividades e iniciativa, organizaciones, economía, producción, comercio, logística, misiones emergentes y recuperación; políticas de dominio configurables. |
+| UD-03.07 | Escala, historia, índices, retención, demografía, límites y coste de capacidades activas/inactivas; medir antes de ampliar límites. |
+| UD-03.08 | Certificación integrada, conservación, persistencia, determinismo, perfiles válidos/inválidos, ausencia de trabajo innecesario en módulos inactivos, campañas 365/730 días y regresiones HOST/Nimroel. |
+| HOST UD-04 / consumidores | Integración autorizada y configuración por producto; Star Trek puede simplificar u omitir comercio/industria; Nimroel puede emplear economía profunda; futuros juegos eligen perfiles propios. |
+
+Subdivisión candidata de UD-03.06 (ratificar en su puerta, no encargo actual): I1 decisiones autónomas; I2 actividades persistentes y reservas; I3 organizaciones, autoridad y delegación; I4 economía y producción; I5 comercio y logística; I6 iniciativa y misiones emergentes; I7 estabilidad y recuperación. Validar dependencias y alcance de cada incremento, con pruebas y PR separadas. Los mecanismos genéricos pertenecen a CoreRPG; contenido, reglas específicas y presentación a packs/HOST/consumidores.
+
+Antes de cada fase, dirección revisará nuevas investigaciones y actualizará el mapa de transferencia, identificando decisiones irreversibles, experimentos pendientes y compatibilidad con UD-02. Si se requiere cambiar un contrato, elevar propuesta explícita antes de implementar.
+
 ## 5. Pendientes independientes y límites
 
 Android/ARM64 físico; History tipada y migración de campañas legacy; agenda tipada; exposición autorizada de datos nuevos; integración y pins de producción; aceptaciones visuales HOST H06/H07/F06 en MSI. No bloquear I3 por aceptaciones gráficas ni atribuirles cierre aquí. History v1 permanece fail-closed. No activar producto con I2/I3. Los seis rechazos oficiales iniciales de procedencia se conservan como evidencia anterior a HOST #238.
@@ -93,3 +116,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-11-30: I2 fusionada, CI posfusión 6/6; certificación PC; aceptación HOST verificada. INV-01 e INV-02 recibidas y evaluadas, ajustes al diseño documental; se centraliza el seguimiento por delegación del propietario. I3 sin iniciar.
 
 - 2026-11-30: PR #21/#22/#23 fusionadas, CI posfusión 6/6 cada una; originales INV-02 recuperados. I3 encargada a Codex Local según propietario. INV-03 evaluada; priorizar estudio RW06+RW09 antes de .04, sin alterar I3. PR #24 pendiente de autorización y CI de revisión coordinada.
+
+- 2026-12-01: directriz multiproyecto y evolución controlada de UD aprobadas por el propietario; evaluación favorable documental INV-05 y mapa candidato de transferencia a .03–.08. Sin cambios funcionales ni autorización de implementación anticipada.
