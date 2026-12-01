@@ -31,6 +31,9 @@ struct State final {
     std::vector<EntityRecord> entities = std::vector<EntityRecord>(0);
     std::vector<PropertyRecord> properties = std::vector<PropertyRecord>(0);
     std::size_t collection_items{};
+    // Derived runtime accounting, never serialized or compared as wire state.
+    std::uint64_t save_base_bytes{};
+    std::uint64_t accounted_streams{};
 
     [[nodiscard]] const EntityRecord* entity(EntityId) const noexcept;
     [[nodiscard]] const PropertyRecord* property(RecordKey) const noexcept;

@@ -160,6 +160,14 @@ std::size_t encoded_state_size(const State& state) noexcept {
     return size;
 }
 
+bool fits_save_budget(const State& state) noexcept {
+    const auto maximum = std::min(state.profile.save_budget.limits.max_bytes,
+        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
+    if (state.save_base_bytes == 0 || state.save_base_bytes > maximum) return false;
+    const auto typed_bytes = encoded_state_size(state);
+    return typed_bytes <= max_typed_bytes && typed_bytes <= maximum - state.save_base_bytes;
+}
+
 void append_state(Bytes& bytes, const State& state) {
     const auto put = [&bytes](std::uint64_t value, unsigned width) {
         corerpg::detail::append_integer(bytes, value, width);

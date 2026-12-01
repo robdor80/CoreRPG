@@ -101,3 +101,35 @@ la matriz por SHA y los gates de consumidor se registran en las evidencias del
 candidato. La aceptación oficial de seis campañas HOST requiere una autorización
 específica para su SHA y el manifiesto histórico. Android/ARM64 físico conserva
 su certificación independiente.
+
+
+## Incidencia #27 — presupuesto de guardabilidad tipado
+
+Corrección candidata (no certificada): el propietario de campaña proporciona
+`Profile::save_budget`, con `PersistenceLimits` (por defecto 64 MiB exteriores)
+y `reserved_streams` (por defecto cero). No es un límite universal de gameplay
+ni un campo del formato de guardado, sino configuración de recursos del HOST.
+El propietario usa los mismos límites para guardar/restaurar y reserva al
+menos los streams RNG previstos. El RNG es un objeto independiente: Core no
+puede garantizar el espacio de nuevos streams creados fuera de TypedState si
+el propietario excede esa reserva. Al restaurar se contabiliza como mínimo el
+número real de streams del snapshot. La agenda tipada permanece vacía en .02.
+
+Activación, restauración y todos los caminos de efectos tipados comprueban
+el presupuesto antes de publicar, incluyendo creación sin cambios estructurales.
+La contabilidad incorpora encabezados SAVE v4 y CRPGTIME v2, tablas estructurales,
+textos de definiciones/conocimiento y reserva de RNG. El coste base derivado se
+recalcula al activar/restaurar o modificar estructuras; se reutiliza en ediciones
+y altas puramente tipadas. Los datos de perfil/contabilidad de recursos no alteran
+los bytes ni la identidad del perfil persistido. Se aplica además la cota fija
+de 16 MiB de la sección tipada. Los fallos devuelven limit_exceeded sin publicar.
+La restauración revalida el presupuesto elegido por el propietario; los límites
+pasados a serialize/deserialize siguen siendo política de la operación y pueden
+ser distintos de la configuración de campaña. No se modifican formatos ni
+políticas de mundos legacy. No se anticipa la segmentación de .07.
+
+Validar con TypedSaveBudget y banco MSI #27, incluidos tamaños exactos,
+rechazos atómicos y presupuesto alternativo; repetir matriz de compatibilidad
+y rendimiento para el nuevo SHA antes de fusionar. Esta corrección no cubre
+creación externa ilimitada de RNG ni futuras agendas tipadas; integrar su
+contabilidad bajo escritor único en .04.

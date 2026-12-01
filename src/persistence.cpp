@@ -1,5 +1,6 @@
 #include <corerpg/content_catalog.hpp>
 #include <corerpg/persistence.hpp>
+#include <corerpg/typed_state.hpp>
 
 #include "persistence_internal.hpp"
 #include "typed_persistence_internal.hpp"
@@ -93,9 +94,9 @@ std::optional<std::size_t> Persistence::encoded_size(const CampaignSnapshot& sna
     const auto typed_size = typed::detail::encoded_state_size(*snapshot.typed_);
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
-    if (typed_size > typed::detail::max_typed_bytes || maximum - *base < 8 ||
-        typed_size > maximum - *base - 8) return std::nullopt;
-    return *base + 8 + typed_size;
+    if (typed_size > typed::detail::max_typed_bytes || maximum - *base < detail::save_v4_section_header_size ||
+        typed_size > maximum - *base - detail::save_v4_section_header_size) return std::nullopt;
+    return *base + detail::save_v4_section_header_size + typed_size;
 }
 
 PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
@@ -489,15 +490,17 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
     WorldState replacement_world{snapshot, catalog};
     RandomStreams replacement_random{snapshot};
     if (profile != nullptr) {
-        const auto& bound = replacement_world.typed_state_->profile;
-        if (bound.validator != profile->validator || bound.composite_validator != profile->composite_validator ||
-            bound.bootstrap_dependencies != profile->bootstrap_dependencies) {
-            auto configured = std::make_shared<typed::detail::State>(*replacement_world.typed_state_);
-            configured->profile.validator = profile->validator;
-            configured->profile.composite_validator = profile->composite_validator;
-            configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
-            replacement_world.typed_state_.publish(std::move(configured));
-        }
+        // Rebind trusted runtime configuration without changing wire identity.
+        // Recompute the derived structural cost from the restored candidate;
+        // account for at least the actual restored RNG stream count.
+        auto configured = std::make_shared<typed::detail::State>(*replacement_world.typed_state_);
+        configured->profile.validator = profile->validator;
+        configured->profile.composite_validator = profile->composite_validator;
+        configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
+        configured->profile.save_budget = profile->save_budget;
+        if (!typed::TypedState::prepare_save_budget(replacement_world, *configured, snapshot.streams.size()))
+            return PersistenceStatus::limit_exceeded;
+        replacement_world.typed_state_.publish(std::move(configured));
         const auto domain = replacement_world.typed_state_->domain_bootstrap(
             typed::ValidationPhase::restore, replacement_world);
         if (domain == typed::StateStatus::allocation_failure) return PersistenceStatus::allocation_failure;

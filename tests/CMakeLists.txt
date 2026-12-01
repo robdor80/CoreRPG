@@ -19,6 +19,7 @@ add_executable(
     typed_schema_test.cpp
     typed_state_test.cpp
     composite_effects_test.cpp
+    typed_save_budget_test.cpp
     history_test.cpp
     action_test.cpp
     action_persistence_test.cpp
