@@ -1,0 +1,18 @@
+# INV-04 — Shadows of Doubt
+Fecha 2026-12-01. Estado: entrega documental v1.0, pendiente de evaluación de dirección técnica; no certificación, implementación ni fusión autorizada.
+
+## Inventario
+| Archivo | Contenido | Blob Git leído en rama documental |
+|---|---|---|
+| [01_Informe_tecnico.md](01_Informe_tecnico.md) | Informe íntegro, 12 hallazgos SHD y contraste por fases | `3550b271691decf53e5c69bff2e980a685800680` |
+| [02_Fuentes.md](02_Fuentes.md) | 15 grupos de fuentes, referencias y límites | `9e1443fa8b3f416fef6124d72f71ae8088f2c6d2` |
+| [03_Diseno_y_experimentos.md](03_Diseno_y_experimentos.md) | Diseño lógico, algoritmos, perfiles, 16 protocolos pendientes | `faa345862bd054b707dee3adf3d346836a8bce40` |
+| README.md | Inventario y comunicado de transferencia | — |
+
+Los tres documentos son originales redactados para esta investigación, no reconstrucciones de archivos anteriores. Se comprobaron mediante lectura en rama. El índice de biblioteca se actualiza exclusivamente para INV-04. No se altera el control maestro, PR #29, contratos, código funcional, pins ni oráculos. No Codex. Las fuentes externas se enlazan, no se incorporan dumps ni código de terceros.
+
+## Comunicado a dirección técnica
+Se propone revisar antes de UD-03.03 admisión coherente de infraestructura, hogares, plazas, organizaciones y personas (SHD-01–03), claves estables de lugares/canales y referencias de evidencia, perfiles y dependencias (SHD-07/11/12). Antes de .04, preservar cruces temporales de co-presencia, entrega de observaciones según condiciones del tick fuente, receipts/fanout y artefactos derivados de hechos confirmados, progreso y contención de recursos (SHD-04/05/07/09/10), sobre la agenda única de INV-11.01 y C04. .05: incertidumbre y procedencia de recuerdo, creencia y testimonio, sin omnisciencia ni texto autoritativo (SHD-06/12). .06: oportunidades/misiones de estado real, política de actividad y recuperación (SHD-08/09). .07/.08: cardinalidad, retención, escalabilidad, perfiles y certificación integrada.
+El cambio de rutinas precalculadas a objetivos dinámicos documentado en 2018–2019 respalda nuestra arquitectura prevista, no implica cambiar I3. La distinción hecho–observación–creencia ya existe en C05; la propuesta nueva es concretar intervalos de incertidumbre, procedencia de artefacto/testimonio, validación de entrega y coherencia social-espacial. No se propone motor paralelo. Star Trek, Nimroel y futuros productos podrán elegir profundidad, con perfiles versionados y dependencias validadas según #29.
+16 protocolos SH-E01–16 propuestos, ninguno ejecutado; consolidar con INV-11.01/RW06/RW09 y X4. Escalas 1k/10k/30k/100k son objetivos de investigación, no capacidades demostradas. Sin extracción de binario, sin revisión completa de código de terceros, sin benchmark, sin transcripción de vídeos; páginas de detalle DDS y árboles de código comunitario inaccesibles. Dinámica longitudinal de relaciones, fórmulas de personalidad y rendimiento interno actual no establecidos. No se declara cierre científico ni se solicita implementación. Si la revisión requiere prueba formal o benchmark, solicitar autorización específica antes de escalar razonamiento o Codex.
+Referencias: [PR #29](https://github.com/robdor80/CoreRPG/pull/29) consultada aún abierta, [INV-11.01 #26](https://github.com/robdor80/CoreRPG/pull/26) abierta Draft, [control maestro](../../control/ud-id-control-maestro.md), [UD-02](https://github.com/robdor80/Videojuego_StarTrek/blob/757f83c49018951a625502f2a60c9494a5385257/proyecto/docs/architecture/host/UD_02_CONTRATOS_UNIVERSO_DINAMICO_v1_2026-11-29.md). No fusionar sin autorización.
