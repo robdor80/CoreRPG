@@ -185,4 +185,32 @@ TEST(TypedSaveBudget, CountLimitsAndInvalidReservationsRejectWithoutPublication)
     EXPECT_EQ(apply(candidate, config, Operation::i3_mixed).status, StateStatus::limit_exceeded);
     EXPECT_EQ(candidate.save(config.save_budget.limits).bytes, typed.bytes);
 }
+TEST(TypedSaveBudget, EditedDetachedSnapshotRecomputesAccountingAndRebindsOnlyDestination) {
+    auto config = profile(true);
+    Fixture original;
+    ASSERT_EQ(original.activate(config), StateStatus::ok);
+    const auto bytes = original.save();
+    ASSERT_EQ(bytes.status, CampaignArchiveStatus::success);
+    auto snapshot = CampaignPersistence::capture(original.world, original.rng, original.timeline);
+    snapshot.campaign.streams.push_back({30, 42});
+    Fixture destination;
+    const auto prior = destination.save();
+    config.save_budget.limits.max_bytes = bytes.bytes.size() + 15U;
+    EXPECT_EQ(CampaignPersistence::restore_typed(snapshot, destination.world, destination.rng,
+                                                destination.timeline, config),
+              CampaignArchiveStatus::core_rejected);
+    EXPECT_EQ(destination.save().bytes, prior.bytes);
+    config.save_budget.limits.max_bytes = bytes.bytes.size() + 16U;
+    ASSERT_EQ(CampaignPersistence::restore_typed(snapshot, destination.world, destination.rng,
+                                                destination.timeline, config),
+              CampaignArchiveStatus::success);
+    auto saved = destination.save(config.save_budget.limits);
+    ASSERT_EQ(saved.status, CampaignArchiveStatus::success);
+    EXPECT_EQ(saved.bytes.size(), config.save_budget.limits.max_bytes);
+    EXPECT_EQ(apply(destination, config, Operation::i3_edit).status, StateStatus::limit_exceeded);
+    EXPECT_EQ(destination.save(config.save_budget.limits).bytes, saved.bytes);
+    // Rebinding the destination must not alter the original shared state or its policy.
+    EXPECT_EQ(original.save().bytes, bytes.bytes);
+    EXPECT_EQ(apply(original, profile(true), Operation::i3_edit).status, StateStatus::ok);
+}
 } // namespace

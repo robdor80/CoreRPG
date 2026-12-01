@@ -133,3 +133,17 @@ rechazos atómicos y presupuesto alternativo; repetir matriz de compatibilidad
 y rendimiento para el nuevo SHA antes de fusionar. Esta corrección no cubre
 creación externa ilimitada de RNG ni futuras agendas tipadas; integrar su
 contabilidad bajo escritor único en .04.
+
+### Revisión de rendimiento de #27
+
+El banco MSI A/B (80 procesos, 10 cargas, snapshots idénticos) del primer
+parche mostró una señal de RSS máximo I2/10k de +22,7/+23,7 % y una señal de
+restore p95 I3/1k late-reject de +27,1/+10,2 %. La ruta de restauración hacía
+una copia completa adicional del State aunque su configuración ya coincidiera.
+Preparar la contabilidad en el candidato privado del decoder; en restore
+recalcular desde el snapshot real (incluidos cambios de tablas o streams),
+reutilizar State inmutable sólo si coinciden callbacks, presupuesto y costes.
+Conservar copia para rebind efectivo y rechazo atómico ante límite. No cambiar
+bytes ni política explícita de deserialize. Test de snapshot editado y
+aislamiento de la configuración de origen. Repetir banco y regresión antes
+de aceptar; mejora todavía no medida.

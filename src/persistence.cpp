@@ -8,11 +8,39 @@
 
 #include <algorithm>
 #include <new>
+#include <limits>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 
 namespace corerpg {
+namespace {
+
+struct SaveAccounting {
+    std::uint64_t base_bytes;
+    std::uint64_t streams;
+};
+
+// Calculate from the actual detached snapshot, never trust accounting carried
+// by its shared typed state: public structural tables may have been edited.
+std::optional<SaveAccounting> snapshot_accounting(
+    const CampaignSnapshot& snapshot, const typed::SaveBudget& budget) noexcept {
+    auto limits = budget.limits;
+    const auto maximum = std::min(limits.max_bytes,
+        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
+    constexpr auto overhead = detail::save_v4_section_header_size + detail::campaign_archive_overhead;
+    const auto actual = static_cast<std::uint64_t>(snapshot.streams.size());
+    const auto streams = std::max(actual, budget.reserved_streams);
+    if (maximum < overhead || streams > limits.max_streams) return std::nullopt;
+    const auto extra = streams - actual;
+    if (extra > (maximum - overhead) / 16U) return std::nullopt;
+    limits.max_bytes = maximum - overhead - extra * 16U;
+    const auto base = detail::encoded_save_size(snapshot, limits);
+    if (!base) return std::nullopt;
+    return SaveAccounting{*base + overhead + extra * 16U, streams};
+}
+
+} // namespace
 
 WorldState::WorldState(const CampaignSnapshot& snapshot, const ContentCatalog* catalog)
     : last_entity_id_{snapshot.last_entity_id}, revision_{snapshot.revision},
@@ -355,11 +383,12 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
 
     DecodedSnapshot result{PersistenceStatus::success, std::optional<CampaignSnapshot>{std::in_place}};
     auto& snapshot = *result.snapshot;
+    std::shared_ptr<typed::detail::State> decoded_state;
     if constexpr (typed_save) {
         auto decoded = typed::detail::decode_state(bytes.subspan(body_end, typed_size),
                                                  last, *profile);
         if (decoded.status != PersistenceStatus::success) return {decoded.status, {}};
-        snapshot.typed_ = std::move(decoded.state);
+        decoded_state = std::move(decoded.state);
     }
     snapshot.format_version = version;
     snapshot.last_entity_id = last;
@@ -435,6 +464,16 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         position += length;
         snapshot.knowledge.push_back(std::move(record));
     }
+    if constexpr (typed_save) {
+        // Prepare the accounting while the state is still exclusively owned.
+        // Deserialize remains governed by its explicit limits, even when the
+        // owner's runtime budget is smaller. Restore will enforce that budget.
+        if (const auto accounting = snapshot_accounting(snapshot, profile->save_budget)) {
+            decoded_state->save_base_bytes = accounting->base_bytes;
+            decoded_state->accounted_streams = accounting->streams;
+        }
+        snapshot.typed_ = std::move(decoded_state);
+    }
     // The wire preflight has checked the section sizes, ordering of fields and
     // version policy. Check decoded world invariants without sizing it again.
     const auto status = detail::validate_world_structure(snapshot);
@@ -490,17 +529,29 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
     WorldState replacement_world{snapshot, catalog};
     RandomStreams replacement_random{snapshot};
     if (profile != nullptr) {
-        // Rebind trusted runtime configuration without changing wire identity.
-        // Recompute the derived structural cost from the restored candidate;
-        // account for at least the actual restored RNG stream count.
-        auto configured = std::make_shared<typed::detail::State>(*replacement_world.typed_state_);
-        configured->profile.validator = profile->validator;
-        configured->profile.composite_validator = profile->composite_validator;
-        configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
-        configured->profile.save_budget = profile->save_budget;
-        if (!typed::TypedState::prepare_save_budget(replacement_world, *configured, snapshot.streams.size()))
+        // Recompute from the snapshot even if it carries an immutable state
+        // from an earlier capture. Reuse that state only if every runtime
+        // configuration and accounting field already matches.
+        const auto accounting = snapshot_accounting(snapshot, profile->save_budget);
+        if (!accounting) return PersistenceStatus::limit_exceeded;
+        const auto& bound = *replacement_world.typed_state_;
+        if (bound.profile.validator != profile->validator ||
+            bound.profile.composite_validator != profile->composite_validator ||
+            bound.profile.bootstrap_dependencies != profile->bootstrap_dependencies ||
+            bound.profile.save_budget != profile->save_budget ||
+            bound.save_base_bytes != accounting->base_bytes ||
+            bound.accounted_streams != accounting->streams) {
+            auto configured = std::make_shared<typed::detail::State>(bound);
+            configured->profile.validator = profile->validator;
+            configured->profile.composite_validator = profile->composite_validator;
+            configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
+            configured->profile.save_budget = profile->save_budget;
+            configured->save_base_bytes = accounting->base_bytes;
+            configured->accounted_streams = accounting->streams;
+            replacement_world.typed_state_.publish(std::move(configured));
+        }
+        if (!typed::detail::fits_save_budget(*replacement_world.typed_state_))
             return PersistenceStatus::limit_exceeded;
-        replacement_world.typed_state_.publish(std::move(configured));
         const auto domain = replacement_world.typed_state_->domain_bootstrap(
             typed::ValidationPhase::restore, replacement_world);
         if (domain == typed::StateStatus::allocation_failure) return PersistenceStatus::allocation_failure;

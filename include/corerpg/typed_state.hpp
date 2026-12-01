@@ -207,6 +207,7 @@ using BootstrapDependencies = std::size_t (*)(EntityId, const ValidationView&, s
 struct SaveBudget final {
     PersistenceLimits limits{};
     std::uint64_t reserved_streams{};
+    bool operator==(const SaveBudget&) const = default;
 };
 
 struct Profile final {

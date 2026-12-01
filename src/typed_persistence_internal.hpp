@@ -15,7 +15,8 @@ void append_state(std::vector<std::uint8_t>&, const State&);
 
 struct DecodedState {
     PersistenceStatus status;
-    std::shared_ptr<const State> state;
+    // Mutable only until the decoder has finished preparing the private candidate.
+    std::shared_ptr<State> state;
 };
 
 [[nodiscard]] DecodedState decode_state(std::span<const std::uint8_t>, std::uint64_t issued,
