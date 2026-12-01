@@ -58,6 +58,8 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
 
+| INV-14 | Evolución fisiológica, anatómica y física persistente (incluye INV-14.01 reproducción y gestación) | Aprobada para investigación; previsión .03/.04, diseño profundo antes de .05/.06; jugador y NPC mismo sistema; [orden](../investigacion/INV-14_Fisiologia_Persistente/README.md) |
+
 ## 4. Decisiones coordinadas INV-01/02
 
 - Una realidad autoritativa, un reloj, RNG y agenda; reglas de dominio versionadas, IA no autoritativa. NPC–NPC y NPC–jugador en la misma arquitectura, sin depender de cámara, jugador, red ni LLM.
@@ -102,6 +104,16 @@ Subdivisión candidata de UD-03.06 (ratificar en su puerta, no encargo actual): 
 
 Antes de cada fase, dirección revisará nuevas investigaciones y actualizará el mapa de transferencia, identificando decisiones irreversibles, experimentos pendientes y compatibilidad con UD-02. Si se requiere cambiar un contrato, elevar propuesta explícita antes de implementar.
 
+## 4.3 Directriz de dirección — INV-14 / INV-14.01 (2026-12-01)
+
+- Propuesta de creación de NPC Star Trek aprobada para I+D independiente; [alcance y protocolos](../investigacion/INV-14_Fisiologia_Persistente/README.md). Estado biológico persistente común a jugador y NPC, identidad estable, reglas por especie/perfil, evolución emergente fuera de escena S1. Una agenda, reloj, RNG y realidad; física lógica independiente de presentación. No iniciar implementación ni cambiar prioridades, contratos o fases cerradas.
+- .03: revisar admisión inicial con catálogo corporal y combinaciones compatibles; separar definiciones/origen de estado adquirido, conservar identidad al evolucionar; reservar fronteras extensibles, no imponer nuevos campos ni bloquear fase por fisiología.
+- .04: coordinar INV-11.01, integración diferida, cambios de tasa y fronteras causales, residuales, vencimientos, dedup y persistencia de acumuladores; sin segundo scheduler.
+- .05: diseñar estado biológico y necesidades, posible mínimo fisiológico sujeto a aprobación expresa. .06: actividades, dosis, hábitos y recuperación bajo mismos efectos para jugador/NPC; ratificar alcance en puertas; si no cabe, proponer incremento posterior separado. .07: escala, historia, envejecimiento/demografía y persistencia segmentada bajo raíz común; .08: certificación integrada de alcance aprobado, paridad, continuidad, rendimiento, compatibilidad y perfil inactivo.
+- Catálogo lógico por pack y perfil visual versionado por HOST; admisión representable, estado posterior autoritativo aunque no exista equivalente gráfico; fallback explícito sin mutación ni regeneración. Validar acceso a datos fisiológicos privados. HOST UD-04 y consumidores: adaptadores y laboratorio visual Star Trek independiente (Morph Targets/Shape Keys/MetaHuman/ropa/rig/LOD), no certificado ni dependencia de Core. Nimroel fixture alternativo. No limitar Core a anatomía humana.
+- INV-14.01: reproducción y gestación por especie, evolución temporal, volumen abdominal, masa, cambios hormonales/anatómicos/funcionales, necesidades, actividades, nacimiento y recuperación posparto; misma biología/reglas para jugador y NPC. .03: previsión de origen/herencia y admisión de nacimientos; .04: fronteras, etapas y dedup; .05/.06: fisiología, necesidades y actividades; .07: nacimientos transaccionales, identidad, ascendencia separada de parentesco social, demografía, escala y persistencia; .08: certificar paridad, nacimiento único, continuidad y compatibilidad en alcance aprobado. Proyección HOST autorizada, combinación de morphs, ropa y fallback sin mutación; sin estados reproductivos privados públicos por defecto. No confundir masa gestacional con grasa ni restaurar automáticamente cuerpo previo al parto. Investigar estrategias reproductivas no humanas. Consentimiento independiente de fisiología/relación/autoridad.
+- INV-14 cruza INV-01/02/03/04/05/07/08/09/11.01; fórmulas, parámetros, layout y prestaciones aún no ratificados. Investigación inicial Instant; experimentos/Codex solo con autorización. No alterar cola funcional ni encargo I3. Revisar requisitos tempranos antes de cerrar .03/.04; no condicionar .03 a finalizar INV-14 completa.
+
 ## 5. Pendientes independientes y límites
 
 Android/ARM64 físico; History tipada y migración de campañas legacy; agenda tipada; exposición autorizada de datos nuevos; integración y pins de producción; aceptaciones visuales HOST H06/H07/F06 en MSI. No bloquear I3 por aceptaciones gráficas ni atribuirles cierre aquí. History v1 permanece fail-closed. No activar producto con I2/I3. Los seis rechazos oficiales iniciales de procedencia se conservan como evidencia anterior a HOST #238.
@@ -121,3 +133,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-01: directriz multiproyecto y evolución controlada de UD aprobadas por el propietario; evaluación favorable documental INV-05 y mapa candidato de transferencia a .03–.08. Sin cambios funcionales ni autorización de implementación anticipada.
 
 - 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
+
+- 2026-12-01: INV-14 e INV-14.01 aprobadas para investigación y previsión arquitectónica; sistema fisiológico común a jugador y NPC, reproducción/gestación/nacimiento/posparto, catálogo y proyección multiproyecto. Sin implementación ni cambio de prioridades.
