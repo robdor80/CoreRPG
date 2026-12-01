@@ -48,7 +48,7 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | INV-02 | Stanford/Google Generative Agents | Archivada y evaluada; originales recuperados, PR #23 fusionada, CI posfusión 6/6; [inventario](../investigacion/INV-02_Stanford_Google/README.md) |
 | INV-03 | RimWorld | Evaluación documental favorable; [informe](../investigacion/INV-03_RimWorld/README.md), PR #24; RW06+RW09 prioritarios, sin experimentos ejecutados |
 | INV-04 | Shadows of Doubt | Pendiente |
-| INV-05 | X4: Foundations | Evaluación documental favorable; PR #28; experimentos pendientes, sin certificación funcional |
+| INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
 | INV-06 | Crusader Kings III | Pendiente |
 | INV-07 | Caves of Qud | Pendiente |
 | INV-08 | Kenshi | Pendiente |
@@ -84,20 +84,21 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 - Toda investigación debe publicar informes íntegros, fuentes, propuestas, limitaciones y protocolos en PR documental, para revisión de dirección técnica antes de cierre. Distinguir evidencia, hipótesis, diseño y resultados ejecutados.
 - CoreRPG es genérico y reutilizable para Star Trek, Nimroel y futuros RPG. Evaluar capacidades independientemente de las prioridades de cada producto. No descartar economía, producción o logística porque Star Trek no las necesite en profundidad. Implementar mecanismos reutilizables progresivamente, con reglas de dominio fuera del núcleo cuando corresponda.
 - Diseñar perfiles de capacidades versionados, activación selectiva y niveles de profundidad cuando sean semánticamente válidos; validar dependencias y rechazar configuraciones incompatibles. Un sistema desactivado no debe programar trabajo periódico innecesario. Mantener un estado autoritativo, reloj, RNG y agenda; definir persistencia y compatibilidad de perfiles antes de permitir cambios en campañas existentes. No prometer desactivación arbitraria en caliente.
-- INV-05 (PR #28): evaluación documental favorable de X4-01–13, no certificación de algoritmos nativos ni de rendimiento. E01–E14 pendientes. Conservar propuestas económicas completas; coordinar X4-03/04/07/13 con RW06/RW09 e INV-11.01 antes de .04. No crear motor económico paralelo.
+- INV-05 (PR #28 y #30): evaluación documental favorable de X4-01–23 como referencias de diseño; 27 grupos de fuentes, E01–E14 y F01–F11 pendientes. Sin extracción vanilla, verificación independiente completa de fuentes ni certificación de algoritmos nativos o rendimiento. Conservar propuestas económicas completas; coordinar X4-03/04/07/13–15 con RW06/RW09 e INV-11.01 antes de .04. No crear motor económico paralelo. [Informe final](../investigacion/INV-05_X4_Foundations/05_Ampliacion_final.md).
+- X4-16/17: separar membresía, autoridad acotada, asignaciones y órdenes temporales; metas institucionales y delegación sin anular autonomía individual. X4-18/19: interrupciones, sustitución y traspaso de ejecutor con generación de intento, revalidación y conservación de efectos confirmados e inventario físico. X4-20/21: territorio y estrategia como consecuencias de hechos, separar control efectivo, propiedad, reclamaciones y diplomacia. X4-22: identidad estable de definición/etapa, versiones, cursor y migración explícita de actividades. X4-23: perfil de capacidades versionado, inicialmente inmutable por campaña, dependencias validadas y migraciones futuras explícitas; no activar/desactivar arbitrariamente durante partidas.
 
 | Puerta | Ampliación prevista, pendiente de diseño y autorización funcional |
 | --- | --- |
 | UD-03.02 | Conservar alcance I3; reutilizar transacciones, conservación y efectos multi-entidad. |
-| UD-03.03 | Admisión procedural de recursos, infraestructuras, poblaciones y organizaciones; claves, origen y recetas declarativas; revisar necesidades de perfiles sin implementar economía. |
-| UD-03.04 | Agenda única durable, causalidad, vencimientos, interrupciones, dedup, fronteras temporales, presupuestos y soporte de compromisos/reservas; contrastar INV-11.01 y E04/E05/E13/E14. |
+| UD-03.03 | Admisión procedural de recursos, infraestructuras, poblaciones y organizaciones; claves de región/infraestructura/organización, origen, recetas declarativas, IDs y versiones de definición, membresía separada de autoridad; manifiesto de capacidades y dependencias sin ejecutar economía (X4-12/16/20/22/23). |
+| UD-03.04 | Agenda única durable, causalidad, vencimientos, interrupciones, dedup, fronteras temporales, presupuestos y soporte de compromisos/reservas; cursor/etapa estable, generación de intento, revocación, coalescencia de evaluaciones ordinarias sin perder hechos distintos, registro condicionado de handlers y persistencia conjunta; contrastar INV-11.01 y E04/E05/E13/E14, F01/F03/F06/F10. |
 | UD-03.05 | Psicología, memoria, relaciones y necesidades; integración selectiva sobre la agenda común. |
-| UD-03.06 | Actividades e iniciativa, organizaciones, economía, producción, comercio, logística, misiones emergentes y recuperación; políticas de dominio configurables. |
-| UD-03.07 | Escala, historia, índices, retención, demografía, límites y coste de capacidades activas/inactivas; medir antes de ampliar límites. |
-| UD-03.08 | Certificación integrada, conservación, persistencia, determinismo, perfiles válidos/inválidos, ausencia de trabajo innecesario en módulos inactivos, campañas 365/730 días y regresiones HOST/Nimroel. |
+| UD-03.06 | Actividades e iniciativa, organizaciones, economía, producción, comercio, logística, misiones emergentes, territorio, estrategia y recuperación; planificación jerárquica acotada, autoridad, traspaso y reservas con políticas de dominio configurables (X4-16–21; F04–F09). |
+| UD-03.07 | Escala, historia, índices, retención, demografía, límites y coste de capacidades activas/inactivas; índices inversos dispersos, coalescencia y coste por actividad; medir antes de ampliar límites (E12/F02/F03). |
+| UD-03.08 | Certificación integrada, conservación, persistencia, determinismo, perfiles válidos/inválidos, ausencia de trabajo innecesario en módulos inactivos, campañas 365/730 días y regresiones HOST/Nimroel, E01–E14 y F01–F11 consolidados sin duplicar pruebas; F11 valida dependencias y perfil de campaña. |
 | HOST UD-04 / consumidores | Integración autorizada y configuración por producto; Star Trek puede simplificar u omitir comercio/industria; Nimroel puede emplear economía profunda; futuros juegos eligen perfiles propios. |
 
-Subdivisión candidata de UD-03.06 (ratificar en su puerta, no encargo actual): I1 decisiones autónomas; I2 actividades persistentes y reservas; I3 organizaciones, autoridad y delegación; I4 economía y producción; I5 comercio y logística; I6 iniciativa y misiones emergentes; I7 estabilidad y recuperación. Validar dependencias y alcance de cada incremento, con pruebas y PR separadas. Los mecanismos genéricos pertenecen a CoreRPG; contenido, reglas específicas y presentación a packs/HOST/consumidores.
+Subdivisión candidata de UD-03.06 (ratificar en su puerta, no encargo actual): I1 decisiones autónomas; I2 actividades persistentes y reservas; I3 organizaciones, autoridad, delegación y territorio; I4 economía y producción; I5 comercio y logística; I6 iniciativa y misiones emergentes; I7 estabilidad y recuperación. Validar dependencias y alcance de cada incremento, con pruebas y PR separadas. Los mecanismos genéricos pertenecen a CoreRPG; contenido, reglas específicas y presentación a packs/HOST/consumidores.
 
 Antes de cada fase, dirección revisará nuevas investigaciones y actualizará el mapa de transferencia, identificando decisiones irreversibles, experimentos pendientes y compatibilidad con UD-02. Si se requiere cambiar un contrato, elevar propuesta explícita antes de implementar.
 
@@ -109,7 +110,7 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 1. I3: encargo lanzado a Codex Local, GPT-6.2 High recomendado; esperar informe y SHA candidato para auditoría y nueva autorización HOST si procede. No iniciar .03 hasta cerrar .02.
 2. PR #24: evaluación favorable y coordinación documental; comprobar CI de revisión final y solicitar autorización de fusión. PR #21/#22/#23 cerradas con CI posterior aprobada.
-3. I+D: INV-11 focalizada RW06+RW09 antes de diseñar .04; después retomar INV-04. No ejecutar encargos Codex de fases futuras sin orden de coordinación.
+3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
 
 ## 7. Historial breve
 
@@ -118,3 +119,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-11-30: PR #21/#22/#23 fusionadas, CI posfusión 6/6 cada una; originales INV-02 recuperados. I3 encargada a Codex Local según propietario. INV-03 evaluada; priorizar estudio RW06+RW09 antes de .04, sin alterar I3. PR #24 pendiente de autorización y CI de revisión coordinada.
 
 - 2026-12-01: directriz multiproyecto y evolución controlada de UD aprobadas por el propietario; evaluación favorable documental INV-05 y mapa candidato de transferencia a .03–.08. Sin cambios funcionales ni autorización de implementación anticipada.
+
+- 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
