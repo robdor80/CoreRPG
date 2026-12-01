@@ -13,7 +13,7 @@ La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y enca
 | INV-01 | Dwarf Fortress y DFHack | [Carpeta e inventario](INV-01_Dwarf_Fortress/README.md) | Archivo permanente completo: seis originales; comparación Git SHA 6/6 comunicada por INV-01 |
 | INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Archivo documental: tres documentos técnicos y dos originales v1.0 recuperados; huellas Git de los dos originales verificadas 2/2 |
 | INV-03 | RimWorld | [Carpeta e inventario](INV-03_RimWorld/README.md) | Informe completo, evaluación favorable; experimentos pendientes |
-| INV-04 | Shadows of Doubt | Pendiente | Reservada |
+| INV-04 | Shadows of Doubt | [Carpeta e inventario](INV-04_Shadows_of_Doubt/README.md) | Entrega documental v1.0 para revisión; SHD-01–12, 16 protocolos no ejecutados |
 | INV-05 | X4: Foundations | [Carpeta e inventario](INV-05_X4_Foundations/README.md) | Entrega documental ampliada; revisión y pruebas pendientes |
 | INV-06 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
 
