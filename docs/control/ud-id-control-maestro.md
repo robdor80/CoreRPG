@@ -25,12 +25,12 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | UD-03.02 diseño | Cerrado documental | [PR #18](https://github.com/robdor80/CoreRPG/pull/18) |
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
-| UD-03.02-I3 | Encargada a Codex Local; ejecución comunicada por el propietario | [Diseño I3](../phases/ud-03-02-typed-state-effects.md); candidato y evidencias pendientes; no interferir desde I+D |
-| UD-03.03 | Pendiente | Admisión procedural; depende del cierre .02 |
+| UD-03.02-I3 | Implementada; cierre suspendido por comprobación de persistencia | [PR #25](https://github.com/robdor80/CoreRPG/pull/25), [incidencia #27](https://github.com/robdor80/CoreRPG/issues/27); candidato `ec5b1a13bd91179ac7e24fe4e8db86d54e32508a`, HOST #240; no fusionar hasta dictamen |
+| UD-03.03 | Diseño y preparación autorizados; implementación bloqueada | Admisión procedural; implementar sólo tras cierre .02 |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
-| UD-03.07 | Pendiente | Población, escala e historia tipada; depende de .03–.06 |
+| UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
 | UD-03.08 | Pendiente | Validación integrada; depende de todos los anteriores |
 | HOST UD-04 | Pendiente | Integración y migraciones autorizadas tras gates Core |
 | Consumidores | Pendiente de UD | Star Trek F12/F13 y Nimroel: políticas, contenido, presentación y aceptación |
@@ -102,14 +102,34 @@ Subdivisión candidata de UD-03.06 (ratificar en su puerta, no encargo actual): 
 
 Antes de cada fase, dirección revisará nuevas investigaciones y actualizará el mapa de transferencia, identificando decisiones irreversibles, experimentos pendientes y compatibilidad con UD-02. Si se requiere cambiar un contrato, elevar propuesta explícita antes de implementar.
 
+## 4.3 Decisión de dirección — persistencia escalable y generaciones de guardado (2026-12-01)
+
+Aprobada por el propietario la incorporación al plan de una partida lógica que pueda distribuirse entre múltiples archivos físicos, con guardados incrementales, consolidación y retención automática segura. Es una decisión de objetivos de arquitectura, no un formato definitivo ni autorización para implementar ahora.
+
+- Una campaña/ranura lógica visible al jugador, con manifiesto versionado de generación que identifique los bloques y dependencias coherentes de un mismo estado. Particionar por subsistema y, si conviene, por rangos o claves estables de entidad. Abrir nuevos bloques al alcanzar el presupuesto de cada uno; no confundir un bloque con una partida independiente. Preservar identidad, referencias cruzadas, reloj, RNG, agenda, perfiles, historia, recuerdos y relaciones. No duplicar autoridad ni reiniciar contadores por bloque.
+- Guardados incrementales: evaluar bloques inmutables reutilizables, cambios versionados y checkpoints consolidados. Registrar altas, modificaciones y bajas; conservar orden causal y restauración determinista. Acotar longitud de cadenas, costes de lectura/escritura, espacio temporal y memoria; estudiar compresión por bloque, con límites también sobre tamaño descomprimido. No perder recuerdos ni hechos para ahorrar espacio sin política de dominio aprobada.
+- Publicación transaccional: preparar bloques y manifiesto, verificar integridad, compatibilidad y conjunto completo de dependencias, publicar la nueva generación mediante un protocolo durable adecuado al sistema de archivos. Una interrupción o falta de espacio no debe dejar una mezcla de generaciones ni destruir el último guardado recuperable. Verificar recuperación real y conservar evidencias; evitar prometer atomicidad multiparchivo sólo por renombrar archivos.
+- Retención automática configurable por producto/usuario: propuesta inicial de última generación válida más dos anteriores de respaldo; conservar guardados manuales protegidos. Eliminar únicamente generaciones y bloques no referenciados por ningún manifiesto retenido o publicación/recuperación pendiente, después de confirmar durabilidad e integridad de la generación sustituta. Nunca eliminar archivos compartidos necesarios para restaurar una partida. Distinguir retirada física de backups obsoletos de retención narrativa/histórica dentro de la realidad del juego.
+- Presupuestos explícitos por bloque, subsistema, campaña, memoria, disco y tiempo de restauración; evitar un máximo monolítico arbitrario como objetivo de arquitectura, sin prometer tamaño ilimitado. 1.000 NPC como primer objetivo de profundidad, 10.000 como objetivo técnico principal, 30.000 como avanzado y 100.000 sólo como experimento no obligatorio; cifras orientativas no certificadas, dependientes de profundidad y perfil. La calidad y continuidad prevalecen sobre cantidad. No equiparar NPC con total de entidades.
+- Reutilizar y auditar los mecanismos existentes de HistoryPersistence (segmentos, generaciones, publicación y consolidación) antes de diseñar otro almacén. History v1 sigue sin admitir estado tipado: no reutilizarlo como guardado completo UD sin contrato y pruebas. Mantener compatibilidad histórica y migraciones explícitas; no modificar pins ni oráculos.
+
+| Puerta | Trabajo y criterio |
+| --- | --- |
+| UD-03.02 | Resolver #27: distinguir política de recursos de garantía de guardabilidad, comprobar límites actuales 16 MiB tipado y 64 MiB total por defecto, activación/alta/edición/atomicidad. No elevar límites sin justificación ni introducir persistencia segmentada en I3. |
+| UD-03.03–.05 | Preparar claves estables, versiones, referencias, contratos de snapshot/agenda/memoria y fronteras de serialización compatibles con futuras particiones. Revisar tempranamente antes de fijar formatos; estudiar con INV-11 almacenamiento, compresión y costes. No implementar nuevo almacenamiento antes de autorización; persistencia completa sigue siendo gate de cada incremento. |
+| UD-03.07 | Diseñar, prototipar y, tras autorización, implementar persistencia segmentada, incremental, consolidación, compresión, recuperación y retención segura, coordinada con historia tipada, población e índices. Comparar contra snapshot monolítico como referencia; ratificar división de incrementos y presupuestos. |
+| UD-03.08 | Certificar equivalencia de restauración y continuación, identidad y referencias cruzadas, determinismo, compatibilidad/migración, integridad de manifiestos, interrupción en cada etapa de publicación/consolidación/retención, falta de espacio, bloque ausente o corrupto, rollback y recuperación, guardados manuales protegidos, recuperación entre procesos, y coste CPU/RSS/disco/save/load en escenarios escalonados. No certificar cifras sin pruebas. |
+
+La prueba de I3 y la arquitectura futura son trabajos distintos: no aplazar la resolución de #27 confiando en el guardado segmentado. Dos intentos de diagnóstico en Codex Cloud fueron bloqueados; no constituyen prueba de fallo ni de vulnerabilidad. Se prepara revisión y pruebas locales sin Codex; el candidato permanece intacto. Diseño documental de .03 permitido en paralelo, sin implementación ni fusión funcional hasta cerrar .02.
+
 ## 5. Pendientes independientes y límites
 
 Android/ARM64 físico; History tipada y migración de campañas legacy; agenda tipada; exposición autorizada de datos nuevos; integración y pins de producción; aceptaciones visuales HOST H06/H07/F06 en MSI. No bloquear I3 por aceptaciones gráficas ni atribuirles cierre aquí. History v1 permanece fail-closed. No activar producto con I2/I3. Los seis rechazos oficiales iniciales de procedencia se conservan como evidencia anterior a HOST #238.
 
 ## 6. Próxima orden
 
-1. I3: encargo lanzado a Codex Local, GPT-6.2 High recomendado; esperar informe y SHA candidato para auditoría y nueva autorización HOST si procede. No iniciar .03 hasta cerrar .02.
-2. PR #24: evaluación favorable y coordinación documental; comprobar CI de revisión final y solicitar autorización de fusión. PR #21/#22/#23 cerradas con CI posterior aprobada.
+1. I3: resolver [#27](https://github.com/robdor80/CoreRPG/issues/27) mediante revisión estática y pruebas MSI preparadas sin Codex; CI candidato 12/12 y certificación histórica HOST #240 comunicadas y verificadas previamente. No fusionar #25 ni iniciar implementación .03 hasta dictamen y cierre .02. Si cambia SHA, revisar certificaciones y autorización. Diseño documental .03 permitido.
+2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
 3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
 
 ## 7. Historial breve
@@ -121,3 +141,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-01: directriz multiproyecto y evolución controlada de UD aprobadas por el propietario; evaluación favorable documental INV-05 y mapa candidato de transferencia a .03–.08. Sin cambios funcionales ni autorización de implementación anticipada.
 
 - 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
+
+- 2026-12-01: propietario aprueba partida lógica segmentada, guardados incrementales, consolidación y retención segura. Se registra como objetivo futuro .07/.08 con preparación de contratos temprana. I3 pendiente de #27; sólo diseño .03 autorizado. Sin cambios de código ni contratos normativos.
