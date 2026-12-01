@@ -25,8 +25,8 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | UD-03.02 diseño | Cerrado documental | [PR #18](https://github.com/robdor80/CoreRPG/pull/18) |
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
-| UD-03.02-I3 | Encargada a Codex Local; ejecución comunicada por el propietario | [Diseño I3](../phases/ud-03-02-typed-state-effects.md); candidato y evidencias pendientes; no interferir desde I+D |
-| UD-03.03 | Pendiente | Admisión procedural; depende del cierre .02 |
+| UD-03.02-I3 | Candidato en PR #25, no fusionado; cierre bloqueado por #27 | Candidato ec5b1a13bd91179ac7e24fe4e8db86d54e32508a; Core CI 12/12 y HOST #240 certificado según [#27](https://github.com/robdor80/CoreRPG/issues/27); presupuesto de persistencia pendiente de diagnóstico; no modificar candidato desde .03 |
+| UD-03.03 | Diseño candidato publicado en rama documental; implementación bloqueada | [Diseño y plan de certificación](../phases/ud-03-03-procedural-admission.md); requiere cierre .02 y #27, ratificación G0/G1 |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
@@ -108,7 +108,7 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. I3: encargo lanzado a Codex Local, GPT-6.2 High recomendado; esperar informe y SHA candidato para auditoría y nueva autorización HOST si procede. No iniciar .03 hasta cerrar .02.
+1. I3: resolver #27 en entorno autorizado, dictamen y posible recertificación; fusión autorizada y CI posfusión antes de ejecución .03. No iniciar implementación funcional .03 hasta cerrar .02; preparación documental autorizada por propietario el 2026-12-01.
 2. PR #24: evaluación favorable y coordinación documental; comprobar CI de revisión final y solicitar autorización de fusión. PR #21/#22/#23 cerradas con CI posterior aprobada.
 3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
 
@@ -121,3 +121,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-01: directriz multiproyecto y evolución controlada de UD aprobadas por el propietario; evaluación favorable documental INV-05 y mapa candidato de transferencia a .03–.08. Sin cambios funcionales ni autorización de implementación anticipada.
 
 - 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
+
+- 2026-12-01: propietario autoriza preparación documental UD-03.03 sin Codex ni cambios funcionales. Diseño candidato I1–I4, P01–P20 y puertas G0–G3 en [acta .03](../phases/ud-03-03-procedural-admission.md). Claves/semillas/procedencia, registro integrado, admisión atómica, reservas, coherencia por capas, perfiles multiproyecto y preparación para segmentación. INV-04 #31/#32 consultadas como propuestas no fusionadas; no se ratifican algoritmos ni layout definitivo. G0 exige cierre #27 y .02, G1 revisión de APIs/límites reales y decisiones pendientes. No se toca código, pins, oráculos ni contratos. Sin ejecución ni certificación nueva.
