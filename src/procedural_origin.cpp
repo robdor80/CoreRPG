@@ -630,6 +630,7 @@ PersistenceStatus decode_origins(OriginBytes bytes, State& state, PersistenceLim
 }
 
 PersistenceStatus validate_origins(const State& state, std::uint64_t definition_limit,
+    std::span<const PopulationRecord> populations, std::span<const PopulationMembership> memberships,
     const void* bindings, OriginBindingLookup lookup) {
     if (!state.profile.admission) return state.origins ? PersistenceStatus::invalid_typed_state : PersistenceStatus::success;
     if (state.entities.empty() || !state.origins || state.origins->records.size() > state.entities.size())
@@ -654,6 +655,13 @@ PersistenceStatus validate_origins(const State& state, std::uint64_t definition_
             bytes += wire_record_size(*record);
             const auto origin = parse_origin(*record, state, definition_limit);
             require_admission(origin.definition == lookup(bindings, record->entity));
+            const auto group = std::ranges::lower_bound(populations, record->entity, {}, &PopulationRecord::group);
+            const auto member = std::ranges::lower_bound(memberships, record->entity, {}, &PopulationMembership::entity);
+            const auto total = group != populations.end() && group->group == record->entity
+                ? std::optional{group->total} : std::nullopt;
+            const auto source = member != memberships.end() && member->entity == record->entity
+                ? member->population : EntityId{};
+            require_admission(origin.declared_population_total == total && origin.population_origin == source);
             previous = key;
         }
         require_admission(bytes == registry.section_bytes);

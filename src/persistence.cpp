@@ -45,7 +45,8 @@ std::optional<SaveAccounting> snapshot_accounting(
 
 PersistenceStatus validate_snapshot_origins(const CampaignSnapshot& snapshot, const typed::detail::State& state,
                                             PersistenceLimits limits) {
-    return typed::detail::validate_origins(state, limits.max_definition_bytes, &snapshot,
+    return typed::detail::validate_origins(state, limits.max_definition_bytes,
+        snapshot.populations, snapshot.population_memberships, &snapshot,
         [](const void* input, EntityId id) -> std::string_view {
             const auto& definitions = static_cast<const CampaignSnapshot*>(input)->definitions;
             const auto binding = std::ranges::lower_bound(definitions, id, {}, &DefinitionBindingSnapshot::entity);
@@ -615,6 +616,13 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
                     if (!typed::detail::definition_allowed(*profile->admission, *publication, origin->key.pack(),
                             *replacement_world.definition_of(origin->entity)))
                         return PersistenceStatus::profile_incompatible;
+                    if (const auto group = replacement_world.population_origin(origin->entity)) {
+                        const auto* group_origin = candidate.origins->find(*group);
+                        if (!typed::detail::population_group_allowed(*profile->admission, *publication,
+                                origin->key.pack(), group_origin ? &group_origin->key.pack() : nullptr,
+                                replacement_world.definition_of(*group)))
+                            return PersistenceStatus::profile_incompatible;
+                    }
                 }
             } catch (const std::bad_alloc&) {
                 return PersistenceStatus::allocation_failure;

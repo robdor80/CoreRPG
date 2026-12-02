@@ -1,6 +1,6 @@
 #include <corerpg/procedural.hpp>
 
-#include "fixtures/procedural_admission_fixture.hpp"
+#include "fixtures/procedural_reserves_fixture.hpp"
 
 #include <gtest/gtest.h>
 
@@ -365,5 +365,69 @@ TEST(ProceduralAdmissionAllocation, MixedAdmissionPreservesPublishedStateAtEvery
         EXPECT_EQ(run.save().bytes, before);
     }
     FAIL() << "Mixed admission did not reach a successful publication";
+}
+} // namespace
+
+namespace {
+using namespace admission_fixture;
+
+TEST(ProceduralReservesAllocation, DeclarationAndMaterializationAreTransactionalAtEveryAllocation) {
+    for (const bool bootstrap : {true, false}) {
+        bool published = false;
+        for (std::size_t index = 0; index < 512; ++index) {
+            ReserveFixture run;
+            auto& core = run.core;
+            const std::array scope{reserve_group};
+            if (!bootstrap) {
+                ASSERT_EQ(TypedState::activate_and_admit(core.world, core.timeline, core.profile,
+                    core.request(std::span{run.batch}.first(1)), core.trusted()).status, StateStatus::ok);
+                static_cast<void>(core.rng.stream(3).next());
+            }
+            const auto before = core.save().bytes;
+            const auto result = [&] {
+                const FailAllocation failure{index};
+                if (bootstrap) return run.bootstrap();
+                return TypedState::admit(core.world, core.request(run.batch, reserve_group, scope), core.trusted());
+            }();
+            if (!injected) {
+                ASSERT_EQ(result.status, StateStatus::ok);
+                ASSERT_EQ(result.admitted().size(), 3U);
+                EXPECT_EQ(core.world.population_of(reserve_group)->latent, 48U);
+                RecordProperty(bootstrap ? "reserve_bootstrap_points" : "reserve_materialization_points",
+                               static_cast<int>(index));
+                published = true;
+                break;
+            }
+            EXPECT_EQ(result.status, StateStatus::allocation_failure) << index;
+            EXPECT_TRUE(result.admitted().empty());
+            EXPECT_EQ(core.save().bytes, before) << index;
+        }
+        EXPECT_TRUE(published);
+    }
+}
+
+TEST(ProceduralReservesAllocation, RestorePreservesAllDestinationsAtEveryAllocation) {
+    ReserveFixture source;
+    ASSERT_EQ(source.bootstrap().status, StateStatus::ok);
+    static_cast<void>(source.core.rng.stream(3).next());
+    const auto archive = source.core.save().bytes;
+    for (std::size_t index = 0; index < 512; ++index) {
+        ReserveFixture target;
+        ASSERT_EQ(target.core.bootstrap().status, StateStatus::ok);
+        const auto before = target.core.save().bytes;
+        const auto status = [&] {
+            const FailAllocation failure{index};
+            return target.load(archive);
+        }();
+        if (!injected) {
+            ASSERT_EQ(status, CampaignArchiveStatus::success);
+            EXPECT_EQ(target.core.save().bytes, archive);
+            RecordProperty("reserve_restore_points", static_cast<int>(index));
+            return;
+        }
+        EXPECT_EQ(status, CampaignArchiveStatus::allocation_failure) << index;
+        EXPECT_EQ(target.core.save().bytes, before) << index;
+    }
+    FAIL() << "Restore did not complete after testing every allocation";
 }
 } // namespace

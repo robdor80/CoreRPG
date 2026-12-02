@@ -72,6 +72,7 @@ void append_origins(std::vector<std::uint8_t>&, const State&);
 [[nodiscard]] PersistenceStatus decode_origins(OriginBytes, State&, PersistenceLimits);
 using OriginBindingLookup = std::string_view (*)(const void*, EntityId);
 [[nodiscard]] PersistenceStatus validate_origins(const State&, std::uint64_t definition_limit,
+    std::span<const PopulationRecord>, std::span<const PopulationMembership>,
     const void* bindings, OriginBindingLookup);
 
 } // namespace corerpg::typed::detail
