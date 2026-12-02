@@ -3,6 +3,8 @@
 #include <corerpg/world_state.hpp>
 
 #include "typed_state_internal.hpp"
+#include "typed_persistence_internal.hpp"
+#include "persistence_internal.hpp"
 #include "knowledge_internal.hpp"
 #include "world_state_internal.hpp"
 
@@ -416,6 +418,35 @@ const KnownFact* ValidationView::observation(EntityId observer, FactKey key) con
     return fact && (!fact->reference.is_valid() || permits(fact->reference)) ? fact : nullptr;
 }
 
+bool TypedState::prepare_save_budget(const WorldState& world, detail::State& state,
+                                    std::uint64_t observed_streams) noexcept {
+    auto limits = state.profile.save_budget.limits;
+    const auto maximum = std::min(limits.max_bytes,
+        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
+    constexpr auto overhead = corerpg::detail::save_v4_section_header_size +
+        corerpg::detail::campaign_archive_overhead;
+    const auto streams = std::max(observed_streams, state.profile.save_budget.reserved_streams);
+    if (maximum < overhead || streams > limits.max_streams) return false;
+    limits.max_bytes = maximum - overhead;
+    const auto base = corerpg::detail::save_v3_minimum_size_for(
+        world.containment_.size(), streams, world.definitions_.size(), world.relations_.size(),
+        world.populations_.size(), world.population_memberships_.size(), world.knowledge_.size(), limits);
+    if (!base) return false;
+    auto remaining = limits.max_bytes - *base;
+    const auto budget_text = [&](std::size_t bytes) {
+        if (bytes > limits.max_definition_bytes || bytes > UINT32_MAX || bytes > remaining) return false;
+        remaining -= bytes;
+        return true;
+    };
+    for (const auto& definition : world.definitions_)
+        if (!budget_text(definition.second->value().size())) return false;
+    for (const auto& record : world.knowledge_)
+        if (!budget_text(record.fact.definition_id().size())) return false;
+    state.save_base_bytes = maximum - remaining;
+    state.accounted_streams = streams;
+    return detail::fits_save_budget(state);
+}
+
 StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, const Profile& profile,
                                  std::span<const EntityEnrollment> enrollment) noexcept {
     if (world.typed_profile_active()) return StateStatus::profile_conflict;
@@ -466,6 +497,8 @@ StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, co
             }
         }
         auto status = detail::validate_complete(*candidate, world.entity_count());
+        if (status == StateStatus::ok && !prepare_save_budget(world, *candidate, 0))
+            status = StateStatus::limit_exceeded;
         if (status == StateStatus::ok) status = candidate->domain_bootstrap(ValidationPhase::activate, world);
         if (status != StateStatus::ok) return status;
         WorldState::TypedSlot prepared{candidate};
@@ -510,6 +543,7 @@ TransactionResult TypedState::apply(WorldState& world, const Transaction& tx) no
             if (const auto status = detail::edit(*candidate, effect); status != StateStatus::ok) return reject(status);
         }
         if (!conserved(before, *candidate, scope)) return reject(StateStatus::conservation_violation);
+        if (!detail::fits_save_budget(*candidate)) return reject(StateStatus::limit_exceeded);
         if (const auto status = candidate->domain(ValidationPhase::apply, &before, &tx, scope); status != StateStatus::ok) {
             return reject(status);
         }

@@ -2,6 +2,7 @@
 
 #include <corerpg/typed_schema.hpp>
 #include <corerpg/knowledge.hpp>
+#include <corerpg/persistence.hpp>
 
 #include <array>
 
@@ -200,6 +201,15 @@ using CompositeValidator = bool (*)(const CompositeValidation&);
 // and its anchor-only view. Return the number of IDs written.
 using BootstrapDependencies = std::size_t (*)(EntityId, const ValidationView&, std::span<EntityId>);
 
+// Runtime storage policy supplied by the campaign owner, not part of SAVE v4
+// identity. The owner uses the same limits for saving and reserves enough space
+// for RNG streams; independently created streams are outside TypedState's API.
+struct SaveBudget final {
+    PersistenceLimits limits{};
+    std::uint64_t reserved_streams{};
+    bool operator==(const SaveBudget&) const = default;
+};
+
 struct Profile final {
     CampaignId campaign;
     SchemaRegistry schema;
@@ -208,6 +218,7 @@ struct Profile final {
     DomainValidator validator{};
     CompositeValidator composite_validator{};
     BootstrapDependencies bootstrap_dependencies{};
+    SaveBudget save_budget{};
 };
 
 struct TransactionResult {
@@ -237,6 +248,13 @@ public:
     [[nodiscard]] static std::optional<EntityProfile> entity(const WorldState&, EntityId) noexcept;
     // Descriptors and views borrow immutable storage until the next publication.
     [[nodiscard]] static PropertyRead property(const WorldState&, EntityId, PropertyId) noexcept;
+
+private:
+    friend class corerpg::Persistence;
+    // Recompute only on activation, restore or structural mutations. Includes
+    // reserved/observed streams and the empty CRPGTIME v2 envelope.
+    [[nodiscard]] static bool prepare_save_budget(
+        const WorldState&, detail::State&, std::uint64_t observed_streams) noexcept;
 };
 
 } // namespace corerpg::typed

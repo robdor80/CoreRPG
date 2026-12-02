@@ -371,25 +371,9 @@ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction&
         if (!effects.conserved(before, std::span{initial}.first(result.creation_count)))
             return reject(StateStatus::conservation_violation);
         if (staged.revision_ == revision) ++staged.revision_;
-        const auto typed_bytes = detail::encoded_state_size(*candidate);
-        if (typed_bytes > detail::max_typed_bytes) return reject(StateStatus::limit_exceeded);
         if (structural) {
-            PersistenceLimits limits;
-            limits.max_bytes -= typed_bytes + 8;
-            const auto size = corerpg::detail::save_v3_minimum_size_for(
-                staged.containment_.size(), 0, staged.definitions_.size(), staged.relations_.size(),
-                staged.populations_.size(), staged.population_memberships_.size(), staged.knowledge_.size(), limits);
-            if (!size) return reject(StateStatus::limit_exceeded);
-            auto remaining = limits.max_bytes - *size;
-            const auto budget_text = [&](std::size_t bytes) {
-                if (bytes > limits.max_definition_bytes || bytes > remaining) return false;
-                remaining -= bytes;
-                return true;
-            };
-            for (const auto& definition : staged.definitions_)
-                if (!budget_text(definition.second->value().size())) return reject(StateStatus::limit_exceeded);
-            for (const auto& record : staged.knowledge_)
-                if (!budget_text(record.fact.definition_id().size())) return reject(StateStatus::limit_exceeded);
+            if (!prepare_save_budget(staged, *candidate, candidate->accounted_streams))
+                return reject(StateStatus::limit_exceeded);
             const corerpg::detail::WorldValidationView view{
                 staged.entity_count(), staged.revision(), staged.containment_, staged.definitions_,
                 staged.relations_, staged.populations_, staged.population_memberships_, staged.knowledge_,
@@ -397,6 +381,7 @@ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction&
             if (corerpg::detail::validate_world_structure(view) != PersistenceStatus::success)
                 return reject(StateStatus::invalid_structure);
         }
+        if (!structural && !detail::fits_save_budget(*candidate)) return reject(StateStatus::limit_exceeded);
         auto status = candidate->domain_snapshot(ValidationPhase::candidate, staged, selected, plan.scope);
         if (status != StateStatus::ok) return reject(status);
         status = candidate->domain_composite({
