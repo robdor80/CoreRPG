@@ -26,7 +26,7 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | I1 fusionada; CI posfusión pendiente de verificación | [PR #41](https://github.com/robdor80/CoreRPG/pull/41), candidato 8527f18f, main 3c7a714e, A-I1-01 resuelta, CI previa 12/12; G1-I2 pendiente de revisión; I2–I4 no iniciados |
+| UD-03.03 | I1 fusionada; CI posfusión pendiente de verificación | [PR #41](https://github.com/robdor80/CoreRPG/pull/41), candidato 8527f18f, main 3c7a714e, A-I1-01 resuelta, CI previa 12/12; G1-I2 diseño candidato [publicado](../phases/ud-03-03-i2-admission-design.md); implementación I2–I4 no iniciada |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
