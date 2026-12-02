@@ -1,0 +1,11 @@
+group 69 66fc1d652063d85580462b6429bd439b000ebfc17fd16530a71c9dfa4e801b15
+person 240 97471d96dee1f2ba936723549caa9ea117256ce385803a7fdad30c7e334347c5
+section 982 0c8d0509b3118babf9158a080a51f2929705b5d9a7bf680edbc98c071b57342f
+typed 259 5f96fea8069e493c0d4e44085cfb51f39ddce16802dc6860cccea605ad3bf591
+save 1534 68835445c662e7930c4d47326ffbf4cc56469deb66e070e57ee36d1e6460bc93
+archive 1582 62e7ee2dea20d6b8dc537d68b7e1aebdee1945051c38022bb3959b5bf235afd1
+CRC32C c7ed090e f7abb425
+Core archive matches independent bytes
+I2 and I3 v1: identical bytes, both readers accept in a fresh process
+v1 SHA256 673afabdb98ea097b19dd8b0895021fa20c4e910a7fe891e3411c443bae78acf
+I2 reader rejects I3 v2 in a fresh process (load rejected, process exit 5)

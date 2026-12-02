@@ -89,7 +89,9 @@ TEST(ProceduralReserves, ZeroMaximumExactLastMixedRetryAndConflict) {
         const auto before = run.core.save().bytes;
         const auto too_many = admit(run.batch);
         EXPECT_EQ(too_many.status, total == max ? StateStatus::ok : StateStatus::invalid_structure);
-        if (total != max) EXPECT_EQ(run.core.save().bytes, before);
+        if (total != max) {
+            EXPECT_EQ(run.core.save().bytes, before);
+        }
         const auto group_and_one = std::span{run.batch}.first(2);
         EXPECT_EQ(admit(group_and_one).status, total ? StateStatus::ok : StateStatus::invalid_structure);
         const auto latent = total == max ? max - 2 : 0;
@@ -312,6 +314,85 @@ TEST(ProceduralReserves, RejectsForgedSnapshotsAndWireEvenWithValidConservationA
         patch(inner, table + 24 + 16 + 8, 2, 8);
     });
     EXPECT_FALSE(CampaignPersistence::deserialize(bytes).snapshot);
+}
+
+TEST(ProceduralReserves, EmptyV2AndV1WithUnrecordedPopulationAreNoncanonical) {
+    Fixture run;
+    ASSERT_EQ(run.bootstrap().status, StateStatus::ok);
+    const auto original = run.save().bytes;
+    auto forged = original;
+    auto save = std::span{forged}.subspan(44, 1017);
+    constexpr std::size_t section = 404;
+    patch(save, section + sizeof("CRPG-PROC-STATE-V1") - 2, '2', 1);
+    patch(save, section + sizeof("CRPG-PROC-STATE-V1"), 2, 4);
+    fix_crc(save);
+    fix_crc(forged);
+    EXPECT_EQ(CampaignPersistence::deserialize_typed(forged, run.profile).status,
+              CampaignArchiveStatus::core_rejected);
+    EXPECT_EQ(run.save().bytes, original);
+
+    auto snapshot = CampaignPersistence::capture(run.world, run.rng, run.timeline);
+    ++snapshot.campaign.revision;
+    snapshot.campaign.populations.push_back({person_id, 1, 0});
+    snapshot.campaign.population_memberships.push_back({site_id, person_id});
+    EXPECT_EQ(Persistence::validate(snapshot.campaign), PersistenceStatus::invalid_typed_state);
+}
+
+TEST(ProceduralReserves, CrossPackConsumptionRequiresPolicyAtAdmissionAndRestore) {
+    ReserveFixture run;
+    auto& core = run.core;
+    const auto neighbor = *PackId::parse("neighbor.pack");
+    const auto home_pack = *PackId::parse("test.pack");
+    const auto definition = *DefinitionId::parse("neighbor.pack:reserve");
+    const auto recipe = *RecipeRef::make(*RecipeId::parse("neighbor.pack:reserve"), 1, fingerprint(0x44),
+                                         core.publication);
+    const auto version = *SemanticVersion::parse("1.0.0");
+    const auto contract = *SemanticVersion::parse("0.1.0");
+    const auto kind = *ResourceKind::parse("entity");
+    core.catalog = ContentCatalog::create({
+        ContentPackInput{ContentManifest{home_pack, version, contract, contract, {}},
+            {ContentDefinitionInput{ResourceDefinition{core.resident, kind}},
+             ContentDefinitionInput{ResourceDefinition{core.outpost, kind}}}},
+        ContentPackInput{ContentManifest{neighbor, version, contract, contract, {}},
+            {ContentDefinitionInput{ResourceDefinition{definition, kind}}}},
+    });
+    ASSERT_TRUE(core.catalog.catalog());
+    const std::array recipes{
+        RecipeDescriptor{core.person_recipe, {{core.site_recipe.id(), 1}}},
+        RecipeDescriptor{core.site_recipe, {}},
+        RecipeDescriptor{recipe, {}},
+    };
+    core.profile.admission->recipes = RecipeManifest::build(core.publication, recipes).manifest;
+    ASSERT_TRUE(core.profile.admission->recipes);
+    run.group = *ProceduralKey::parse("neighbor.pack", "region/a", "group", "reserve/1");
+    const std::array batch{
+        AdmissionCandidate{run.group, recipe, OriginKind::authored, definition, site_type, Lifecycle::active,
+                           {}, {}, {}, 1, {}},
+        run.individual(core.person),
+    };
+    const auto start = [&] {
+        return TypedState::activate_and_admit(core.world, core.timeline, core.profile, core.request(batch),
+                                             core.trusted());
+    };
+    EXPECT_EQ(start().status, StateStatus::incompatible_catalog);
+    EXPECT_EQ(core.world.entity_count(), 0U);
+    core.profile.admission->cross_pack = [](const PackId& owner, const DefinitionId& group) {
+        return owner.value() == "test.pack" && group.value() == "neighbor.pack:reserve";
+    };
+    ASSERT_EQ(start().status, StateStatus::ok);
+    EXPECT_EQ(core.world.population_of(reserve_group)->latent, 0U);
+    const auto saved = core.save().bytes;
+    WorldState destination;
+    RandomStreams rng{42};
+    Timeline timeline;
+    auto denied_profile = core.profile;
+    denied_profile.admission->cross_pack = nullptr;
+    EXPECT_EQ(CampaignPersistence::load_typed(saved, destination, rng, timeline, denied_profile, core.trusted()),
+              CampaignArchiveStatus::profile_incompatible);
+    EXPECT_EQ(destination.entity_count(), 0U);
+    EXPECT_EQ(CampaignPersistence::load_typed(saved, destination, rng, timeline, core.profile, core.trusted()),
+              CampaignArchiveStatus::success);
+    EXPECT_EQ(destination.population_origin(first_member), reserve_group);
 }
 
 TEST(ProceduralReserves, CapacityAtMaxEffectsAndLateOverflowAreAtomic) {
