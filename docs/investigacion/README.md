@@ -15,7 +15,8 @@ La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y enca
 | INV-03 | RimWorld | [Carpeta e inventario](INV-03_RimWorld/README.md) | Informe completo, evaluación favorable; experimentos pendientes |
 | INV-04 | Shadows of Doubt | Pendiente | Reservada |
 | INV-05 | X4: Foundations | [Carpeta e inventario](INV-05_X4_Foundations/README.md) | Entrega documental ampliada; revisión y pruebas pendientes |
-| INV-06 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
+| INV-06 | Crusader Kings III | [Carpeta e inventario](INV-06_Crusader_Kings_III/README.md) | Entrega documental inicial ampliada; auditoría y experimentos pendientes |
+| INV-07 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
 
 Los estados anteriores se refieren a archivo documental, no al cierre científico ni a la implementación. El control maestro de UD conserva el estado oficial.
 
