@@ -10,11 +10,13 @@ inline constexpr std::size_t typed_header_size = 48;
 inline constexpr std::size_t max_typed_bytes = 16U * 1024U * 1024U;
 
 [[nodiscard]] std::size_t encoded_state_size(const State&) noexcept;
+[[nodiscard]] bool fits_save_budget(const State&) noexcept;
 void append_state(std::vector<std::uint8_t>&, const State&);
 
 struct DecodedState {
     PersistenceStatus status;
-    std::shared_ptr<const State> state;
+    // Mutable only until the decoder has finished preparing the private candidate.
+    std::shared_ptr<State> state;
 };
 
 [[nodiscard]] DecodedState decode_state(std::span<const std::uint8_t>, std::uint64_t issued,

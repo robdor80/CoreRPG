@@ -1,5 +1,6 @@
 #include <corerpg/persistence.hpp>
 #include "../examples/external_content_restore.hpp"
+#include "fixtures/composite_campaign_fixture.hpp"
 
 #include <gtest/gtest.h>
 
@@ -192,6 +193,73 @@ TEST_F(PersistenceAllocationTest, ExternalMetadataAndLoadPreserveDestinationsAtE
             bytes, metadata, metadata, *catalog.catalog(), target, target_random);
         return result.persistence_status.value_or(PersistenceStatus::invalid_world);
     }, true);
+}
+
+TEST(CompositeAllocation, EveryStagingFailurePreservesWorldAndTheNextId) {
+    using namespace composite_fixture;
+    const auto config = profile();
+    WorldState world;
+    RandomStreams rng{123};
+    Timeline time;
+    ASSERT_TRUE(activate(world, rng, time, config));
+    const auto previous = composite_fixture::bytes(world, rng, time);
+    ASSERT_FALSE(previous.empty());
+    const Mixed mixed;
+    const auto tx = request(world, config, mixed.effects, creation_scope);
+    for (std::size_t index = 0; index < 200; ++index) {
+        CompositeResult applied{};
+        {
+            AllocationFailure fault{index};
+            applied = TypedState::apply(world, tx);
+        }
+        if (!allocation_failed) {
+            ASSERT_EQ(applied.status, StateStatus::ok) << index;
+            ASSERT_EQ(applied.created().size(), 2U);
+            EXPECT_EQ(applied.created().front().entity, first);
+            EXPECT_GT(index, 6U);
+            RecordProperty("injected_allocation_failures", static_cast<int>(index));
+            return;
+        }
+        EXPECT_EQ(applied.status, StateStatus::allocation_failure) << index;
+        EXPECT_TRUE(applied.created().empty());
+        EXPECT_EQ(applied.revision_before, applied.revision_after);
+        EXPECT_EQ(composite_fixture::bytes(world, rng, time), previous) << index;
+    }
+    FAIL() << "No successful transaction after exhausting the fault injection points";
+}
+
+TEST(CompositeAllocation, EveryRestoreFailurePreservesThePublishedCampaign) {
+    using namespace composite_fixture;
+    const auto config = profile();
+    WorldState source;
+    RandomStreams source_rng{123};
+    Timeline source_time;
+    ASSERT_TRUE(activate(source, source_rng, source_time, config));
+    ASSERT_EQ(build(source, config, false).status, StateStatus::ok);
+    const auto input = composite_fixture::bytes(source, source_rng, source_time);
+    ASSERT_FALSE(input.empty());
+    WorldState target;
+    RandomStreams rng{321};
+    Timeline time;
+    ASSERT_TRUE(activate(target, rng, time, config));
+    const auto previous = composite_fixture::bytes(target, rng, time);
+    for (std::size_t index = 0; index < 300; ++index) {
+        CampaignArchiveStatus restored{};
+        {
+            AllocationFailure fault{index};
+            restored = CampaignPersistence::load_typed(input, target, rng, time, config);
+        }
+        if (!allocation_failed) {
+            ASSERT_EQ(restored, CampaignArchiveStatus::success) << index;
+            EXPECT_EQ(composite_fixture::bytes(target, rng, time), input);
+            EXPECT_GT(index, 10U);
+            RecordProperty("injected_allocation_failures", static_cast<int>(index));
+            return;
+        }
+        EXPECT_EQ(restored, CampaignArchiveStatus::allocation_failure) << index;
+        EXPECT_EQ(composite_fixture::bytes(target, rng, time), previous) << index;
+    }
+    FAIL() << "No successful restore after exhausting the fault injection points";
 }
 
 } // namespace

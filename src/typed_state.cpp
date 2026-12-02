@@ -3,6 +3,9 @@
 #include <corerpg/world_state.hpp>
 
 #include "typed_state_internal.hpp"
+#include "typed_persistence_internal.hpp"
+#include "persistence_internal.hpp"
+#include "knowledge_internal.hpp"
 #include "world_state_internal.hpp"
 
 #include <algorithm>
@@ -110,6 +113,10 @@ StateStatus adjustment(ScalarValue& scalar, const AdjustProperty& adjust) noexce
     return StateStatus::ok;
 }
 
+} // namespace
+
+namespace detail {
+
 StateStatus edit(State& state, const Effect& effect) {
     auto entity = std::ranges::lower_bound(state.entities, effect.entity, {}, &detail::EntityRecord::id);
     if (entity == state.entities.end() || entity->id != effect.entity) return StateStatus::unregistered_entity;
@@ -152,36 +159,31 @@ StateStatus edit(State& state, const Effect& effect) {
     }, effect.operation);
 }
 
-struct ExactSum {
-    std::uint64_t low{};
-    std::uint32_t carry{};
-    void append(std::uint64_t value) noexcept {
-        const auto previous = low;
-        low += value;
-        carry += low < previous ? 1U : 0U;
-    }
-    bool operator==(const ExactSum&) const = default;
-};
-
-std::uint64_t conserved_amount(const State& state, RecordKey key) noexcept {
-    // The registry and the complete pre-state assure required numeric scalar members.
-    const auto& scalar = std::get<ScalarValue>(state.property(key)->value);
+std::uint64_t conserved_amount(const ScalarValue& scalar) noexcept {
     if (const auto* value = std::get_if<SignedValue>(&scalar)) return ordered_integer(value->amount);
     if (const auto* value = std::get_if<UnsignedValue>(&scalar)) return value->amount.value();
     return ordered_integer(std::get<FixedValue>(scalar).raw);
 }
 
+std::uint64_t conserved_amount(const State& state, RecordKey key) noexcept {
+    return conserved_amount(std::get<ScalarValue>(state.property(key)->value));
+}
+
+} // namespace detail
+
+namespace {
+
 bool conserved(const State& before, const State& after, std::span<const EntityId> affected) noexcept {
     for (const auto id : affected) {
         const auto type = before.entity(id)->type;
         for (const auto& rule : before.profile.schema.schema().conservation) {
-            ExactSum old_sum;
-            ExactSum new_sum;
+            detail::ExactSum old_sum;
+            detail::ExactSum new_sum;
             for (const auto member : rule.members) {
                 if (member.type == type) {
                     const RecordKey key{id, member.property};
-                    old_sum.append(conserved_amount(before, key));
-                    new_sum.append(conserved_amount(after, key));
+                    old_sum.append(detail::conserved_amount(before, key));
+                    new_sum.append(detail::conserved_amount(after, key));
                 }
             }
             if (old_sum != new_sum) return false;
@@ -199,7 +201,10 @@ bool valid_campaign(const CampaignId& id) noexcept {
 }
 
 bool valid_profile(const Profile& profile) noexcept {
-    return valid_campaign(profile.campaign) && profile.validator && profile.validator_id && profile.validator_version;
+    const bool legacy = profile.validator && !profile.composite_validator && !profile.bootstrap_dependencies;
+    const bool composite = !profile.validator && profile.composite_validator;
+    return valid_campaign(profile.campaign) && (legacy || composite) &&
+        profile.validator_id && profile.validator_version;
 }
 
 bool valid_lifecycle(Lifecycle lifecycle) noexcept {
@@ -244,7 +249,7 @@ PropertyRead State::read(EntityId id, PropertyId key) const noexcept {
 
 StateStatus State::domain(ValidationPhase phase, const State* before, const Transaction* transaction,
                           std::span<const EntityId> scope) const noexcept {
-    if (!valid_profile(profile)) return StateStatus::missing_validator;
+    if (!profile.validator) return StateStatus::missing_validator;
     try {
         const DomainValidation validation{phase, transaction, scope, {before, scope}, {this, scope}};
         return profile.validator(validation) ? StateStatus::ok : StateStatus::domain_rejected;
@@ -255,7 +260,60 @@ StateStatus State::domain(ValidationPhase phase, const State* before, const Tran
     }
 }
 
-StateStatus State::domain_bootstrap(ValidationPhase phase) const noexcept {
+StateStatus State::domain_composite(const CompositeValidation& validation) const noexcept {
+    if (!profile.composite_validator) return StateStatus::missing_validator;
+    try {
+        return profile.composite_validator(validation) ? StateStatus::ok : StateStatus::domain_rejected;
+    } catch (const std::bad_alloc&) {
+        return StateStatus::allocation_failure;
+    } catch (...) {
+        return StateStatus::domain_exception;
+    }
+}
+
+StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& world,
+                                   std::span<const EntityId> participants, std::span<const EntityId> allowed)
+    const noexcept {
+    if (entities.empty()) return StateStatus::ineligible_world;
+    const bool restricted = phase == ValidationPhase::candidate;
+    try {
+        for (const auto& record : entities) {
+            const bool directly_affected = !restricted || std::ranges::binary_search(participants, record.id);
+            if (!directly_affected && !profile.bootstrap_dependencies) continue;
+            std::array<EntityId, StateLimits::max_read_dependencies> ids{};
+            const std::span anchor{&record.id, 1U};
+            const auto count = profile.bootstrap_dependencies
+                ? profile.bootstrap_dependencies(record.id, {this, anchor, &world}, ids)
+                : 0U;
+            if (count > ids.size()) return StateStatus::limit_exceeded;
+            auto dependencies = std::span{ids}.first(count);
+            if (!directly_affected && std::ranges::none_of(dependencies, [&](EntityId id) {
+                    return std::ranges::binary_search(participants, id);
+                })) continue;
+            std::ranges::sort(dependencies);
+            if (std::ranges::adjacent_find(dependencies) != dependencies.end() ||
+                std::ranges::any_of(dependencies, [&](EntityId id) {
+                    return id == record.id || !world.contains(id);
+                })) return StateStatus::invalid_scope;
+            if (restricted && (!std::ranges::binary_search(allowed, record.id) ||
+                               !std::ranges::includes(allowed, dependencies))) return StateStatus::invalid_scope;
+            std::array<EntityId, StateLimits::max_read_dependencies + 1> ordered{};
+            const auto scope = std::span{ordered}.first(count + 1);
+            std::ranges::merge(anchor, dependencies, scope.begin());
+            const auto status = domain_composite(
+                {phase, nullptr, record.id, anchor, dependencies, {}, {nullptr, {}}, {this, scope, &world}});
+            if (status != StateStatus::ok) return status;
+        }
+        return StateStatus::ok;
+    } catch (const std::bad_alloc&) {
+        return StateStatus::allocation_failure;
+    } catch (...) {
+        return StateStatus::domain_exception;
+    }
+}
+
+StateStatus State::domain_bootstrap(ValidationPhase phase, const WorldState& world) const noexcept {
+    if (profile.composite_validator) return domain_snapshot(phase, world);
     if (entities.empty()) return domain(phase, nullptr, nullptr, {});
     for (const auto& record : entities) {
         const auto status = domain(phase, nullptr, nullptr, std::span{&record.id, 1U});
@@ -326,14 +384,67 @@ StateStatus validate_complete(const State& state, std::uint64_t issued) noexcept
 } // namespace detail
 
 std::optional<EntityProfile> ValidationView::entity(EntityId id) const noexcept {
-    if (state_ == nullptr || !std::ranges::binary_search(scope_, id)) return std::nullopt;
+    if (state_ == nullptr || !permits(id)) return std::nullopt;
     const auto* found = state_->entity(id);
     return found == nullptr ? std::nullopt : std::optional{EntityProfile{found->type, found->lifecycle}};
 }
 
 PropertyRead ValidationView::property(EntityId id, PropertyId key) const noexcept {
-    if (state_ == nullptr || !std::ranges::binary_search(scope_, id)) return {ReadStatus::entity_not_found, {}};
+    if (state_ == nullptr || !permits(id)) return {ReadStatus::entity_not_found, {}};
+    if (world_ && !world_->contains(id)) return {ReadStatus::entity_not_found, {}};
     return state_->read(id, key);
+}
+
+bool ValidationView::permits(EntityId id) const noexcept {
+    return std::ranges::binary_search(scope_, id);
+}
+
+bool ValidationView::contains(EntityId id) const noexcept {
+    return world_ && permits(id) && world_->contains(id);
+}
+
+bool ValidationView::contained_in(EntityId entity, EntityId container) const noexcept {
+    return world_ && permits(entity) && permits(container) && world_->container_of(entity).container == container;
+}
+
+bool ValidationView::has_relation(EntityRelation relation) const noexcept {
+    return world_ && permits(relation.source) && permits(relation.target) && world_->has_relation(relation);
+}
+
+const KnownFact* ValidationView::observation(EntityId observer, FactKey key) const noexcept {
+    if (!world_ || !permits(observer) || !permits(key.subject) ||
+        (key.target.is_valid() && !permits(key.target))) return nullptr;
+    const auto* fact = corerpg::detail::find_fact(world_->knowledge_of(observer), key);
+    return fact && (!fact->reference.is_valid() || permits(fact->reference)) ? fact : nullptr;
+}
+
+bool TypedState::prepare_save_budget(const WorldState& world, detail::State& state,
+                                    std::uint64_t observed_streams) noexcept {
+    auto limits = state.profile.save_budget.limits;
+    const auto maximum = std::min(limits.max_bytes,
+        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
+    constexpr auto overhead = corerpg::detail::save_v4_section_header_size +
+        corerpg::detail::campaign_archive_overhead;
+    const auto streams = std::max(observed_streams, state.profile.save_budget.reserved_streams);
+    if (maximum < overhead || streams > limits.max_streams) return false;
+    limits.max_bytes = maximum - overhead;
+    const auto base = corerpg::detail::save_v3_minimum_size_for(
+        world.containment_.size(), streams, world.definitions_.size(), world.relations_.size(),
+        world.populations_.size(), world.population_memberships_.size(), world.knowledge_.size(), limits);
+    if (!base) return false;
+    auto remaining = limits.max_bytes - *base;
+    const auto budget_text = [&](std::size_t bytes) {
+        if (bytes > limits.max_definition_bytes || bytes > UINT32_MAX || bytes > remaining) return false;
+        remaining -= bytes;
+        return true;
+    };
+    for (const auto& definition : world.definitions_)
+        if (!budget_text(definition.second->value().size())) return false;
+    for (const auto& record : world.knowledge_)
+        if (!budget_text(record.fact.definition_id().size())) return false;
+    state.save_base_bytes = maximum - remaining;
+    state.accounted_streams = streams;
+    return detail::fits_save_budget(state);
 }
 
 StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, const Profile& profile,
@@ -342,6 +453,7 @@ StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, co
     if (world.activation_blocked_ || !timeline.records().empty()) return StateStatus::ineligible_world;
     if (!detail::valid_campaign(profile.campaign)) return StateStatus::invalid_campaign;
     if (!detail::valid_profile(profile)) return StateStatus::missing_validator;
+    if (profile.composite_validator && enrollment.empty()) return StateStatus::ineligible_world;
     if (enrollment.size() > StateLimits::max_entities) return StateStatus::limit_exceeded;
     if (!corerpg::detail::revision_available(world.revision_)) return StateStatus::revision_exhausted;
     std::size_t properties = 0;
@@ -385,7 +497,9 @@ StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, co
             }
         }
         auto status = detail::validate_complete(*candidate, world.entity_count());
-        if (status == StateStatus::ok) status = candidate->domain_bootstrap(ValidationPhase::activate);
+        if (status == StateStatus::ok && !prepare_save_budget(world, *candidate, 0))
+            status = StateStatus::limit_exceeded;
+        if (status == StateStatus::ok) status = candidate->domain_bootstrap(ValidationPhase::activate, world);
         if (status != StateStatus::ok) return status;
         WorldState::TypedSlot prepared{candidate};
         world.typed_state_.swap(prepared);
@@ -401,6 +515,7 @@ TransactionResult TypedState::apply(WorldState& world, const Transaction& tx) no
     const auto reject = [revision](StateStatus status) { return TransactionResult{status, revision, revision}; };
     if (!world.typed_profile_active()) return reject(StateStatus::profile_required);
     const auto& before = *world.typed_state_;
+    if (!before.profile.validator) return reject(StateStatus::invalid_transaction);
     if (tx.campaign != before.profile.campaign) return reject(StateStatus::invalid_campaign);
     if (tx.expected_revision != revision) return reject(StateStatus::stale_revision);
     if (!corerpg::detail::revision_available(revision)) return reject(StateStatus::revision_exhausted);
@@ -425,9 +540,10 @@ TransactionResult TypedState::apply(WorldState& world, const Transaction& tx) no
     try {
         auto candidate = std::make_shared<State>(before);
         for (const auto& effect : tx.effects) {
-            if (const auto status = edit(*candidate, effect); status != StateStatus::ok) return reject(status);
+            if (const auto status = detail::edit(*candidate, effect); status != StateStatus::ok) return reject(status);
         }
         if (!conserved(before, *candidate, scope)) return reject(StateStatus::conservation_violation);
+        if (!detail::fits_save_budget(*candidate)) return reject(StateStatus::limit_exceeded);
         if (const auto status = candidate->domain(ValidationPhase::apply, &before, &tx, scope); status != StateStatus::ok) {
             return reject(status);
         }

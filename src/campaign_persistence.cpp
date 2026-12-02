@@ -9,7 +9,8 @@
 namespace corerpg {
 namespace {
 constexpr std::array<std::uint8_t,8> magic{'C','R','P','G','T','I','M','E'};
-constexpr std::size_t header=44, record_size=112, overhead=header+4;
+constexpr std::size_t header=detail::campaign_archive_header_size, record_size=112,
+    overhead=detail::campaign_archive_overhead;
 bool fits(std::uint64_t core,std::uint64_t count,PersistenceLimits limits) noexcept {
     const auto maximum=std::min(limits.max_bytes,static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
     return maximum>=overhead && core<=maximum-overhead && count<=Timeline::max_records &&
