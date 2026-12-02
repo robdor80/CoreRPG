@@ -1,6 +1,6 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
-Última actualización: 2026-12-01. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
+Última actualización: 2026-12-02. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
 
@@ -14,7 +14,7 @@
 
 ## 2. Registro UD
 
-Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #20; [CI 6/6](https://github.com/robdor80/CoreRPG/actions/runs/46407331473)). Los commits exclusivamente documentales posteriores no equivalen a nueva certificación funcional.
+Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #25; [CI posfusión 6/6](https://github.com/robdor80/CoreRPG/actions/runs/46840726248)). Candidato auditado `83bbecce496bbdd664caf4ce6871ed951229218f`; árbol funcional preservado al integrar. Los commits exclusivamente documentales posteriores no equivalen a nueva certificación funcional.
 
 | Fase | Estado | Evidencia / dependencia |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | UD-03.02 diseño | Cerrado documental | [PR #18](https://github.com/robdor80/CoreRPG/pull/18) |
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
-| UD-03.02-I3 | Implementada; cierre suspendido por comprobación de persistencia | [PR #25](https://github.com/robdor80/CoreRPG/pull/25), [incidencia #27](https://github.com/robdor80/CoreRPG/issues/27); candidato `ec5b1a13bd91179ac7e24fe4e8db86d54e32508a`, HOST #240; no fusionar hasta dictamen |
-| UD-03.03 | Diseño y preparación autorizados; implementación bloqueada | Admisión procedural; implementar sólo tras cierre .02 |
+| UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
+| UD-03.03 | Puerta técnica de .02 liberada; preparación del inicio | Admisión procedural; revisar y aprobar diseño PR #34 e incrementos antes de implementación |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
@@ -36,6 +36,8 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | Consumidores | Pendiente de UD | Star Trek F12/F13 y Nimroel: políticas, contenido, presentación y aceptación |
 
 I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; CI previa 12/12, posfusión 6/6. [HOST #238](https://github.com/robdor80/Videojuego_StarTrek/pull/238), autorización HOST-COMPAT-UD-03.02-I2-001 para candidato 14dfb1855a55c74a7578124059a309ca96ae74fc: 6/6 campañas, 370 bloques, 1.948.872 hechos, seis continuaciones; posfusión 5/5. Aceptación histórica, no integración productiva.
+
+I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada, 80/80 procesos focalizados y 80/80 procesos del banco legacy final; 5/5 checkpoints y 7/7 generaciones History, 18/18 pruebas entre procesos, HOST 6/6 campañas oficiales y Nimroel 544 PASS + SKIP histórico. [Dictamen final](https://github.com/robdor80/CoreRPG/issues/27#issuecomment-7339359412): una señal p95 repetida en knowledge_learn a 1k aceptada tras revisión y justificación; cuatro señales secundarias p99 documentadas. No se afirma ausencia absoluta de regresiones. No se modifica ningún pin de producción. Android físico independiente.
 
 ## 3. Registro I+D
 
@@ -115,12 +117,12 @@ Aprobada por el propietario la incorporación al plan de una partida lógica que
 
 | Puerta | Trabajo y criterio |
 | --- | --- |
-| UD-03.02 | Resolver #27: distinguir política de recursos de garantía de guardabilidad, comprobar límites actuales 16 MiB tipado y 64 MiB total por defecto, activación/alta/edición/atomicidad. No elevar límites sin justificación ni introducir persistencia segmentada en I3. |
+| UD-03.02 | Completada: #27 resuelta mediante SaveBudget por perfil y reserva explícita RNG, sin elevar indiscriminadamente límites ni introducir segmentación. |
 | UD-03.03–.05 | Preparar claves estables, versiones, referencias, contratos de snapshot/agenda/memoria y fronteras de serialización compatibles con futuras particiones. Revisar tempranamente antes de fijar formatos; estudiar con INV-11 almacenamiento, compresión y costes. No implementar nuevo almacenamiento antes de autorización; persistencia completa sigue siendo gate de cada incremento. |
 | UD-03.07 | Diseñar, prototipar y, tras autorización, implementar persistencia segmentada, incremental, consolidación, compresión, recuperación y retención segura, coordinada con historia tipada, población e índices. Comparar contra snapshot monolítico como referencia; ratificar división de incrementos y presupuestos. |
 | UD-03.08 | Certificar equivalencia de restauración y continuación, identidad y referencias cruzadas, determinismo, compatibilidad/migración, integridad de manifiestos, interrupción en cada etapa de publicación/consolidación/retención, falta de espacio, bloque ausente o corrupto, rollback y recuperación, guardados manuales protegidos, recuperación entre procesos, y coste CPU/RSS/disco/save/load en escenarios escalonados. No certificar cifras sin pruebas. |
 
-La prueba de I3 y la arquitectura futura son trabajos distintos: no aplazar la resolución de #27 confiando en el guardado segmentado. Dos intentos de diagnóstico en Codex Cloud fueron bloqueados; no constituyen prueba de fallo ni de vulnerabilidad. Se prepara revisión y pruebas locales sin Codex; el candidato permanece intacto. Diseño documental de .03 permitido en paralelo, sin implementación ni fusión funcional hasta cerrar .02.
+La prueba de I3 y la arquitectura futura son trabajos distintos: #27 ya está resuelta y certificada en PC. La garantía de guardabilidad requiere respetar la reserva RNG y los presupuestos del perfil; la persistencia segmentada queda para .07/.08.
 
 ## 5. Pendientes independientes y límites
 
@@ -128,9 +130,11 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. I3: resolver [#27](https://github.com/robdor80/CoreRPG/issues/27) mediante revisión estática y pruebas MSI preparadas sin Codex; CI candidato 12/12 y certificación histórica HOST #240 comunicadas y verificadas previamente. No fusionar #25 ni iniciar implementación .03 hasta dictamen y cierre .02. Si cambia SHA, revisar certificaciones y autorización. Diseño documental .03 permitido.
+1. UD-03.02 cerrada. Pasar a UD-03.03: actualizar y auditar PR #34 respecto a main certificado, ratificar diseño e incrementos y autorizar únicamente el siguiente incremento. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
 2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
 3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
+
+4. Simplificar certificaciones sucesivas: reutilizar bancos y oráculos, agrupar las pruebas locales en una intervención automatizada por puerta, ejecutar CI antes de solicitar intervención del propietario, limitar repeticiones a fallos o riesgos relevantes. Mantener criterios técnicos y trazabilidad, sin repetir certificaciones idénticas.
 
 ## 7. Historial breve
 
@@ -143,3 +147,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
 
 - 2026-12-01: propietario aprueba partida lógica segmentada, guardados incrementales, consolidación y retención segura. Se registra como objetivo futuro .07/.08 con preparación de contratos temprana. I3 pendiente de #27; sólo diseño .03 autorizado. Sin cambios de código ni contratos normativos.
+
+- 2026-12-02: I3 fusionada y certificada PC, #27 cerrada, CI posfusión 6/6, base funcional 5b8d100dc188ab8a2aa8e248997d666cfe22aff9. HOST #241 y Nimroel #96 fusionadas. Se libera la dependencia técnica de .03; preservar diseño pendiente de revisión e investigaciones ya archivadas. No integración productiva ni certificación Android.
