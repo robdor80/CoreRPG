@@ -22,6 +22,7 @@ inline constexpr std::size_t save_v3_header_size = 96;
 inline constexpr std::size_t save_v3_minimum_size = 100;
 inline constexpr std::size_t knowledge_record_size = 62;
 inline constexpr std::size_t save_v4_section_header_size = 8;
+inline constexpr std::size_t save_v5_section_header_size = 16;
 inline constexpr std::size_t campaign_archive_header_size = 44;
 inline constexpr std::size_t campaign_archive_overhead = campaign_archive_header_size + 4;
 

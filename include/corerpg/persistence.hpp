@@ -13,13 +13,14 @@
 
 namespace corerpg {
 
-namespace typed { struct Profile; }
+namespace typed { struct Profile; struct AdmissionCatalog; }
 
 inline constexpr std::uint32_t save_format_version = 1;
 inline constexpr std::uint32_t save_rng_policy = 1;
 inline constexpr std::uint32_t save_format_version_v2 = 2;
 inline constexpr std::uint32_t save_format_version_v3 = 3;
 inline constexpr std::uint32_t save_format_version_v4 = 4;
+inline constexpr std::uint32_t save_format_version_v5 = 5;
 
 /// Owned canonical text, resolved to a strong DefinitionId against the supplied catalog at load.
 struct DefinitionBindingSnapshot final {
@@ -90,6 +91,7 @@ struct CampaignSnapshot final {
 private:
     friend class Persistence;
     friend class WorldState;
+    friend class Inspector;
     std::shared_ptr<const typed::detail::State> typed_;
 };
 
@@ -169,7 +171,7 @@ class Persistence final {
     /// Chooses the minimum lossless format: v1, v2 structural state, v3 knowledge.
     [[nodiscard]] static CampaignSnapshot capture(const WorldState& world,
                                                   const RandomStreams& random);
-    /// SAVE v4 decoding requires an expected campaign, schema and validator.
+    /// SAVE v4/v5 decoding requires a matching opt-in campaign profile.
     [[nodiscard]] static DecodedSnapshot deserialize_typed(std::span<const std::uint8_t>,
                                                             const typed::Profile&, PersistenceLimits = {});
     [[nodiscard]] static PersistenceStatus validate(const CampaignSnapshot& snapshot,
@@ -193,7 +195,8 @@ private:
     template<bool typed_save>
     static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*);
     static PersistenceStatus restore_checked(const CampaignSnapshot&, WorldState&, RandomStreams&,
-                                              PersistenceLimits, const ContentCatalog*, const typed::Profile*);
+                                              PersistenceLimits, const ContentCatalog*, const typed::Profile*,
+                                              const typed::AdmissionCatalog* = nullptr);
     static std::optional<std::size_t> encoded_size(const CampaignSnapshot&, PersistenceLimits) noexcept;
 };
 

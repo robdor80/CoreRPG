@@ -30,6 +30,7 @@ add_executable(
     content_manifest_test.cpp
     content_id_test.cpp
     procedural_test.cpp
+    procedural_admission_test.cpp
     procedural_preview_test.cpp
     entity_structure_test.cpp
     external_content_restore_test.cpp
@@ -116,6 +117,16 @@ add_test(NAME TypedStateProcess.write COMMAND corerpg_typed_state_process write 
 set_tests_properties(TypedStateProcess.write PROPERTIES FIXTURES_SETUP typed_archive)
 add_test(NAME TypedStateProcess.read COMMAND corerpg_typed_state_process read "${typed_archive}")
 set_tests_properties(TypedStateProcess.read PROPERTIES FIXTURES_REQUIRED typed_archive)
+
+add_executable(corerpg_procedural_admission_process procedural_admission_process.cpp)
+target_link_libraries(corerpg_procedural_admission_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_procedural_admission_process PRIVATE cxx_std_20)
+set_target_properties(corerpg_procedural_admission_process PROPERTIES CXX_EXTENSIONS NO)
+set(admission_archive "${CMAKE_CURRENT_BINARY_DIR}/procedural-admission-v5-process.bin")
+add_test(NAME ProceduralAdmissionProcess.write COMMAND corerpg_procedural_admission_process write "${admission_archive}")
+set_tests_properties(ProceduralAdmissionProcess.write PROPERTIES FIXTURES_SETUP admission_archive)
+add_test(NAME ProceduralAdmissionProcess.read COMMAND corerpg_procedural_admission_process read "${admission_archive}")
+set_tests_properties(ProceduralAdmissionProcess.read PROPERTIES FIXTURES_REQUIRED admission_archive)
 
 add_executable(corerpg_composite_process composite_process.cpp)
 target_link_libraries(corerpg_composite_process PRIVATE CoreRPG::CoreRPG)

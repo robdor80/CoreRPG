@@ -1,4 +1,5 @@
 #include <corerpg/typed_state.hpp>
+#include <corerpg/content_catalog.hpp>
 #include <corerpg/timeline.hpp>
 #include <corerpg/world_state.hpp>
 
@@ -6,6 +7,7 @@
 #include "typed_persistence_internal.hpp"
 #include "persistence_internal.hpp"
 #include "knowledge_internal.hpp"
+#include "procedural_origin_internal.hpp"
 #include "world_state_internal.hpp"
 
 #include <algorithm>
@@ -203,8 +205,22 @@ bool valid_campaign(const CampaignId& id) noexcept {
 bool valid_profile(const Profile& profile) noexcept {
     const bool legacy = profile.validator && !profile.composite_validator && !profile.bootstrap_dependencies;
     const bool composite = !profile.validator && profile.composite_validator;
-    return valid_campaign(profile.campaign) && (legacy || composite) &&
+    const auto& admission = profile.admission;
+    return (!admission || (composite && admission->capabilities && admission->recipes &&
+        admission->validator && admission->validator_id && admission->validator_version)) &&
+        valid_campaign(profile.campaign) && (legacy || composite) &&
         profile.validator_id && profile.validator_version;
+}
+
+ValueStatus validate_initial_value(const State& state, PropertyKey key, const PropertySpec& spec,
+                                   const ValueView& value) noexcept {
+    return validate_value(state, key, spec, value);
+}
+
+StateStatus mutable_enrollment(const State& state, EntityId id) noexcept {
+    const auto* record = state.entity(id);
+    if (!record) return StateStatus::unregistered_entity;
+    return record->lifecycle == Lifecycle::deceased ? StateStatus::invalid_lifecycle : StateStatus::ok;
 }
 
 bool valid_lifecycle(Lifecycle lifecycle) noexcept {
@@ -272,7 +288,8 @@ StateStatus State::domain_composite(const CompositeValidation& validation) const
 }
 
 StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& world,
-                                   std::span<const EntityId> participants, std::span<const EntityId> allowed)
+                                   std::span<const EntityId> participants, std::span<const EntityId> allowed,
+                                   std::optional<AdmissionPhase> admission)
     const noexcept {
     if (entities.empty()) return StateStatus::ineligible_world;
     const bool restricted = phase == ValidationPhase::candidate;
@@ -300,8 +317,10 @@ StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& worl
             std::array<EntityId, StateLimits::max_read_dependencies + 1> ordered{};
             const auto scope = std::span{ordered}.first(count + 1);
             std::ranges::merge(anchor, dependencies, scope.begin());
-            const auto status = domain_composite(
-                {phase, nullptr, record.id, anchor, dependencies, {}, {nullptr, {}}, {this, scope, &world}});
+            const auto status = admission
+                ? domain_admission({*admission, nullptr, record.id, scope, {nullptr, {}}, {this, scope, &world}})
+                : domain_composite({phase, nullptr, record.id, anchor, dependencies, {},
+                    {nullptr, {}}, {this, scope, &world}});
             if (status != StateStatus::ok) return status;
         }
         return StateStatus::ok;
@@ -326,7 +345,8 @@ bool State::same_wire_state(const State& other) const noexcept {
     return profile.campaign == other.profile.campaign &&
         profile.validator_id == other.profile.validator_id &&
         profile.validator_version == other.profile.validator_version &&
-        *descriptor == *other.descriptor && entities == other.entities && properties == other.properties;
+        *descriptor == *other.descriptor && entities == other.entities && properties == other.properties &&
+        same_origins(*this, other);
 }
 
 StateStatus set_property(State& state, EntityId id, const PropertySpec& spec, const ValueView& value) {
@@ -423,8 +443,9 @@ bool TypedState::prepare_save_budget(const WorldState& world, detail::State& sta
     auto limits = state.profile.save_budget.limits;
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
-    constexpr auto overhead = corerpg::detail::save_v4_section_header_size +
-        corerpg::detail::campaign_archive_overhead;
+    const auto overhead = corerpg::detail::campaign_archive_overhead +
+        (state.profile.admission ? corerpg::detail::save_v5_section_header_size
+                                 : corerpg::detail::save_v4_section_header_size);
     const auto streams = std::max(observed_streams, state.profile.save_budget.reserved_streams);
     if (maximum < overhead || streams > limits.max_streams) return false;
     limits.max_bytes = maximum - overhead;
@@ -449,10 +470,31 @@ bool TypedState::prepare_save_budget(const WorldState& world, detail::State& sta
 
 StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, const Profile& profile,
                                  std::span<const EntityEnrollment> enrollment) noexcept {
+    return activate_checked(world, timeline, profile, enrollment, nullptr);
+}
+
+StateStatus TypedState::activate_procedural(WorldState& world, const Timeline& timeline, const Profile& profile,
+    std::span<const EntityEnrollment> enrollment, const AdmissionCatalog& catalog) noexcept {
+    return activate_checked(world, timeline, profile, enrollment, &catalog);
+}
+
+StateStatus TypedState::activate_checked(WorldState& world, const Timeline& timeline, const Profile& profile,
+    std::span<const EntityEnrollment> enrollment, const AdmissionCatalog* catalog) noexcept {
     if (world.typed_profile_active()) return StateStatus::profile_conflict;
+    if (profile.admission.has_value() != (catalog != nullptr)) return StateStatus::profile_conflict;
     if (world.activation_blocked_ || !timeline.records().empty()) return StateStatus::ineligible_world;
     if (!detail::valid_campaign(profile.campaign)) return StateStatus::invalid_campaign;
     if (!detail::valid_profile(profile)) return StateStatus::missing_validator;
+    if (catalog && !detail::catalog_matches(*profile.admission, *catalog)) return StateStatus::incompatible_catalog;
+    if (catalog) {
+        for (const auto& binding : world.definitions_) {
+            if (!catalog->catalog.contains(*binding.second)) return StateStatus::incompatible_catalog;
+        }
+        for (const auto& record : world.knowledge_) {
+            if (record.fact.definition && !catalog->catalog.find_by_value(record.fact.definition_id()))
+                return StateStatus::incompatible_catalog;
+        }
+    }
     if (profile.composite_validator && enrollment.empty()) return StateStatus::ineligible_world;
     if (enrollment.size() > StateLimits::max_entities) return StateStatus::limit_exceeded;
     if (!corerpg::detail::revision_available(world.revision_)) return StateStatus::revision_exhausted;
@@ -484,6 +526,11 @@ StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, co
     }
     try {
         auto candidate = std::make_shared<State>(profile);
+        if (catalog) {
+            auto registry = std::make_shared<detail::OriginRegistry>();
+            registry->prepare(*profile.admission);
+            candidate->origins = std::move(registry);
+        }
         candidate->entities.reserve(enrollment.size());
         candidate->properties.reserve(properties);
         for (const auto& entry : enrollment) {
@@ -500,6 +547,8 @@ StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, co
         if (status == StateStatus::ok && !prepare_save_budget(world, *candidate, 0))
             status = StateStatus::limit_exceeded;
         if (status == StateStatus::ok) status = candidate->domain_bootstrap(ValidationPhase::activate, world);
+        if (status == StateStatus::ok && catalog)
+            status = candidate->domain_admission_snapshot(AdmissionPhase::activate, world);
         if (status != StateStatus::ok) return status;
         WorldState::TypedSlot prepared{candidate};
         world.typed_state_.swap(prepared);
@@ -507,6 +556,8 @@ StateStatus TypedState::activate(WorldState& world, const Timeline& timeline, co
         return StateStatus::ok;
     } catch (const std::bad_alloc&) {
         return StateStatus::allocation_failure;
+    } catch (const detail::AdmissionFailure& error) {
+        return error.status;
     }
 }
 

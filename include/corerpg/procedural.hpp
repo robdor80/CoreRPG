@@ -22,6 +22,8 @@ using ProceduralFingerprint = std::array<std::uint8_t, 32>;
 
 class ProceduralKey final {
 public:
+    [[nodiscard]] static bool is_valid_text(std::string_view pack, std::string_view region,
+        std::string_view entity_class, std::string_view local_key) noexcept;
     [[nodiscard]] static std::optional<ProceduralKey> parse(std::string_view pack,
         std::string_view region, std::string_view entity_class, std::string_view local_key);
 
@@ -46,9 +48,9 @@ public:
     auto operator<=>(const ProceduralKey&) const noexcept = default;
 
 private:
-    ProceduralKey(PackId pack, std::string_view region, std::string_view entity_class,
+    ProceduralKey(std::string_view pack, std::string_view region, std::string_view entity_class,
                   std::string_view local_key)
-        : pack_{std::move(pack)}, region_{region}, entity_class_{entity_class}, local_key_{local_key} {}
+        : pack_{pack}, region_{region}, entity_class_{entity_class}, local_key_{local_key} {}
 
     PackId pack_;
     std::string region_;

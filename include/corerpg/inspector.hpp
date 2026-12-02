@@ -72,6 +72,7 @@ enum class InspectionSeverity : std::uint8_t { information, warning, error };
 struct InspectionDiagnosticLimits final {
     std::uint64_t max_records{1'000'000}; // sum of sparse records, including snapshot streams
     std::uint64_t max_scratch_bytes{8ULL * 1024ULL * 1024ULL}; // payload, excluding allocator overhead
+    std::uint64_t max_origin_bytes{32ULL * 1024ULL * 1024ULL}; // bounded procedural work
 };
 /// One first-failure diagnostic, fixed-size output; resource failures are INCONCLUSIVE.
 /// code is present only when the shared validator ran to a decision (including

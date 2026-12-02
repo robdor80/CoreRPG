@@ -6,6 +6,8 @@
 
 namespace corerpg::typed::detail {
 
+struct OriginRegistry;
+
 struct EntityRecord {
     EntityId id;
     TypeId type;
@@ -31,6 +33,7 @@ struct State final {
     std::vector<EntityRecord> entities = std::vector<EntityRecord>(0);
     std::vector<PropertyRecord> properties = std::vector<PropertyRecord>(0);
     std::size_t collection_items{};
+    std::shared_ptr<const OriginRegistry> origins;
     // Derived runtime accounting, never serialized or compared as wire state.
     std::uint64_t save_base_bytes{};
     std::uint64_t accounted_streams{};
@@ -43,8 +46,11 @@ struct State final {
     [[nodiscard]] StateStatus domain_bootstrap(ValidationPhase, const WorldState&) const noexcept;
     [[nodiscard]] StateStatus domain_snapshot(ValidationPhase, const WorldState&,
                                                std::span<const EntityId> participants = {},
-                                               std::span<const EntityId> scope = {}) const noexcept;
+                                               std::span<const EntityId> scope = {},
+                                               std::optional<AdmissionPhase> admission = {}) const noexcept;
     [[nodiscard]] StateStatus domain_composite(const CompositeValidation&) const noexcept;
+    [[nodiscard]] StateStatus domain_admission(const AdmissionValidation&) const noexcept;
+    [[nodiscard]] StateStatus domain_admission_snapshot(AdmissionPhase, const WorldState&) const noexcept;
     [[nodiscard]] bool same_wire_state(const State&) const noexcept;
 };
 
@@ -54,6 +60,9 @@ struct State final {
 [[nodiscard]] ValueView view(const StoredValue&) noexcept;
 [[nodiscard]] std::shared_ptr<const std::vector<std::uint8_t>> canonical_descriptor(const SchemaRegistry&);
 [[nodiscard]] StateStatus validate_complete(const State&, std::uint64_t issued) noexcept;
+[[nodiscard]] ValueStatus validate_initial_value(const State&, PropertyKey, const PropertySpec&,
+                                                const ValueView&) noexcept;
+[[nodiscard]] StateStatus mutable_enrollment(const State&, EntityId) noexcept;
 [[nodiscard]] StateStatus set_property(State&, EntityId, const PropertySpec&, const ValueView&);
 [[nodiscard]] StateStatus edit(State&, const Effect&);
 

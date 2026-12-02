@@ -217,7 +217,8 @@ HistoryStatus HistoryPersistence::read_segment(const HistoryArchive& a,const His
         auto count=d.get();require(count<=limits.max_selected && count<=(d.data.size()-d.pos)/24,HistoryStatus::limit_exceeded);
         for(U i=0;i<count;++i){HistorySelection id{EntityId{d.get()},d.get(),d.get()};require(id.entity.is_valid() && (s.ids.empty() || s.ids.back().entity<id.entity) && s.begin<=id.begin && id.begin<id.end && id.end<=s.end);s.ids.push_back(id);}
         require(ranges_of(s.ids)==desc.ids);auto n=d.get();const auto facts=d.bytes(n);
-        require(!wire_version(facts,"CRPGSAVE",save_format_version_v4),HistoryStatus::unsupported_version);
+        require(!wire_version(facts,"CRPGSAVE",save_format_version_v4) &&
+                !wire_version(facts,"CRPGSAVE",save_format_version_v5),HistoryStatus::unsupported_version);
         auto decoded=Persistence::deserialize(facts,limits.records);d.done();require(decoded.status==PersistenceStatus::success && decoded.snapshot.has_value());s.facts=std::move(*decoded.snapshot);
         require(s.facts.last_entity_id==desc.issued && s.facts.revision==desc.revision && !s.facts.master_seed && s.facts.streams.empty() && s.facts.populations.empty() && s.facts.population_memberships.empty());
         for(const auto& r:s.facts.definitions)require(selected(s.ids,r.entity));
@@ -247,7 +248,8 @@ void HistoryPersistence::reduce(HistoryArchive& a,const Segment& s) {
 }
 
 HistoryStatus HistoryPersistence::validate_active(const HistoryArchive& a,const CampaignArchiveSnapshot& snapshot,HistoryLimits limits) {
-    if(snapshot.campaign.has_typed_profile() || snapshot.campaign.format_version==save_format_version_v4)
+    if(snapshot.campaign.has_typed_profile() || snapshot.campaign.format_version==save_format_version_v4 ||
+       snapshot.campaign.format_version==save_format_version_v5)
         return HistoryStatus::unsupported_version;
     if(!a.generation_ || a.directory_.empty() || zero(a.campaign_))return HistoryStatus::invalid_request;
     const auto& c=snapshot.campaign;
@@ -361,7 +363,8 @@ HistoryStatus HistoryPersistence::recover(const std::filesystem::path& path,Hist
         next.directory_=dir;next.root_=root;require(next.generation_==generation);auto computed=next;computed.counts_.clear();
         for(const auto& desc:next.segments_){Segment segment;status=read_segment(next,desc,segment,limits,fault);require(status==HistoryStatus::success,status);reduce(computed,segment);}
         require(computed.counts_==next.counts_);bytes=read_file(object_path(dir,next.checkpoint_),limits.records.max_bytes);require(bytes.size()==next.checkpoint_bytes_ && hash(bytes)==next.checkpoint_);
-        require(!wire_version(bytes,"CRPGTIME",2),HistoryStatus::unsupported_version);
+        require(!wire_version(bytes,"CRPGTIME",2) && !wire_version(bytes,"CRPGTIME",3),
+                HistoryStatus::unsupported_version);
         auto snapshot=CampaignPersistence::deserialize(bytes,limits.records);require(snapshot.status==CampaignArchiveStatus::success && snapshot.snapshot.has_value());
         require(snapshot.snapshot->campaign.last_entity_id==next.issued_ && snapshot.snapshot->campaign.revision==next.revision_ && snapshot.snapshot->timeline.now==next.now_);status=validate_active(next,*snapshot.snapshot,limits);require(status==HistoryStatus::success,status);
         WorldState nw;RandomStreams nr{0};Timeline nt;require(CampaignPersistence::restore(*snapshot.snapshot,nw,nr,nt,limits.records,catalog)==CampaignArchiveStatus::success,HistoryStatus::invalid_projection);

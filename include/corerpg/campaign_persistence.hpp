@@ -3,8 +3,8 @@
 #include <corerpg/timeline.hpp>
 
 namespace corerpg {
-/// CRPGTIME v1 carries Core SAVE v1-v3. Opt-in v2 carries SAVE v4 and an empty agenda.
-/// The clock remains authoritative and uses the same tick policy in both envelopes.
+/// CRPGTIME v1 carries SAVE v1-v3. Opt-in v2 and v3 carry SAVE v4 and v5,
+/// respectively, with an empty agenda and the same tick policy.
 enum class CampaignArchiveStatus : std::uint8_t {
     success, invalid_magic, unsupported_version, invalid_size, checksum_mismatch,
     limit_exceeded, invalid_timeline, core_rejected, profile_incompatible, allocation_failure
@@ -43,9 +43,13 @@ public:
         RandomStreams&,Timeline&,const typed::Profile&,PersistenceLimits = {},const ContentCatalog* = nullptr);
     [[nodiscard]] static CampaignArchiveStatus load_typed(std::span<const std::uint8_t>,WorldState&,
         RandomStreams&,Timeline&,const typed::Profile&,PersistenceLimits = {},const ContentCatalog* = nullptr);
+    [[nodiscard]] static CampaignArchiveStatus restore_typed(const CampaignArchiveSnapshot&,WorldState&,
+        RandomStreams&,Timeline&,const typed::Profile&,const typed::AdmissionCatalog&,PersistenceLimits = {});
+    [[nodiscard]] static CampaignArchiveStatus load_typed(std::span<const std::uint8_t>,WorldState&,
+        RandomStreams&,Timeline&,const typed::Profile&,const typed::AdmissionCatalog&,PersistenceLimits = {});
 private:
     static DecodedCampaignArchive decode(std::span<const std::uint8_t>,PersistenceLimits,const typed::Profile*);
     static CampaignArchiveStatus restore_checked(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
-        Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*);
+        Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*,const typed::AdmissionCatalog* = nullptr);
 };
 } // namespace corerpg

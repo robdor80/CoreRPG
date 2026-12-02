@@ -3,6 +3,7 @@
 #include <corerpg/typed_schema.hpp>
 #include <corerpg/knowledge.hpp>
 #include <corerpg/persistence.hpp>
+#include <corerpg/procedural.hpp>
 
 #include <array>
 
@@ -69,6 +70,7 @@ enum class StateStatus : std::uint8_t {
     arithmetic_overflow, conservation_violation, invalid_transaction, stale_revision,
     revision_exhausted, domain_rejected, domain_exception, allocation_failure,
     invalid_scope, invalid_structure, invalid_observation,
+    origin_conflict, incompatible_catalog,
 };
 
 enum class ReadStatus : std::uint8_t {
@@ -87,6 +89,12 @@ struct EntityProfile {
 
 enum class ValidationPhase : std::uint8_t { activate, apply, restore, candidate };
 
+struct OriginIdentity {
+    const ProceduralKey& key;
+    const RecipeRef& recipe;
+    EntityId entity;
+};
+
 class ValidationView final {
 public:
     // Only the supplied scope can be queried. The view is valid during the call.
@@ -96,6 +104,8 @@ public:
     [[nodiscard]] bool contained_in(EntityId entity, EntityId container) const noexcept;
     [[nodiscard]] bool has_relation(EntityRelation relation) const noexcept;
     [[nodiscard]] const KnownFact* observation(EntityId observer, FactKey key) const noexcept;
+    [[nodiscard]] const DefinitionId* definition(EntityId id) const noexcept;
+    [[nodiscard]] std::optional<OriginIdentity> origin(EntityId id) const noexcept;
 
 private:
     friend struct detail::State;
@@ -201,7 +211,80 @@ using CompositeValidator = bool (*)(const CompositeValidation&);
 // and its anchor-only view. Return the number of IDs written.
 using BootstrapDependencies = std::size_t (*)(EntityId, const ValidationView&, std::span<EntityId>);
 
-// Runtime storage policy supplied by the campaign owner, not part of SAVE v4
+enum class OriginKind : std::uint8_t { authored = 1, procedural = 2 };
+// Logical references borrow keys for the duration of the request. An EntityId
+// in this variant can only designate an enrolled legacy entity.
+using AdmissionTarget = std::variant<const ProceduralKey*, EntityId>;
+struct AdmissionReference { AdmissionTarget target; TypeId type; };
+using AdmissionScalar = std::variant<ScalarValue, AdmissionReference>;
+using AdmissionValue = std::variant<AdmissionScalar, std::span<const AdmissionScalar>>;
+struct AdmissionProperty { PropertyId id; AdmissionValue value; };
+struct AdmissionRelation { RelationKind kind; AdmissionTarget target; };
+struct AdmissionCandidate {
+    const ProceduralKey& key;
+    const RecipeRef& recipe;
+    OriginKind kind;
+    const DefinitionId& definition;
+    TypeId type;
+    Lifecycle lifecycle;
+    std::span<const AdmissionProperty> properties;
+    std::optional<AdmissionTarget> container;
+    std::span<const AdmissionRelation> relations;
+};
+
+struct AdmissionRequest {
+    std::uint32_t contract_version{1};
+    CampaignId campaign{};
+    std::uint64_t request_id{};
+    std::uint64_t principal{};
+    EntityId actor; // Empty exclusively for the bootstrap entry point.
+    std::uint64_t authority{};
+    std::uint64_t provenance{};
+    std::uint64_t expected_revision{};
+    std::uint64_t action_kind{};
+    // Candidate IDs participate implicitly. Existing structural targets must
+    // participate, while other existing references may be read dependencies.
+    std::span<const EntityId> participants;
+    std::span<const EntityId> read_dependencies;
+    std::span<const AdmissionCandidate> candidates;
+};
+
+enum class AdmissionPhase : std::uint8_t { activate, bootstrap, admit, restore };
+struct AdmissionValidation {
+    AdmissionPhase phase;
+    const AdmissionRequest* request;
+    EntityId anchor;
+    std::span<const EntityId> scope;
+    ValidationView before;
+    ValidationView after;
+};
+// Trusted, pure policy functions. Views are valid only during the call.
+// Callbacks must not reenter, perform I/O or draw randomness.
+using AdmissionValidator = bool (*)(const AdmissionValidation&);
+using CrossPackAuthorization = bool (*)(const PackId&, const DefinitionId&);
+
+struct AdmissionProfile {
+    std::shared_ptr<const CapabilityManifest> capabilities;
+    std::shared_ptr<const RecipeManifest> recipes;
+    std::uint64_t validator_id{};
+    std::uint32_t validator_version{};
+    AdmissionValidator validator{};
+    CrossPackAuthorization cross_pack{};
+};
+
+struct AdmissionCatalog {
+    const ContentCatalog& catalog;
+    ProceduralFingerprint fingerprint;
+};
+
+struct AdmissionLimits final {
+    static constexpr std::size_t max_candidates = StateLimits::max_effects / 2;
+    static constexpr std::size_t max_origin_bytes = 16 * 1024;
+    static constexpr std::size_t max_batch_bytes = 512 * 1024;
+    static constexpr std::size_t max_section_bytes = 32 * 1024 * 1024;
+};
+
+// Runtime storage policy supplied by the campaign owner, not part of SAVE
 // identity. The owner uses the same limits for saving and reserves enough space
 // for RNG streams; independently created streams are outside TypedState's API.
 struct SaveBudget final {
@@ -219,6 +302,7 @@ struct Profile final {
     CompositeValidator composite_validator{};
     BootstrapDependencies bootstrap_dependencies{};
     SaveBudget save_budget{};
+    std::optional<AdmissionProfile> admission{};
 };
 
 struct TransactionResult {
@@ -235,6 +319,20 @@ struct CompositeResult : TransactionResult {
     }
 };
 
+struct AdmissionMapping { std::size_t input_index{}; EntityId entity; };
+struct AdmissionResult : TransactionResult {
+    std::array<AdmissionMapping, AdmissionLimits::max_candidates> mappings{};
+    std::size_t mapping_count{};
+    [[nodiscard]] std::span<const AdmissionMapping> admitted() const noexcept {
+        return std::span{mappings}.first(mapping_count);
+    }
+};
+
+struct OriginRead {
+    OriginIdentity identity;
+    std::span<const std::uint8_t> payload;
+};
+
 class TypedState final {
 public:
     // Configuration and enrollment are privileged. Entity and property inputs are
@@ -243,6 +341,16 @@ public:
         WorldState&, const Timeline&, const Profile&, std::span<const EntityEnrollment>) noexcept;
     [[nodiscard]] static TransactionResult apply(WorldState&, const Transaction&) noexcept;
     [[nodiscard]] static CompositeResult apply(WorldState&, const CompositeTransaction&) noexcept;
+    [[nodiscard]] static StateStatus activate_procedural(
+        WorldState&, const Timeline&, const Profile&, std::span<const EntityEnrollment>,
+        const AdmissionCatalog&) noexcept;
+    [[nodiscard]] static AdmissionResult activate_and_admit(
+        WorldState&, const Timeline&, const Profile&, const AdmissionRequest&, const AdmissionCatalog&) noexcept;
+    [[nodiscard]] static AdmissionResult admit(
+        WorldState&, const AdmissionRequest&, const AdmissionCatalog&) noexcept;
+    // Privileged views borrow the published registry until the next publication.
+    [[nodiscard]] static std::optional<OriginRead> origin(const WorldState&, EntityId) noexcept;
+    [[nodiscard]] static std::optional<OriginRead> origin(const WorldState&, const ProceduralKey&) noexcept;
 
     [[nodiscard]] static std::optional<CampaignId> campaign(const WorldState&) noexcept;
     [[nodiscard]] static std::optional<EntityProfile> entity(const WorldState&, EntityId) noexcept;
@@ -251,8 +359,12 @@ public:
 
 private:
     friend class corerpg::Persistence;
+    static StateStatus activate_checked(WorldState&, const Timeline&, const Profile&,
+        std::span<const EntityEnrollment>, const AdmissionCatalog*) noexcept;
+    static AdmissionResult admit_checked(WorldState&, const Profile*, const AdmissionRequest&,
+        const AdmissionCatalog&) noexcept;
     // Recompute only on activation, restore or structural mutations. Includes
-    // reserved/observed streams and the empty CRPGTIME v2 envelope.
+    // reserved/observed streams and the empty CRPGTIME envelope.
     [[nodiscard]] static bool prepare_save_budget(
         const WorldState&, detail::State&, std::uint64_t observed_streams) noexcept;
 };

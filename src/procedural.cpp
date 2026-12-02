@@ -255,15 +255,16 @@ Status validate_graph(std::span<const Descriptor> input, std::size_t edge_count,
 
 std::optional<ProceduralKey> ProceduralKey::parse(std::string_view pack, std::string_view region,
     std::string_view entity_class, std::string_view local_key) {
-    if (pack.size() > 64 || !valid_path(region, 128, true) ||
-        !valid_path(entity_class, 64, false) || !valid_path(local_key, 128, true)) {
-        return std::nullopt;
-    }
-    auto id = PackId::parse(pack);
-    if (!id) {
-        return std::nullopt;
-    }
-    return ProceduralKey{std::move(*id), region, entity_class, local_key};
+    if (!is_valid_text(pack, region, entity_class, local_key)) return std::nullopt;
+    // Keep checked-iterator string proxy allocations inside a throwing constructor.
+    const ProceduralKey key{pack, region, entity_class, local_key};
+    return key;
+}
+
+bool ProceduralKey::is_valid_text(std::string_view pack, std::string_view region,
+    std::string_view entity_class, std::string_view local_key) noexcept {
+    return pack.size() <= 64 && PackId::is_valid_text(pack) && valid_path(region, 128, true) &&
+        valid_path(entity_class, 64, false) && valid_path(local_key, 128, true);
 }
 
 std::optional<RecipeRef> RecipeRef::make(const RecipeId& id, std::uint32_t version,

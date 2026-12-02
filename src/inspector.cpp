@@ -2,6 +2,7 @@
 #include <corerpg/content_catalog.hpp>
 
 #include "world_validation_internal.hpp"
+#include "procedural_origin_internal.hpp"
 
 #include <algorithm>
 #include <new>
@@ -89,7 +90,8 @@ InspectionPage<KnowledgeRecord> Inspector::knowledge(EntityId observer, Inspecti
 
 namespace {
 template <class State>
-bool diagnostic_budget(const State& state, InspectionDiagnosticLimits limits) noexcept {
+bool diagnostic_budget(const State& state, InspectionDiagnosticLimits limits,
+                       const typed::detail::OriginRegistry* origins) noexcept {
     auto remaining = limits.max_records;
     for (const auto count : {state.containment.size(), state.definitions.size(), state.relations.size(),
                             state.populations.size(), state.population_memberships.size(),
@@ -99,8 +101,15 @@ bool diagnostic_budget(const State& state, InspectionDiagnosticLimits limits) no
     }
     // Division/subtraction before multiplication, also on 32-bit hosts.
     if (state.populations.size() > limits.max_scratch_bytes / sizeof(std::uint64_t)) return false;
-    return state.containment.size() <= limits.max_scratch_bytes -
-        state.populations.size() * sizeof(std::uint64_t);
+    auto scratch = limits.max_scratch_bytes - state.populations.size() * sizeof(std::uint64_t);
+    if (state.containment.size() > scratch) return false;
+    scratch -= state.containment.size();
+    if (!origins) return true;
+    constexpr auto origin_scratch = sizeof(typed::detail::OriginStructure) +
+        sizeof(typed::ScalarValue) * typed::SchemaLimits::max_collection_items +
+        sizeof(typed::EntityTypeBinding) * typed::SchemaLimits::max_reference_bindings;
+    return origins->records.size() <= remaining && origins->section_bytes <= limits.max_origin_bytes &&
+        (origins->records.empty() || scratch >= origin_scratch);
 }
 InspectionDiagnostic diagnostic_code(PersistenceStatus status) noexcept {
     if (status == PersistenceStatus::success)
@@ -125,13 +134,20 @@ InspectionDiagnostic Inspector::diagnose(InspectionDiagnosticLimits limits) cons
     const detail::WorldValidationView view{world_.last_entity_id_, world_.revision_, world_.containment_,
         world_.definitions_, world_.relations_, world_.populations_, world_.population_memberships_,
         world_.knowledge_};
-    return run_diagnostic(diagnostic_budget(view, limits), [&] {
-        return detail::validate_world_structure(view);
+    const auto* typed = world_.typed_state_ ? &*world_.typed_state_ : nullptr;
+    return run_diagnostic(diagnostic_budget(view, limits, typed ? typed->origins.get() : nullptr), [&] {
+        const auto status = detail::validate_world_structure(view);
+        if (status != PersistenceStatus::success || !typed) return status;
+        return typed::detail::validate_origins(*typed, UINT64_MAX, &world_,
+            [](const void* input, EntityId id) -> std::string_view {
+                const auto* binding = static_cast<const WorldState*>(input)->definition_of(id);
+                return binding ? binding->value() : std::string_view{};
+            });
     });
 }
 InspectionDiagnostic Inspector::diagnose_snapshot(const CampaignSnapshot& snapshot,
     InspectionDiagnosticLimits limits, PersistenceLimits persistence_limits) noexcept {
-    return run_diagnostic(diagnostic_budget(snapshot, limits), [&] {
+    return run_diagnostic(diagnostic_budget(snapshot, limits, snapshot.typed_ ? snapshot.typed_->origins.get() : nullptr), [&] {
         return Persistence::validate(snapshot, persistence_limits);
     });
 }

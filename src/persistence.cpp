@@ -4,6 +4,7 @@
 
 #include "persistence_internal.hpp"
 #include "typed_persistence_internal.hpp"
+#include "procedural_origin_internal.hpp"
 #include "world_validation_internal.hpp"
 
 #include <algorithm>
@@ -28,7 +29,9 @@ std::optional<SaveAccounting> snapshot_accounting(
     auto limits = budget.limits;
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
-    constexpr auto overhead = detail::save_v4_section_header_size + detail::campaign_archive_overhead;
+    const auto overhead = detail::campaign_archive_overhead +
+        (snapshot.format_version == save_format_version_v5 ? detail::save_v5_section_header_size
+                                                          : detail::save_v4_section_header_size);
     const auto actual = static_cast<std::uint64_t>(snapshot.streams.size());
     const auto streams = std::max(actual, budget.reserved_streams);
     if (maximum < overhead || streams > limits.max_streams) return std::nullopt;
@@ -38,6 +41,16 @@ std::optional<SaveAccounting> snapshot_accounting(
     const auto base = detail::encoded_save_size(snapshot, limits);
     if (!base) return std::nullopt;
     return SaveAccounting{*base + overhead + extra * 16U, streams};
+}
+
+PersistenceStatus validate_snapshot_origins(const CampaignSnapshot& snapshot, const typed::detail::State& state,
+                                            PersistenceLimits limits) {
+    return typed::detail::validate_origins(state, limits.max_definition_bytes, &snapshot,
+        [](const void* input, EntityId id) -> std::string_view {
+            const auto& definitions = static_cast<const CampaignSnapshot*>(input)->definitions;
+            const auto binding = std::ranges::lower_bound(definitions, id, {}, &DefinitionBindingSnapshot::entity);
+            return binding != definitions.end() && binding->entity == id ? binding->definition_id : std::string_view{};
+        });
 }
 
 } // namespace
@@ -109,7 +122,7 @@ CampaignSnapshot Persistence::capture(const WorldState& world, const RandomStrea
         snapshot.streams.push_back({id, stream.state()});
     }
     if (world.typed_profile_active()) {
-        snapshot.format_version = save_format_version_v4;
+        snapshot.format_version = world.typed_state_->profile.admission ? save_format_version_v5 : save_format_version_v4;
         snapshot.typed_ = world.typed_state_.share();
     }
     return snapshot;
@@ -122,9 +135,14 @@ std::optional<std::size_t> Persistence::encoded_size(const CampaignSnapshot& sna
     const auto typed_size = typed::detail::encoded_state_size(*snapshot.typed_);
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
-    if (typed_size > typed::detail::max_typed_bytes || maximum - *base < detail::save_v4_section_header_size ||
-        typed_size > maximum - *base - detail::save_v4_section_header_size) return std::nullopt;
-    return *base + detail::save_v4_section_header_size + typed_size;
+    const auto section_header = snapshot.typed_->profile.admission
+        ? detail::save_v5_section_header_size : detail::save_v4_section_header_size;
+    const auto procedural_size = typed::detail::procedural_size(*snapshot.typed_);
+    if (typed_size > typed::detail::max_typed_bytes || maximum - *base < section_header ||
+        typed_size > maximum - *base - section_header ||
+        procedural_size > typed::AdmissionLimits::max_section_bytes ||
+        procedural_size > maximum - *base - section_header - typed_size) return std::nullopt;
+    return *base + section_header + typed_size + procedural_size;
 }
 
 PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
@@ -132,12 +150,14 @@ PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
     if (snapshot.format_version != save_format_version &&
         snapshot.format_version != save_format_version_v2 &&
         snapshot.format_version != save_format_version_v3 &&
-        snapshot.format_version != save_format_version_v4) {
+        snapshot.format_version != save_format_version_v4 &&
+        snapshot.format_version != save_format_version_v5) {
         return PersistenceStatus::unsupported_version;
     }
-    if (snapshot.format_version == save_format_version_v4 && !snapshot.has_typed_profile())
+    if (snapshot.format_version >= save_format_version_v4 && !snapshot.has_typed_profile())
         return PersistenceStatus::unsupported_version;
-    if (snapshot.has_typed_profile() && snapshot.format_version != save_format_version_v4)
+    if (snapshot.typed_ && snapshot.format_version !=
+        (snapshot.typed_->profile.admission ? save_format_version_v5 : save_format_version_v4))
         return PersistenceStatus::unexpected_fields;
     if (!snapshot.knowledge.empty() && snapshot.format_version < save_format_version_v3)
         return PersistenceStatus::unexpected_fields;
@@ -154,7 +174,9 @@ PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
     }
     if (snapshot.typed_ && typed::detail::validate_complete(*snapshot.typed_, snapshot.last_entity_id)
             != typed::StateStatus::ok) return PersistenceStatus::invalid_typed_state;
-    return detail::validate_world_structure(snapshot);
+    const auto structure = detail::validate_world_structure(snapshot);
+    if (structure != PersistenceStatus::success || !snapshot.typed_) return structure;
+    return validate_snapshot_origins(snapshot, *snapshot.typed_, limits);
 }
 
 SerializedSnapshot Persistence::serialize(const CampaignSnapshot& snapshot,
@@ -183,6 +205,8 @@ SerializedSnapshot Persistence::serialize(const CampaignSnapshot& snapshot,
         detail::append_integer(bytes, snapshot.knowledge.size(), 8);
     if (snapshot.typed_)
         detail::append_integer(bytes, typed::detail::encoded_state_size(*snapshot.typed_), 8);
+    if (snapshot.format_version == save_format_version_v5)
+        detail::append_integer(bytes, typed::detail::procedural_size(*snapshot.typed_), 8);
     for (const auto& link : snapshot.containment) {
         detail::append_integer(bytes, link.entity.value(), 8);
         detail::append_integer(bytes, link.container.value(), 8);
@@ -230,6 +254,7 @@ SerializedSnapshot Persistence::serialize(const CampaignSnapshot& snapshot,
         for (const auto character : text) bytes.push_back(static_cast<std::uint8_t>(character));
     }
     if (snapshot.typed_) typed::detail::append_state(bytes, *snapshot.typed_);
+    if (snapshot.format_version == save_format_version_v5) typed::detail::append_origins(bytes, *snapshot.typed_);
     const auto checksum = detail::save_checksum(bytes);
     detail::append_integer(bytes, checksum, 4);
     return {PersistenceStatus::success, std::move(bytes)};
@@ -272,7 +297,9 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     };
     const auto version = static_cast<std::uint32_t>(read(4));
     if constexpr (typed_save) {
-        if (version != save_format_version_v4) {
+        if (version != (profile->admission ? save_format_version_v5 : save_format_version_v4)) {
+            if (version == save_format_version_v4 || version == save_format_version_v5)
+                return {PersistenceStatus::profile_incompatible, {}};
             return {version >= save_format_version && version <= save_format_version_v3
                         ? PersistenceStatus::profile_required : PersistenceStatus::unsupported_version, {}};
         }
@@ -283,9 +310,11 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     }
     const bool extended = version >= save_format_version_v2;
     const bool with_knowledge = version >= save_format_version_v3;
+    const bool procedural = version == save_format_version_v5;
     const auto header_size = with_knowledge ? detail::save_v3_header_size
         : extended ? detail::save_v2_header_size : detail::save_header_size;
-    const auto body_start = header_size + (typed_save ? 8U : 0U);
+    const auto body_start = header_size + (procedural ? detail::save_v5_section_header_size
+        : typed_save ? detail::save_v4_section_header_size : 0U);
     if (bytes.size() < body_start + 4) {
         return {PersistenceStatus::invalid_size, std::nullopt};
     }
@@ -304,12 +333,20 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     const auto membership_count = extended ? read(8) : 0;
     const auto knowledge_count = with_knowledge ? read(8) : 0;
     std::size_t typed_size = 0;
+    std::size_t procedural_size = 0;
     if constexpr (typed_save) {
         const auto section = read(8);
         if (section > typed::detail::max_typed_bytes) return {PersistenceStatus::limit_exceeded, {}};
         if (section < typed::detail::typed_header_size || section > bytes.size() - body_start - 4)
             return {PersistenceStatus::invalid_size, {}};
         typed_size = static_cast<std::size_t>(section);
+        if (procedural) {
+            const auto origins = read(8);
+            if (origins > typed::AdmissionLimits::max_section_bytes) return {PersistenceStatus::limit_exceeded, {}};
+            if (!origins || origins > bytes.size() - body_start - 4 - typed_size)
+                return {PersistenceStatus::invalid_size, {}};
+            procedural_size = static_cast<std::size_t>(origins);
+        }
     }
     auto expected_size =
         extended ? detail::save_v2_minimum_size_for(link_count, stream_count, definition_count,
@@ -323,7 +360,7 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         return {PersistenceStatus::limit_exceeded, std::nullopt};
     }
     if ((!extended && *expected_size != bytes.size()) ||
-        *expected_size > bytes.size() - (body_start - header_size) - typed_size) {
+        *expected_size > bytes.size() - (body_start - header_size) - typed_size - procedural_size) {
         return {PersistenceStatus::invalid_size, std::nullopt};
     }
     position = bytes.size() - 4U;
@@ -333,7 +370,7 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     }
 
     // Preflight variable-length records and their exact suffix without allocation.
-    const auto body_end = bytes.size() - 4U - static_cast<std::size_t>(typed_size);
+    const auto body_end = bytes.size() - 4U - typed_size - procedural_size;
     if (extended) {
         const auto tail = static_cast<std::size_t>(24U * relation_count + 24U * population_count +
                                                    16U * membership_count);
@@ -389,6 +426,11 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
                                                  last, *profile);
         if (decoded.status != PersistenceStatus::success) return {decoded.status, {}};
         decoded_state = std::move(decoded.state);
+        if (procedural) {
+            const auto status = typed::detail::decode_origins(bytes.subspan(body_end + typed_size, procedural_size),
+                                                            *decoded_state, limits);
+            if (status != PersistenceStatus::success) return {status, {}};
+        }
     }
     snapshot.format_version = version;
     snapshot.last_entity_id = last;
@@ -480,6 +522,10 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     if (status != PersistenceStatus::success) {
         return {status, std::nullopt};
     }
+    if (procedural) {
+        const auto origins = validate_snapshot_origins(snapshot, *snapshot.typed_, limits);
+        if (origins != PersistenceStatus::success) return {origins, {}};
+    }
     return result;
 }
 
@@ -491,17 +537,21 @@ PersistenceStatus Persistence::restore(const CampaignSnapshot& snapshot, WorldSt
 
 PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot, WorldState& world,
                                                RandomStreams& random, PersistenceLimits limits,
-                                               const ContentCatalog* catalog, const typed::Profile* profile) {
+                                               const ContentCatalog* catalog, const typed::Profile* profile,
+                                               const typed::AdmissionCatalog* publication) {
     if (profile == nullptr) {
         if (world.typed_profile_active() || snapshot.has_typed_profile())
             return PersistenceStatus::profile_required;
     } else {
         const auto same_callbacks = [profile](const typed::Profile& bound) noexcept {
             return bound.validator == profile->validator && bound.composite_validator == profile->composite_validator &&
-                bound.bootstrap_dependencies == profile->bootstrap_dependencies;
+                bound.bootstrap_dependencies == profile->bootstrap_dependencies &&
+                typed::detail::same_admission_callbacks(bound.admission, profile->admission);
         };
         if (!snapshot.typed_ || (world.activation_blocked_ && !world.typed_state_) ||
             !typed::detail::same_profile(*snapshot.typed_, *profile) ||
+            (profile->admission && (!publication || !typed::detail::catalog_matches(*profile->admission, *publication))) ||
+            (!profile->admission && publication) ||
             (world.typed_state_ && (!typed::detail::same_profile(*world.typed_state_, *profile) ||
                                    !same_callbacks(world.typed_state_->profile)))) {
             return PersistenceStatus::profile_incompatible;
@@ -538,6 +588,7 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
         if (bound.profile.validator != profile->validator ||
             bound.profile.composite_validator != profile->composite_validator ||
             bound.profile.bootstrap_dependencies != profile->bootstrap_dependencies ||
+            !typed::detail::same_admission_callbacks(bound.profile.admission, profile->admission) ||
             bound.profile.save_budget != profile->save_budget ||
             bound.save_base_bytes != accounting->base_bytes ||
             bound.accounted_streams != accounting->streams) {
@@ -545,6 +596,7 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
             configured->profile.validator = profile->validator;
             configured->profile.composite_validator = profile->composite_validator;
             configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
+            configured->profile.admission = profile->admission;
             configured->profile.save_budget = profile->save_budget;
             configured->save_base_bytes = accounting->base_bytes;
             configured->accounted_streams = accounting->streams;
@@ -556,6 +608,23 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
             typed::ValidationPhase::restore, replacement_world);
         if (domain == typed::StateStatus::allocation_failure) return PersistenceStatus::allocation_failure;
         if (domain != typed::StateStatus::ok) return PersistenceStatus::invalid_typed_state;
+        if (publication) {
+            const auto& candidate = *replacement_world.typed_state_;
+            try {
+                for (const auto& origin : candidate.origins->records) {
+                    if (!typed::detail::definition_allowed(*profile->admission, *publication, origin->key.pack(),
+                            *replacement_world.definition_of(origin->entity)))
+                        return PersistenceStatus::profile_incompatible;
+                }
+            } catch (const std::bad_alloc&) {
+                return PersistenceStatus::allocation_failure;
+            } catch (...) {
+                return PersistenceStatus::invalid_typed_state;
+            }
+            const auto admission = candidate.domain_admission_snapshot(typed::AdmissionPhase::restore, replacement_world);
+            if (admission == typed::StateStatus::allocation_failure) return PersistenceStatus::allocation_failure;
+            if (admission != typed::StateStatus::ok) return PersistenceStatus::invalid_typed_state;
+        }
     }
 
     // Nothing below can allocate or throw, including MSVC checked-iterator builds.

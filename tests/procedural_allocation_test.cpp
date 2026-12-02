@@ -1,5 +1,7 @@
 #include <corerpg/procedural.hpp>
 
+#include "fixtures/procedural_admission_fixture.hpp"
+
 #include <gtest/gtest.h>
 
 #include <array>
@@ -276,5 +278,92 @@ TEST(ProceduralAllocation, SeedDerivationAndOversizedIdentityUseNoAllocation) {
     EXPECT_FALSE(injected);
     EXPECT_TRUE(derived);
     EXPECT_TRUE(rejected);
+}
+} // namespace
+
+namespace {
+using namespace admission_fixture;
+
+TEST(ProceduralAdmissionAllocation, BootstrapPreservesAllDestinationsAtEveryAllocation) {
+    for (std::size_t index = 0; index < 256; ++index) {
+        Fixture run;
+        const auto before = run.save().bytes;
+        const auto result = [&] {
+            const FailAllocation failure{index};
+            return run.bootstrap();
+        }();
+        if (!injected) {
+            EXPECT_EQ(result.status, StateStatus::ok);
+            EXPECT_GT(index, 0U);
+            RecordProperty("bootstrap_allocation_points", static_cast<int>(index));
+            return;
+        }
+        EXPECT_EQ(result.status, StateStatus::allocation_failure) << index;
+        EXPECT_TRUE(result.admitted().empty());
+        EXPECT_EQ(run.save().bytes, before);
+        EXPECT_FALSE(run.world.typed_profile_active());
+        EXPECT_EQ(run.world.revision(), 0U);
+        EXPECT_EQ(run.world.entity_count(), 0U);
+    }
+    FAIL() << "Bootstrap did not reach a successful publication";
+}
+
+TEST(ProceduralAdmissionAllocation, RestorePreservesAllDestinationsAtEveryAllocation) {
+    Fixture run;
+    ASSERT_EQ(run.bootstrap().status, StateStatus::ok);
+    static_cast<void>(run.rng.stream(3).next());
+    const auto bytes = run.save().bytes;
+    for (std::size_t index = 0; index < 512; ++index) {
+        Fixture destination;
+        ASSERT_EQ(destination.bootstrap().status, StateStatus::ok);
+        const auto before = destination.save().bytes;
+        const auto result = [&] {
+            const FailAllocation failure{index};
+            return CampaignPersistence::load_typed(bytes, destination.world, destination.rng, destination.timeline,
+                destination.profile, destination.trusted());
+        }();
+        if (!injected) {
+            EXPECT_EQ(result, CampaignArchiveStatus::success);
+            EXPECT_GT(index, 0U);
+            EXPECT_EQ(destination.save().bytes, bytes);
+            RecordProperty("restore_allocation_points", static_cast<int>(index));
+            return;
+        }
+        EXPECT_EQ(result, CampaignArchiveStatus::allocation_failure) << index;
+        EXPECT_EQ(destination.save().bytes, before);
+    }
+    FAIL() << "Restore did not reach a successful publication";
+}
+
+TEST(ProceduralAdmissionAllocation, MixedAdmissionPreservesPublishedStateAtEveryAllocation) {
+    const auto key = *ProceduralKey::parse("test.pack", "region/b", "site", "site/2");
+    const std::array scope{site_id};
+    for (std::size_t index = 0; index < 256; ++index) {
+        Fixture run;
+        ASSERT_EQ(run.bootstrap().status, StateStatus::ok);
+        static_cast<void>(run.rng.stream(3).next());
+        const auto before = run.save().bytes;
+        const std::array outgoing{AdmissionRelation{RelationKind{9}, &run.site}};
+        const std::array batch{run.batch[1],
+            AdmissionCandidate{key, run.site_recipe, OriginKind::procedural, run.outpost,
+                               site_type, Lifecycle::active, {}, {}, outgoing}};
+        const auto request = run.request(batch, site_id, scope);
+        const auto result = [&] {
+            const FailAllocation failure{index};
+            return TypedState::admit(run.world, request, run.trusted());
+        }();
+        if (!injected) {
+            EXPECT_EQ(result.status, StateStatus::ok);
+            EXPECT_EQ(run.world.revision(), 9U);
+            EXPECT_GT(index, 0U);
+            RecordProperty("mixed_allocation_points", static_cast<int>(index));
+            return;
+        }
+        EXPECT_EQ(result.status, StateStatus::allocation_failure) << index;
+        EXPECT_TRUE(result.admitted().empty());
+        EXPECT_FALSE(TypedState::origin(run.world, key));
+        EXPECT_EQ(run.save().bytes, before);
+    }
+    FAIL() << "Mixed admission did not reach a successful publication";
 }
 } // namespace
