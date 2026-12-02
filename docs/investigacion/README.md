@@ -13,9 +13,12 @@ La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y enca
 | INV-01 | Dwarf Fortress y DFHack | [Carpeta e inventario](INV-01_Dwarf_Fortress/README.md) | Archivo permanente completo: seis originales; comparación Git SHA 6/6 comunicada por INV-01 |
 | INV-02 | Stanford y Google — Generative Agents | [Carpeta e inventario](INV-02_Stanford_Google/README.md) | Archivo documental: tres documentos técnicos y dos originales v1.0 recuperados; huellas Git de los dos originales verificadas 2/2 |
 | INV-03 | RimWorld | [Carpeta e inventario](INV-03_RimWorld/README.md) | Informe completo, evaluación favorable; experimentos pendientes |
-| INV-04 | Shadows of Doubt | Pendiente | Reservada |
-| INV-05 | X4: Foundations | [Carpeta e inventario](INV-05_X4_Foundations/README.md) | Entrega documental ampliada; revisión y pruebas pendientes |
-| INV-06 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
+| INV-04 | Shadows of Doubt | [Carpeta e inventario](INV-04_Shadows_of_Doubt/README.md) | Investigación documental archivada (#31/#32); 37 fichas, 58 protocolos no ejecutados |
+| INV-05 | X4: Foundations | [Carpeta e inventario](INV-05_X4_Foundations/README.md) | Investigación documental archivada (#28/#30) y coordinación #29; experimentos pendientes |
+| INV-06 | Crusader Kings III | [Carpeta e inventario](INV-06_Crusader_Kings_III/README.md) | Investigación documental archivada (#37); 20 fichas, 32 protocolos no ejecutados |
+| INV-07–10, INV-12–13 | Según autorización de CoreRPG | Una carpeta por INV | Pendientes |
+| INV-11.01 | Simulación temporal eficiente | [Carpeta e inventario](INV-11_Escalabilidad/INV-11.01/README.md) | Archivada (#26), 18 ensayos propuestos; INV-11 general pendiente |
+| INV-14 / INV-14.01 | Fisiología, reproducción y gestación | [Orden y alcance](INV-14_Fisiologia_Persistente/README.md) | Investigación autorizada; implementación no autorizada |
 
 Los estados anteriores se refieren a archivo documental, no al cierre científico ni a la implementación. El control maestro de UD conserva el estado oficial.
 
