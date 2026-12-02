@@ -1,6 +1,6 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
-Última actualización: 2026-12-01. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
+Última actualización: 2026-12-02. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
 
@@ -25,8 +25,8 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | UD-03.02 diseño | Cerrado documental | [PR #18](https://github.com/robdor80/CoreRPG/pull/18) |
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
-| UD-03.02-I3 | Implementada; cierre suspendido por comprobación de persistencia | [PR #25](https://github.com/robdor80/CoreRPG/pull/25), [incidencia #27](https://github.com/robdor80/CoreRPG/issues/27); candidato `ec5b1a13bd91179ac7e24fe4e8db86d54e32508a`, HOST #240; no fusionar hasta dictamen |
-| UD-03.03 | Diseño y preparación autorizados; implementación bloqueada | Admisión procedural; implementar sólo tras cierre .02 |
+| UD-03.02-I3 | Corrección funcional aceptada; integración y certificación global pendientes | PR [#25](https://github.com/robdor80/CoreRPG/pull/25) y [#35](https://github.com/robdor80/CoreRPG/pull/35); candidato corregido `83bbecce496bbdd664caf4ce6871ed951229218f`; #27 abierta hasta integración y CI final. HOST I3-002 aceptado. B04 ZIP pendiente; cotejo B02/B03/B05 y banco legacy pendiente según último dictamen. |
+| UD-03.03 | Diseño candidato en PR #34; implementación bloqueada | [PR #34](https://github.com/robdor80/CoreRPG/pull/34); G0 cierre .02/#27 y G1 revisión de APIs/límites reales y decisiones de admisión. |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
@@ -47,16 +47,17 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | INV-01 | Dwarf Fortress / DFHack | Archivada y evaluada; [inventario](../investigacion/INV-01_Dwarf_Fortress/README.md), PR #21/#22 cerradas |
 | INV-02 | Stanford/Google Generative Agents | Archivada y evaluada; originales recuperados, PR #23 fusionada, CI posfusión 6/6; [inventario](../investigacion/INV-02_Stanford_Google/README.md) |
 | INV-03 | RimWorld | Evaluación documental favorable; [informe](../investigacion/INV-03_RimWorld/README.md), PR #24; RW06+RW09 prioritarios, sin experimentos ejecutados |
-| INV-04 | Shadows of Doubt | Pendiente |
+| INV-04 | Shadows of Doubt | Archivada y evaluada documentalmente; PR #31/#32 fusionadas, 37 fichas, 58 protocolos propuestos no ejecutados; [inventario](../investigacion/INV-04_Shadows_of_Doubt/README.md) |
 | INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
-| INV-06 | Crusader Kings III | Pendiente |
+| INV-06 | Crusader Kings III | Archivada y evaluada documentalmente; PR #37 fusionada, CI previa y posfusión PASS; 20 fichas, 32 protocolos no ejecutados; [inventario](../investigacion/INV-06_Crusader_Kings_III/README.md) |
 | INV-07 | Caves of Qud | Pendiente |
 | INV-08 | Kenshi | Pendiente |
 | INV-09 | Investigaciones científicas adicionales | Pendiente |
 | INV-10 | Motores abiertos | Pendiente |
-| INV-11 | Optimización y escalabilidad | Adelantar estudio focalizado RW06+RW09 antes del diseño .04; ampliar almacenamiento y escala antes de .05/.07 |
+| INV-11 | Optimización y escalabilidad | INV-11.01 archivada (PR #26); equivalencia temporal y agenda antes de .04, almacenamiento y escala antes de .05/.07; investigación general pendiente |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
+| INV-14 | Fisiología persistente / INV-14.01 reproducción y gestación | Orden de investigación en PR #36; [alcance](../investigacion/INV-14_Fisiologia_Persistente/README.md); previsión .03/.04, implementación no autorizada |
 
 ## 4. Decisiones coordinadas INV-01/02
 
@@ -122,15 +123,35 @@ Aprobada por el propietario la incorporación al plan de una partida lógica que
 
 La prueba de I3 y la arquitectura futura son trabajos distintos: no aplazar la resolución de #27 confiando en el guardado segmentado. Dos intentos de diagnóstico en Codex Cloud fueron bloqueados; no constituyen prueba de fallo ni de vulnerabilidad. Se prepara revisión y pruebas locales sin Codex; el candidato permanece intacto. Diseño documental de .03 permitido en paralelo, sin implementación ni fusión funcional hasta cerrar .02.
 
+## 4.4 Directriz de dirección — INV-14 / INV-14.01 (2026-12-01)
+
+- Propuesta de creación de NPC Star Trek aprobada para I+D independiente; [alcance y protocolos](../investigacion/INV-14_Fisiologia_Persistente/README.md). Estado biológico persistente común a jugador y NPC, identidad estable, reglas por especie/perfil, evolución emergente fuera de escena S1. Una agenda, reloj, RNG y realidad; física lógica independiente de presentación. No iniciar implementación ni cambiar prioridades, contratos o fases cerradas.
+- .03: revisar admisión inicial con catálogo corporal y combinaciones compatibles; separar definiciones/origen de estado adquirido, conservar identidad al evolucionar; reservar fronteras extensibles, no imponer nuevos campos ni bloquear fase por fisiología.
+- .04: coordinar INV-11.01, integración diferida, cambios de tasa y fronteras causales, residuales, vencimientos, dedup y persistencia de acumuladores; sin segundo scheduler.
+- .05: diseñar estado biológico y necesidades, posible mínimo fisiológico sujeto a aprobación expresa. .06: actividades, dosis, hábitos y recuperación bajo mismos efectos para jugador/NPC; ratificar alcance en puertas; si no cabe, proponer incremento posterior separado. .07: escala, historia, envejecimiento/demografía y persistencia segmentada bajo raíz común; .08: certificación integrada de alcance aprobado, paridad, continuidad, rendimiento, compatibilidad y perfil inactivo.
+- Catálogo lógico por pack y perfil visual versionado por HOST; admisión representable, estado posterior autoritativo aunque no exista equivalente gráfico; fallback explícito sin mutación ni regeneración. Validar acceso a datos fisiológicos privados. HOST UD-04 y consumidores: adaptadores y laboratorio visual Star Trek independiente (Morph Targets/Shape Keys/MetaHuman/ropa/rig/LOD), no certificado ni dependencia de Core. Nimroel fixture alternativo. No limitar Core a anatomía humana.
+- INV-14.01: reproducción y gestación por especie, evolución temporal, volumen abdominal, masa, cambios hormonales/anatómicos/funcionales, necesidades, actividades, nacimiento y recuperación posparto; misma biología/reglas para jugador y NPC. .03: previsión de origen/herencia y admisión de nacimientos; .04: fronteras, etapas y dedup; .05/.06: fisiología, necesidades y actividades; .07: nacimientos transaccionales, identidad, ascendencia separada de parentesco social, demografía, escala y persistencia; .08: certificar paridad, nacimiento único, continuidad y compatibilidad en alcance aprobado. Proyección HOST autorizada, combinación de morphs, ropa y fallback sin mutación; sin estados reproductivos privados públicos por defecto. No confundir masa gestacional con grasa ni restaurar automáticamente cuerpo previo al parto. Investigar estrategias reproductivas no humanas. Consentimiento independiente de fisiología/relación/autoridad.
+- Permisos y bajas (ampliación INV-14.01): fisiología aporta capacidad/necesidades; UD-03.06 gestiona políticas institucionales de permisos parentales, adopción/tutela, cuidados familiares, duelo, bajas médicas, adaptación de jornada, sustitución, turnos y reincorporación. Jugador/NPC mismas reglas; política versionada por universo, derechos automáticos o autorización según configuración, privacidad, autoridad y replanificación. .04 intervalos/vencimientos/dedup; .05 necesidades y vínculos; .07 demografía, filiación/tutela e historia; .08 certificación cruzada. Coordinar INV-05 organizaciones y INV-11.01 agenda. Sin nuevo scheduler, legislación universal ni implementación anticipada.
+- INV-14 cruza INV-01/02/03/04/05/07/08/09/11.01; fórmulas, parámetros, layout y prestaciones aún no ratificados. Investigación inicial Instant; experimentos/Codex solo con autorización. No alterar cola funcional ni encargo I3. Revisar requisitos tempranos antes de cerrar .03/.04; no condicionar .03 a finalizar INV-14 completa.
+
+## 4.5 Consolidación selectiva de I+D y dimensionamiento (2026-12-02)
+
+- Directriz del propietario: investigar ampliamente, implementar selectivamente según utilidad jugable, frecuencia de impacto, reutilización, coste de desarrollo/pruebas/mantenimiento y rendimiento. Archivo de I+D no equivale a roadmap ni autorización. Star Trek Legends es un proyecto privado; no perseguir cifras ni sofisticación por prestigio. No añadir subsistema si un mecanismo común satisface el caso. CoreRPG conserva carácter multiproyecto.
+- 1.000 NPC individualizados para desarrollo, 5.000 validación intermedia, 10.000 referencia técnica inicial respetando C07, 20.000 opcional y 30.000 referencia superior orientativa de Star Trek (no mínimo obligatorio). 50.000/100.000 o más sólo como capacidad natural opcional si la arquitectura lo permite sin esfuerzo desproporcionado. Evaluar universo completo (naves, planetas, equipamiento, economía, historia y Unreal Engine) en MSI; NPC no equivale a entidad total. No elevar límites sin evidencia ni obligar a certificar 100k. Población agregada no representa individuos ya emitidos; éstos conservan identidad y continuidad fuera de escena.
+- INV-04: seleccionar SHD-01–03/18–20 coherencia de admisión por capas, hogares, puestos y capacidades con déficits explícitos (.03); SHD-04/05/09/25/29/30/31/36 agenda, co-presencia lógica, observaciones autorizadas, causalidad y recuperación (.04/.06); SHD-13–17/21–24/26–28 personalidad, vínculos dirigidos, memoria y conocimiento sin omnisciencia (.05/.06); SHD-33/34 narrativa derivada de hechos (.06); SHD-35/37 perfiles, retención y escala (.07). Integrar con X4, RimWorld, CK y la agenda única. No construir motor detectivesco, simulación forense ni generar cada pareja potencial. No ratificar todas las dimensiones o 58 pruebas como requisitos; escoger mínimos por puerta.
+- INV-06: CK14 admisión coherente y claves (.03); CK16/18 filtros de elegibilidad antes de puntuación, cálculo bajo demanda, próxima frontera e invalidación (.04); CK17 serial primero, paralelismo/cache sólo con beneficio global medido y equivalencia; CK01/02/03/05 personalidad, disonancia, relaciones asimétricas y separación de hechos/creencias/recuerdos (.05); CK04 rumores simples; CK08–10/13 carrera, cargo separado del titular, permisos, bajas, decisión ponderada y cobertura (.06); CK12/15 reutilizar planificación y eventos; CK06/07 genealogía básica y procesos por etapas, CK19 G0/G1 herencia mínima opcional si hay consumidor (p. ej. ascendencia híbrida y rasgos especiales del jugador), sin dependencia genética de .03; CK11 intergeneracional aplazado, G2 genoma/poligenia avanzada y CK20 reloj de riesgo archivados. No nuevas fases ni campañas multigeneracionales obligatorias.
+- INV-11.01: preservar C04/C07; referencia serial, orden causal, cursor durable, dedup, preempción, integración exacta por fronteras y consultas puras; no otra agenda. Consolidar pruebas adversariales y benchmarks con RW06/RW09, X4-14/15, SHD y CK16–18. Ratificar estructuras y semántica en .04; no implementar hilos preventivamente ni ejecutar todos los protocolos por defecto.
+- INV-14: conservar la orden, no confundir investigación con obligación de desarrollar un modelo clínico, genética avanzada o toda estrategia reproductiva; alcance mínimo según valor y consumidor. Permisos/bajas como reglas de organización en .06, no metabolismo.
+
 ## 5. Pendientes independientes y límites
 
 Android/ARM64 físico; History tipada y migración de campañas legacy; agenda tipada; exposición autorizada de datos nuevos; integración y pins de producción; aceptaciones visuales HOST H06/H07/F06 en MSI. No bloquear I3 por aceptaciones gráficas ni atribuirles cierre aquí. History v1 permanece fail-closed. No activar producto con I2/I3. Los seis rechazos oficiales iniciales de procedencia se conservan como evidencia anterior a HOST #238.
 
 ## 6. Próxima orden
 
-1. I3: resolver [#27](https://github.com/robdor80/CoreRPG/issues/27) mediante revisión estática y pruebas MSI preparadas sin Codex; CI candidato 12/12 y certificación histórica HOST #240 comunicadas y verificadas previamente. No fusionar #25 ni iniciar implementación .03 hasta dictamen y cierre .02. Si cambia SHA, revisar certificaciones y autorización. Diseño documental .03 permitido.
-2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
-3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
+1. I3: [dictamen #35](https://github.com/robdor80/CoreRPG/pull/35#issuecomment-7319860550): Core CI 12/12, MSI focal 15/15 y rendimiento 80/80 documentados, HOST #241 certificado y fusionado (CI posfusión 5/5). B04: propietario comunica 99 etapas de Nimroel satisfactorias, falta ZIP y auditoría/certificación exacta. Cotejar banco legacy .01 y B02/B03/B05, reutilizar evidencias, no repetir HOST ya aceptado. Integrar #35 en #25 y #25 en main sólo con puertas, autorización y CI final; #27 cierre administrativo después. No modificar pins/oráculos.
+2. PR #34: reconciliar con control maestro y decisiones selectivas; mantener diseño candidato y G0/G1, sin implementación anticipada. Registrar CI posfusión de PR documentales y ramas residuales sin dependencias; no borrar ramas activas o evidencias.
+3. I+D: INV-04 (#31/#32), INV-06 (#37) e INV-11.01 (#26) archivadas; #33 persistencia fusionada; completar coordinación documental #36/#34 antes de retomar INV-07. Revisar requisitos tempranos de .03/.04 sin ampliar innecesariamente el alcance.
 
 ## 7. Historial breve
 
@@ -143,3 +164,6 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
 
 - 2026-12-01: propietario aprueba partida lógica segmentada, guardados incrementales, consolidación y retención segura. Se registra como objetivo futuro .07/.08 con preparación de contratos temprana. I3 pendiente de #27; sólo diseño .03 autorizado. Sin cambios de código ni contratos normativos.
+
+- 2026-12-01: INV-14/14.01 aprobadas para investigación y previsión arquitectónica, con permisos y bajas en .06, sin implementación.
+- 2026-12-02: PR #31/#32, #26 y #33 fusionadas con CI previa 6/6 cada una; posfusión pendiente de comprobación final. PR #37 fusionada, CI posfusión success; PR #24/#28/#29/#30 posfusión success comprobada. Selección de aportaciones y escala revisadas según propietario; B04 pendiente de recuperar ZIP. No cambia ninguna puerta funcional.
