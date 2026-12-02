@@ -26,7 +26,7 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | G0 superada PC; diseño actualizado para revisión final de I1 | [Acta y plan de certificación](../phases/ud-03-03-procedural-admission.md); revisión sobre 5b8d100d, SaveBudget y selección I+D; G1-I1 pendiente de auditoría/aprobación |
+| UD-03.03 | G0 superada PC; G1-I1 auditoría favorable con correcciones documentales | [PR #39](https://github.com/robdor80/CoreRPG/pull/39), [acta §10](../phases/ud-03-03-procedural-admission.md); CI del SHA corregido y aprobación pendientes; I2–I4 no autorizados |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
@@ -130,7 +130,7 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. UD-03.02 cerrada. UD-03.03: revisar el diseño actualizado desde main certificado, CI documental y aprobación de G1-I1; autorizar sólo I1 puro. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
+1. UD-03.02 cerrada. UD-03.03: G1-I1 auditada favorablemente con correcciones en PR #39, verificar CI del SHA final y aprobación; autorizar sólo I1 puro. G1-I2 a revisar tras I1 certificada. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
 2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
 3. I+D: INV-04/06/11.01 archivadas; consolidar INV-11.01 antes de .04. PR #36 de fisiología y coordinación documental permanece independiente, reconciliar con control maestro antes de su eventual fusión. No iniciar fisiología, agenda ni genética desde .03.
 
@@ -151,3 +151,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-02: I3 fusionada y certificada PC, #27 cerrada, CI posfusión 6/6, base funcional 5b8d100dc188ab8a2aa8e248997d666cfe22aff9. HOST #241 y Nimroel #96 fusionadas. Se libera la dependencia técnica de .03; preservar diseño pendiente de revisión e investigaciones ya archivadas. No integración productiva ni certificación Android.
 
 - 2026-12-02: revisión .03 desde main 144741c0 (base funcional 5b8d100d); G0 superada. SaveBudget incorporado a criterios de I2 y P10; contrato puro I1, golden SHA-256 independiente, DAG y perfil declarativo, sin mutaciones ni codec. I+D selectiva: 1k desarrollo, 5k intermedio si útil, 10k referencia C07, 20k/30k opcionales, 100k y 1M latentes sólo si justificado. PR #34 arrastraba archivos de #36; se preserva su historial y se separa revisión de .03 desde main; no fusionar #36 por esta vía. Auditoría final y CI documental pendientes, sin Codex ni cambios funcionales.
+
+- 2026-12-02: auditoría G1-I1 de #39, CI previa 6/6; §10 incorpora gramática real PackId/DefinitionId, identidades de capacidades y recetas separadas de pack/entidad, encoding exacto del manifiesto, SHA-256 y SplitMix64 con golden independientes, cotas/DAG, frontera pura y UDA10 preservado en .07. Dictamen favorable documental condicionado a CI nueva y aprobación. Sin Codex, sin compilación local Core ni cambios funcionales. I2–I4 sujetos a sus puertas.
