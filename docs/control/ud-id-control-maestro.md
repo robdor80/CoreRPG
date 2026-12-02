@@ -52,7 +52,7 @@ I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada
 | INV-04 | Shadows of Doubt | Archivada (#31/#32 fusionadas); [inventario](../investigacion/INV-04_Shadows_of_Doubt/README.md); propuestas seleccionadas en .03, ensayos no ejecutados |
 | INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
 | INV-06 | Crusader Kings III | Archivada (#37 fusionada); [inventario](../investigacion/INV-06_Crusader_Kings_III/README.md); CK14 como referencia de admisión, ensayos no ejecutados |
-| INV-07 | Caves of Qud | Pendiente |
+| INV-07 | Caves of Qud | Cerrada documentalmente; [PR #40](https://github.com/robdor80/CoreRPG/pull/40) fusionada, CI previa 6/6; [inventario](../investigacion/INV-07_Caves_of_Qud/README.md), 25 protocolos pendientes; posfusión no verificada |
 | INV-08 | Kenshi | Pendiente |
 | INV-09 | Investigaciones científicas adicionales | Pendiente |
 | INV-10 | Motores abiertos | Pendiente |
@@ -123,6 +123,22 @@ Aprobada por el propietario la incorporación al plan de una partida lógica que
 | UD-03.08 | Certificar equivalencia de restauración y continuación, identidad y referencias cruzadas, determinismo, compatibilidad/migración, integridad de manifiestos, interrupción en cada etapa de publicación/consolidación/retención, falta de espacio, bloque ausente o corrupto, rollback y recuperación, guardados manuales protegidos, recuperación entre procesos, y coste CPU/RSS/disco/save/load en escenarios escalonados. No certificar cifras sin pruebas. |
 
 La prueba de I3 y la arquitectura futura son trabajos distintos: #27 ya está resuelta y certificada en PC. La garantía de guardabilidad requiere respetar la reserva RNG y los presupuestos del perfil; la persistencia segmentada queda para .07/.08.
+
+## 4.4 Decisión de dirección — INV-07 (Caves of Qud, 2026-12-02)
+
+- INV-07 cerrada documentalmente: PR #40 fusionada en `e4b6762bae174bbf13a31b9f8d862be7e1a31788`, candidato `788353c7ae32134cc87cb653a4482d7c0700e5cf`, [CI previa 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/46857339037), CI posfusión aún no verificada. [Dictamen final y contraste de fuentes primarias](https://github.com/robdor80/CoreRPG/pull/40#issuecomment-7349615142). 24 fichas y 25 protocolos no ejecutados. Sin código, Codex ni laboratorios; sin certificar algoritmos propietarios o rendimiento.
+- CQ01/02/04/07/08/11/14–16/19/23/24 aceptadas como referencias prioritarias, no autorización funcional. Antecedentes sintéticos y hechos vivos separados por procedencia; no inventar causas retroactivas. Anclajes de objetivos interregionales por clave lógica sin emitir IDs ni reservar recursos prematuramente; revalidar necesidades reales y preservar objetos ya emitidos. Anatomía funcional por perfiles, separación de soporte corporal, habilidad, herramienta, entorno y autorización; integrar con INV-14, sin rig ni almacén fisiológico paralelo. Cultura independiente de especie; recetas conjuntas con déficit explícito. CQ06/10/13 fuera de ruta crítica; CQ22 descartada en Core.
+
+| Puerta | Revisión de diseño pendiente |
+| --- | --- |
+| UD-03.03 I2–I4 | Compatibilidad de recetas y anclajes lógicos, origen, perfiles y procedencia. No reabrir I1 ni ejecutar historia o misiones. |
+| UD-03.04 | Invalidación causal de compromisos, exposición ambiental y fronteras temporales sobre agenda única. |
+| UD-03.05 | Cultura, capacidades, conocimiento histórico y reputación; coordinación con INV-14. |
+| UD-03.06 | Actividades condicionadas por anatomía/entorno, objetivos por necesidades reales y revalidación; sin misiones omniscientes. |
+| UD-03.07 | Historia sintética por hitos, identidad histórica, materialización y persistencia escalable; un único estado autoritativo. |
+| UD-03.08 / HOST UD-04 | Validación integrada y proyección lógica–visual; no autoridad nueva. |
+
+Siguiente investigación autorizable: INV-08 Kenshi, focalizar autonomía, tareas persistentes, consecuencias sistémicas, recuperación y progresión por uso; distinguir mecanismos comprobados de inferencias y contrastar con INV-01–07 e INV-14. Sin intervenir en UD-03.03.
 
 ## 5. Pendientes independientes y límites
 
