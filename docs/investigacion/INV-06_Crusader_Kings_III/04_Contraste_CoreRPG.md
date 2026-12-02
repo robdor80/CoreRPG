@@ -33,3 +33,14 @@ Base comprobada 3788a019e2968266f675491183276dac7f707396 (merge #29). Normativa 
 | .08 | todos | validación longitudinal multiproyecto, presupuesto, determinismo, compatibilidad |
 | HOST UD-04 | CK07/08/15/18 | proyecciones anatómicas/autorizadas, interfaz de carrera y relato; no autoridad |
 No cambios del control maestro. Diferir paralelismo hasta oráculo serial y perfiles; no introducir nueva persistencia sin autorización de C08. P0 significa decisión de diseño a evaluar, no implementación inmediata.
+
+## Matriz revisada tras ampliación (complementa matriz inicial, no sustituye)
+| Fase | Decisión mínima a anticipar | Desarrollo posterior condicionado |
+|---|---|---|
+| .03 | CK06/14/19: origen y expresión separados, filiación por clave, perfiles de especie/versiones, admisión coherente y puestos durables. CK18 validación declarativa. | No genética completa, psicología viva ni matching global obligatorio. |
+| .04 | CK03/16/17/18: consulta pura vs vencimiento, invalidación por dependencia/phantom, lectura serial vs ronda, orden canónico, límites/fanout/recibos. CK07/08 fronteras vitales y de disponibilidad. | Agenda existente, pruebas INV11, no hilos obligatorios ni CK20 en ruta crítica. |
+| .05 | CK01–05: modelo mínimo de rasgos/valores, estrés por experiencia, aristas asimétricas, memoria y creencia única. | Ampliar dimensiones si cambian comportamiento y coste medido. |
+| .06 | CK08–13/15: carrera y nombramientos, autoridad contextual, cobertura, metas y proyectos X4/RW. | Políticas de dominio, no sistema universal burocrático. |
+| .07 | CK06/07/17/19: nacimientos, archivo histórico, demografía, escala y persistencia segmentada; CK20 sólo experimento. | G1 antes de G2, no pérdida de identidad ni historia necesaria. |
+| .08 / HOST UD-04 | campaña multigeneracional y regresiones, proyecciones permitidas de cuerpo/carrera/relación. | Sin autoridad HOST; conservar oráculos. |
+Fuente adicional: 10, informe INV11.01 consultado a revisión fija #26. Verificar límites en SHA vigente al llegar a cada puerta. Sin cambios normativos. 
