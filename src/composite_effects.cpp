@@ -274,9 +274,7 @@ public:
 private:
     StateStatus mutable_entity(EntityId id) const noexcept {
         if (const auto status = plan_.operand(id, world_, true); status != StateStatus::ok) return status;
-        const auto* record = state_.entity(id);
-        if (!record) return StateStatus::unregistered_entity;
-        return record->lifecycle == Lifecycle::deceased ? StateStatus::invalid_lifecycle : StateStatus::ok;
+        return detail::mutable_enrollment(state_, id);
     }
 
     WorldState& world_;
@@ -377,7 +375,7 @@ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction&
             const corerpg::detail::WorldValidationView view{
                 staged.entity_count(), staged.revision(), staged.containment_, staged.definitions_,
                 staged.relations_, staged.populations_, staged.population_memberships_, staged.knowledge_,
-                save_format_version_v4};
+                candidate->profile.admission ? save_format_version_v5 : save_format_version_v4};
             if (corerpg::detail::validate_world_structure(view) != PersistenceStatus::success)
                 return reject(StateStatus::invalid_structure);
         }

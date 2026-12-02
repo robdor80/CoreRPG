@@ -1,5 +1,6 @@
 #include "typed_persistence_internal.hpp"
 #include "persistence_internal.hpp"
+#include "procedural_origin_internal.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -165,7 +166,10 @@ bool fits_save_budget(const State& state) noexcept {
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
     if (state.save_base_bytes == 0 || state.save_base_bytes > maximum) return false;
     const auto typed_bytes = encoded_state_size(state);
-    return typed_bytes <= max_typed_bytes && typed_bytes <= maximum - state.save_base_bytes;
+    const auto procedural_bytes = procedural_size(state);
+    const auto available = maximum - state.save_base_bytes;
+    return typed_bytes <= max_typed_bytes && typed_bytes <= available &&
+        procedural_bytes <= AdmissionLimits::max_section_bytes && procedural_bytes <= available - typed_bytes;
 }
 
 void append_state(Bytes& bytes, const State& state) {
@@ -256,6 +260,7 @@ bool same_profile(const State& state, const Profile& profile) {
         profile.validator_id == state.profile.validator_id &&
         profile.validator_version == state.profile.validator_version &&
         static_cast<bool>(profile.composite_validator) == static_cast<bool>(state.profile.composite_validator) &&
+        same_admission(state.profile.admission, profile.admission) &&
         profile.schema.fingerprint() == state.profile.schema.fingerprint() &&
         (&state.profile.schema.schema() == &profile.schema.schema() ||
          *state.descriptor == *canonical_descriptor(profile.schema));

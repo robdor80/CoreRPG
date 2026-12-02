@@ -82,6 +82,10 @@ namespace {
 
 } // namespace
 
+bool PackId::is_valid_text(std::string_view text) noexcept {
+    return is_valid_pack_id(text);
+}
+
 std::optional<PackId> PackId::parse(std::string_view text) {
     if (!is_valid_pack_id(text)) {
         return std::nullopt;

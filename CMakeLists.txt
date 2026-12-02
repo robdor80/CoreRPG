@@ -38,6 +38,8 @@ target_sources(
         src/content_diagnostic.cpp
         src/content_id.cpp
         src/procedural.cpp
+        src/procedural_origin.cpp
+        src/procedural_admission.cpp
         src/entity_structure.cpp
         src/inspector.cpp
         src/knowledge.cpp
