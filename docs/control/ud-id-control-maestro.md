@@ -26,7 +26,7 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | I1 fusionada; CI posfusión pendiente de verificación | [PR #41](https://github.com/robdor80/CoreRPG/pull/41), candidato 8527f18f, main 3c7a714e, A-I1-01 resuelta, CI previa 12/12; G1-I2 diseño candidato [publicado](../phases/ud-03-03-i2-admission-design.md); implementación I2–I4 no iniciada |
+| UD-03.03 | I1 certificada y fusionada; G1-I2 diseño ratificado | [PR #41](https://github.com/robdor80/CoreRPG/pull/41), candidato 8527f18f, main 3c7a714e, A-I1-01 resuelta, CI previa 12/12; CI posfusión 12/12; G1-I2 diseño [ratificado](../phases/ud-03-03-i2-admission-design.md); implementación I2–I4 no iniciada |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
@@ -130,7 +130,7 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. UD-03.02 cerrada. UD-03.03-I1 fusionada (#41); verificar CI posfusión del SHA 3c7a714e y cerrar certificación. Revisar G1-I2 antes de cualquier nuevo encargo. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
+1. UD-03.02 cerrada. UD-03.03-I1 certificada (#41), CI posfusión 12/12 del SHA 3c7a714e. G1-I2 diseño ratificado en §9 de su documento; pendiente CI y fusión documental, luego Codex Local I2. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
 2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
 3. I+D: INV-04/06/11.01 archivadas; consolidar INV-11.01 antes de .04. PR #36 de fisiología y coordinación documental permanece independiente, reconciliar con control maestro antes de su eventual fusión. No iniciar fisiología, agenda ni genética desde .03.
 
@@ -154,4 +154,6 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 - 2026-12-02: auditoría G1-I1 de #39, CI previa 6/6; §10 incorpora gramática real PackId/DefinitionId, identidades de capacidades y recetas separadas de pack/entidad, encoding exacto del manifiesto, SHA-256 y SplitMix64 con golden independientes, cotas/DAG, frontera pura y UDA10 preservado en .07. Dictamen favorable documental condicionado a CI nueva y aprobación. Sin Codex, sin compilación local Core ni cambios funcionales. I2–I4 sujetos a sus puertas.
 
-- 2026-12-02: el propietario concede autorización permanente de fusión a dirección técnica CoreRPG, condicionada a auditoría, CI y puertas de aceptación. #41 fusionada en `3c7a714eb9e154f28c0bc51db23738355549c7b8`, candidato `8527f18f5ba36cbf8b256c173035c62b2a59d133`; A-I1-01 corregida, [dictamen final](https://github.com/robdor80/CoreRPG/pull/41#issuecomment-7350254119), CI previa 12/12, 23 pruebas procedurales, 447 Core-only, 568 ContentJson (Windows 567 PASS + 1 SKIP histórico), ASan/UBSan 447. CI posfusión pendiente de verificación. Sin MSI, sin recertificar HOST/Nimroel, sin cambios de pins. I2 requiere diseño específico y no está iniciado.
+- 2026-12-02: el propietario concede autorización permanente de fusión a dirección técnica CoreRPG, condicionada a auditoría, CI y puertas de aceptación. #41 fusionada en `3c7a714eb9e154f28c0bc51db23738355549c7b8`, candidato `8527f18f5ba36cbf8b256c173035c62b2a59d133`; A-I1-01 corregida, [dictamen final](https://github.com/robdor80/CoreRPG/pull/41#issuecomment-7350254119), CI previa 12/12, 23 pruebas procedurales, 447 Core-only, 568 ContentJson (Windows 567 PASS + 1 SKIP histórico), ASan/UBSan 447. CI posfusión 12/12 [46914388301](https://github.com/robdor80/CoreRPG/actions/runs/46914388301) y [46914301791](https://github.com/robdor80/CoreRPG/actions/runs/46914301791). Sin MSI, sin recertificar HOST/Nimroel, sin cambios de pins. I2 diseño ratificado; implementación no iniciada.
+
+- 2026-12-02: el propietario amplía delegación a todas las fases de CoreRPG: avanzar automáticamente entre incrementos certificados y puertas técnicas satisfechas, sin pedir autorización repetida. ChatGPT audita, verifica CI, fusiona y continúa. Cuando la ejecución requiera Codex, entregar prompt/modelo al propietario; escalar sólo bloqueos, intervención física o decisiones de producto. No implica capacidad de ejecución autónoma fuera de la sesión ni eliminar pruebas. G1-I2 ratificada en [diseño §9](../phases/ud-03-03-i2-admission-design.md); pendiente CI documental y fusión.
