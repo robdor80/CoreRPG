@@ -26,7 +26,7 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | Puerta técnica de .02 liberada; preparación del inicio | Admisión procedural; revisar y aprobar diseño PR #34 e incrementos antes de implementación |
+| UD-03.03 | G0 superada PC; diseño actualizado para revisión final de I1 | [Acta y plan de certificación](../phases/ud-03-03-procedural-admission.md); revisión sobre 5b8d100d, SaveBudget y selección I+D; G1-I1 pendiente de auditoría/aprobación |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
@@ -49,14 +49,14 @@ I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada
 | INV-01 | Dwarf Fortress / DFHack | Archivada y evaluada; [inventario](../investigacion/INV-01_Dwarf_Fortress/README.md), PR #21/#22 cerradas |
 | INV-02 | Stanford/Google Generative Agents | Archivada y evaluada; originales recuperados, PR #23 fusionada, CI posfusión 6/6; [inventario](../investigacion/INV-02_Stanford_Google/README.md) |
 | INV-03 | RimWorld | Evaluación documental favorable; [informe](../investigacion/INV-03_RimWorld/README.md), PR #24; RW06+RW09 prioritarios, sin experimentos ejecutados |
-| INV-04 | Shadows of Doubt | Pendiente |
+| INV-04 | Shadows of Doubt | Archivada (#31/#32 fusionadas); [inventario](../investigacion/INV-04_Shadows_of_Doubt/README.md); propuestas seleccionadas en .03, ensayos no ejecutados |
 | INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
-| INV-06 | Crusader Kings III | Pendiente |
+| INV-06 | Crusader Kings III | Archivada (#37 fusionada); [inventario](../investigacion/INV-06_Crusader_Kings_III/README.md); CK14 como referencia de admisión, ensayos no ejecutados |
 | INV-07 | Caves of Qud | Pendiente |
 | INV-08 | Kenshi | Pendiente |
 | INV-09 | Investigaciones científicas adicionales | Pendiente |
 | INV-10 | Motores abiertos | Pendiente |
-| INV-11 | Optimización y escalabilidad | Adelantar estudio focalizado RW06+RW09 antes del diseño .04; ampliar almacenamiento y escala antes de .05/.07 |
+| INV-11 | Optimización y escalabilidad | INV-11.01 archivada (#26 fusionada); contrastar agenda .04, almacenamiento y escala .05/.07; investigación general pendiente |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
 
@@ -130,9 +130,9 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. UD-03.02 cerrada. Pasar a UD-03.03: actualizar y auditar PR #34 respecto a main certificado, ratificar diseño e incrementos y autorizar únicamente el siguiente incremento. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
+1. UD-03.02 cerrada. UD-03.03: revisar el diseño actualizado desde main certificado, CI documental y aprobación de G1-I1; autorizar sólo I1 puro. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
 2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
-3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
+3. I+D: INV-04/06/11.01 archivadas; consolidar INV-11.01 antes de .04. PR #36 de fisiología y coordinación documental permanece independiente, reconciliar con control maestro antes de su eventual fusión. No iniciar fisiología, agenda ni genética desde .03.
 
 4. Simplificar certificaciones sucesivas: reutilizar bancos y oráculos, agrupar las pruebas locales en una intervención automatizada por puerta, ejecutar CI antes de solicitar intervención del propietario, limitar repeticiones a fallos o riesgos relevantes. Mantener criterios técnicos y trazabilidad, sin repetir certificaciones idénticas.
 
@@ -149,3 +149,5 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-01: propietario aprueba partida lógica segmentada, guardados incrementales, consolidación y retención segura. Se registra como objetivo futuro .07/.08 con preparación de contratos temprana. I3 pendiente de #27; sólo diseño .03 autorizado. Sin cambios de código ni contratos normativos.
 
 - 2026-12-02: I3 fusionada y certificada PC, #27 cerrada, CI posfusión 6/6, base funcional 5b8d100dc188ab8a2aa8e248997d666cfe22aff9. HOST #241 y Nimroel #96 fusionadas. Se libera la dependencia técnica de .03; preservar diseño pendiente de revisión e investigaciones ya archivadas. No integración productiva ni certificación Android.
+
+- 2026-12-02: revisión .03 desde main 144741c0 (base funcional 5b8d100d); G0 superada. SaveBudget incorporado a criterios de I2 y P10; contrato puro I1, golden SHA-256 independiente, DAG y perfil declarativo, sin mutaciones ni codec. I+D selectiva: 1k desarrollo, 5k intermedio si útil, 10k referencia C07, 20k/30k opcionales, 100k y 1M latentes sólo si justificado. PR #34 arrastraba archivos de #36; se preserva su historial y se separa revisión de .03 desde main; no fusionar #36 por esta vía. Auditoría final y CI documental pendientes, sin Codex ni cambios funcionales.
