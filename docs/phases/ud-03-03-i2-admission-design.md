@@ -1,6 +1,6 @@
 # UD-03.03-I2 — Diseño de admisión persistente / G1-I2
 
-2026-12-02. Diseño técnico candidato, no implementación ni certificación. Base funcional I1 fusionada: 3c7a714eb9e154f28c0bc51db23738355549c7b8 (#41, candidato 8527f18f5ba36cbf8b256c173035c62b2a59d133, CI previa 12/12, A-I1-01 resuelta). CI posfusión aún no identificada por el conector. No iniciar código hasta certificar I1 y ratificar esta puerta mediante revisión/CI documental. El propietario autoriza I2 y delega permanentemente las fusiones; se mantienen puertas técnicas. Complementa [diseño aprobado](ud-03-03-procedural-admission.md), §§2,4,5,9.2,10.6 y [UD-02 normativo](https://github.com/robdor80/Videojuego_StarTrek/blob/757f83c49018951a625502f2a60c9494a5385257/proyecto/docs/architecture/host/UD_02_CONTRATOS_UNIVERSO_DINAMICO_v1_2026-11-29.md) C01–C03/C07/C08, sin modificarlo.
+2026-12-02. Diseño técnico candidato, no implementación ni certificación. Base funcional I1 fusionada: 3c7a714eb9e154f28c0bc51db23738355549c7b8 (#41, candidato 8527f18f5ba36cbf8b256c173035c62b2a59d133, CI previa 12/12, A-I1-01 resuelta). CI posfusión certificada: [46914388301](https://github.com/robdor80/CoreRPG/actions/runs/46914388301) y [46914301791](https://github.com/robdor80/CoreRPG/actions/runs/46914301791), 6/6 PASS cada una verificadas por SHA exacto. No iniciar código hasta certificar I1 y ratificar esta puerta mediante revisión/CI documental. El propietario autoriza I2 y delega permanentemente las fusiones; se mantienen puertas técnicas. Complementa [diseño aprobado](ud-03-03-procedural-admission.md), §§2,4,5,9.2,10.6 y [UD-02 normativo](https://github.com/robdor80/Videojuego_StarTrek/blob/757f83c49018951a625502f2a60c9494a5385257/proyecto/docs/architecture/host/UD_02_CONTRATOS_UNIVERSO_DINAMICO_v1_2026-11-29.md) C01–C03/C07/C08, sin modificarlo.
 
 ## 1. Auditoría y arquitectura
 
@@ -55,12 +55,12 @@ Una rama/PR Draft I2 independiente, sin I3/I4. Antes de código: ratificar golde
 
 P04 restore exacto; P05 vigente/stale, muerte/traslado, restore; P06 origen diferente aun con digest coincidente, mixto; P07 permutaciones por key; P08 scope/autoridad/binding/catálogo/versiones/refs/ciclos/tipos; P09 fallos en todos puntos incluido último efecto/recibo, alloc/callback false/throw/overflow; P10 regresión #27 y combinación exacto/+-1, mutaciones posteriores, reserva RNG; P13 golden completo, proceso nuevo, corrupción con CRC recalculado, duplicate keys/IDs, binding y schema incompatible, formatos históricos/downgrade; P14 History; P15 privacidad; P16 bootstrap único y guardias. Rechazos byte a byte con RNG/tick/revision/IDs/manifests. Core-only y ContentJson+pack, GCC/MSVC, ASan/UBSan, CI exacta pre y posfusión. Al modificar estado/codec exigir regresiones históricas Core y compatibilidad HOST/Nimroel si evidencia afectación de lectores/bytes/ABI históricos; P20 integral obligatorio al cierre .03. No modificar oráculos. Informar tiempos/bytes y límites sin prometer C07 hasta medir hardware. Android físico separado. No implementar reservas, segmentación física, economía, agenda, psicología, genética, fisiología, generaciones, render ni cambios HOST.
 
-Estado: propuesta G1-I2 publicada para revisión. Faltan CI posfusión I1, golden I2 y revisión focal pendiente antes de encargar código. Sin certificación funcional nueva.
+Estado: G1-I2 revisada y ratificada en §9, pendiente CI documental y fusión. I1 certificada. Sin certificación funcional I2.
 
 
 ## 8. Golden preliminares independientes (Python struct/hashlib)
 
-No ejecutan Core. Caso de encoding, no prueba de autoridad ni archivo completo: key persona (test.pack,region/a,person,npc/0001), key sitio (test.pack,region/a,site,site/1). Persona procedural activa, definición test.pack:resident, tipo person, enabled=true, home ref tipada site por key y contenedor sitio; sin relaciones. Sitio authored activo, definición test.pack:outpost, tipo site, sin props/contención/relaciones. IDs 1/2 respectivamente en orden key. RecipeIds test.pack:person y test.pack:site v1, fingerprints 0x11 y 0x22 repetidos 32 veces, persona depende de sitio v1, catálogo 0x33 repetido, capability manifest vacío I1, admission validator ID7 v1. El schema de fixture aún debe concretarse (incluidos nombres reales de TypeId/PropertyId); los vectores fijan framing preliminar, no sustituyen validación de schema real ni golden archivo completo.
+No ejecutan Core. Caso de encoding, no prueba de autoridad ni archivo completo: key persona (test.pack,region/a,person,npc/0001), key sitio (test.pack,region/a,site,site/1). Persona procedural activa, definición test.pack:resident, tipo person, enabled=true, home ref tipada site por key y contenedor sitio; sin relaciones. Sitio authored activo, definición test.pack:outpost, tipo site, sin props/contención/relaciones. IDs 1/2 respectivamente en orden key. RecipeIds test.pack:person y test.pack:site v1, fingerprints 0x11 y 0x22 repetidos 32 veces, persona depende de sitio v1, catálogo 0x33 repetido, capability manifest vacío I1, admission validator ID7 v1. El schema y archivo completo se fijan en §9. Los tres vectores se recalcularon independientemente y coinciden.
 
 - Payload persona: 183B, SHA256 9913e54f1876ccc8b21e929e62277132862887cfada219e2730823191a0f91b8.
 - Payload sitio: 60B, SHA256 4158a5e23f73534e39e41da8f993038916368e2cd68b294e55e1ddb4e9135f1b.
@@ -87,3 +87,49 @@ section=b'CRPG-PROC-STATE-V1\0'+u32(1)+u64(7)+u32(1)+u32(len(cap))+cap+bytes([0x
 for b in (p,q,section):
     print(len(b),h.sha256(b).hexdigest())
 ```
+
+
+## 9. Ratificación técnica G1-I2 — 2026-12-02
+
+I1 certificada en el SHA de fusión 3c7a714eb9e154f28c0bc51db23738355549c7b8: 12/12 trabajos posfusión en dos ejecuciones push, verificados directamente. Main ac678a8b9d1e2bf3eb9a2463fe9753d050fadc5c sólo añade cinco Markdown INV-08 sin interferir. CI del diseño preliminar #44 46916816720: 6/6 PASS. La revisión actual requiere su propia CI; no afirmar que se ejecutó código I2.
+
+Aclaraciones obligatorias que prevalecen sobre formulaciones anteriores:
+- Mantener la autoridad preexistente: el propietario confía en un perfil enlazado, no en un booleano del llamador. El namespace de la clave coincide con el de la receta; la definición de entidad puede ser cross-pack autorizada. En opt-in legacy activation también invocar AdmissionValidator con fase explícita de activación, sin admitir origen ficticio; en restore no inventar actor/principal de una transacción pasada. Las vistas se limitan al scope de cada llamada. La autorización se comprueba antes de devolver mapping o información de conflicto; cualquier consulta privilegiada queda en frontera de confianza. Una receta con dependencia en manifiesto no impone por sí sola una relación de entidad; sólo las refs concretas del candidato. No usar actor muerto ni actor ficticio para bootstrap; no habilitar un escritor sistémico general todavía.
+- Las propiedades canónicas se validan mediante SchemaRegistry: tipos, propiedades y enums empiezan por a–z, luego a–z/0–9/underscore; unidades pueden ser vacías o dotted válidas. Las DefinitionId siguen gramática legacy. Ref histórica normalizada debe resolver tipo/identidad; validar required y conservation según el esquema inicial, sin exigir estado actual igual a origen. Validar que la relación kind sea no cero y que la contención inicial no se apunte a sí misma. El ciclo se comprueba sobre el candidato vivo cuando se aplica un alta, no sobre un grafo de contenciones de origen que podría representar instantes distintos. Reintento idéntico no puede revalidar efectos estructurales originales como si se ejecutasen hoy.
+- Perfil procedural exige composite_validator y AdmissionValidator. La API activate ordinaria debe rechazar configuración procedural si no pasa por la activación autorizada; no abrir una ruta por el constructor Profile. Mantener la ruta legacy sin opt-in intacta. En restore validar misma configuración exacta de capabilities/recipes, identidad/version de los validadores y callbacks del destino ya enlazado. Verificar catálogo en restore con bindings/refs y política, no sólo fingerprint. No permitir alias mutable de manifests.
+- Revisión inicial de bootstrap: +1 activación, +1 por creación, +1 por binding efectivo, +1 por contención/relación efectiva (semántica existente); comprobar overflow antes de commit, no emitir revisiones por registro de origen adicional. Los dos IDs y sus bindings y contención del golden suman revisión 6. No-op idéntico a revisión UINT64_MAX admisible si autoridad válida y no hay cambio; nuevo efecto rechaza overflow. No se modifican reglas de revisión legacy.
+- En Inspector::diagnose, la vista actual sólo verifica estructura legacy y budget de registros. Incorporar validación de origen en perfil opt-in, con conteo de registros/bytes de trabajo y scratch explícito dentro de límites diagnósticos; no clonar ni serializar mundo vivo. Inspector::diagnose_snapshot usa Persistence::validate y debe rechazar manipulación de bindings/format_version. No ampliar proyección pública. History v1 tiene detección explícita SAVE v4 en read_segment y validate_active, y guardias typed_profile_active; extender rechazo explícito a SAVE v5 y CRPGTIME v3 en todos los puntos (incluyendo wire_version de checkpoints). No modificar HistoryHash ni oráculos. Validación estructural verifica revision>=issued y cuenta bindings/aristas; conservarla. Decode v5 preflight ambos tamaños antes de restar, verificar CRC y framing antes de reservas, validar todo antes de swap. Tests de snapshot falsificado y envelope mezclado obligatorios.
+- Perfil opt-in con cero orígenes (activación legacy autorizada) usa v5 siempre; v4 no representa dicho perfil. El envelope v2 sólo admite v4, v3 sólo v5, no inferir por has_typed_profile a secas. Mantener funciones deserialize_typed/restore_typed/load_typed con contrato explícito según perfil; no permitir v5 con Profile histórico, ni v4 con Profile procedural. Comparación exacta de manifests; bytes de v4 intactos. Accounting incluye sección nueva en toda mutación incluso typed-only. Límites diagnósticos y de persistencia son independientes. No subir techos para pasar pruebas.
+
+### Golden de archivo completo v5 / envelope v3
+
+Fixture §8: schema namespace test.pack v1, tipos person y site ordenados, person tiene enabled bool y home ReferenceSpec(site), ambas required/read_only/privileged_only; site sin propiedades, sin reglas conservation. CampaignId bytes 01 seguidos de quince 00, validator_id=8/version=1, admission_validator_id=7/version=1, RNG master_seed=42 sin streams, tick=0, issued=2, revision=6, un link (1,2), dos bindings (1,test.pack:resident),(2,test.pack:outpost), demás tablas vacías. Fixture catálogo debe declarar ambas definiciones. No es perfil de producto. Schema encoding y typed section conservan v4 existentes. Golden externos (calculados con Python stdlib):
+- Descriptor schema 116B, SHA256 37bf2b7bcea7bdcc4e49dfef6ff2809c3964e988cec1925ada630c5470dd130e; FNV1a 4992755944529447187.
+- Typed section 217B, SHA256 59db1de0d8eb633898685841d9990083142b6ffe1b302eb266e66761c39b24a7.
+- SAVE v5 1017B, SHA256 defca1555d30671871d271ec53f62292a427c9bc566418607c92717c0404a04f, CRC bytes LE 96be1a53.
+- CRPGTIME v3 1065B, SHA256 673afabdb98ea097b19dd8b0895021fa20c4e910a7fe891e3411c443bae78acf, CRC bytes LE feb31dc5.
+
+Continuación del script independiente §8:
+```python
+u16=lambda x:s.pack('<H',x)
+schema=t('corerpg.typed.schema')+u32(1)+t('test.pack')+u32(1)+u32(2)+t('person')+u32(2)+t('enabled')+bytes([1,0,0,0,1])+t('home')+bytes([1,0,0,0,6])+t('site')+t('site')+u32(0)+u32(0)
+f=14695981039346656037
+for b in schema:
+    f=((f^b)*1099511628211)&((1<<64)-1)
+typed=bytes([1])+bytes(15)+u64(8)+u32(1)+u64(f)+u32(len(schema))+u32(2)+u32(2)+schema+u64(1)+u16(0)+u8(1)+u64(2)+u16(1)+u8(1)+u64(1)+u16(0)+u8(1)+u8(1)+u64(1)+u16(1)+u8(6)+u64(2)
+def crc32c(b):
+    c=0xffffffff
+    for x in b:
+        c^=x
+        for _ in range(8):
+            c=(c>>1)^(0x82f63b78 if c&1 else 0)
+    return c^0xffffffff
+save=b'CRPGSAVE'+u32(5)+u32(1)+b''.join(map(u64,[2,6,42,1,0,2,0,0,0,0]))+u64(len(typed))+u64(len(section))+u64(1)+u64(2)+u64(1)+t('test.pack:resident')+u64(2)+t('test.pack:outpost')+typed+section
+save+=u32(crc32c(save))
+env=b'CRPGTIME'+u32(3)+u64(len(save))+u64(0)+u64(0)+u64(1)+save
+env+=u32(crc32c(env))
+for b in (schema,typed,save,env):
+    print(len(b),h.sha256(b).hexdigest())
+```
+
+Dictamen favorable G1-I2 documental, condicionado a CI y fusión de esta revisión. Las decisiones y golden son contrato candidato ratificado por dirección, no evidencia de implementación. Codex debe contrastar con tipos reales y elevar discrepancias antes de alterar contrato; ejecutar fixture, no autocertificar golden. La autorización general del propietario permite continuar automáticamente al siguiente incremento cuando el anterior esté certificado y la nueva puerta técnica satisfecha. Si requiere Codex Local, el propietario recibe prompt; no se presume acceso a MSI desde ChatGPT.
