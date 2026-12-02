@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <limits>
 #include <new>
+#include <type_traits>
 
 namespace {
 constexpr auto disarmed = std::numeric_limits<std::size_t>::max();
@@ -82,6 +83,130 @@ void verify_manifest_allocation_failures(const Input& input, Build build) {
         EXPECT_FALSE(result.manifest) << index;
     }
     FAIL() << "Build did not complete after testing every allocation";
+}
+
+constexpr std::string_view short_id = "old.pack:a";
+constexpr std::string_view long_pack = "new.long-pack-name-for-allocation";
+constexpr std::string_view long_path = "new-local-path-for-allocation/long-segment";
+constexpr std::string_view long_id =
+    "new.long-pack-name-for-allocation:new-local-path-for-allocation/long-segment";
+
+void verify_definition(const DefinitionId& actual, const DefinitionId& expected) {
+    EXPECT_EQ(actual.value(), expected.value());
+    EXPECT_EQ(actual.pack_id().value(), expected.pack_id().value());
+    EXPECT_EQ(actual.local_path(), expected.local_path());
+}
+
+template<class Value, class Verify>
+void verify_copy_assignment(const Value& original, const Value& source, Verify verify) {
+    const auto source_before = source;
+    for (std::size_t index = 0; index < 64; ++index) {
+        SCOPED_TRACE(index);
+        auto destination = original;
+        bool threw = false;
+        try {
+            const FailAllocation failure{index};
+            destination = source;
+        } catch (const std::bad_alloc&) {
+            threw = true;
+        }
+
+        EXPECT_EQ(threw, injected);
+        verify(source, source_before);
+        verify(destination, threw ? original : source_before);
+        if (!threw) {
+            EXPECT_GT(index, 0U);
+            ::testing::Test::RecordProperty("copy_assignment_failures", static_cast<int>(index));
+            return;
+        }
+    }
+    FAIL() << "Copy assignment did not complete after testing every allocation";
+}
+
+TEST(ProceduralAllocation, CapabilityIdCopyAssignmentPreservesIdentityAndManifestInput) {
+    const auto original = CapabilityId::parse(short_id).value();
+    const auto source = CapabilityId::parse(long_id).value();
+    verify_copy_assignment(original, source, [](const auto& actual, const auto& expected) {
+        verify_definition(actual.definition(), expected.definition());
+        const std::array input{
+            CapabilityDescriptor{actual, 1, CapabilityMode::enabled, "standard", {}, {}},
+        };
+        const auto result = CapabilityManifest::build(1, input);
+        ASSERT_TRUE(result.manifest);
+        verify_definition(result.manifest->descriptors().front().id.definition(), expected.definition());
+    });
+}
+
+TEST(ProceduralAllocation, RecipeIdCopyAssignmentPreservesIdentity) {
+    const auto original = RecipeId::parse(short_id).value();
+    const auto source = RecipeId::parse(long_id).value();
+    verify_copy_assignment(original, source, [](const auto& actual, const auto& expected) {
+        verify_definition(actual.definition(), expected.definition());
+    });
+}
+
+TEST(ProceduralAllocation, RecipeRefCopyAssignmentPreservesAllFieldsAndManifestInput) {
+    const auto original = RecipeRef::make(RecipeId::parse(short_id).value(), 1, {1}, {2}).value();
+    const auto source = RecipeRef::make(RecipeId::parse(long_id).value(), 2, {3}, {4}).value();
+    verify_copy_assignment(original, source, [](const auto& actual, const auto& expected) {
+        EXPECT_EQ(actual, expected);
+        verify_definition(actual.id().definition(), expected.id().definition());
+        const std::array input{RecipeDescriptor{actual, {}}};
+        const auto result = RecipeManifest::build(expected.catalog_fingerprint(), input);
+        ASSERT_TRUE(result.manifest);
+        const auto& ref = result.manifest->descriptors().front().ref;
+        EXPECT_EQ(ref, expected);
+        verify_definition(ref.id().definition(), expected.id().definition());
+    });
+}
+
+TEST(ProceduralAllocation, KeyCopyAssignmentPreservesTupleAndSeed) {
+    const auto original = ProceduralKey::parse("old.pack", "a", "site", "x").value();
+    const auto source = ProceduralKey::parse(long_pack, long_path, "long-entity-class-for-allocation",
+                                             "long-local-key-for-allocation").value();
+    verify_copy_assignment(original, source, [](const auto& actual, const auto& expected) {
+        EXPECT_EQ(actual, expected);
+        const auto actual_seed = SeedPolicy::derive_v1(42, actual, 1, "origin/profile");
+        const auto expected_seed = SeedPolicy::derive_v1(42, expected, 1, "origin/profile");
+        ASSERT_TRUE(actual_seed && expected_seed);
+        EXPECT_EQ(actual_seed->digest(), expected_seed->digest());
+    });
+}
+
+template<class Manifest>
+constexpr bool manifest_is_handle_only = !std::is_copy_constructible_v<Manifest> &&
+    !std::is_copy_assignable_v<Manifest> && !std::is_move_constructible_v<Manifest> &&
+    !std::is_move_assignable_v<Manifest>;
+
+static_assert(manifest_is_handle_only<CapabilityManifest>);
+static_assert(manifest_is_handle_only<RecipeManifest>);
+
+TEST(ProceduralAllocation, ValidatedManifestOwnershipTransfersWithoutAllocation) {
+    auto caps = CapabilityManifest::build(1, {});
+    auto recipes = RecipeManifest::build({1}, {});
+    ASSERT_TRUE(caps.manifest && recipes.manifest);
+    const auto* original_caps = caps.manifest.get();
+    const auto* original_recipes = recipes.manifest.get();
+    const auto fingerprints = std::array{original_caps->fingerprint(),
+                                         original_recipes->catalog_fingerprint()};
+    auto cap_result = [&] {
+        const FailAllocation failure{0};
+        return std::move(caps);
+    }();
+    EXPECT_FALSE(injected);
+    ASSERT_EQ(cap_result.manifest.get(), original_caps);
+    EXPECT_EQ(cap_result.manifest->fingerprint(), fingerprints.front());
+    EXPECT_FALSE(caps.manifest);
+
+    auto recipe_result = RecipeManifest::build({}, {});
+    {
+        const FailAllocation failure{0};
+        recipe_result = std::move(recipes);
+    }
+    EXPECT_FALSE(injected);
+    ASSERT_EQ(recipe_result.manifest.get(), original_recipes);
+    EXPECT_EQ(recipe_result.manifest->catalog_fingerprint(), fingerprints.back());
+    EXPECT_FALSE(recipes.manifest);
 }
 
 TEST(ProceduralAllocation, CapabilityBuildReturnsNoPartialResultAtEveryAllocation) {

@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -23,6 +24,18 @@ class ProceduralKey final {
 public:
     [[nodiscard]] static std::optional<ProceduralKey> parse(std::string_view pack,
         std::string_view region, std::string_view entity_class, std::string_view local_key);
+
+    ProceduralKey(const ProceduralKey&) = default;
+    ProceduralKey(ProceduralKey&&) = default;
+    ProceduralKey& operator=(ProceduralKey&&) = default;
+    ProceduralKey& operator=(const ProceduralKey& other) {
+        static_assert(std::is_nothrow_move_assignable_v<ProceduralKey>);
+        if (this != &other) {
+            auto copy = other;
+            *this = std::move(copy);
+        }
+        return *this;
+    }
 
     [[nodiscard]] const PackId& pack() const noexcept { return pack_; }
     [[nodiscard]] std::string_view region() const noexcept { return region_; }
@@ -56,6 +69,19 @@ public:
         return ProceduralId{std::move(*id)};
     }
 
+    ProceduralId(const ProceduralId&) = default;
+    ProceduralId(ProceduralId&&) = default;
+    ProceduralId& operator=(ProceduralId&&) = default;
+    ProceduralId& operator=(const ProceduralId& other) {
+        // Copy the entire legacy identity before replacing any of its strings.
+        static_assert(std::is_nothrow_move_assignable_v<DefinitionId>);
+        if (this != &other) {
+            auto copy = other.id_;
+            id_ = std::move(copy);
+        }
+        return *this;
+    }
+
     [[nodiscard]] const DefinitionId& definition() const noexcept { return id_; }
     auto operator<=>(const ProceduralId&) const noexcept = default;
 
@@ -83,6 +109,7 @@ private:
               ProceduralFingerprint catalog)
         : id_{id}, version_{version}, recipe_{recipe}, catalog_{catalog} {}
 
+    // Copy assignment stages the ID first. The remaining fields assign without throwing.
     RecipeId id_;
     std::uint32_t version_;
     ProceduralFingerprint recipe_;
@@ -169,6 +196,10 @@ struct ProceduralResult {
 
 class CapabilityManifest final {
 public:
+    // Validated manifests are owned and transferred through ProceduralResult.
+    CapabilityManifest(const CapabilityManifest&) = delete;
+    CapabilityManifest& operator=(const CapabilityManifest&) = delete;
+
     static constexpr std::uint32_t contract_version = 1;
     static constexpr std::size_t max_capabilities = 256;
     static constexpr std::size_t max_dependencies_per_capability = 64;
@@ -195,6 +226,10 @@ private:
 
 class RecipeManifest final {
 public:
+    // Validated manifests are owned and transferred through ProceduralResult.
+    RecipeManifest(const RecipeManifest&) = delete;
+    RecipeManifest& operator=(const RecipeManifest&) = delete;
+
     static constexpr std::size_t max_recipes = 4096;
     static constexpr std::size_t max_dependencies_per_recipe = 64;
     static constexpr std::size_t max_edges = 16384;

@@ -88,3 +88,11 @@ for region in ("region/a", "region/b"):
 Los seis trabajos de `.github/workflows/ci.yml` reproducen las configuraciones de GitHub Actions. Se puede seleccionar el incremento con `ctest --test-dir <build> -R '^Procedural' --output-on-failure`. El conteo de la PR corresponde a CTest e incluye los procesos registrados por las regresiones previas.
 
 La comprobación de catálogo en I1 es estructural. La autoridad de catálogo, la admisión, la persistencia del manifiesto y la migración quedan en sus puertas aprobadas. Una semilla de 64 bits admite colisiones y las huellas representan contenido aportado por el productor. Las exclusiones cubren WorldState, TypedState, SaveBudget, SAVE, History, agenda, acciones, proyecciones y RNG de simulación, además de contratos normativos, oráculos, fixtures históricos, pins y repositorios consumidores.
+
+## Corrección A-I1-01
+
+Sobre `0953f6b27c82e4a8a7425fe1a55002cdde590c7a`, la inyección de `std::bad_alloc` en la segunda y la tercera reserva durante la asignación de los tipos reales reprodujo la incoherencia entre el texto, el pack y la ruta de los IDs. El repro también detectó asignación parcial de `RecipeRef` y de la tupla de `ProceduralKey`. [Dictamen de auditoría](https://github.com/robdor80/CoreRPG/pull/41#issuecomment-7349625656)
+
+`ProceduralId` y `ProceduralKey` construyen una copia completa antes de reemplazar el destino mediante asignación por movimiento no lanzable. `RecipeRef` asigna primero el ID transaccional y después su versión y sus huellas, que se copian sin asignar memoria. Los manifiestos validados se transfieren mediante el propietario de `ProceduralResult`, con construcción y asignación por valor deshabilitadas.
+
+Cinco pruebas nuevas barren los puntos de fallo por copia, verifican ambos operandos, reutilizan los IDs y referencias en los constructores de manifiestos, comprueban la semilla de la clave y ejercitan la transferencia sin asignación del propietario. La corrección conserva `DefinitionId` legacy, las gramáticas, los encodings y todos los golden.
