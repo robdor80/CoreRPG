@@ -56,3 +56,34 @@ Una rama/PR Draft I2 independiente, sin I3/I4. Antes de código: ratificar golde
 P04 restore exacto; P05 vigente/stale, muerte/traslado, restore; P06 origen diferente aun con digest coincidente, mixto; P07 permutaciones por key; P08 scope/autoridad/binding/catálogo/versiones/refs/ciclos/tipos; P09 fallos en todos puntos incluido último efecto/recibo, alloc/callback false/throw/overflow; P10 regresión #27 y combinación exacto/+-1, mutaciones posteriores, reserva RNG; P13 golden completo, proceso nuevo, corrupción con CRC recalculado, duplicate keys/IDs, binding y schema incompatible, formatos históricos/downgrade; P14 History; P15 privacidad; P16 bootstrap único y guardias. Rechazos byte a byte con RNG/tick/revision/IDs/manifests. Core-only y ContentJson+pack, GCC/MSVC, ASan/UBSan, CI exacta pre y posfusión. Al modificar estado/codec exigir regresiones históricas Core y compatibilidad HOST/Nimroel si evidencia afectación de lectores/bytes/ABI históricos; P20 integral obligatorio al cierre .03. No modificar oráculos. Informar tiempos/bytes y límites sin prometer C07 hasta medir hardware. Android físico separado. No implementar reservas, segmentación física, economía, agenda, psicología, genética, fisiología, generaciones, render ni cambios HOST.
 
 Estado: propuesta G1-I2 publicada para revisión. Faltan CI posfusión I1, golden I2 y revisión focal pendiente antes de encargar código. Sin certificación funcional nueva.
+
+
+## 8. Golden preliminares independientes (Python struct/hashlib)
+
+No ejecutan Core. Caso de encoding, no prueba de autoridad ni archivo completo: key persona (test.pack,region/a,person,npc/0001), key sitio (test.pack,region/a,site,site/1). Persona procedural activa, definición test.pack:resident, tipo person, enabled=true, home ref tipada site por key y contenedor sitio; sin relaciones. Sitio authored activo, definición test.pack:outpost, tipo site, sin props/contención/relaciones. IDs 1/2 respectivamente en orden key. RecipeIds test.pack:person y test.pack:site v1, fingerprints 0x11 y 0x22 repetidos 32 veces, persona depende de sitio v1, catálogo 0x33 repetido, capability manifest vacío I1, admission validator ID7 v1. El schema de fixture aún debe concretarse (incluidos nombres reales de TypeId/PropertyId); los vectores fijan framing preliminar, no sustituyen validación de schema real ni golden archivo completo.
+
+- Payload persona: 183B, SHA256 9913e54f1876ccc8b21e929e62277132862887cfada219e2730823191a0f91b8.
+- Payload sitio: 60B, SHA256 4158a5e23f73534e39e41da8f993038916368e2cd68b294e55e1ddb4e9135f1b.
+- Sección completa: 609B, SHA256 38969e791aa7ca6253116ae230361c60471f319d5b2a6898e996ca05865af484.
+
+Reproducción independiente:
+```python
+import struct as s, hashlib as h
+u8=lambda x:s.pack('<B',x)
+u32=lambda x:s.pack('<I',x)
+u64=lambda x:s.pack('<Q',x)
+t=lambda x:u32(len(x))+x.encode('ascii')
+k=lambda xs:b''.join(map(t,xs))
+person=('test.pack','region/a','person','npc/0001')
+site=('test.pack','region/a','site','site/1')
+ref=u8(1)+k(site)
+p=b'CRPG-PROC-ORIGIN-V1\0'+u8(2)+t('test.pack:resident')+t('person')+u8(1)+u32(2)+t('enabled')+u8(1)+u8(1)+u8(1)+t('home')+u8(1)+u8(6)+ref+t('site')+u8(1)+ref+u32(0)
+q=b'CRPG-PROC-ORIGIN-V1\0'+u8(1)+t('test.pack:outpost')+t('site')+u8(1)+u32(0)+u8(0)+u32(0)
+cap=b'CRPG-PROC-CAP-V1\0'+u32(1)+u32(0)
+recipe=lambda name,fp,deps:t(name)+u32(1)+bytes([fp])*32+u32(len(deps))+b''.join(t(d)+u32(1) for d in deps)
+recipes=recipe('test.pack:person',0x11,['test.pack:site'])+recipe('test.pack:site',0x22,[])
+record=lambda key,id,ordinal,payload:k(key)+u64(id)+u32(ordinal)+u32(len(payload))+payload
+section=b'CRPG-PROC-STATE-V1\0'+u32(1)+u64(7)+u32(1)+u32(len(cap))+cap+bytes([0x33])*32+u32(2)+recipes+u32(2)+record(person,1,0,p)+record(site,2,1,q)
+for b in (p,q,section):
+    print(len(b),h.sha256(b).hexdigest())
+```
