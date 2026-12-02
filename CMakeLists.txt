@@ -37,6 +37,7 @@ target_sources(
         src/content_catalog.cpp
         src/content_diagnostic.cpp
         src/content_id.cpp
+        src/procedural.cpp
         src/entity_structure.cpp
         src/inspector.cpp
         src/knowledge.cpp
@@ -80,6 +81,7 @@ target_sources(
             include/corerpg/context_builder.hpp
             include/corerpg/pack_dependency.hpp
             include/corerpg/pack_id.hpp
+            include/corerpg/procedural.hpp
             include/corerpg/persistence.hpp
             include/corerpg/random.hpp
             include/corerpg/random_streams.hpp

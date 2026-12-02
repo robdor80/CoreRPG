@@ -29,6 +29,8 @@ add_executable(
     content_pack_validation_test.cpp
     content_manifest_test.cpp
     content_id_test.cpp
+    procedural_test.cpp
+    procedural_preview_test.cpp
     entity_structure_test.cpp
     external_content_restore_test.cpp
     inspector_diagnostic_test.cpp
@@ -295,3 +297,15 @@ if(CORERPG_NIMROEL_SOURCE_DIR)
     endif()
     gtest_discover_tests(corerpg_nimroel_integration_tests PROPERTIES FIXTURES_REQUIRED nimroel_release)
 endif()
+
+# Isolate allocation failure injection for the pure procedural contracts.
+add_executable(corerpg_procedural_allocation_tests procedural_allocation_test.cpp)
+target_link_libraries(corerpg_procedural_allocation_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
+target_compile_features(corerpg_procedural_allocation_tests PRIVATE cxx_std_20)
+set_target_properties(corerpg_procedural_allocation_tests PROPERTIES CXX_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(corerpg_procedural_allocation_tests PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(corerpg_procedural_allocation_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+gtest_discover_tests(corerpg_procedural_allocation_tests)
