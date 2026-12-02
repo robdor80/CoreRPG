@@ -16,7 +16,8 @@ La dirección técnica de CoreRPG decide prioridades, fases, aprobaciones y enca
 | INV-04 | Shadows of Doubt | [Carpeta e inventario](INV-04_Shadows_of_Doubt/README.md) | Entrega documental v1.0 para revisión; SHD-01–12, 16 protocolos no ejecutados |
 | INV-05 | X4: Foundations | [Carpeta e inventario](INV-05_X4_Foundations/README.md) | Entrega documental ampliada; revisión y pruebas pendientes |
 | INV-06 | Crusader Kings III | [Carpeta e inventario](INV-06_Crusader_Kings_III/README.md) | Entrega documental inicial ampliada; auditoría y experimentos pendientes |
-| INV-07 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
+| INV-07 | Caves of Qud | [Carpeta e inventario](INV-07_Caves_of_Qud/README.md) | Entrega documental v1.0, 24 fichas y 25 protocolos pendientes |
+| INV-08 y posteriores | Según autorización de CoreRPG | Una carpeta por INV | Incorporar al concluir cada estudio |
 
 Los estados anteriores se refieren a archivo documental, no al cierre científico ni a la implementación. El control maestro de UD conserva el estado oficial.
 
