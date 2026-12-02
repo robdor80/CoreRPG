@@ -1,6 +1,6 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
-Última actualización: 2026-11-30. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
+Última actualización: 2026-12-01. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
 
@@ -25,12 +25,12 @@ Base funcional certificada PC: `4d0b4aedfabf20cd10199d3bd10aadef72280715` (PR #2
 | UD-03.02 diseño | Cerrado documental | [PR #18](https://github.com/robdor80/CoreRPG/pull/18) |
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
-| UD-03.02-I3 | Próxima; no iniciada | [Diseño I3](../phases/ud-03-02-typed-state-effects.md); cierre documental I+D primero |
-| UD-03.03 | Pendiente | Admisión procedural; depende del cierre .02 |
+| UD-03.02-I3 | Implementada; cierre suspendido por comprobación de persistencia | [PR #25](https://github.com/robdor80/CoreRPG/pull/25), [incidencia #27](https://github.com/robdor80/CoreRPG/issues/27); candidato `ec5b1a13bd91179ac7e24fe4e8db86d54e32508a`, HOST #240; no fusionar hasta dictamen |
+| UD-03.03 | Diseño y preparación autorizados; implementación bloqueada | Admisión procedural; implementar sólo tras cierre .02 |
 | UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
-| UD-03.07 | Pendiente | Población, escala e historia tipada; depende de .03–.06 |
+| UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
 | UD-03.08 | Pendiente | Validación integrada; depende de todos los anteriores |
 | HOST UD-04 | Pendiente | Integración y migraciones autorizadas tras gates Core |
 | Consumidores | Pendiente de UD | Star Trek F12/F13 y Nimroel: políticas, contenido, presentación y aceptación |
@@ -44,17 +44,17 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 | ID | Investigación | Estado / siguiente acción |
 | --- | --- | --- |
 | INV-00 | Control maestro | Activo; sincronizar con este registro |
-| INV-01 | Dwarf Fortress / DFHack | Investigación y transferencia recibidas y evaluadas; [diseño](../proposals/inv-01-02-dwarf-fortress-implementation-design.md), PR #21 |
-| INV-02 | Stanford/Google Generative Agents | Comunicado recibido y evaluado; coordinar referencias y diseño detallado con INV-01 en la misma arquitectura; documentación técnica independiente por localizar/publicar si existe |
-| INV-03 | RimWorld | Siguiente investigación recomendada |
+| INV-01 | Dwarf Fortress / DFHack | Archivada y evaluada; [inventario](../investigacion/INV-01_Dwarf_Fortress/README.md), PR #21/#22 cerradas |
+| INV-02 | Stanford/Google Generative Agents | Archivada y evaluada; originales recuperados, PR #23 fusionada, CI posfusión 6/6; [inventario](../investigacion/INV-02_Stanford_Google/README.md) |
+| INV-03 | RimWorld | Evaluación documental favorable; [informe](../investigacion/INV-03_RimWorld/README.md), PR #24; RW06+RW09 prioritarios, sin experimentos ejecutados |
 | INV-04 | Shadows of Doubt | Pendiente |
-| INV-05 | X4: Foundations | Pendiente |
+| INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
 | INV-06 | Crusader Kings III | Pendiente |
 | INV-07 | Caves of Qud | Pendiente |
 | INV-08 | Kenshi | Pendiente |
 | INV-09 | Investigaciones científicas adicionales | Pendiente |
 | INV-10 | Motores abiertos | Pendiente |
-| INV-11 | Optimización y escalabilidad | Pendiente; adelantar antes de decisiones de almacenamiento .05/.07 |
+| INV-11 | Optimización y escalabilidad | Adelantar estudio focalizado RW06+RW09 antes del diseño .04; ampliar almacenamiento y escala antes de .05/.07 |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
 
@@ -69,16 +69,77 @@ I2: 406 PASS Core-only, 526 PASS ContentJson+pack y un SKIP histórico Windows; 
 - Límite actual I2: 65.536 entidades registradas, 262.144 propiedades presentes, 262.144 elementos de listas, 64 efectos/lote, 16 MiB sección tipada. Antes de .05 estudiar y prototipar representación compacta/dispersa de psicología, episodios y relaciones; medir copia de tablas, índices y staging. No crear entidad por recuerdo, matriz N² ni segundo almacén autoritativo. No elevar constantes para ocultar un problema. Escenarios escalonados 1k/10k/30k/100k individuos como objetivos de investigación, no capacidades certificadas. Mantener presupuestos C07, medir latencia/CPU/RSS/save/load/continuidad, preservar recuerdos relevantes y relaciones de individuos emitidos. Los límites, pesos, escalas y fórmulas se ratifican en su puerta, no ahora.
 - Prioridad del propietario: integridad, profundidad, persistencia, coherencia y rendimiento por encima de velocidad de desarrollo o presentación gráfica. Autoriza dedicar tiempo/cuota a investigación y pruebas; no es autorización automática de cambios funcionales.
 
+## 4.1 Decisión de dirección — INV-03 (RimWorld)
+
+- RW03: separar episodio causal de efecto emocional temporal agrupado, con vencimiento y saturación propios; no borrar recuerdo al caducar afecto. Diseñar y medir en .05, preparar fronteras de vencimiento en .04.
+- RW06: una sola agenda, vía ordinaria y preempción urgente; actividades por pasos confirmados, cursor persistente, pausa/reanudación/cancelación y liberación única de reservas. Un paso ya confirmado no se deshace por una interrupción posterior. Considerar causalidad, orden, presupuesto y checkpoints en .04; ejecución de dominio en .06.
+- RW07: saciedad por categoría, recuperación temporal y diversidad de ocio sin confundir gusto con competencia ni romper compromisos; .05/.06.
+- RW09: actualización selectiva por subsistema y próxima frontera relevante, integración anclada y exacta cuando proceda; no omitir citas, vencimientos, cambios de tasa, compromisos ni eventos cruzados. No descartar individuos emitidos ni vincular realidad a cámara. .04/.05/.07.
+- RW10: índices/cachés derivados, invalidación por dependencias y permisos; demostrar equivalencia antes de medir velocidad. RW01/02/04/05/08 quedan como referencias, no implementación aprobada ni parámetros ratificados.
+- Adelantar INV-11 de forma focalizada (Instant) sobre RW06+RW09: comparar referencia paso a paso frente a integración diferida, eventos simultáneos, interrupción antes/después de consumo, restore intermedio, presupuesto y RNG, con mismo horizonte y entradas. Diseñar pruebas y criterios; no ejecutar Codex ni escalar razonamiento sin decisión. Revisar resultados antes de cerrar diseño .04. No bloquear I3. Después retomar INV-04. Evidencia RimWorld parcial, de distintas versiones y sin ejecución; no atribuir mejoras cuantitativas a CoreRPG. El [informe original](../investigacion/INV-03_RimWorld/01_Informe_tecnico_RimWorld.md) se conserva intacto.
+
+## 4.2 Directriz transversal de I+D y capacidades multiproyecto (2026-12-01)
+
+- Aprovechar la etapa de cimientos de UD para investigar y consolidar hallazgos antes de cerrar cada puerta de diseño. UD es un plan evolutivo: ampliar alcance futuro con evidencia, dependencias, coste y criterios de aceptación; no reabrir fases certificadas ni alterar contratos sin revisión explícita. Mantener una sola fase funcional activa y no interferir con I3.
+- Toda investigación debe publicar informes íntegros, fuentes, propuestas, limitaciones y protocolos en PR documental, para revisión de dirección técnica antes de cierre. Distinguir evidencia, hipótesis, diseño y resultados ejecutados.
+- CoreRPG es genérico y reutilizable para Star Trek, Nimroel y futuros RPG. Evaluar capacidades independientemente de las prioridades de cada producto. No descartar economía, producción o logística porque Star Trek no las necesite en profundidad. Implementar mecanismos reutilizables progresivamente, con reglas de dominio fuera del núcleo cuando corresponda.
+- Diseñar perfiles de capacidades versionados, activación selectiva y niveles de profundidad cuando sean semánticamente válidos; validar dependencias y rechazar configuraciones incompatibles. Un sistema desactivado no debe programar trabajo periódico innecesario. Mantener un estado autoritativo, reloj, RNG y agenda; definir persistencia y compatibilidad de perfiles antes de permitir cambios en campañas existentes. No prometer desactivación arbitraria en caliente.
+- INV-05 (PR #28 y #30): evaluación documental favorable de X4-01–23 como referencias de diseño; 27 grupos de fuentes, E01–E14 y F01–F11 pendientes. Sin extracción vanilla, verificación independiente completa de fuentes ni certificación de algoritmos nativos o rendimiento. Conservar propuestas económicas completas; coordinar X4-03/04/07/13–15 con RW06/RW09 e INV-11.01 antes de .04. No crear motor económico paralelo. [Informe final](../investigacion/INV-05_X4_Foundations/05_Ampliacion_final.md).
+- X4-16/17: separar membresía, autoridad acotada, asignaciones y órdenes temporales; metas institucionales y delegación sin anular autonomía individual. X4-18/19: interrupciones, sustitución y traspaso de ejecutor con generación de intento, revalidación y conservación de efectos confirmados e inventario físico. X4-20/21: territorio y estrategia como consecuencias de hechos, separar control efectivo, propiedad, reclamaciones y diplomacia. X4-22: identidad estable de definición/etapa, versiones, cursor y migración explícita de actividades. X4-23: perfil de capacidades versionado, inicialmente inmutable por campaña, dependencias validadas y migraciones futuras explícitas; no activar/desactivar arbitrariamente durante partidas.
+
+| Puerta | Ampliación prevista, pendiente de diseño y autorización funcional |
+| --- | --- |
+| UD-03.02 | Conservar alcance I3; reutilizar transacciones, conservación y efectos multi-entidad. |
+| UD-03.03 | Admisión procedural de recursos, infraestructuras, poblaciones y organizaciones; claves de región/infraestructura/organización, origen, recetas declarativas, IDs y versiones de definición, membresía separada de autoridad; manifiesto de capacidades y dependencias sin ejecutar economía (X4-12/16/20/22/23). |
+| UD-03.04 | Agenda única durable, causalidad, vencimientos, interrupciones, dedup, fronteras temporales, presupuestos y soporte de compromisos/reservas; cursor/etapa estable, generación de intento, revocación, coalescencia de evaluaciones ordinarias sin perder hechos distintos, registro condicionado de handlers y persistencia conjunta; contrastar INV-11.01 y E04/E05/E13/E14, F01/F03/F06/F10. |
+| UD-03.05 | Psicología, memoria, relaciones y necesidades; integración selectiva sobre la agenda común. |
+| UD-03.06 | Actividades e iniciativa, organizaciones, economía, producción, comercio, logística, misiones emergentes, territorio, estrategia y recuperación; planificación jerárquica acotada, autoridad, traspaso y reservas con políticas de dominio configurables (X4-16–21; F04–F09). |
+| UD-03.07 | Escala, historia, índices, retención, demografía, límites y coste de capacidades activas/inactivas; índices inversos dispersos, coalescencia y coste por actividad; medir antes de ampliar límites (E12/F02/F03). |
+| UD-03.08 | Certificación integrada, conservación, persistencia, determinismo, perfiles válidos/inválidos, ausencia de trabajo innecesario en módulos inactivos, campañas 365/730 días y regresiones HOST/Nimroel, E01–E14 y F01–F11 consolidados sin duplicar pruebas; F11 valida dependencias y perfil de campaña. |
+| HOST UD-04 / consumidores | Integración autorizada y configuración por producto; Star Trek puede simplificar u omitir comercio/industria; Nimroel puede emplear economía profunda; futuros juegos eligen perfiles propios. |
+
+Subdivisión candidata de UD-03.06 (ratificar en su puerta, no encargo actual): I1 decisiones autónomas; I2 actividades persistentes y reservas; I3 organizaciones, autoridad, delegación y territorio; I4 economía y producción; I5 comercio y logística; I6 iniciativa y misiones emergentes; I7 estabilidad y recuperación. Validar dependencias y alcance de cada incremento, con pruebas y PR separadas. Los mecanismos genéricos pertenecen a CoreRPG; contenido, reglas específicas y presentación a packs/HOST/consumidores.
+
+Antes de cada fase, dirección revisará nuevas investigaciones y actualizará el mapa de transferencia, identificando decisiones irreversibles, experimentos pendientes y compatibilidad con UD-02. Si se requiere cambiar un contrato, elevar propuesta explícita antes de implementar.
+
+## 4.3 Decisión de dirección — persistencia escalable y generaciones de guardado (2026-12-01)
+
+Aprobada por el propietario la incorporación al plan de una partida lógica que pueda distribuirse entre múltiples archivos físicos, con guardados incrementales, consolidación y retención automática segura. Es una decisión de objetivos de arquitectura, no un formato definitivo ni autorización para implementar ahora.
+
+- Una campaña/ranura lógica visible al jugador, con manifiesto versionado de generación que identifique los bloques y dependencias coherentes de un mismo estado. Particionar por subsistema y, si conviene, por rangos o claves estables de entidad. Abrir nuevos bloques al alcanzar el presupuesto de cada uno; no confundir un bloque con una partida independiente. Preservar identidad, referencias cruzadas, reloj, RNG, agenda, perfiles, historia, recuerdos y relaciones. No duplicar autoridad ni reiniciar contadores por bloque.
+- Guardados incrementales: evaluar bloques inmutables reutilizables, cambios versionados y checkpoints consolidados. Registrar altas, modificaciones y bajas; conservar orden causal y restauración determinista. Acotar longitud de cadenas, costes de lectura/escritura, espacio temporal y memoria; estudiar compresión por bloque, con límites también sobre tamaño descomprimido. No perder recuerdos ni hechos para ahorrar espacio sin política de dominio aprobada.
+- Publicación transaccional: preparar bloques y manifiesto, verificar integridad, compatibilidad y conjunto completo de dependencias, publicar la nueva generación mediante un protocolo durable adecuado al sistema de archivos. Una interrupción o falta de espacio no debe dejar una mezcla de generaciones ni destruir el último guardado recuperable. Verificar recuperación real y conservar evidencias; evitar prometer atomicidad multiparchivo sólo por renombrar archivos.
+- Retención automática configurable por producto/usuario: propuesta inicial de última generación válida más dos anteriores de respaldo; conservar guardados manuales protegidos. Eliminar únicamente generaciones y bloques no referenciados por ningún manifiesto retenido o publicación/recuperación pendiente, después de confirmar durabilidad e integridad de la generación sustituta. Nunca eliminar archivos compartidos necesarios para restaurar una partida. Distinguir retirada física de backups obsoletos de retención narrativa/histórica dentro de la realidad del juego.
+- Presupuestos explícitos por bloque, subsistema, campaña, memoria, disco y tiempo de restauración; evitar un máximo monolítico arbitrario como objetivo de arquitectura, sin prometer tamaño ilimitado. 1.000 NPC como primer objetivo de profundidad, 10.000 como objetivo técnico principal, 30.000 como avanzado y 100.000 sólo como experimento no obligatorio; cifras orientativas no certificadas, dependientes de profundidad y perfil. La calidad y continuidad prevalecen sobre cantidad. No equiparar NPC con total de entidades.
+- Reutilizar y auditar los mecanismos existentes de HistoryPersistence (segmentos, generaciones, publicación y consolidación) antes de diseñar otro almacén. History v1 sigue sin admitir estado tipado: no reutilizarlo como guardado completo UD sin contrato y pruebas. Mantener compatibilidad histórica y migraciones explícitas; no modificar pins ni oráculos.
+
+| Puerta | Trabajo y criterio |
+| --- | --- |
+| UD-03.02 | Resolver #27: distinguir política de recursos de garantía de guardabilidad, comprobar límites actuales 16 MiB tipado y 64 MiB total por defecto, activación/alta/edición/atomicidad. No elevar límites sin justificación ni introducir persistencia segmentada en I3. |
+| UD-03.03–.05 | Preparar claves estables, versiones, referencias, contratos de snapshot/agenda/memoria y fronteras de serialización compatibles con futuras particiones. Revisar tempranamente antes de fijar formatos; estudiar con INV-11 almacenamiento, compresión y costes. No implementar nuevo almacenamiento antes de autorización; persistencia completa sigue siendo gate de cada incremento. |
+| UD-03.07 | Diseñar, prototipar y, tras autorización, implementar persistencia segmentada, incremental, consolidación, compresión, recuperación y retención segura, coordinada con historia tipada, población e índices. Comparar contra snapshot monolítico como referencia; ratificar división de incrementos y presupuestos. |
+| UD-03.08 | Certificar equivalencia de restauración y continuación, identidad y referencias cruzadas, determinismo, compatibilidad/migración, integridad de manifiestos, interrupción en cada etapa de publicación/consolidación/retención, falta de espacio, bloque ausente o corrupto, rollback y recuperación, guardados manuales protegidos, recuperación entre procesos, y coste CPU/RSS/disco/save/load en escenarios escalonados. No certificar cifras sin pruebas. |
+
+La prueba de I3 y la arquitectura futura son trabajos distintos: no aplazar la resolución de #27 confiando en el guardado segmentado. Dos intentos de diagnóstico en Codex Cloud fueron bloqueados; no constituyen prueba de fallo ni de vulnerabilidad. Se prepara revisión y pruebas locales sin Codex; el candidato permanece intacto. Diseño documental de .03 permitido en paralelo, sin implementación ni fusión funcional hasta cerrar .02.
+
 ## 5. Pendientes independientes y límites
 
 Android/ARM64 físico; History tipada y migración de campañas legacy; agenda tipada; exposición autorizada de datos nuevos; integración y pins de producción; aceptaciones visuales HOST H06/H07/F06 en MSI. No bloquear I3 por aceptaciones gráficas ni atribuirles cierre aquí. History v1 permanece fail-closed. No activar producto con I2/I3. Los seis rechazos oficiales iniciales de procedencia se conservan como evidencia anterior a HOST #238.
 
 ## 6. Próxima orden
 
-1. Cerrar revisión documental PR #21 (sin código ni pins); verificar diff y CI aplicable, fusionar según autorización. Este fichero y el diseño coordinado son el traspaso; no crear un roadmap paralelo.
-2. Preparar y ejecutar I3 únicamente sobre main vigente y base funcional I2 certificada, con diseño aprobado y checklist INV-01/02. Codex Local, GPT-6.2 High si disponible, para implementación y pruebas críticas; ChatGPT prepara prompt y audita. No iniciar .03 hasta cerrar .02.
-3. I+D puede iniciar INV-03 (RimWorld) como siguiente estudio; comunicar hallazgos con evidencia y propuesta de fase. No ejecutar encargos Codex de fases futuras sin orden de coordinación.
+1. I3: resolver [#27](https://github.com/robdor80/CoreRPG/issues/27) mediante revisión estática y pruebas MSI preparadas sin Codex; CI candidato 12/12 y certificación histórica HOST #240 comunicadas y verificadas previamente. No fusionar #25 ni iniciar implementación .03 hasta dictamen y cierre .02. Si cambia SHA, revisar certificaciones y autorización. Diseño documental .03 permitido.
+2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
+3. I+D: INV-05 documental cerrada; continuar INV-04 — Shadows of Doubt. Consolidar INV-11.01 (RW06/RW09 y X4-14/15) antes de diseñar .04. Revisar identidad, definiciones y perfiles antes de .03; no ejecutar encargos Codex de fases futuras sin orden de coordinación.
 
 ## 7. Historial breve
 
 - 2026-11-30: I2 fusionada, CI posfusión 6/6; certificación PC; aceptación HOST verificada. INV-01 e INV-02 recibidas y evaluadas, ajustes al diseño documental; se centraliza el seguimiento por delegación del propietario. I3 sin iniciar.
+
+- 2026-11-30: PR #21/#22/#23 fusionadas, CI posfusión 6/6 cada una; originales INV-02 recuperados. I3 encargada a Codex Local según propietario. INV-03 evaluada; priorizar estudio RW06+RW09 antes de .04, sin alterar I3. PR #24 pendiente de autorización y CI de revisión coordinada.
+
+- 2026-12-01: directriz multiproyecto y evolución controlada de UD aprobadas por el propietario; evaluación favorable documental INV-05 y mapa candidato de transferencia a .03–.08. Sin cambios funcionales ni autorización de implementación anticipada.
+
+- 2026-12-01: INV-05 evaluada y archivada en main; PR #28 merge `2a2c77be4951d8255d8569d179da4453aa3d2b81`, PR #30 merge `46e2c03da0f462f1a55b198adad26fbef86af4ab`; CI previa 6/6 ambas; documentos comprobados en main, CI posfusión pendiente de verificación. Cierre documental, no certificación funcional. X4-14–23 añadidas a las puertas .03/.04/.06/.07/.08; siguiente investigación INV-04.
+
+- 2026-12-01: propietario aprueba partida lógica segmentada, guardados incrementales, consolidación y retención segura. Se registra como objetivo futuro .07/.08 con preparación de contratos temprana. I3 pendiente de #27; sólo diseño .03 autorizado. Sin cambios de código ni contratos normativos.
