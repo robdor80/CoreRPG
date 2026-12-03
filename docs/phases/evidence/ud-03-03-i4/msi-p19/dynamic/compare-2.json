@@ -1,0 +1,898 @@
+{
+  "before_core": "5b8d100dc188ab8a2aa8e248997d666cfe22aff9",
+  "after_core": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+  "same_recorded_host_profile": true,
+  "same_toolchain": true,
+  "scenarios": {
+    "resident-1000": {
+      "checkpoint_sha256_matches": true,
+      "final_sha256_matches": true,
+      "continuation_trace_sha256_matches": true,
+      "benchmark_trace_sha256_matches": true,
+      "writer": {
+        "create_ids": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0004,
+            0.0004
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0004,
+            0.0002
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "file_write_flush": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            3.3885,
+            3.0445
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            2.8463,
+            4.29
+          ],
+          "after_over_before_median": 1.109326908129955,
+          "low_precision_samples_present": false
+        },
+        "knowledge_learn": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0725,
+            0.0545
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0766,
+            0.0708
+          ],
+          "after_over_before_median": 1.1606299212598425,
+          "low_precision_samples_present": false
+        },
+        "materialize_members": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0011,
+            0.0012
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0013,
+            0.0012
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "query_knowledge_project_find": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00393125,
+            0.00398359375
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0039296875,
+            0.00401953125
+          ],
+          "after_over_before_median": 1.004343105320304,
+          "low_precision_samples_present": false
+        },
+        "query_relations": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0017890625,
+            0.00173046875
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00163125,
+            0.00158828125
+          ],
+          "after_over_before_median": 0.9147613762486126,
+          "low_precision_samples_present": false
+        },
+        "query_structure": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0015375,
+            0.00159921875
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00164375,
+            0.00155625
+          ],
+          "after_over_before_median": 1.0201743462017434,
+          "low_precision_samples_present": false
+        },
+        "relation_insert": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0075,
+            0.0192
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0074,
+            0.0075
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "simulation_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0154,
+            0.0153
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0145,
+            0.0135
+          ],
+          "after_over_before_median": 0.9120521172638437,
+          "low_precision_samples_present": false
+        },
+        "simulation_continue_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0154,
+            0.0164
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.016,
+            0.0135
+          ],
+          "after_over_before_median": 0.9276729559748427,
+          "low_precision_samples_present": false
+        },
+        "snapshot_capture": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0848,
+            0.1434
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0977,
+            0.0953
+          ],
+          "after_over_before_median": 0.845749342681858,
+          "low_precision_samples_present": false
+        },
+        "snapshot_serialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            1.0519,
+            1.0048
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.9445,
+            0.961
+          ],
+          "after_over_before_median": 0.9264841736762774,
+          "low_precision_samples_present": false
+        },
+        "structure_bind_place": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0153,
+            0.0171
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0186,
+            0.0201
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        }
+      },
+      "reader": {
+        "file_read": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.1363,
+            0.139
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.1274,
+            0.1288
+          ],
+          "after_over_before_median": 0.9306211405739193,
+          "low_precision_samples_present": false
+        },
+        "simulation_continue_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0498,
+            0.0524
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.03,
+            0.0476
+          ],
+          "after_over_before_median": 0.7592954990215265,
+          "low_precision_samples_present": false
+        },
+        "snapshot_deserialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.8167,
+            0.8208
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.7452,
+            0.734
+          ],
+          "after_over_before_median": 0.9033282442748092,
+          "low_precision_samples_present": false
+        },
+        "snapshot_restore": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.4828,
+            0.4598
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.4002,
+            0.4105
+          ],
+          "after_over_before_median": 0.8600678973053256,
+          "low_precision_samples_present": false
+        }
+      }
+    },
+    "resident-10000": {
+      "checkpoint_sha256_matches": true,
+      "final_sha256_matches": true,
+      "continuation_trace_sha256_matches": true,
+      "benchmark_trace_sha256_matches": true,
+      "writer": {
+        "create_ids": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0002,
+            0.0002
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0004,
+            0.0002
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "file_write_flush": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            5.5777,
+            4.6077
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            4.1071,
+            8.7493
+          ],
+          "after_over_before_median": 1.2622381055235925,
+          "low_precision_samples_present": false
+        },
+        "knowledge_learn": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0313,
+            0.0442
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0426,
+            0.0294
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "materialize_members": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0024,
+            0.0241
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0238,
+            0.0032
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "query_knowledge_project_find": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00437578125,
+            0.004378125
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00439765625,
+            0.00450546875
+          ],
+          "after_over_before_median": 1.0170459616242749,
+          "low_precision_samples_present": false
+        },
+        "query_relations": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00238984375,
+            0.002409375
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00228203125,
+            0.002271875
+          ],
+          "after_over_before_median": 0.9488849096532638,
+          "low_precision_samples_present": false
+        },
+        "query_structure": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00221171875,
+            0.00223125
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00277109375,
+            0.00227734375
+          ],
+          "after_over_before_median": 1.1362757165465096,
+          "low_precision_samples_present": false
+        },
+        "relation_insert": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0054,
+            0.0067
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0066,
+            0.006
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "simulation_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.1186,
+            0.1191
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.1212,
+            0.125
+          ],
+          "after_over_before_median": 1.0357593605384938,
+          "low_precision_samples_present": false
+        },
+        "simulation_continue_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.1393,
+            0.1383
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.152,
+            0.1608
+          ],
+          "after_over_before_median": 1.126801152737752,
+          "low_precision_samples_present": false
+        },
+        "snapshot_capture": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.9116,
+            0.978
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.9206,
+            1.0012
+          ],
+          "after_over_before_median": 1.0170406435224388,
+          "low_precision_samples_present": false
+        },
+        "snapshot_serialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            10.4673,
+            9.5426
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            9.9946,
+            10.5434
+          ],
+          "after_over_before_median": 1.026391935991684,
+          "low_precision_samples_present": false
+        },
+        "structure_bind_place": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0313,
+            0.0329
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.036,
+            0.033
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        }
+      },
+      "reader": {
+        "file_read": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.8286,
+            0.7947
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.8969,
+            0.92
+          ],
+          "after_over_before_median": 1.1192632292244193,
+          "low_precision_samples_present": false
+        },
+        "simulation_continue_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.2538,
+            0.2158
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.2135,
+            0.2543
+          ],
+          "after_over_before_median": 0.996166950596252,
+          "low_precision_samples_present": false
+        },
+        "snapshot_deserialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            7.4748,
+            7.2132
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            8.0579,
+            8.2204
+          ],
+          "after_over_before_median": 1.1082720588235295,
+          "low_precision_samples_present": false
+        },
+        "snapshot_restore": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            3.9632,
+            3.9968
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            4.3156,
+            4.2519
+          ],
+          "after_over_before_median": 1.076319095477387,
+          "low_precision_samples_present": false
+        }
+      }
+    },
+    "resident-100000": {
+      "checkpoint_sha256_matches": true,
+      "final_sha256_matches": true,
+      "continuation_trace_sha256_matches": true,
+      "benchmark_trace_sha256_matches": true,
+      "writer": {
+        "create_ids": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0002,
+            0.0002
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0003,
+            0.0003
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "file_write_flush": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            20.2733,
+            20.4273
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            40.0352,
+            19.317
+          ],
+          "after_over_before_median": 1.4582635145427834,
+          "low_precision_samples_present": false
+        },
+        "knowledge_learn": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0332,
+            0.0342
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0329,
+            0.0332
+          ],
+          "after_over_before_median": 0.9807121661721067,
+          "low_precision_samples_present": false
+        },
+        "materialize_members": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0782,
+            0.0225
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0851,
+            0.0108
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "query_knowledge_project_find": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0057046875,
+            0.0048109375
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00551640625,
+            0.00471171875
+          ],
+          "after_over_before_median": 0.9726597325408617,
+          "low_precision_samples_present": false
+        },
+        "query_relations": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00311875,
+            0.002684375
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0035265625,
+            0.00415078125
+          ],
+          "after_over_before_median": 1.3229671513193322,
+          "low_precision_samples_present": false
+        },
+        "query_structure": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00262578125,
+            0.0026109375
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00287265625,
+            0.00279765625
+          ],
+          "after_over_before_median": 1.0827987468297777,
+          "low_precision_samples_present": false
+        },
+        "relation_insert": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.004,
+            0.004
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0045,
+            0.0046
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "simulation_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            3.1101,
+            3.776
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            4.2838,
+            3.2059
+          ],
+          "after_over_before_median": 1.0876548409114013,
+          "low_precision_samples_present": false
+        },
+        "simulation_continue_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            3.0763,
+            3.1318
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            3.2257,
+            2.9671
+          ],
+          "after_over_before_median": 0.9975354778434626,
+          "low_precision_samples_present": false
+        },
+        "snapshot_capture": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            10.0938,
+            10.1411
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            10.2718,
+            11.2902
+          ],
+          "after_over_before_median": 1.065584707609131,
+          "low_precision_samples_present": false
+        },
+        "snapshot_serialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            97.0082,
+            99.867
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            98.9389,
+            101.7804
+          ],
+          "after_over_before_median": 1.0195255674660901,
+          "low_precision_samples_present": false
+        },
+        "structure_bind_place": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0232,
+            0.0233
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0234,
+            0.0231
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        }
+      },
+      "reader": {
+        "file_read": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            9.734,
+            9.2007
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            9.8037,
+            9.1437
+          ],
+          "after_over_before_median": 1.0006707262327896,
+          "low_precision_samples_present": false
+        },
+        "simulation_continue_batch_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            3.8073,
+            3.2331
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            3.1348,
+            3.3481
+          ],
+          "after_over_before_median": 0.920814158286461,
+          "low_precision_samples_present": false
+        },
+        "snapshot_deserialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            80.9242,
+            75.9714
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            77.6619,
+            77.4728
+          ],
+          "after_over_before_median": 0.9887766132383573,
+          "low_precision_samples_present": false
+        },
+        "snapshot_restore": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            47.7277,
+            45.0869
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            45.4453,
+            51.882
+          ],
+          "after_over_before_median": 1.0486205833995945,
+          "low_precision_samples_present": false
+        }
+      }
+    },
+    "latent-1000000": {
+      "checkpoint_sha256_matches": true,
+      "final_sha256_matches": true,
+      "continuation_trace_sha256_matches": true,
+      "benchmark_trace_sha256_matches": true,
+      "writer": {
+        "file_write_flush": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            4.2511,
+            4.6063
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            4.5793,
+            3.9255
+          ],
+          "after_over_before_median": 0.9601914783119199,
+          "low_precision_samples_present": false
+        },
+        "latent_create_declare_bind": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.001,
+            0.0011
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0009,
+            0.0012
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "latent_materialize_probe": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0011,
+            0.0011
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0011,
+            0.0009
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "query_latent": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.00052490234375,
+            0.00052744140625
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.00051484375,
+            0.00051728515625
+          ],
+          "after_over_before_median": 0.9807906458797327,
+          "low_precision_samples_present": false
+        },
+        "snapshot_capture": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0038,
+            0.0047
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0046,
+            0.0047
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "snapshot_serialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0059,
+            0.0069
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0047,
+            0.0056
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        }
+      },
+      "reader": {
+        "file_read": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0668,
+            0.0852
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0628,
+            0.0697
+          ],
+          "after_over_before_median": 0.8717105263157895,
+          "low_precision_samples_present": false
+        },
+        "latent_materialize_probe": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0006,
+            0.0006
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0005,
+            0.0004
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        },
+        "snapshot_deserialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0077,
+            0.0096
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0093,
+            0.0109
+          ],
+          "after_over_before_median": 1.1676300578034682,
+          "low_precision_samples_present": false
+        },
+        "snapshot_restore": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0019,
+            0.0023
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0033,
+            0.0033
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        }
+      }
+    },
+    "timeline-4096": {
+      "checkpoint_sha256_matches": true,
+      "final_sha256_matches": true,
+      "continuation_trace_sha256_matches": true,
+      "benchmark_trace_sha256_matches": true,
+      "writer": {
+        "file_write_flush": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            2.5195,
+            2.4474
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            2.2779,
+            3.0546
+          ],
+          "after_over_before_median": 1.0736072801948902,
+          "low_precision_samples_present": false
+        },
+        "snapshot_capture": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0292,
+            0.0099
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0114,
+            0.0114
+          ],
+          "after_over_before_median": 0.5831202046035805,
+          "low_precision_samples_present": false
+        },
+        "snapshot_serialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            5.0289,
+            7.5561
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            4.5172,
+            4.6827
+          ],
+          "after_over_before_median": 0.731021056813667,
+          "low_precision_samples_present": false
+        },
+        "timeline_advance_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.1725,
+            0.2598
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.1524,
+            0.1558
+          ],
+          "after_over_before_median": 0.7129308350682397,
+          "low_precision_samples_present": false
+        },
+        "timeline_schedule_64": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.0228,
+            0.0242
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.0375,
+            0.0222
+          ],
+          "after_over_before_median": null,
+          "low_precision_samples_present": true
+        }
+      },
+      "reader": {
+        "file_read": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            0.1574,
+            0.1604
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            0.18,
+            0.1535
+          ],
+          "after_over_before_median": 1.04940213971051,
+          "low_precision_samples_present": false
+        },
+        "snapshot_deserialize": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            4.1742,
+            6.0531
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            4.1946,
+            4.1769
+          ],
+          "after_over_before_median": 0.8185444838813765,
+          "low_precision_samples_present": false
+        },
+        "snapshot_restore": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            3.5624,
+            5.0692
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            3.7683,
+            3.5558
+          ],
+          "after_over_before_median": 0.8485217109226562,
+          "low_precision_samples_present": false
+        },
+        "timeline_continue_one_call": {
+          "before_p95_ms_per_logical_batch_by_repetition": [
+            2.5102,
+            2.5061
+          ],
+          "after_p95_ms_per_logical_batch_by_repetition": [
+            2.439,
+            2.5462
+          ],
+          "after_over_before_median": 0.9938002113111256,
+          "low_precision_samples_present": false
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,567 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "exe_sha256": "28b3e23eb4c9f9965f0b817ff0680e5f11848d4c26355aba695f320bf4f22ab9",
+  "core_sha": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+  "runs": [
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "transfer",
+        "<LAB>\\composite-i4\\rep-1\\1000-transfer\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 1000,
+      "scenario": "transfer",
+      "apply": {
+        "p50_ms": 0.305,
+        "p95_ms": 0.3912,
+        "p99_ms": 0.448,
+        "operations_per_second": 197360.30590847423
+      },
+      "save": {
+        "p50_ms": 3.3277,
+        "p95_ms": 4.0169,
+        "p99_ms": 4.2883,
+        "operations_per_second": 296.3952410780093
+      },
+      "restore": {
+        "p50_ms": 12.2233,
+        "p95_ms": 26.1034,
+        "p99_ms": 27.4365,
+        "operations_per_second": 69.5082246765319
+      },
+      "rss_peak_bytes": 6250496,
+      "rss_incremental_bytes": 1425408,
+      "rss_ready_incremental_bytes": 323584,
+      "snapshot_bytes": 68517,
+      "snapshot_sha256": "ab39b8cb2ae7954685623cd25c82813e93cdedbd5739c1d4bbc985cb14e7ffda"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "creation",
+        "<LAB>\\composite-i4\\rep-1\\1000-creation\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 1000,
+      "scenario": "creation",
+      "apply": {
+        "p50_ms": 0.3558,
+        "p95_ms": 0.7518,
+        "p99_ms": 0.936,
+        "operations_per_second": 159528.06281417471
+      },
+      "save": {
+        "p50_ms": 3.309,
+        "p95_ms": 3.9613,
+        "p99_ms": 4.252,
+        "operations_per_second": 296.3527862595042
+      },
+      "restore": {
+        "p50_ms": 13.209,
+        "p95_ms": 17.6427,
+        "p99_ms": 19.05,
+        "operations_per_second": 74.979999085244
+      },
+      "rss_peak_bytes": 5754880,
+      "rss_incremental_bytes": 1499136,
+      "rss_ready_incremental_bytes": 323584,
+      "snapshot_bytes": 74277,
+      "snapshot_sha256": "96d7e158bca54673814dddf55de7cff54e0fb1c6fde833c4bf57bbe8743bf863"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "mixed",
+        "<LAB>\\composite-i4\\rep-1\\1000-mixed\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 1000,
+      "scenario": "mixed",
+      "apply": {
+        "p50_ms": 0.3273,
+        "p95_ms": 0.3892,
+        "p99_ms": 0.4169,
+        "operations_per_second": 191764.13011995246
+      },
+      "save": {
+        "p50_ms": 3.2904,
+        "p95_ms": 3.9867,
+        "p99_ms": 7.6292,
+        "operations_per_second": 286.25517167676827
+      },
+      "restore": {
+        "p50_ms": 14.3152,
+        "p95_ms": 22.431,
+        "p99_ms": 26.9655,
+        "operations_per_second": 67.69087472855959
+      },
+      "rss_peak_bytes": 5685248,
+      "rss_incremental_bytes": 1425408,
+      "rss_ready_incremental_bytes": 385024,
+      "snapshot_bytes": 68929,
+      "snapshot_sha256": "3abd48fd38dfe497d21989db1c54c69e57e8d2467ecaa088dfbad1b5cddf795f"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "late-reject",
+        "<LAB>\\composite-i4\\rep-1\\1000-late-reject\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 1000,
+      "scenario": "late-reject",
+      "apply": {
+        "p50_ms": 0.3292,
+        "p95_ms": 0.3679,
+        "p99_ms": 0.3804,
+        "operations_per_second": 193081.2550281577
+      },
+      "save": {
+        "p50_ms": 3.3966,
+        "p95_ms": 3.7913,
+        "p99_ms": 4.1375,
+        "operations_per_second": 296.1857202940531
+      },
+      "restore": {
+        "p50_ms": 10.8237,
+        "p95_ms": 20.0041,
+        "p99_ms": 20.2438,
+        "operations_per_second": 87.60709967935804
+      },
+      "rss_peak_bytes": 5427200,
+      "rss_incremental_bytes": 1167360,
+      "rss_ready_incremental_bytes": 323584,
+      "snapshot_bytes": 68517,
+      "snapshot_sha256": "1971047c7b266c18c61effd977742f9b8fb39a6b625ae4d3d041f243929ee911"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "transfer",
+        "<LAB>\\composite-i4\\rep-1\\10000-transfer\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 10000,
+      "scenario": "transfer",
+      "apply": {
+        "p50_ms": 2.095,
+        "p95_ms": 2.3008,
+        "p99_ms": 2.3097,
+        "operations_per_second": 30516.92815329671
+      },
+      "save": {
+        "p50_ms": 11.1537,
+        "p95_ms": 20.2894,
+        "p99_ms": 34.8005,
+        "operations_per_second": 81.20255571510351
+      },
+      "restore": {
+        "p50_ms": 27.4801,
+        "p95_ms": 39.911,
+        "p99_ms": 40.6366,
+        "operations_per_second": 34.16863496986668
+      },
+      "rss_peak_bytes": 15421440,
+      "rss_incremental_bytes": 11161600,
+      "rss_ready_incremental_bytes": 3051520,
+      "snapshot_bytes": 680517,
+      "snapshot_sha256": "19b0d56352266c158da429de4a80521dddf3c455a04167bb1f7f34da7f9a4958"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "creation",
+        "<LAB>\\composite-i4\\rep-1\\10000-creation\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 10000,
+      "scenario": "creation",
+      "apply": {
+        "p50_ms": 2.4766,
+        "p95_ms": 2.7998,
+        "p99_ms": 2.9265,
+        "operations_per_second": 25332.488917036095
+      },
+      "save": {
+        "p50_ms": 11.1422,
+        "p95_ms": 12.4515,
+        "p99_ms": 14.3756,
+        "operations_per_second": 87.81484182058902
+      },
+      "restore": {
+        "p50_ms": 26.0231,
+        "p95_ms": 35.5321,
+        "p99_ms": 38.9773,
+        "operations_per_second": 36.545081586285555
+      },
+      "rss_peak_bytes": 15667200,
+      "rss_incremental_bytes": 11403264,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 686277,
+      "snapshot_sha256": "0f574b109d88d79803030fcfcdf428913eade3332286286dd675ece748dc7bec"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "mixed",
+        "<LAB>\\composite-i4\\rep-1\\10000-mixed\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 10000,
+      "scenario": "mixed",
+      "apply": {
+        "p50_ms": 2.54,
+        "p95_ms": 2.7072,
+        "p99_ms": 2.8601,
+        "operations_per_second": 25240.7401321195
+      },
+      "save": {
+        "p50_ms": 10.8462,
+        "p95_ms": 11.4615,
+        "p99_ms": 11.6718,
+        "operations_per_second": 91.68847069437818
+      },
+      "restore": {
+        "p50_ms": 26.9118,
+        "p95_ms": 37.4513,
+        "p99_ms": 37.7782,
+        "operations_per_second": 34.94441450225816
+      },
+      "rss_peak_bytes": 15605760,
+      "rss_incremental_bytes": 11341824,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 680929,
+      "snapshot_sha256": "c35ebc0afe822d556b8ec361bcf7b6c99e7eed8ba127cf8e68ca08d00454d739"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "late-reject",
+        "<LAB>\\composite-i4\\rep-1\\10000-late-reject\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 1,
+      "entities": 10000,
+      "scenario": "late-reject",
+      "apply": {
+        "p50_ms": 2.6069,
+        "p95_ms": 2.8942,
+        "p99_ms": 3.0547,
+        "operations_per_second": 24413.627890535397
+      },
+      "save": {
+        "p50_ms": 10.6875,
+        "p95_ms": 12.8276,
+        "p99_ms": 13.4137,
+        "operations_per_second": 91.11858080988016
+      },
+      "restore": {
+        "p50_ms": 26.8125,
+        "p95_ms": 36.6769,
+        "p99_ms": 39.4226,
+        "operations_per_second": 36.22415361359477
+      },
+      "rss_peak_bytes": 12951552,
+      "rss_incremental_bytes": 8695808,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 680517,
+      "snapshot_sha256": "c36d2c7f7a5a9ea90929e5c392d8cd9fc63f7e22c60fc9754ae302c342bf2380"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "transfer",
+        "<LAB>\\composite-i4\\rep-2\\1000-transfer\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 1000,
+      "scenario": "transfer",
+      "apply": {
+        "p50_ms": 0.2824,
+        "p95_ms": 0.3237,
+        "p99_ms": 0.3256,
+        "operations_per_second": 225887.66794512817
+      },
+      "save": {
+        "p50_ms": 3.3789,
+        "p95_ms": 4.3547,
+        "p99_ms": 4.5334,
+        "operations_per_second": 294.0530706981996
+      },
+      "restore": {
+        "p50_ms": 10.7531,
+        "p95_ms": 16.8896,
+        "p99_ms": 18.169,
+        "operations_per_second": 86.23596401890637
+      },
+      "rss_peak_bytes": 5689344,
+      "rss_incremental_bytes": 1429504,
+      "rss_ready_incremental_bytes": 385024,
+      "snapshot_bytes": 68517,
+      "snapshot_sha256": "ab39b8cb2ae7954685623cd25c82813e93cdedbd5739c1d4bbc985cb14e7ffda"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "creation",
+        "<LAB>\\composite-i4\\rep-2\\1000-creation\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 1000,
+      "scenario": "creation",
+      "apply": {
+        "p50_ms": 0.3476,
+        "p95_ms": 0.3702,
+        "p99_ms": 0.4464,
+        "operations_per_second": 183841.13062295338
+      },
+      "save": {
+        "p50_ms": 3.5309,
+        "p95_ms": 4.3745,
+        "p99_ms": 4.5728,
+        "operations_per_second": 276.46788318679
+      },
+      "restore": {
+        "p50_ms": 12.9386,
+        "p95_ms": 24.0316,
+        "p99_ms": 24.1245,
+        "operations_per_second": 75.06091193003121
+      },
+      "rss_peak_bytes": 5750784,
+      "rss_incremental_bytes": 1490944,
+      "rss_ready_incremental_bytes": 380928,
+      "snapshot_bytes": 74277,
+      "snapshot_sha256": "96d7e158bca54673814dddf55de7cff54e0fb1c6fde833c4bf57bbe8743bf863"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "mixed",
+        "<LAB>\\composite-i4\\rep-2\\1000-mixed\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 1000,
+      "scenario": "mixed",
+      "apply": {
+        "p50_ms": 0.3307,
+        "p95_ms": 0.4176,
+        "p99_ms": 1.1407,
+        "operations_per_second": 176992.78201310855
+      },
+      "save": {
+        "p50_ms": 3.2286,
+        "p95_ms": 3.9074,
+        "p99_ms": 4.3953,
+        "operations_per_second": 299.99100026999196
+      },
+      "restore": {
+        "p50_ms": 12.8581,
+        "p95_ms": 20.7466,
+        "p99_ms": 21.6666,
+        "operations_per_second": 72.29312839355994
+      },
+      "rss_peak_bytes": 5701632,
+      "rss_incremental_bytes": 1449984,
+      "rss_ready_incremental_bytes": 331776,
+      "snapshot_bytes": 68929,
+      "snapshot_sha256": "3abd48fd38dfe497d21989db1c54c69e57e8d2467ecaa088dfbad1b5cddf795f"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "1000",
+        "late-reject",
+        "<LAB>\\composite-i4\\rep-2\\1000-late-reject\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 1000,
+      "scenario": "late-reject",
+      "apply": {
+        "p50_ms": 0.3307,
+        "p95_ms": 0.394,
+        "p99_ms": 0.4196,
+        "operations_per_second": 186427.67674217632
+      },
+      "save": {
+        "p50_ms": 3.1535,
+        "p95_ms": 4.4273,
+        "p99_ms": 5.3173,
+        "operations_per_second": 302.5739969924145
+      },
+      "restore": {
+        "p50_ms": 12.9509,
+        "p95_ms": 21.773,
+        "p99_ms": 24.338,
+        "operations_per_second": 73.44926565424198
+      },
+      "rss_peak_bytes": 5427200,
+      "rss_incremental_bytes": 1167360,
+      "rss_ready_incremental_bytes": 323584,
+      "snapshot_bytes": 68517,
+      "snapshot_sha256": "1971047c7b266c18c61effd977742f9b8fb39a6b625ae4d3d041f243929ee911"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "transfer",
+        "<LAB>\\composite-i4\\rep-2\\10000-transfer\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 10000,
+      "scenario": "transfer",
+      "apply": {
+        "p50_ms": 2.0057,
+        "p95_ms": 2.1475,
+        "p99_ms": 2.3011,
+        "operations_per_second": 31551.806587425614
+      },
+      "save": {
+        "p50_ms": 10.7821,
+        "p95_ms": 15.918,
+        "p99_ms": 28.6953,
+        "operations_per_second": 86.24833540712663
+      },
+      "restore": {
+        "p50_ms": 27.3594,
+        "p95_ms": 36.3246,
+        "p99_ms": 36.8215,
+        "operations_per_second": 35.06594150299638
+      },
+      "rss_peak_bytes": 15437824,
+      "rss_incremental_bytes": 11173888,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 680517,
+      "snapshot_sha256": "19b0d56352266c158da429de4a80521dddf3c455a04167bb1f7f34da7f9a4958"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "creation",
+        "<LAB>\\composite-i4\\rep-2\\10000-creation\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 10000,
+      "scenario": "creation",
+      "apply": {
+        "p50_ms": 2.5069,
+        "p95_ms": 2.759,
+        "p99_ms": 2.8617,
+        "operations_per_second": 25314.05246337373
+      },
+      "save": {
+        "p50_ms": 11.1071,
+        "p95_ms": 11.794,
+        "p99_ms": 11.8157,
+        "operations_per_second": 89.64209497161636
+      },
+      "restore": {
+        "p50_ms": 26.6837,
+        "p95_ms": 32.6576,
+        "p99_ms": 33.7321,
+        "operations_per_second": 37.00120525259243
+      },
+      "rss_peak_bytes": 15720448,
+      "rss_incremental_bytes": 11460608,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 686277,
+      "snapshot_sha256": "0f574b109d88d79803030fcfcdf428913eade3332286286dd675ece748dc7bec"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "mixed",
+        "<LAB>\\composite-i4\\rep-2\\10000-mixed\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 10000,
+      "scenario": "mixed",
+      "apply": {
+        "p50_ms": 2.5274,
+        "p95_ms": 2.8042,
+        "p99_ms": 2.863,
+        "operations_per_second": 24874.20389592218
+      },
+      "save": {
+        "p50_ms": 10.9367,
+        "p95_ms": 11.5402,
+        "p99_ms": 11.89,
+        "operations_per_second": 90.56125336774663
+      },
+      "restore": {
+        "p50_ms": 27.979,
+        "p95_ms": 37.6953,
+        "p99_ms": 39.5986,
+        "operations_per_second": 35.21330931629134
+      },
+      "rss_peak_bytes": 15605760,
+      "rss_incremental_bytes": 11341824,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 680929,
+      "snapshot_sha256": "c35ebc0afe822d556b8ec361bcf7b6c99e7eed8ba127cf8e68ca08d00454d739"
+    },
+    {
+      "command": [
+        "<LAB>\\ci4\\Release\\composite_bench.exe",
+        "10000",
+        "late-reject",
+        "<LAB>\\composite-i4\\rep-2\\10000-late-reject\\last.crpgtime"
+      ],
+      "exit": 0,
+      "repetition": 2,
+      "entities": 10000,
+      "scenario": "late-reject",
+      "apply": {
+        "p50_ms": 2.5382,
+        "p95_ms": 2.7182,
+        "p99_ms": 2.7203,
+        "operations_per_second": 25259.53514561728
+      },
+      "save": {
+        "p50_ms": 11.1219,
+        "p95_ms": 13.3716,
+        "p99_ms": 54.7261,
+        "operations_per_second": 78.58233280560931
+      },
+      "restore": {
+        "p50_ms": 25.8426,
+        "p95_ms": 36.253,
+        "p99_ms": 40.6656,
+        "operations_per_second": 37.144848814274525
+      },
+      "rss_peak_bytes": 12972032,
+      "rss_incremental_bytes": 8708096,
+      "rss_ready_incremental_bytes": 3055616,
+      "snapshot_bytes": 680517,
+      "snapshot_sha256": "c36d2c7f7a5a9ea90929e5c392d8cd9fc63f7e22c60fc9754ae302c342bf2380"
+    }
+  ]
+}
