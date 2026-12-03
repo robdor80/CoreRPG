@@ -1,0 +1,305 @@
+{
+  "candidate": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+  "tree": "edbc98bd7cac3dac265a1562bfa25709e0aa4d1d",
+  "environment": {
+    "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+    "build": "Release",
+    "cpu_quota": "200000 100000"
+  },
+  "release_with_content_json": {
+    "pass": 615,
+    "failed": 0,
+    "skipped": 0,
+    "transcript_sha256": "6447265fa99bdd1b8ab19091a6f58b576683bf1a4d67678ad9e9a512e527214f",
+    "pinned_nimroel_source": "0fdf16925ef6171acc6f4f65c13d134ffd043df3"
+  },
+  "universes": {
+    "fixture.station": {
+      "origin_counts": [
+        1012,
+        1020,
+        1010,
+        1054
+      ],
+      "independent_counts": [
+        1037,
+        1016,
+        998,
+        1045
+      ],
+      "independent_high": [
+        1047,
+        2064
+      ],
+      "residents": 36,
+      "housing_deficit": 13,
+      "employment_deficit": 15,
+      "stock": 60,
+      "checkpoint_bytes": 12360,
+      "full_bytes": 23422,
+      "checkpoint_sha256": "c9401434103a6cbaa7720bf2dd1ec76226b66a7c3e196a32f2ef264b798be2da"
+    },
+    "fixture.village": {
+      "origin_counts": [
+        1024,
+        1017,
+        1048,
+        1007
+      ],
+      "independent_counts": [
+        1030,
+        1004,
+        1010,
+        1052
+      ],
+      "independent_high": [
+        1039,
+        2055
+      ],
+      "residents": 28,
+      "housing_deficit": 16,
+      "employment_deficit": 13,
+      "stock": 0,
+      "checkpoint_bytes": 10888,
+      "full_bytes": 20028,
+      "checkpoint_sha256": "fe18cb0ee3b7581bb9ea4e9e341b62d294256f2c05c5b4a9b3f6c658c2af8ae4"
+    },
+    "fixture.industry": {
+      "origin_counts": [
+        1045,
+        998,
+        1027,
+        1026
+      ],
+      "independent_counts": [
+        1022,
+        1060,
+        984,
+        1030
+      ],
+      "independent_high": [
+        1005,
+        2053
+      ],
+      "residents": 42,
+      "housing_deficit": 15,
+      "employment_deficit": 19,
+      "stock": 144,
+      "checkpoint_bytes": 14404,
+      "full_bytes": 27045,
+      "checkpoint_sha256": "8af9258a9349cb2d379b458d99210b2643da3b69be737c4ac90aa0b6d173b4b9"
+    }
+  },
+  "i3_independent_golden": [
+    "group 69 66fc1d652063d85580462b6429bd439b000ebfc17fd16530a71c9dfa4e801b15",
+    "person 240 97471d96dee1f2ba936723549caa9ea117256ce385803a7fdad30c7e334347c5",
+    "section 982 0c8d0509b3118babf9158a080a51f2929705b5d9a7bf680edbc98c071b57342f",
+    "typed 259 5f96fea8069e493c0d4e44085cfb51f39ddce16802dc6860cccea605ad3bf591",
+    "save 1534 68835445c662e7930c4d47326ffbf4cc56469deb66e070e57ee36d1e6460bc93",
+    "archive 1582 62e7ee2dea20d6b8dc537d68b7e1aebdee1945051c38022bb3959b5bf235afd1",
+    "CRC32C c7ed090e f7abb425",
+    "Core archive matches independent bytes"
+  ],
+  "cloud_benchmark": {
+    "purpose": "Functional diagnostics. Timings are Cloud observations only.",
+    "warmup_per_workload": 1,
+    "measured_samples_per_workload": 2,
+    "raw_sha256": "d4d916c05aad4e32c356e1d7561f5a7735dd76d5df56563e61b2ac283ed2086f",
+    "raw_timing_unit": "ns",
+    "peak_unit": "KiB",
+    "fresh_process_reads_per_workload": 1,
+    "checkpoints": [
+      [
+        "scale-active",
+        "1000",
+        "a6b2757a2c0160c9e5f233c1a96ef399e19c4c8ddc2343e61a067a42db9b39ee"
+      ],
+      [
+        "scale-reserve",
+        "1000",
+        "c3e36666a8a1d315f9a9782233bb1c83479cf4c486edbda389b0635d8b78e153"
+      ],
+      [
+        "scale-control",
+        "1000",
+        "c07375dd4dcd702e14b291e58957f93c52e0f0b690bad8dc9589d5cc87ddfa54"
+      ],
+      [
+        "scale-active",
+        "10000",
+        "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+      ],
+      [
+        "scale-reserve",
+        "10000",
+        "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+      ],
+      [
+        "scale-control",
+        "10000",
+        "631bb6e6a93b606bb0bdceb8e5d808c1a76a855b5f223b0c9f62228ebdecc9eb"
+      ]
+    ]
+  },
+  "host": {
+    "state": "PENDING",
+    "baseline": "d49024854eb0eda5cbbe9c96432e1f995d5bbcca",
+    "procedure": "bae4d6dc294fb13fac6391a132faafe887e4981e",
+    "oracle_manifest_sha256_recomputed": "1d5a8faf6915c8e710de564818b713d654f30b0b1faecc1b6c3efd788ea5acb7"
+  },
+  "nimroel": {
+    "consumer_commit": "223f1e49adfbc73be6a80c6ce36e7aab506450c2",
+    "godot_cpp_commit": "e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77",
+    "engine": [
+      "4.7.2.stable.official.ed1daf0bf",
+      "8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e"
+    ],
+    "release_sha256": "45c143a8e997e74617ab5bf9d12245ce3f59e023f7d677c299440d73897808af",
+    "binary": {
+      "file": "libnimroel_core.linux.x86_64.so",
+      "sha256": "34106ebda9f487df40ba22bd9f60e98ece98593937db6f3aee76ec17657a51e0",
+      "bytes": 3958312,
+      "machine": "ELF x86-64 (62)",
+      "needed": [
+        "libm.so.6",
+        "libc.so.6",
+        "ld-linux-x86-64.so.2"
+      ]
+    },
+    "regression_scripts": 10,
+    "python_test_counts": [
+      8,
+      29,
+      11
+    ],
+    "native_reports": {
+      "NIM06_FUNCTIONAL_REPORT": {
+        "checks": 129,
+        "core_commit": "4f282863737bcd8f5add401202a9e1064c133672",
+        "errors": [],
+        "ok": true,
+        "scope": "native functional vertical; physical device acceptance separate"
+      },
+      "NIM07_I1_REPORT": {
+        "checks": 48,
+        "errors": [],
+        "ok": true,
+        "scope": "main screen; native runtime when available; no physical device test"
+      },
+      "NIM07_I2_REPORT": {
+        "checks": 37,
+        "device_execution": "NOT TESTED",
+        "errors": [],
+        "ok": true
+      },
+      "NIM07_I3_REPORT": {
+        "checks": 51,
+        "device_execution": "NOT TESTED",
+        "errors": [],
+        "ok": true
+      },
+      "NIM07_I4_REPORT_write": {
+        "checks": 16,
+        "device_execution": "NOT TESTED",
+        "errors": [],
+        "ok": true,
+        "phase": "write",
+        "pid": 5652,
+        "proof": {
+          "generation_context_sha256": "6ad814ba488e8bc26a9d5d185f530d70f608de34264aef6fe62d3b2d77c063cd",
+          "initial_sha256": "029eed6f7a4297a4127a7ab56af43ac9a3d3b3f2ea51934c76ca0263a4289245",
+          "snapshot_sha256": "274861c8d67d1da117f1a1b58f416b7d5b323d80dc981a9601c2405309090e8d",
+          "writer_pid": 5652
+        }
+      },
+      "NIM07_I4_REPORT_read": {
+        "checks": 97,
+        "device_execution": "NOT TESTED",
+        "errors": [],
+        "ok": true,
+        "phase": "read",
+        "pid": 5660,
+        "proof": {
+          "generation_context_sha256": "6ad814ba488e8bc26a9d5d185f530d70f608de34264aef6fe62d3b2d77c063cd",
+          "reader_pid": 5660,
+          "snapshot_sha256": "274861c8d67d1da117f1a1b58f416b7d5b323d80dc981a9601c2405309090e8d",
+          "writer_pid": 5652
+        }
+      }
+    },
+    "historical_core_payload_sha256": "274861c8d67d1da117f1a1b58f416b7d5b323d80dc981a9601c2405309090e8d",
+    "historical_slot_sha256": "177aaaae55e4ae5e52a11fb20ee5e9ed0f43a61da22b2f909580746f41a51c60",
+    "log_sha256": {
+      "godot-import.txt": "70a3836c0a4eaf52a982edcdac80464fd3259e0a8d73bc66ceaf853bb51f35e4",
+      "godot-smoke.txt": "a7bd4ba2158b839239979b576d7e2ebe2cdde5e6c2ab862aa85b6cfa0063ddbb",
+      "linux-elf.txt": "14ad7a40052091922625d4e90b4917e46d1d821583e936f22fa98d5a217382b0",
+      "regression-NIM03.txt": "4ad1f409d27e76ab1a4bfeddb25478251517003f1ff20f9ec6eee3104ff7a1c4",
+      "regression-NIM04.txt": "1dbd9c681f366fe55141028939d612a2f3bf9d95954cc8b4bb303bff2172594e",
+      "regression-NIM05.txt": "53de819ddbd3769586230e87337ca04820768db9a3fea1d7acf7c235f326a0fe",
+      "regression-i4-read.txt": "f3e9b46f0f04c9158c57b217f9f6562a391a32cd1e85adaadd663a384caf24d4",
+      "regression-i4-write.txt": "c3e4799239ffbe728283d8752a00cb22de081710c49c9b82106d1b8d029da16e",
+      "regression-keyboard_layout_smoke.txt": "16f54eb921717f3a3729a7875509becd614951e51c7bd855ad7c907f31e72f7c",
+      "regression-native_layout_smoke.txt": "5f5a31daba862c3abc6a8abee3d97152b4660dc4d175862ec075d3459fe0b884",
+      "regression-nim02_smoke.txt": "08b3e3371cd7aece57a0bf9b5838986a2c7ed31368607584ec96a7cf82ee010a",
+      "regression-nim03_smoke.txt": "3f6493def1a428b2cca7cd871e264346d6d6205b339161f022e913822a993c78",
+      "regression-nim04_smoke.txt": "35280f3290dd533e2bbc876a649e110b0a024e295ac139e574851b4373d0f144",
+      "regression-nim05_smoke.txt": "11d8b71bc697f3c628c1669d675ed9e72594841128ec8468eeca31e8b4249d72",
+      "regression-nim07_i2_smoke.txt": "f5f4ffa8bc368ee2f2bb038b6bef7906a38154710bb4892fc1e0ffb227de06e1",
+      "regression-nim07_i3_smoke.txt": "b9b92dfe92098b910b4fa78a73b20be3178c709e068b500179f35abc0658993c",
+      "regression-nim07_smoke.txt": "78041c8187a909723761e1fa44f39ef23c66d0730abb41d02ef171a906b388f3",
+      "regression-smoke.txt": "4e560543c266e63b1a24a53c8ea0ef767f337f63bff36eb09ae8789f7e5610ec",
+      "v001-stage.txt": "c6c37ea3610bb7c7b56dc38d4f855ddfb6d00c557960159d32360278568ba4d2"
+    },
+    "historical_cross_restore": {
+      "writer_core": "83bbecce496bbdd664caf4ce6871ed951229218f",
+      "reader_core": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+      "writer_elf_sha256": "a7ee50d8bdfb8cfe96f5c0242f3d6da4d302b6669eba0ae59b94baa48538e8e3",
+      "reader_elf_sha256": "34106ebda9f487df40ba22bd9f60e98ece98593937db6f3aee76ec17657a51e0",
+      "historical_slot_before_sha256": "177aaaae55e4ae5e52a11fb20ee5e9ed0f43a61da22b2f909580746f41a51c60",
+      "historical_slot_and_backup_after_sha256": {
+        "treskal.nimv001.bak": "177aaaae55e4ae5e52a11fb20ee5e9ed0f43a61da22b2f909580746f41a51c60",
+        "treskal.nimv001": "177aaaae55e4ae5e52a11fb20ee5e9ed0f43a61da22b2f909580746f41a51c60"
+      },
+      "reports": [
+        {
+          "checks": 16,
+          "device_execution": "NOT TESTED",
+          "errors": [],
+          "ok": true,
+          "phase": "write",
+          "pid": 6657,
+          "proof": {
+            "generation_context_sha256": "6ad814ba488e8bc26a9d5d185f530d70f608de34264aef6fe62d3b2d77c063cd",
+            "initial_sha256": "029eed6f7a4297a4127a7ab56af43ac9a3d3b3f2ea51934c76ca0263a4289245",
+            "snapshot_sha256": "274861c8d67d1da117f1a1b58f416b7d5b323d80dc981a9601c2405309090e8d",
+            "writer_pid": 6657
+          }
+        },
+        {
+          "checks": 97,
+          "device_execution": "NOT TESTED",
+          "errors": [],
+          "ok": true,
+          "phase": "read",
+          "pid": 6671,
+          "proof": {
+            "generation_context_sha256": "6ad814ba488e8bc26a9d5d185f530d70f608de34264aef6fe62d3b2d77c063cd",
+            "reader_pid": 6671,
+            "snapshot_sha256": "274861c8d67d1da117f1a1b58f416b7d5b323d80dc981a9601c2405309090e8d",
+            "writer_pid": 6657
+          }
+        }
+      ],
+      "log_sha256": {
+        "b04-write.log": "a88ce50fde2d3adf85669df2f16fc696b665de50a927866df92b7c5f08f54d94",
+        "b04-read.log": "4fb29a2edf6edc6f11e1cd8777dd7179341d50daf1c5cb330ca6afce77b8ce78"
+      }
+    },
+    "python_pack_tests": {
+      "pass": 18,
+      "log_sha256": "90d445a13c892a18dd02144005b1aa84f896e0a59f194949ff733fe2ff7caef9"
+    }
+  }
+}
