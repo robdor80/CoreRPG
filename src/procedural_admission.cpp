@@ -185,6 +185,7 @@ PopulationUsage plan_population(std::span<ProposedOrigin> plan, const WorldState
         std::optional<PopulationRecord> population;
         if (new_group) {
             const auto& source = *new_group->input;
+            require_admission(source.lifecycle == Lifecycle::active, StateStatus::invalid_lifecycle);
             if (source.declared_population_total)
                 population = PopulationRecord{group, *source.declared_population_total, *source.declared_population_total};
             require_admission(detail::population_group_allowed(profile, catalog, input.key.pack(),

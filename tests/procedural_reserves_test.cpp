@@ -124,6 +124,71 @@ TEST(ProceduralReserves, LaterNewGroupCannotPrecedeItsMemberNumerically) {
         reserve_group, scope), run.core.trusted()).status, StateStatus::ok);
 }
 
+TEST(ProceduralReserves, RejectsConsumptionFromNewInactiveOrDeceasedGroups) {
+    for (const auto lifecycle : {Lifecycle::inactive, Lifecycle::deceased}) {
+        for (const bool bootstrap : {true, false}) {
+            SCOPED_TRACE(static_cast<int>(lifecycle));
+            SCOPED_TRACE(bootstrap);
+            ReserveFixture run;
+            auto& core = run.core;
+            run.batch[0].lifecycle = lifecycle;
+            // Keep the typed home reference and population origin; bypass the
+            // separate lifecycle guard for structural containment.
+            run.batch[1].container.reset();
+            run.batch[2].container.reset();
+            if (!bootstrap) {
+                ASSERT_EQ(core.bootstrap().status, StateStatus::ok);
+                static_cast<void>(core.rng.stream(3).next());
+                // core.bootstrap() already admitted the first person's key.
+                // Submit only the new group and the second person.
+            }
+            const auto before = core.save().bytes;
+            ASSERT_FALSE(before.empty());
+            const auto issued = core.world.entity_count();
+            const auto revision = core.world.revision();
+            const std::array scope{site_id};
+            const std::array additions{run.batch[0], run.batch[2]};
+            const auto result = bootstrap ? run.bootstrap() :
+                TypedState::admit(core.world, core.request(additions, site_id, scope), core.trusted());
+            EXPECT_EQ(result.status, StateStatus::invalid_lifecycle);
+            EXPECT_TRUE(result.admitted().empty());
+            EXPECT_EQ(core.world.entity_count(), issued);
+            EXPECT_EQ(core.world.revision(), revision);
+            EXPECT_FALSE(TypedState::origin(core.world, run.group));
+            EXPECT_FALSE(TypedState::origin(core.world, run.second));
+            EXPECT_EQ(core.save().bytes, before);
+        }
+    }
+}
+
+TEST(ProceduralReserves, CanDeclareAndReplayInactiveOrDeceasedGroupWithoutConsumption) {
+    for (const auto lifecycle : {Lifecycle::inactive, Lifecycle::deceased}) {
+        SCOPED_TRACE(static_cast<int>(lifecycle));
+        ReserveFixture run;
+        auto& core = run.core;
+        ASSERT_EQ(core.bootstrap().status, StateStatus::ok);
+        run.batch[0].lifecycle = lifecycle;
+        const auto group = std::span{run.batch}.first(1);
+        const std::array scope{site_id};
+        const auto admit = [&] {
+            return TypedState::admit(core.world, core.request(group, site_id, scope), core.trusted());
+        };
+        const auto result = admit();
+        ASSERT_EQ(result.status, StateStatus::ok);
+        ASSERT_EQ(result.admitted().size(), 1U);
+        const auto group_id = result.admitted().front().entity;
+        EXPECT_EQ(core.world.population_of(group_id), (PopulationRecord{group_id, 50, 50}));
+
+        const auto before = core.save().bytes;
+        ASSERT_EQ(run.load(before), CampaignArchiveStatus::success);
+        const auto retry = admit();
+        ASSERT_EQ(retry.status, StateStatus::ok);
+        ASSERT_EQ(retry.admitted().size(), 1U);
+        EXPECT_EQ(retry.admitted().front().entity, group_id);
+        EXPECT_EQ(core.save().bytes, before);
+    }
+}
+
 TEST(ProceduralReserves, LegacyGroupNeedsWriteScopeAndPreservesLegacyMembership) {
     ReserveFixture run;
     auto& core = run.core;
