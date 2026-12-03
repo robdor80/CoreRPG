@@ -155,6 +155,60 @@ TEST(ProceduralAdmission, CanonicalizesPermutationsAndRollsBackConflictsAndCallb
     EXPECT_EQ(first.timeline.now(), 0U);
 }
 
+TEST(ProceduralAdmission, KeepsOriginKeyAndEntityOrderAcrossInterleavedAdmissions) {
+    Fixture run;
+    ASSERT_EQ(run.bootstrap().status, StateStatus::ok);
+    const auto middle = *ProceduralKey::parse("test.pack", "region/a", "site", "site/0");
+    const auto first = *ProceduralKey::parse("test.pack", "region/0", "site", "first");
+    const auto last = *ProceduralKey::parse("test.pack", "region/z", "site", "last");
+    const std::array scope{site_id};
+    const auto candidate = [&](const ProceduralKey& key) {
+        return AdmissionCandidate{key, run.site_recipe, OriginKind::procedural, run.outpost,
+                                  site_type, Lifecycle::active, {}, {}, {}};
+    };
+    const std::array fresh{candidate(last), candidate(first), candidate(middle)};
+    ASSERT_EQ(TypedState::admit(run.world, run.request(fresh, site_id, scope), run.trusted()).status,
+              StateStatus::ok);
+
+    Fixture restored;
+    const auto saved = run.save();
+    ASSERT_EQ(saved.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load_typed(saved.bytes, restored.world, restored.rng, restored.timeline,
+        restored.profile, restored.trusted()), CampaignArchiveStatus::success);
+    EXPECT_EQ(restored.save().bytes, saved.bytes);
+    const std::array<const ProceduralKey*, 5> key_order{&run.person, &run.site, &first, &middle, &last};
+    for (std::size_t i = 0; i < key_order.size(); ++i) {
+        const EntityId id{i + 1};
+        const auto by_key = TypedState::origin(run.world, *key_order[i]);
+        const auto by_id = TypedState::origin(run.world, id);
+        const auto restored_origin = TypedState::origin(restored.world, id);
+        ASSERT_TRUE(by_key && by_id && restored_origin);
+        EXPECT_EQ(by_key->identity.entity, id);
+        EXPECT_EQ(by_id->identity.key, *key_order[i]);
+        EXPECT_EQ(restored_origin->identity.key, by_id->identity.key);
+    }
+
+    auto retry = run.request(fresh, site_id, scope);
+    const auto result = TypedState::admit(run.world, retry, run.trusted());
+    ASSERT_EQ(result.status, StateStatus::ok);
+    EXPECT_EQ(result.revision_after, result.revision_before);
+    EXPECT_EQ(run.save().bytes, saved.bytes);
+}
+
+TEST(ProceduralAdmission, ExistingEnrollmentCannotMaskMissingRequiredPropertyOnAppend) {
+    Fixture run;
+    ASSERT_EQ(run.bootstrap().status, StateStatus::ok);
+    const auto key = *ProceduralKey::parse("test.pack", "region/a", "person", "npc/0002");
+    const std::array scope{site_id};
+    const std::array incomplete{AdmissionCandidate{key, run.person_recipe, OriginKind::procedural, run.resident,
+                                                   person_type, Lifecycle::active, {}, {}, {}}};
+    const auto before = run.save().bytes;
+    EXPECT_EQ(TypedState::admit(run.world, run.request(incomplete, site_id, scope), run.trusted()).status,
+              StateStatus::missing_property);
+    EXPECT_FALSE(TypedState::origin(run.world, key));
+    EXPECT_EQ(run.save().bytes, before);
+}
+
 TEST(ProceduralAdmission, RejectsInvalidReferencesScopesCyclesAndDuplicateKeys) {
     Fixture run;
     auto a = run.batch[0];

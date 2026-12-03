@@ -34,6 +34,10 @@ struct OriginRegistry {
     [[nodiscard]] const OriginRecord* find(EntityId) const noexcept;
     // May allocate. Call only while preparing an unpublished registry.
     void prepare(const AdmissionProfile&);
+    // The existing registry was prepared under the same manifest. Admission
+    // has already ruled out existing keys and assigned increasing new IDs.
+    void prepare_append(const OriginRegistry& existing,
+                        std::span<const std::shared_ptr<const OriginRecord>> additions);
 };
 
 struct OriginStructure {

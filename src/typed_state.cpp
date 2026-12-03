@@ -379,13 +379,14 @@ StateStatus set_property(State& state, EntityId id, const PropertySpec& spec, co
     return StateStatus::ok;
 }
 
-StateStatus validate_complete(const State& state, std::uint64_t issued) noexcept {
+StateStatus validate_complete(const State& state, std::uint64_t issued, std::size_t validated_prefix) noexcept {
     if (!valid_profile(state.profile)) return StateStatus::missing_validator;
     if (state.entities.size() > StateLimits::max_entities ||
         state.properties.size() > StateLimits::max_properties ||
         state.collection_items > StateLimits::max_collection_items) return StateStatus::limit_exceeded;
-    EntityId previous;
-    for (const auto& entry : state.entities) {
+    if (validated_prefix > state.entities.size()) return StateStatus::invalid_entity;
+    auto previous = validated_prefix == 0 ? EntityId{} : state.entities[validated_prefix - 1].id;
+    for (const auto& entry : std::span{state.entities}.subspan(validated_prefix)) {
         if (entry.id <= previous || entry.id.value() > issued) return StateStatus::invalid_entity;
         if (!valid_lifecycle(entry.lifecycle)) return StateStatus::invalid_lifecycle;
         const auto* type = state.profile.schema.find_type(entry.type);

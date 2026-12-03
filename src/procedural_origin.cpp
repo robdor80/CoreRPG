@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <bit>
 #include <bitset>
+#include <iterator>
 
 namespace corerpg::typed::detail {
 namespace {
@@ -290,6 +291,31 @@ void OriginRegistry::prepare(const AdmissionProfile& profile) {
     }
     std::ranges::sort(by_entity, {}, &OriginRecord::entity);
     require_admission(std::ranges::adjacent_find(by_entity, {}, &OriginRecord::entity) == by_entity.end());
+}
+
+void OriginRegistry::prepare_append(const OriginRegistry& existing,
+                                    std::span<const std::shared_ptr<const OriginRecord>> additions) {
+    require_admission(additions.size() <= StateLimits::max_entities - existing.records.size(),
+                      StateStatus::limit_exceeded);
+    section_bytes = existing.section_bytes;
+    by_entity.reserve(existing.by_entity.size() + additions.size());
+    by_entity.assign(existing.by_entity.begin(), existing.by_entity.end());
+    auto last_id = by_entity.empty() ? EntityId{} : by_entity.back()->entity;
+    OriginKey last_key{};
+    for (const auto& record : additions) {
+        const auto key = key_parts(record->key);
+        require_admission(last_key < key && valid_key(key) && last_id < record->entity);
+        last_key = key;
+        last_id = record->entity;
+        const auto size = wire_record_size(*record);
+        require_admission(size <= AdmissionLimits::max_section_bytes - section_bytes, StateStatus::limit_exceeded);
+        section_bytes += size;
+        by_entity.push_back(record.get());
+    }
+
+    records.reserve(existing.records.size() + additions.size());
+    const auto key_of = [](const auto& record) { return key_parts(record->key); };
+    std::ranges::merge(existing.records, additions, std::back_inserter(records), {}, key_of, key_of);
 }
 
 bool same_admission(const std::optional<AdmissionProfile>& a, const std::optional<AdmissionProfile>& b) noexcept {
