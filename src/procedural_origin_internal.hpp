@@ -42,6 +42,8 @@ struct OriginStructure {
     EntityId container;
     std::array<EntityRelation, StateLimits::max_effects> relations{};
     std::size_t relation_count{};
+    std::optional<std::uint64_t> declared_population_total;
+    EntityId population_origin;
 };
 
 [[nodiscard]] OriginKey key_parts(const ProceduralKey&) noexcept;
@@ -56,6 +58,9 @@ struct OriginStructure {
 [[nodiscard]] bool catalog_matches(const AdmissionProfile&, const AdmissionCatalog&) noexcept;
 [[nodiscard]] bool definition_allowed(const AdmissionProfile&, const AdmissionCatalog&,
                                      const PackId&, const DefinitionId&);
+[[nodiscard]] bool population_group_allowed(const AdmissionProfile&, const AdmissionCatalog&,
+                                            const PackId& owner, const PackId* group_pack,
+                                            const DefinitionId* group_definition);
 
 [[nodiscard]] OriginBytes encode_origin(const AdmissionCandidate&, PersistenceLimits,
     std::span<std::uint8_t, AdmissionLimits::max_origin_bytes>);
@@ -67,6 +72,7 @@ void append_origins(std::vector<std::uint8_t>&, const State&);
 [[nodiscard]] PersistenceStatus decode_origins(OriginBytes, State&, PersistenceLimits);
 using OriginBindingLookup = std::string_view (*)(const void*, EntityId);
 [[nodiscard]] PersistenceStatus validate_origins(const State&, std::uint64_t definition_limit,
+    std::span<const PopulationRecord>, std::span<const PopulationMembership>,
     const void* bindings, OriginBindingLookup);
 
 } // namespace corerpg::typed::detail

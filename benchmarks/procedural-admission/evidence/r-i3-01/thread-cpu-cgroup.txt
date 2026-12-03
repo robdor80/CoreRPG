@@ -1,0 +1,21 @@
+Before
+usage_usec 71404429
+user_usec 64470615
+system_usec 6933813
+nice_usec 0
+nr_periods 955
+nr_throttled 8
+throttled_usec 57471
+nr_bursts 0
+burst_usec 0
+
+After
+usage_usec 140115931
+user_usec 132801403
+system_usec 7314528
+nice_usec 0
+nr_periods 1639
+nr_throttled 8
+throttled_usec 57471
+nr_bursts 0
+burst_usec 0

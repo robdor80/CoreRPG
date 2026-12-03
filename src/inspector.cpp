@@ -138,7 +138,7 @@ InspectionDiagnostic Inspector::diagnose(InspectionDiagnosticLimits limits) cons
     return run_diagnostic(diagnostic_budget(view, limits, typed ? typed->origins.get() : nullptr), [&] {
         const auto status = detail::validate_world_structure(view);
         if (status != PersistenceStatus::success || !typed) return status;
-        return typed::detail::validate_origins(*typed, UINT64_MAX, &world_,
+        return typed::detail::validate_origins(*typed, UINT64_MAX, view.populations, view.population_memberships, &world_,
             [](const void* input, EntityId id) -> std::string_view {
                 const auto* binding = static_cast<const WorldState*>(input)->definition_of(id);
                 return binding ? binding->value() : std::string_view{};

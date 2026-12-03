@@ -1,0 +1,25 @@
+--- a/benchmarks/procedural-admission/benchmark.cpp
++++ b/benchmarks/procedural-admission/benchmark.cpp
+@@ -51,0 +52,6 @@
++std::uint64_t thread_cpu_ns() {
++    timespec time{};
++    require(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0);
++    return static_cast<std::uint64_t>(time.tv_sec) * 1'000'000'000 + time.tv_nsec;
++}
++
+@@ -52,0 +59,3 @@
++    rusage before{}, after{};
++    require(getrusage(RUSAGE_THREAD, &before) == 0);
++    const auto cpu_start = thread_cpu_ns();
+@@ -55,0 +65,2 @@
++    const auto cpu_end = thread_cpu_ns();
++    require(getrusage(RUSAGE_THREAD, &after) == 0);
+@@ -57,2 +68,6 @@
+-    if (sample) std::cout << operation << ',' << sample << ','
+-                          << std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() << '\n';
++    if (sample) {
++        std::cout << operation << ',' << sample << ','
++                  << std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() << ','
++                  << cpu_end - cpu_start << ',' << after.ru_nivcsw - before.ru_nivcsw << ','
++                  << after.ru_nvcsw - before.ru_nvcsw << ',' << after.ru_minflt - before.ru_minflt << '\n';
++    }

@@ -11,8 +11,23 @@ namespace corerpg::typed::detail {
 namespace {
 
 constexpr char origin_magic[] = "CRPG-PROC-ORIGIN-V1";
+constexpr char origin_magic_v2[] = "CRPG-PROC-ORIGIN-V2";
+constexpr char state_magic_v2[] = "CRPG-PROC-STATE-V2";
 constexpr char state_magic[] = "CRPG-PROC-STATE-V1";
 constexpr std::size_t record_header = 32;
+static_assert(sizeof(origin_magic) == sizeof(origin_magic_v2));
+static_assert(sizeof(state_magic) == sizeof(state_magic_v2));
+
+unsigned read_version(OriginBytes magic, std::span<const char> v1, std::span<const char> v2) {
+    if (std::ranges::equal(magic, v1)) return 1;
+    require_admission(std::ranges::equal(magic, v2));
+    return 2;
+}
+
+bool extended_origin(OriginBytes payload) noexcept {
+    return payload.size() >= sizeof(origin_magic_v2) &&
+        std::ranges::equal(payload.first(sizeof(origin_magic_v2)), std::span{origin_magic_v2});
+}
 
 struct LogicalReference {
     OriginKey key{};
@@ -140,10 +155,6 @@ public:
         require_admission(size <= limit, StateStatus::limit_exceeded);
         const auto data = take(static_cast<std::size_t>(size));
         return {reinterpret_cast<const char*>(data.data()), data.size()};
-    }
-
-    void expect(std::span<const char> value) {
-        require_admission(std::ranges::equal(take(value.size()), value));
     }
 
     OriginKey key() {
@@ -323,6 +334,17 @@ bool definition_allowed(const AdmissionProfile& profile, const AdmissionCatalog&
         (profile.cross_pack && profile.cross_pack(owner, definition)));
 }
 
+bool population_group_allowed(const AdmissionProfile& profile, const AdmissionCatalog& catalog,
+                              const PackId& owner, const PackId* group_pack,
+                              const DefinitionId* group_definition) {
+    // An unbound legacy group has no pack identity. Its enrollment and the
+    // scoped admission policy still govern access.
+    if (!group_definition) return group_pack == nullptr;
+    if (!catalog.catalog.contains(*group_definition)) return false;
+    if ((!group_pack || owner == *group_pack) && owner == group_definition->pack_id()) return true;
+    return profile.cross_pack && profile.cross_pack(owner, *group_definition);
+}
+
 OriginBytes encode_origin(const AdmissionCandidate& input, PersistenceLimits limits,
                           std::span<std::uint8_t, AdmissionLimits::max_origin_bytes> buffer) {
     require_admission(input.definition.value().size() <= limits.max_definition_bytes, StateStatus::limit_exceeded);
@@ -332,8 +354,10 @@ OriginBytes encode_origin(const AdmissionCandidate& input, PersistenceLimits lim
     require_admission(input.type.value().size() <= SchemaLimits::max_key_bytes &&
         input.properties.size() <= SchemaLimits::max_properties_per_type &&
         input.relations.size() <= StateLimits::max_effects, StateStatus::limit_exceeded);
+    const unsigned flags = (input.declared_population_total ? 1U : 0U) |
+                           (input.population_origin ? 2U : 0U);
     FixedWriter out{buffer};
-    out.bytes(std::span{origin_magic});
+    out.bytes(flags ? std::span{origin_magic_v2} : std::span{origin_magic});
     out.integer(static_cast<std::uint8_t>(input.kind), 1);
     write_text(out, input.definition.value());
     write_text(out, input.type.value());
@@ -379,6 +403,11 @@ OriginBytes encode_origin(const AdmissionCandidate& input, PersistenceLimits lim
         out.integer(kind.value(), 8);
         write_ref(out, target);
     }
+    if (flags) {
+        out.integer(flags, 1);
+        if (input.declared_population_total) out.integer(*input.declared_population_total, 8);
+        if (input.population_origin) write_ref(out, logical(*input.population_origin));
+    }
     return buffer.first(out.size);
 }
 
@@ -389,7 +418,7 @@ OriginStructure read_origin(EntityId entity_id, OriginBytes payload, const State
     bool framing_only) {
     require_admission(payload.size() <= AdmissionLimits::max_origin_bytes, StateStatus::limit_exceeded);
     Reader read{payload};
-    read.expect(origin_magic);
+    const auto version = read_version(read.take(sizeof(origin_magic)), origin_magic, origin_magic_v2);
     const auto kind = read.integer(1);
     require_admission(kind == 1 || kind == 2);
     OriginStructure origin{};
@@ -462,6 +491,18 @@ OriginStructure read_origin(EntityId entity_id, OriginBytes payload, const State
         previous = current;
         origin.relations[origin.relation_count++] = {entity_id, relation, resolver.resolve(target)};
     }
+    if (version == 2) {
+        const auto flags = read.integer(1);
+        require_admission(flags >= 1 && flags <= 3);
+        if (flags & 1U) {
+            require_admission(relations < StateLimits::max_effects - 2U - container, StateStatus::limit_exceeded);
+            origin.declared_population_total = read.integer(8);
+        }
+        if (flags & 2U) {
+            origin.population_origin = resolver.resolve(read.ref());
+            require_admission(framing_only || origin.population_origin < entity_id, StateStatus::invalid_structure);
+        }
+    }
     require_admission(read.remaining() == 0);
     return origin;
 }
@@ -480,8 +521,11 @@ std::size_t procedural_size(const State& state) noexcept {
 void append_origins(std::vector<std::uint8_t>& bytes, const State& state) {
     const auto& profile = *state.profile.admission;
     VectorWriter out{bytes};
-    out.bytes(std::span{state_magic});
-    out.integer(1, 4);
+    const bool extended = std::ranges::any_of(state.origins->records, [](const auto& record) {
+        return extended_origin(record->payload);
+    });
+    out.bytes(extended ? std::span{state_magic_v2} : std::span{state_magic});
+    out.integer(extended ? 2 : 1, 4);
     out.integer(profile.validator_id, 8);
     out.integer(profile.validator_version, 4);
     const auto capabilities = profile.capabilities->encoding();
@@ -515,8 +559,8 @@ PersistenceStatus decode_origins(OriginBytes bytes, State& state, PersistenceLim
     try {
         Reader read{bytes};
         const auto& profile = *state.profile.admission;
-        read.expect(state_magic);
-        if (read.integer(4) != 1) return PersistenceStatus::unsupported_version;
+        const auto version = read_version(read.take(sizeof(state_magic)), state_magic, state_magic_v2);
+        if (read.integer(4) != version) return PersistenceStatus::unsupported_version;
         if (read.integer(8) != profile.validator_id || read.integer(4) != profile.validator_version)
             return PersistenceStatus::profile_incompatible;
         const auto capabilities = profile.capabilities->encoding();
@@ -542,6 +586,7 @@ PersistenceStatus decode_origins(OriginBytes bytes, State& state, PersistenceLim
             return PersistenceStatus::limit_exceeded;
         const auto records = read;
         std::bitset<StateLimits::max_entities> seen;
+        bool has_extended_origin = false;
         OriginKey previous{};
         for (std::uint64_t i = 0; i < count; ++i) {
             const auto key = read.key();
@@ -556,10 +601,12 @@ PersistenceStatus decode_origins(OriginBytes bytes, State& state, PersistenceLim
             seen.set(index);
             require_admission(length <= AdmissionLimits::max_origin_bytes, StateStatus::limit_exceeded);
             const auto payload = read.take(static_cast<std::size_t>(length));
+            has_extended_origin |= extended_origin(payload);
+            require_admission(version == 2 || !has_extended_origin);
             static_cast<void>(read_origin(id, payload, state, limits.max_definition_bytes, {}, false, nullptr, true));
             previous = key;
         }
-        require_admission(read.remaining() == 0);
+        require_admission(read.remaining() == 0 && (version == 1 || has_extended_origin));
 
         auto registry = std::make_shared<OriginRegistry>();
         registry->records.reserve(static_cast<std::size_t>(count));
@@ -583,6 +630,7 @@ PersistenceStatus decode_origins(OriginBytes bytes, State& state, PersistenceLim
 }
 
 PersistenceStatus validate_origins(const State& state, std::uint64_t definition_limit,
+    std::span<const PopulationRecord> populations, std::span<const PopulationMembership> memberships,
     const void* bindings, OriginBindingLookup lookup) {
     if (!state.profile.admission) return state.origins ? PersistenceStatus::invalid_typed_state : PersistenceStatus::success;
     if (state.entities.empty() || !state.origins || state.origins->records.size() > state.entities.size())
@@ -607,6 +655,13 @@ PersistenceStatus validate_origins(const State& state, std::uint64_t definition_
             bytes += wire_record_size(*record);
             const auto origin = parse_origin(*record, state, definition_limit);
             require_admission(origin.definition == lookup(bindings, record->entity));
+            const auto group = std::ranges::lower_bound(populations, record->entity, {}, &PopulationRecord::group);
+            const auto member = std::ranges::lower_bound(memberships, record->entity, {}, &PopulationMembership::entity);
+            const auto total = group != populations.end() && group->group == record->entity
+                ? std::optional{group->total} : std::nullopt;
+            const auto source = member != memberships.end() && member->entity == record->entity
+                ? member->population : EntityId{};
+            require_admission(origin.declared_population_total == total && origin.population_origin == source);
             previous = key;
         }
         require_admission(bytes == registry.section_bytes);

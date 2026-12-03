@@ -106,6 +106,8 @@ public:
     [[nodiscard]] const KnownFact* observation(EntityId observer, FactKey key) const noexcept;
     [[nodiscard]] const DefinitionId* definition(EntityId id) const noexcept;
     [[nodiscard]] std::optional<OriginIdentity> origin(EntityId id) const noexcept;
+    [[nodiscard]] std::optional<PopulationRecord> population_of(EntityId group) const noexcept;
+    [[nodiscard]] std::optional<EntityId> population_origin(EntityId member) const noexcept;
 
 private:
     friend struct detail::State;
@@ -230,6 +232,9 @@ struct AdmissionCandidate {
     std::span<const AdmissionProperty> properties;
     std::optional<AdmissionTarget> container;
     std::span<const AdmissionRelation> relations;
+    // Presence is part of the immutable origin, including an explicit zero total.
+    std::optional<std::uint64_t> declared_population_total{};
+    std::optional<AdmissionTarget> population_origin{};
 };
 
 struct AdmissionRequest {

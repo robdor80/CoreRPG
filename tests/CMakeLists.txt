@@ -31,6 +31,8 @@ add_executable(
     content_id_test.cpp
     procedural_test.cpp
     procedural_admission_test.cpp
+    procedural_reserves_test.cpp
+    procedural_composition_test.cpp
     procedural_preview_test.cpp
     entity_structure_test.cpp
     external_content_restore_test.cpp
@@ -127,6 +129,26 @@ add_test(NAME ProceduralAdmissionProcess.write COMMAND corerpg_procedural_admiss
 set_tests_properties(ProceduralAdmissionProcess.write PROPERTIES FIXTURES_SETUP admission_archive)
 add_test(NAME ProceduralAdmissionProcess.read COMMAND corerpg_procedural_admission_process read "${admission_archive}")
 set_tests_properties(ProceduralAdmissionProcess.read PROPERTIES FIXTURES_REQUIRED admission_archive)
+
+add_executable(corerpg_procedural_reserves_process procedural_reserves_process.cpp)
+target_link_libraries(corerpg_procedural_reserves_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_procedural_reserves_process PRIVATE cxx_std_20)
+set_target_properties(corerpg_procedural_reserves_process PROPERTIES CXX_EXTENSIONS NO)
+set(reserves_archive "${CMAKE_CURRENT_BINARY_DIR}/procedural-reserves-v5-process.bin")
+add_test(NAME ProceduralReservesProcess.write COMMAND corerpg_procedural_reserves_process write "${reserves_archive}")
+set_tests_properties(ProceduralReservesProcess.write PROPERTIES FIXTURES_SETUP reserves_archive)
+add_test(NAME ProceduralReservesProcess.read COMMAND corerpg_procedural_reserves_process read "${reserves_archive}")
+set_tests_properties(ProceduralReservesProcess.read PROPERTIES FIXTURES_REQUIRED reserves_archive)
+
+add_executable(corerpg_procedural_composition_process procedural_composition_process.cpp)
+target_link_libraries(corerpg_procedural_composition_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_procedural_composition_process PRIVATE cxx_std_20)
+set_target_properties(corerpg_procedural_composition_process PROPERTIES CXX_EXTENSIONS NO)
+set(composition_archive "${CMAKE_CURRENT_BINARY_DIR}/procedural-composition-prefix.bin")
+add_test(NAME ProceduralCompositionProcess.write COMMAND corerpg_procedural_composition_process write "${composition_archive}")
+set_tests_properties(ProceduralCompositionProcess.write PROPERTIES FIXTURES_SETUP composition_archive)
+add_test(NAME ProceduralCompositionProcess.read COMMAND corerpg_procedural_composition_process read "${composition_archive}")
+set_tests_properties(ProceduralCompositionProcess.read PROPERTIES FIXTURES_REQUIRED composition_archive)
 
 add_executable(corerpg_composite_process composite_process.cpp)
 target_link_libraries(corerpg_composite_process PRIVATE CoreRPG::CoreRPG)
