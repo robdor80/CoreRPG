@@ -34,6 +34,15 @@ def quantile(values, q):
     return sorted(values)[math.ceil(len(values) * q) - 1]
 
 
+def summarize(operations):
+    return {
+        name: values if name in {"save_bytes", "peak_rss_kib"} else
+        {"p50": statistics.median(values), "p95": quantile(values, 0.95),
+         "p99": quantile(values, 0.99), "max": max(values)}
+        for name, values in sorted(operations.items())
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--i2-tree", type=Path, required=True)
@@ -42,9 +51,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cxx", default="g++")
     parser.add_argument("--samples", type=int, default=30)
+    parser.add_argument("--audit-10k", action="store_true",
+                        help="Measure the ordinary 10k workload with at least 200 samples per revision and round")
     args = parser.parse_args()
-    if args.samples < 30:
-        parser.error("Se requieren al menos 30 muestras por ronda")
+    minimum_samples = 200 if args.audit_10k else 30
+    if args.samples < minimum_samples:
+        parser.error(f"Se requieren al menos {minimum_samples} muestras por ronda")
     if capture("git", "-C", args.i2_tree, "rev-parse", "HEAD") != I2_SHA:
         parser.error("El worktree I2 debe apuntar al SHA autorizado")
 
@@ -55,18 +67,31 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         affinity = min(os.sched_getaffinity(0))
         data = {}
+        rounds = {}
         with (args.output / "samples.csv").open("w", newline="") as output:
             writer = csv.writer(output, lineterminator="\n")
             writer.writerow(("round", "revision", "scenario", "size", "operation", "sample", "value"))
             for round_index in (1, 2):
-                configs = [(i2, "ordinary"), (i3, "ordinary"), (i3, "reserves")]
+                configs = [(i2, "ordinary"), (i3, "ordinary")]
+                if not args.audit_10k:
+                    configs.append((i3, "reserves"))
                 if round_index == 2:
                     configs.reverse()
-                for size in (1000, 10000):
-                    for exe, scenario in configs:
-                        measure(exe, scenario, str(size), round_index, args.samples, affinity, writer, data)
-                for size in ("normal", "scarce"):
-                    measure(i3, "plan", size, round_index, args.samples, affinity, writer, data)
+                workloads = [(exe, scenario, str(size))
+                             for size in ((10000,) if args.audit_10k else (1000, 10000))
+                             for exe, scenario in configs]
+                if not args.audit_10k:
+                    workloads.extend((i3, "plan", size) for size in ("normal", "scarce"))
+                results = {}
+                for exe, scenario, size in workloads:
+                    operations = measure(exe, scenario, size, round_index, args.samples, affinity, writer)
+                    key = f"{exe.name}/{scenario}/{size}"
+                    results[key] = summarize(operations)
+                    combined = data.setdefault(key, {})
+                    for name, values in operations.items():
+                        combined.setdefault(name, []).extend(values)
+                rounds[round_index] = {"order": [f"{exe.name}/{scenario}/{size}"
+                                                  for exe, scenario, size in workloads], "results": results}
         cpu = next(line.split(":", 1)[1].strip()
                    for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name"))
         summary = {
@@ -79,23 +104,23 @@ def main():
             "method": {"rounds": 2, "measured_samples_per_round": args.samples, "warmup_per_round": 1,
                        "timing_unit": "ns", "percentiles": "nearest rank; p50 is the median",
                        "rss_unit": "KiB; process peak includes seed, operation samples and restore"},
-            "results": {},
+            "results": {scenario: summarize(operations) for scenario, operations in sorted(data.items())},
+            "by_round": rounds,
         }
-        for scenario, operations in sorted(data.items()):
-            summary["results"][scenario] = {}
-            for name, values in sorted(operations.items()):
-                summary["results"][scenario][name] = (
-                    values if name in {"save_bytes", "peak_rss_kib"}
-                    else {"p50": statistics.median(values), "p95": quantile(values, 0.95),
-                          "p99": quantile(values, 0.99)})
         (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 
-def measure(exe, scenario, size, round_index, samples, affinity, writer, data):
+def measure(exe, scenario, size, round_index, samples, affinity, writer):
+    operations = {}
     rows = csv.reader(capture("taskset", "-c", str(affinity), exe, scenario, size, str(samples)).splitlines())
     for operation, sample, value in rows:
         writer.writerow((round_index, exe.name, scenario, size, operation, sample, value))
-        data.setdefault(f"{exe.name}/{scenario}/{size}", {}).setdefault(operation, []).append(int(value))
+        operations.setdefault(operation, []).append(int(value))
+    for name, values in operations.items():
+        expected = 1 if name in {"save_bytes", "peak_rss_kib"} else samples
+        if len(values) != expected:
+            raise ValueError(f"{exe.name}/{scenario}/{size}: {name} has {len(values)} samples, expected {expected}")
+    return operations
 
 
 if __name__ == "__main__":
