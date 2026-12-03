@@ -64,3 +64,33 @@ python3 benchmarks/procedural-admission/verify_golden.py "$BUILD_I3/tests/proced
 python3 benchmarks/procedural-admission/run.py \
   --i2-tree "$TREE_I2" --i2-build "$BUILD_I2" --i3-build "$BUILD_I3" --output "$RESULTS"
 ```
+
+## Revisión A-I3-01 y R-I3-01
+
+La prueba nueva sobre el candidato auditado `bca257c` reprodujo el fallo en los cuatro casos. Tanto el bootstrap como la admisión normal aceptaron consumo de un grupo nuevo inactivo o fallecido cuando los miembros sólo conservaban la referencia tipada de hogar y el origen poblacional. El rechazo exigido es `invalid_lifecycle`, con archivo, revisión e IDs intactos y recibo vacío. La comprobación de actividad se añadió en la rama que resuelve el grupo nuevo durante la planificación. El control de declaración sin consumo pasó antes y después de la corrección. También pasan el restore y el reintento histórico. [Comentario de auditoría](https://github.com/robdor80/CoreRPG/pull/48#issuecomment-7360293869)
+
+GCC local **488/488** en Core-only Release, **609/609** en Release con ContentJson y el pack externo Nimroel, y **488/488** en Core-only con ASan/UBSan. Los seis vectores I3 y ambos CRC se volvieron a comparar byte por byte con el golden independiente. El envelope v1 siguió siendo idéntico entre I2 e I3, con lectura en procesos independientes y rechazo de v2 por el lector I2.
+
+### Medición principal a 10.000 entidades
+
+I2 `6853bb1ee2452a0b925821d73ba3514819d1b9e5` frente a I3 `65bba1b4ec0a0ffe9e9a963a43a389f6f8543ed3`, que contiene la corrección funcional. Mismo harness Release de 32 altas ordinarias y misma afinidad en CPU lógico 0. GCC 14.2.0, `-O3 -DNDEBUG`, Linux x86-64 6.18.64, Xeon Platinum 8573C y cuota de dos CPU. Dos rondas de 200 muestras medidas por revisión y operación, una de calentamiento por proceso, orden I2→I3 e I3→I2. Los CSV conservan las 3.200 latencias y los registros de RSS y tamaño. El resumen contiene p50, p95, p99 y máximo por ronda y agregados. [Muestras y resumen](../../benchmarks/procedural-admission/evidence/r-i3-01/)
+
+| Operación | I2 p50 / p95 / p99 / máximo (ms) | I3 p50 / p95 / p99 / máximo (ms) |
+| --- | ---: | ---: |
+| Altas | 3,862 / 4,622 / 6,823 / 24,421 | 3,795 / 4,323 / 6,233 / 7,963 |
+| Rechazo tardío | 3,902 / 4,955 / 6,569 / 12,785 | 3,838 / 4,431 / 7,397 / 10,432 |
+| Reintento | 0,028 / 0,052 / 0,109 / 0,189 | 0,028 / 0,033 / 0,070 / 0,346 |
+| Restore | 31,154 / 36,587 / 45,642 / 112,318 | 31,248 / 33,484 / 41,567 / 50,005 |
+
+### Investigación de la cola
+
+La regresión original de p99 en altas no se reprodujo en el agregado de 400 muestras. El p99 del rechazo tardío aumentó en ambas rondas principales. Se repitió la carga con 400 muestras por revisión y ronda, en el mismo orden invertido, añadiendo por operación tiempo de CPU del hilo, cambios de contexto voluntarios e involuntarios y faltas menores. Las lecturas diagnósticas se hicieron fuera del intervalo de pared. No hubo estrangulamiento nuevo registrado en el cgroup durante estas rondas.
+
+| Ronda diagnóstica | Altas p99 de pared, I2 → I3 (ms) | Rechazo p99 de pared, I2 → I3 (ms) | Rechazo p99 de CPU, I2 → I3 (ms) |
+| --- | ---: | ---: | ---: |
+| 1 | 8,079 → 6,191 | 8,092 → 7,111 | 8,095 → 6,817 |
+| 2 | 9,191 → 6,859 | 8,580 → 8,012 | 8,582 → 7,878 |
+
+En la serie diagnóstica se conservaron extremos como 32,768 ms de pared y 4,481 ms de CPU en un alta I2 y 87,283 ms de pared y CPU en un rechazo I3. Las colas variaron entre series. La segunda serie invirtió el resultado del rechazo tanto en pared como en CPU, por lo que la evidencia no identifica una regresión reproducible ni una causa localizada que justifique cambiar el código de admisión por rendimiento. [Muestras diagnósticas, contadores y parche de instrumentación](../../benchmarks/procedural-admission/evidence/r-i3-01/)
+
+La serie principal se reproduce con el comando del banco y las opciones `--audit-10k --samples 200`. Para reproducir la serie diagnóstica, aplique `thread-cpu.patch` a una copia del harness con `git apply --unidiff-zero`, compile por separado contra las librerías Release de cada revisión con las mismas opciones de `run.py` y ejecute ambos binarios como `ordinary 10000 400` en la misma CPU, invirtiendo el orden en la segunda ronda. El CSV comprimido indica unidades y contadores por operación. La medición corresponde a admisión en Cloud.
