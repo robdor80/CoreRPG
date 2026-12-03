@@ -31,6 +31,25 @@ def identity(tree, expected):
     return {"commit": sha, "tree": capture("git", "-C", tree, "rev-parse", "HEAD^{tree}")}
 
 
+def build_release(tree, directory):
+    subprocess.run(["cmake", "-S", tree, "-B", directory, "-DBUILD_TESTING=OFF",
+                    "-DCORERPG_BUILD_CONTENT_JSON=OFF", "-A", "x64"], check=True, timeout=180)
+    cache_file = directory / "CMakeCache.txt"
+    cache = dict(line.split("=", 1) for line in cache_file.read_text(encoding="utf-8").splitlines()
+                 if "=" in line and not line.startswith(("#", "//")))
+    if (not cache.get("CMAKE_GENERATOR:INTERNAL", "").startswith("Visual Studio") or
+            cache.get("CMAKE_GENERATOR_PLATFORM:INTERNAL") != "x64" or
+            Path(cache["CMAKE_HOME_DIRECTORY:INTERNAL"]).resolve() != tree):
+        raise ValueError(f"{directory} is not a Visual Studio x64 build for {tree}")
+    subprocess.run(["cmake", "--build", directory, "--config", "Release", "--target", "CoreRPG", "--parallel", "2"],
+                   check=True, timeout=600)
+    library = (directory / "Release/CoreRPG.lib").resolve(strict=True)
+    metadata = {name.split(":", 1)[0]: value for name, value in cache.items() if name.startswith(
+        ("CMAKE_CXX_FLAGS:", "CMAKE_CXX_FLAGS_RELEASE:", "CMAKE_GENERATOR:", "CMAKE_GENERATOR_PLATFORM:",
+         "CMAKE_GENERATOR_TOOLSET:"))}
+    return library, metadata
+
+
 def build(executable, tree, library, version):
     command = ["cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/MD", "/DNDEBUG", "/Zc:__cplusplus",
                f"/I{tree / 'include'}", f"/I{tree / 'tests'}"]
@@ -99,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for version in ("i2", "i3", "i4"):
         parser.add_argument(f"--{version}-tree", type=Path, required=True)
-        parser.add_argument(f"--{version}-lib", type=Path, required=True)
+        parser.add_argument(f"--{version}-build", type=Path, required=True)
     parser.add_argument("--i4-sha", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -107,14 +126,21 @@ def main():
         parser.error("Use an MSVC x64 Developer PowerShell on the MSI")
     revisions = {}
     trees = {}
+    build_dirs = {}
     libraries = {}
     for label, sha in (("i2", I2_SHA), ("i3", I3_SHA), ("i4", args.i4_sha)):
         trees[label] = getattr(args, f"{label}_tree").resolve(strict=True)
-        libraries[label] = getattr(args, f"{label}_lib").resolve(strict=True)
+        build_dirs[label] = getattr(args, f"{label}_build").resolve()
         revisions[label] = identity(trees[label], sha)
-        revisions[label]["library_sha256"] = digest(libraries[label])
     if trees["i4"] != HERE.parents[1]:
         parser.error("Run the harness from the exact clean I4 checkout")
+    if len(set(build_dirs.values())) != len(build_dirs):
+        parser.error("Use a separate CMake cache for each revision")
+    for label, tree in trees.items():
+        libraries[label], configuration = build_release(tree, build_dirs[label])
+        revisions[label].update(library_sha256=digest(libraries[label]), cmake=configuration)
+    if any(revisions[label]["cmake"] != revisions["i4"]["cmake"] for label in revisions):
+        raise RuntimeError("CMake generator or C++ flags differ between comparisons")
     args.output = args.output.resolve()
     args.output.mkdir()
     report = {"environment": {"platform": platform.platform(),
