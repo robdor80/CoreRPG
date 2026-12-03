@@ -1,0 +1,3769 @@
+{
+  "environment": {
+    "platform": "Windows-10-10.0.26200-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "visual_studio": "14.51.36231",
+    "power_scheme": "GUID de plan de energ\u00c3\u00ada: 381b4222-f694-41f0-9685-ff5bb260df2e  (Equilibrado)"
+  },
+  "revisions": {
+    "base": {
+      "commit": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+      "tree": "edbc98bd7cac3dac265a1562bfa25709e0aa4d1d",
+      "cmake": {
+        "CMAKE_CXX_FLAGS": "/DWIN32 /D_WINDOWS /EHsc",
+        "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob2 /DNDEBUG",
+        "CMAKE_GENERATOR": "Visual Studio 18 2026",
+        "CMAKE_GENERATOR_PLATFORM": "x64",
+        "CMAKE_GENERATOR_TOOLSET": ""
+      },
+      "library_sha256": "07c0bd906add18096836019ef88e9a3b6b4a56cd40d772f776b851ccf0045767",
+      "exe_sha256": "e620dae6ae5df2ff50b117e552831d3f819b3db42b66f3ade88b658399833b8f"
+    },
+    "corrected": {
+      "commit": "ecd1ca80f8ed75919b2a9f83b50dd8938170b243",
+      "tree": "43cbc1c862d52c51582ff09e2e794adbdf7266cd",
+      "cmake": {
+        "CMAKE_CXX_FLAGS": "/DWIN32 /D_WINDOWS /EHsc",
+        "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob2 /DNDEBUG",
+        "CMAKE_GENERATOR": "Visual Studio 18 2026",
+        "CMAKE_GENERATOR_PLATFORM": "x64",
+        "CMAKE_GENERATOR_TOOLSET": ""
+      },
+      "library_sha256": "1c96fa052b5e6bda01982cdb0e041d6e5f23697c891183d1f992c539209da4a3",
+      "exe_sha256": "bc59d985794100b2b272a6fe0158fe2974968d0ddb87240f3348f0c4faecd50a"
+    }
+  },
+  "harness_sha256": {
+    "benchmark.cpp": "3938999732f117903e9c9859e2da16eb1ed94204474080cf5dbcdc43cd384201",
+    "scale.hpp": "c512ba5e3b2d953db02995260f6a6038e448876eadfafc22f561f60adbcf7821",
+    "run_msi.py": "b0f90b3e562602769c4df3db4ef628584bf15a537f705a3f5fa05f784b32407f",
+    "p19_01_compare.py": "41d43bafe4fb15130694df90225a9ba79e7a01c929db2727ded9cf5645500e41"
+  },
+  "original_summary_sha256": "2f86a19cc9000f4b8d3ba43d4d1057971ec1ccfb9a2134601c330e4553d66c0c",
+  "limits": {
+    "p95_ms": 10,
+    "p99_ms": 25,
+    "working_set_mib": 256,
+    "snapshot_mib": 128,
+    "default_archive_mib": 64,
+    "save_or_restore_ms": 3000
+  },
+  "warmup_per_process": 1,
+  "runs": [
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "ordinary",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 270500.0,
+          "p95": 315700,
+          "p99": 320700,
+          "max": 320700
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "reject": {
+          "p50": 276150.0,
+          "p95": 304600,
+          "p99": 338300,
+          "max": 338300
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 2234200.0,
+          "p95": 2465700,
+          "p99": 2529100,
+          "max": 2529100
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 25250.0,
+          "p95": 27900,
+          "p99": 35900,
+          "max": 35900
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5955584,
+        "ready_private_bytes": 1605632,
+        "save_bytes": 169985,
+        "baseline_ws_bytes": 4886528,
+        "baseline_private_bytes": 790528,
+        "final_ws_bytes": 5697536,
+        "final_private_bytes": 1081344,
+        "peak_rss_kib": 6844,
+        "ready_incremental_ws_bytes": 1069056,
+        "ready_incremental_private_bytes": 815104
+      }
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "reserves",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 309300.0,
+          "p95": 386000,
+          "p99": 389300,
+          "max": 389300
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "reject": {
+          "p50": 324400.0,
+          "p95": 349300,
+          "p99": 350100,
+          "max": 350100
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 3215350.0,
+          "p95": 3513700,
+          "p99": 3525600,
+          "max": 3525600
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 34000.0,
+          "p95": 41400,
+          "p99": 59000,
+          "max": 59000
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5484544,
+        "ready_private_bytes": 1581056,
+        "save_bytes": 232848,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 5074944,
+        "final_private_bytes": 954368,
+        "peak_rss_kib": 6536,
+        "ready_incremental_ws_bytes": 1171456,
+        "ready_incremental_private_bytes": 839680
+      }
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "scale-active",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 731100.0,
+          "p95": 770200,
+          "p99": 914700,
+          "max": 914700
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "decode_validate": {
+          "p50": 6132250.0,
+          "p95": 6579100,
+          "p99": 7796200,
+          "max": 7796200
+        },
+        "decode_validate_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 29913200.0,
+          "p95": 43427100,
+          "p99": 45034800,
+          "max": 45034800
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_write_flush": {
+          "p50": 4000550.0,
+          "p95": 4694400,
+          "p99": 5041500,
+          "max": 5041500
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 719700.0,
+          "p95": 801900,
+          "p99": 815400,
+          "max": 815400
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 102800.0,
+          "p95": 108200,
+          "p99": 108200,
+          "max": 108200
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 9288200.0,
+          "p95": 9824500,
+          "p99": 9888400,
+          "max": 9888400
+        },
+        "serialize": {
+          "p50": 5198650.0,
+          "p95": 5411100,
+          "p99": 5436300,
+          "max": 5436300
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3380200.0,
+          "p95": 3733000,
+          "p99": 4128900,
+          "max": 4128900
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 141800.0,
+          "p95": 175200,
+          "p99": 179700,
+          "max": 179700
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 153000.0,
+          "p95": 182800,
+          "p99": 191700,
+          "max": 191700
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 7131136,
+        "ready_private_bytes": 3899392,
+        "save_bytes": 505880,
+        "typed_section_bytes": 102368,
+        "origin_section_bytes": 366829,
+        "origin_payload_bytes": 299737,
+        "origin_key_bytes": 33422,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 5857280,
+        "final_private_bytes": 1720320,
+        "peak_rss_kib": 11816,
+        "ready_incremental_ws_bytes": 2818048,
+        "ready_incremental_private_bytes": 3158016,
+        "average_origin_key_bytes": 32.38565891472868,
+        "average_origin_payload_bytes": 290.4428294573643,
+        "average_origin_section_bytes": 355.45445736434107
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 10911100,
+        "fresh_process_read_restore_cpu": 15625000
+      },
+      "checkpoint_sha256": "a6b2757a2c0160c9e5f233c1a96ef399e19c4c8ddc2343e61a067a42db9b39ee"
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "scale-reserve",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 759650.0,
+          "p95": 842300,
+          "p99": 873000,
+          "max": 873000
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 6310350.0,
+          "p95": 6987100,
+          "p99": 7079300,
+          "max": 7079300
+        },
+        "decode_validate_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 23117300.0,
+          "p95": 29990200,
+          "p99": 30520300,
+          "max": 30520300
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 31250000,
+          "max": 31250000
+        },
+        "disk_write_flush": {
+          "p50": 4215100.0,
+          "p95": 5741100,
+          "p99": 7797200,
+          "max": 7797200
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 718300.0,
+          "p95": 814900,
+          "p99": 987800,
+          "max": 987800
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "retry": {
+          "p50": 106300.0,
+          "p95": 118500,
+          "p99": 119100,
+          "max": 119100
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 9869200.0,
+          "p95": 11285600,
+          "p99": 13713800,
+          "max": 13713800
+        },
+        "serialize": {
+          "p50": 5479750.0,
+          "p95": 5943500,
+          "p99": 5949100,
+          "max": 5949100
+        },
+        "serialize_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3666450.0,
+          "p95": 3970700,
+          "p99": 4122900,
+          "max": 4122900
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 134000.0,
+          "p95": 170800,
+          "p99": 179200,
+          "max": 179200
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 145400.0,
+          "p95": 166700,
+          "p99": 202500,
+          "max": 202500
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 6963200,
+        "ready_private_bytes": 4476928,
+        "save_bytes": 555475,
+        "typed_section_bytes": 102215,
+        "origin_section_bytes": 401126,
+        "origin_payload_bytes": 333521,
+        "origin_key_bytes": 33953,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 5644288,
+        "final_private_bytes": 1568768,
+        "peak_rss_kib": 12952,
+        "ready_incremental_ws_bytes": 2646016,
+        "ready_incremental_private_bytes": 3735552,
+        "average_origin_key_bytes": 32.900193798449614,
+        "average_origin_payload_bytes": 323.17926356589146,
+        "average_origin_section_bytes": 388.68798449612405
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 12085400,
+        "fresh_process_read_restore_cpu": 15625000
+      },
+      "checkpoint_sha256": "c3e36666a8a1d315f9a9782233bb1c83479cf4c486edbda389b0635d8b78e153"
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "ordinary",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 2918000.0,
+          "p95": 5270000,
+          "p99": 9774300,
+          "max": 10609200
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 2984700.0,
+          "p95": 5638700,
+          "p99": 7978400,
+          "max": 12673900
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 22884850.0,
+          "p95": 36830600,
+          "p99": 46410300,
+          "max": 59225300
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 31250000,
+          "p99": 46875000,
+          "max": 46875000
+        },
+        "retry": {
+          "p50": 28100.0,
+          "p95": 45900,
+          "p99": 49400,
+          "max": 178100
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 10756096,
+        "ready_private_bytes": 7725056,
+        "save_bytes": 1645985,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5296128,
+        "final_private_bytes": 1560576,
+        "peak_rss_kib": 18892,
+        "ready_incremental_ws_bytes": 6443008,
+        "ready_incremental_private_bytes": 6987776
+      }
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "reserves",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 3196850.0,
+          "p95": 5576600,
+          "p99": 6096200,
+          "max": 15864600
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 3255400.0,
+          "p95": 5766900,
+          "p99": 9563100,
+          "max": 12876200
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 36459900.0,
+          "p95": 53230700,
+          "p99": 60898900,
+          "max": 66427600
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 62500000,
+          "p99": 62500000,
+          "max": 62500000
+        },
+        "retry": {
+          "p50": 41650.0,
+          "p95": 62200,
+          "p99": 85100,
+          "max": 103100
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 11223040,
+        "ready_private_bytes": 7421952,
+        "save_bytes": 2257848,
+        "baseline_ws_bytes": 4321280,
+        "baseline_private_bytes": 745472,
+        "final_ws_bytes": 5681152,
+        "final_private_bytes": 1597440,
+        "peak_rss_kib": 21564,
+        "ready_incremental_ws_bytes": 6901760,
+        "ready_incremental_private_bytes": 6676480
+      }
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "scale-active",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 6658400.0,
+          "p95": 7641800,
+          "p99": 8551700,
+          "max": 10244900
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 61536100.0,
+          "p95": 70121800,
+          "p99": 74716400,
+          "max": 86535000
+        },
+        "decode_validate_cpu": {
+          "p50": 62500000.0,
+          "p95": 78125000,
+          "p99": 78125000,
+          "max": 78125000
+        },
+        "disk_read_restore": {
+          "p50": 127540550.0,
+          "p95": 141311000,
+          "p99": 163846300,
+          "max": 204155100
+        },
+        "disk_read_restore_cpu": {
+          "p50": 109375000.0,
+          "p95": 125000000,
+          "p99": 156250000,
+          "max": 187500000
+        },
+        "disk_write_flush": {
+          "p50": 6426700.0,
+          "p95": 7901500,
+          "p99": 8625900,
+          "max": 50458500
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 6553000.0,
+          "p95": 7715100,
+          "p99": 11325800,
+          "max": 12560400
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 120350.0,
+          "p95": 137000,
+          "p99": 187000,
+          "max": 244800
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 59451600.0,
+          "p95": 66052500,
+          "p99": 75352300,
+          "max": 105085600
+        },
+        "serialize": {
+          "p50": 52758700.0,
+          "p95": 59696500,
+          "p99": 67568400,
+          "max": 70415300
+        },
+        "serialize_cpu": {
+          "p50": 46875000.0,
+          "p95": 62500000,
+          "p99": 62500000,
+          "max": 62500000
+        },
+        "stage_publish": {
+          "p50": 36507200.0,
+          "p95": 42615400,
+          "p99": 49476800,
+          "max": 65147500
+        },
+        "stage_publish_cpu": {
+          "p50": 31250000.0,
+          "p95": 46875000,
+          "p99": 46875000,
+          "max": 78125000
+        },
+        "typed_64": {
+          "p50": 1178650.0,
+          "p95": 1376400,
+          "p99": 1684100,
+          "max": 1891000
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1124150.0,
+          "p95": 1395200,
+          "p99": 1608600,
+          "max": 2312000
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 27402240,
+        "ready_private_bytes": 26001408,
+        "save_bytes": 4900580,
+        "typed_section_bytes": 987968,
+        "origin_section_bytes": 3557329,
+        "origin_payload_bytes": 2910637,
+        "origin_key_bytes": 325022,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 6754304,
+        "final_private_bytes": 4386816,
+        "peak_rss_kib": 71568,
+        "ready_incremental_ws_bytes": 23089152,
+        "ready_incremental_private_bytes": 25264128,
+        "average_origin_key_bytes": 32.39852472089314,
+        "average_origin_payload_bytes": 290.1352671451356,
+        "average_origin_section_bytes": 354.59818580542264
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 109764200,
+        "fresh_process_read_restore_cpu": 109375000
+      },
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "round": 1,
+      "revision": "base",
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 6411900.0,
+          "p95": 7103500,
+          "p99": 7412800,
+          "max": 8090800
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 65978350.0,
+          "p95": 69421700,
+          "p99": 72165600,
+          "max": 73401200
+        },
+        "decode_validate_cpu": {
+          "p50": 62500000.0,
+          "p95": 78125000,
+          "p99": 78125000,
+          "max": 78125000
+        },
+        "disk_read_restore": {
+          "p50": 136175450.0,
+          "p95": 147237600,
+          "p99": 153397600,
+          "max": 157164700
+        },
+        "disk_read_restore_cpu": {
+          "p50": 125000000.0,
+          "p95": 125000000,
+          "p99": 140625000,
+          "max": 156250000
+        },
+        "disk_write_flush": {
+          "p50": 7005750.0,
+          "p95": 8487900,
+          "p99": 10621100,
+          "max": 36560100
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 6388000.0,
+          "p95": 7219800,
+          "p99": 7960300,
+          "max": 8455900
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 126350.0,
+          "p95": 145700,
+          "p99": 198900,
+          "max": 402100
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 64599600.0,
+          "p95": 68451900,
+          "p99": 70978200,
+          "max": 93633600
+        },
+        "serialize": {
+          "p50": 57521950.0,
+          "p95": 60729300,
+          "p99": 63171700,
+          "max": 63688100
+        },
+        "serialize_cpu": {
+          "p50": 62500000.0,
+          "p95": 62500000,
+          "p99": 62500000,
+          "max": 62500000
+        },
+        "stage_publish": {
+          "p50": 40665400.0,
+          "p95": 42691200,
+          "p99": 45090100,
+          "max": 45464400
+        },
+        "stage_publish_cpu": {
+          "p50": 46875000.0,
+          "p95": 46875000,
+          "p99": 46875000,
+          "max": 46875000
+        },
+        "typed_64": {
+          "p50": 1087400.0,
+          "p95": 1312400,
+          "p99": 1451900,
+          "max": 2067800
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1051650.0,
+          "p95": 1270200,
+          "p99": 1543700,
+          "max": 1890200
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 24604672,
+        "ready_private_bytes": 22650880,
+        "save_bytes": 5382625,
+        "typed_section_bytes": 987815,
+        "origin_section_bytes": 3889976,
+        "origin_payload_bytes": 3238271,
+        "origin_key_bytes": 330053,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4304896,
+        "baseline_private_bytes": 729088,
+        "final_ws_bytes": 6684672,
+        "final_private_bytes": 2502656,
+        "peak_rss_kib": 70608,
+        "ready_incremental_ws_bytes": 20299776,
+        "ready_incremental_private_bytes": 21921792,
+        "average_origin_key_bytes": 32.900019936204146,
+        "average_origin_payload_bytes": 322.794158692185,
+        "average_origin_section_bytes": 387.75677830940987
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 125112700,
+        "fresh_process_read_restore_cpu": 125000000
+      },
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "ordinary",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 87650.0,
+          "p95": 123600,
+          "p99": 123600,
+          "max": 123600
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 114100.0,
+          "p95": 136300,
+          "p99": 137300,
+          "max": 137300
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "restore": {
+          "p50": 2189350.0,
+          "p95": 2455300,
+          "p99": 2685400,
+          "max": 2685400
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 24150.0,
+          "p95": 27700,
+          "p99": 28000,
+          "max": 28000
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5943296,
+        "ready_private_bytes": 1581056,
+        "save_bytes": 169985,
+        "baseline_ws_bytes": 4882432,
+        "baseline_private_bytes": 778240,
+        "final_ws_bytes": 5677056,
+        "final_private_bytes": 1060864,
+        "peak_rss_kib": 6840,
+        "ready_incremental_ws_bytes": 1060864,
+        "ready_incremental_private_bytes": 802816
+      }
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "reserves",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 147750.0,
+          "p95": 169300,
+          "p99": 171500,
+          "max": 171500
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "reject": {
+          "p50": 160250.0,
+          "p95": 181600,
+          "p99": 185400,
+          "max": 185400
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "restore": {
+          "p50": 3121850.0,
+          "p95": 3510300,
+          "p99": 3570500,
+          "max": 3570500
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 32650.0,
+          "p95": 37100,
+          "p99": 137900,
+          "max": 137900
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5459968,
+        "ready_private_bytes": 1568768,
+        "save_bytes": 232848,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5066752,
+        "final_private_bytes": 946176,
+        "peak_rss_kib": 6548,
+        "ready_incremental_ws_bytes": 1146880,
+        "ready_incremental_private_bytes": 831488
+      }
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "scale-active",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 360150.0,
+          "p95": 439200,
+          "p99": 475300,
+          "max": 475300
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "decode_validate": {
+          "p50": 5790500.0,
+          "p95": 6359500,
+          "p99": 6418000,
+          "max": 6418000
+        },
+        "decode_validate_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 28303850.0,
+          "p95": 37446500,
+          "p99": 48403300,
+          "max": 48403300
+        },
+        "disk_read_restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_write_flush": {
+          "p50": 4285500.0,
+          "p95": 5876200,
+          "p99": 6463100,
+          "max": 6463100
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 373900.0,
+          "p95": 410100,
+          "p99": 431800,
+          "max": 431800
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "retry": {
+          "p50": 90250.0,
+          "p95": 100400,
+          "p99": 100700,
+          "max": 100700
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 9144950.0,
+          "p95": 10625100,
+          "p99": 11231900,
+          "max": 11231900
+        },
+        "serialize": {
+          "p50": 4832950.0,
+          "p95": 5384300,
+          "p99": 5639800,
+          "max": 5639800
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3201750.0,
+          "p95": 3554000,
+          "p99": 3556100,
+          "max": 3556100
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 142000.0,
+          "p95": 174700,
+          "p99": 182500,
+          "max": 182500
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 149550.0,
+          "p95": 177600,
+          "p99": 182100,
+          "max": 182100
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 7122944,
+        "ready_private_bytes": 3465216,
+        "save_bytes": 505880,
+        "typed_section_bytes": 102368,
+        "origin_section_bytes": 366829,
+        "origin_payload_bytes": 299737,
+        "origin_key_bytes": 33422,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 5791744,
+        "final_private_bytes": 1544192,
+        "peak_rss_kib": 12332,
+        "ready_incremental_ws_bytes": 2805760,
+        "ready_incremental_private_bytes": 2723840,
+        "average_origin_key_bytes": 32.38565891472868,
+        "average_origin_payload_bytes": 290.4428294573643,
+        "average_origin_section_bytes": 355.45445736434107
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 10523400,
+        "fresh_process_read_restore_cpu": 0
+      },
+      "checkpoint_sha256": "a6b2757a2c0160c9e5f233c1a96ef399e19c4c8ddc2343e61a067a42db9b39ee"
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "scale-reserve",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 414750.0,
+          "p95": 482300,
+          "p99": 556700,
+          "max": 556700
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "decode_validate": {
+          "p50": 6274050.0,
+          "p95": 6656900,
+          "p99": 6900500,
+          "max": 6900500
+        },
+        "decode_validate_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 22688500.0,
+          "p95": 29307500,
+          "p99": 30117400,
+          "max": 30117400
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_write_flush": {
+          "p50": 4518550.0,
+          "p95": 5331100,
+          "p99": 5784800,
+          "max": 5784800
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 411450.0,
+          "p95": 514400,
+          "p99": 640900,
+          "max": 640900
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "retry": {
+          "p50": 104750.0,
+          "p95": 113400,
+          "p99": 115300,
+          "max": 115300
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 10148250.0,
+          "p95": 11195000,
+          "p99": 11330800,
+          "max": 11330800
+        },
+        "serialize": {
+          "p50": 5437800.0,
+          "p95": 5914700,
+          "p99": 5999700,
+          "max": 5999700
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3661050.0,
+          "p95": 4035600,
+          "p99": 5108800,
+          "max": 5108800
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 146550.0,
+          "p95": 166200,
+          "p99": 170500,
+          "max": 170500
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 149500.0,
+          "p95": 177900,
+          "p99": 190000,
+          "max": 190000
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 7036928,
+        "ready_private_bytes": 3379200,
+        "save_bytes": 555475,
+        "typed_section_bytes": 102215,
+        "origin_section_bytes": 401126,
+        "origin_payload_bytes": 333521,
+        "origin_key_bytes": 33953,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 5771264,
+        "final_private_bytes": 1732608,
+        "peak_rss_kib": 12624,
+        "ready_incremental_ws_bytes": 2719744,
+        "ready_incremental_private_bytes": 2637824,
+        "average_origin_key_bytes": 32.900193798449614,
+        "average_origin_payload_bytes": 323.17926356589146,
+        "average_origin_section_bytes": 388.68798449612405
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 11565000,
+        "fresh_process_read_restore_cpu": 0
+      },
+      "checkpoint_sha256": "c3e36666a8a1d315f9a9782233bb1c83479cf4c486edbda389b0635d8b78e153"
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "ordinary",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 641250.0,
+          "p95": 870600,
+          "p99": 935500,
+          "max": 983400
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 773050.0,
+          "p95": 927500,
+          "p99": 990000,
+          "max": 1038300
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 22153150.0,
+          "p95": 24242600,
+          "p99": 25633900,
+          "max": 27754800
+        },
+        "restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 31250000,
+          "p99": 31250000,
+          "max": 31250000
+        },
+        "retry": {
+          "p50": 26900.0,
+          "p95": 31900,
+          "p99": 36500,
+          "max": 123600
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 10739712,
+        "ready_private_bytes": 7397376,
+        "save_bytes": 1645985,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 733184,
+        "final_ws_bytes": 6348800,
+        "final_private_bytes": 3772416,
+        "peak_rss_kib": 18844,
+        "ready_incremental_ws_bytes": 6426624,
+        "ready_incremental_private_bytes": 6664192
+      }
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "reserves",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 653300.0,
+          "p95": 926300,
+          "p99": 1112300,
+          "max": 1257900
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 701050.0,
+          "p95": 1009600,
+          "p99": 1234800,
+          "max": 1512600
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 32179850.0,
+          "p95": 34580700,
+          "p99": 36725200,
+          "max": 39676500
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 46875000,
+          "p99": 46875000,
+          "max": 46875000
+        },
+        "retry": {
+          "p50": 36700.0,
+          "p95": 40800,
+          "p99": 42800,
+          "max": 60900
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 11862016,
+        "ready_private_bytes": 8609792,
+        "save_bytes": 2257848,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 6627328,
+        "final_private_bytes": 4071424,
+        "peak_rss_kib": 22480,
+        "ready_incremental_ws_bytes": 7544832,
+        "ready_incremental_private_bytes": 7872512
+      }
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "scale-active",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 2537550.0,
+          "p95": 3084300,
+          "p99": 3502200,
+          "max": 5754400
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 61653450.0,
+          "p95": 67580500,
+          "p99": 69816500,
+          "max": 77553500
+        },
+        "decode_validate_cpu": {
+          "p50": 62500000.0,
+          "p95": 78125000,
+          "p99": 78125000,
+          "max": 78125000
+        },
+        "disk_read_restore": {
+          "p50": 127194650.0,
+          "p95": 141803700,
+          "p99": 155879800,
+          "max": 163104600
+        },
+        "disk_read_restore_cpu": {
+          "p50": 109375000.0,
+          "p95": 125000000,
+          "p99": 140625000,
+          "max": 156250000
+        },
+        "disk_write_flush": {
+          "p50": 6463750.0,
+          "p95": 8063200,
+          "p99": 10331900,
+          "max": 11455500
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 2497800.0,
+          "p95": 3186800,
+          "p99": 3700500,
+          "max": 4452200
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 114100.0,
+          "p95": 145300,
+          "p99": 184600,
+          "max": 222200
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 59716850.0,
+          "p95": 65676000,
+          "p99": 67510900,
+          "max": 78003600
+        },
+        "serialize": {
+          "p50": 52693350.0,
+          "p95": 58450500,
+          "p99": 60714900,
+          "max": 70795500
+        },
+        "serialize_cpu": {
+          "p50": 46875000.0,
+          "p95": 62500000,
+          "p99": 62500000,
+          "max": 78125000
+        },
+        "stage_publish": {
+          "p50": 36441850.0,
+          "p95": 41054800,
+          "p99": 47038300,
+          "max": 57750600
+        },
+        "stage_publish_cpu": {
+          "p50": 31250000.0,
+          "p95": 46875000,
+          "p99": 46875000,
+          "max": 62500000
+        },
+        "typed_64": {
+          "p50": 1158350.0,
+          "p95": 1475700,
+          "p99": 1884200,
+          "max": 3107700
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1144000.0,
+          "p95": 1389800,
+          "p99": 1614100,
+          "max": 1792900
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 28049408,
+        "ready_private_bytes": 26443776,
+        "save_bytes": 4900580,
+        "typed_section_bytes": 987968,
+        "origin_section_bytes": 3557329,
+        "origin_payload_bytes": 2910637,
+        "origin_key_bytes": 325022,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 733184,
+        "final_ws_bytes": 6479872,
+        "final_private_bytes": 2330624,
+        "peak_rss_kib": 70620,
+        "ready_incremental_ws_bytes": 23732224,
+        "ready_incremental_private_bytes": 25710592,
+        "average_origin_key_bytes": 32.39852472089314,
+        "average_origin_payload_bytes": 290.1352671451356,
+        "average_origin_section_bytes": 354.59818580542264
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 114830700,
+        "fresh_process_read_restore_cpu": 109375000
+      },
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "round": 1,
+      "revision": "corrected",
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 2791700.0,
+          "p95": 4399400,
+          "p99": 6038600,
+          "max": 6897600
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 75335500.0,
+          "p95": 104343200,
+          "p99": 116483800,
+          "max": 122802500
+        },
+        "decode_validate_cpu": {
+          "p50": 78125000.0,
+          "p95": 109375000,
+          "p99": 125000000,
+          "max": 125000000
+        },
+        "disk_read_restore": {
+          "p50": 168231700.0,
+          "p95": 219767600,
+          "p99": 234302000,
+          "max": 238417600
+        },
+        "disk_read_restore_cpu": {
+          "p50": 156250000.0,
+          "p95": 203125000,
+          "p99": 218750000,
+          "max": 218750000
+        },
+        "disk_write_flush": {
+          "p50": 7323650.0,
+          "p95": 11382700,
+          "p99": 14689400,
+          "max": 15804000
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 2869550.0,
+          "p95": 4509900,
+          "p99": 5866600,
+          "max": 7464100
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 132050.0,
+          "p95": 250700,
+          "p99": 354700,
+          "max": 906800
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 75869100.0,
+          "p95": 104183900,
+          "p99": 109844600,
+          "max": 118582800
+        },
+        "serialize": {
+          "p50": 68080750.0,
+          "p95": 95883500,
+          "p99": 101590700,
+          "max": 108653900
+        },
+        "serialize_cpu": {
+          "p50": 62500000.0,
+          "p95": 93750000,
+          "p99": 109375000,
+          "max": 109375000
+        },
+        "stage_publish": {
+          "p50": 47527100.0,
+          "p95": 73623200,
+          "p99": 85457200,
+          "max": 88587400
+        },
+        "stage_publish_cpu": {
+          "p50": 46875000.0,
+          "p95": 78125000,
+          "p99": 78125000,
+          "max": 93750000
+        },
+        "typed_64": {
+          "p50": 1220150.0,
+          "p95": 1874600,
+          "p99": 3552600,
+          "max": 7296900
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1176100.0,
+          "p95": 1792400,
+          "p99": 2660400,
+          "max": 5703700
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 24629248,
+        "ready_private_bytes": 22691840,
+        "save_bytes": 5382625,
+        "typed_section_bytes": 987815,
+        "origin_section_bytes": 3889976,
+        "origin_payload_bytes": 3238271,
+        "origin_key_bytes": 330053,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4308992,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 7270400,
+        "final_private_bytes": 4349952,
+        "peak_rss_kib": 69928,
+        "ready_incremental_ws_bytes": 20320256,
+        "ready_incremental_private_bytes": 21954560,
+        "average_origin_key_bytes": 32.900019936204146,
+        "average_origin_payload_bytes": 322.794158692185,
+        "average_origin_section_bytes": 387.75677830940987
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 133822400,
+        "fresh_process_read_restore_cpu": 140625000
+      },
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 2856050.0,
+          "p95": 5866600,
+          "p99": 9907700,
+          "max": 11701000
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 77638400.0,
+          "p95": 106122100,
+          "p99": 119113500,
+          "max": 125529300
+        },
+        "decode_validate_cpu": {
+          "p50": 78125000.0,
+          "p95": 109375000,
+          "p99": 125000000,
+          "max": 125000000
+        },
+        "disk_read_restore": {
+          "p50": 165528950.0,
+          "p95": 211793400,
+          "p99": 220672800,
+          "max": 228625200
+        },
+        "disk_read_restore_cpu": {
+          "p50": 156250000.0,
+          "p95": 203125000,
+          "p99": 203125000,
+          "max": 218750000
+        },
+        "disk_write_flush": {
+          "p50": 7219100.0,
+          "p95": 10424900,
+          "p99": 13348000,
+          "max": 20985500
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 2857550.0,
+          "p95": 4553000,
+          "p99": 9422500,
+          "max": 13807300
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 134150.0,
+          "p95": 240700,
+          "p99": 489900,
+          "max": 2036100
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 74844350.0,
+          "p95": 104788800,
+          "p99": 116400800,
+          "max": 125857700
+        },
+        "serialize": {
+          "p50": 68299300.0,
+          "p95": 94878400,
+          "p99": 108199700,
+          "max": 118044700
+        },
+        "serialize_cpu": {
+          "p50": 62500000.0,
+          "p95": 93750000,
+          "p99": 109375000,
+          "max": 125000000
+        },
+        "stage_publish": {
+          "p50": 48120650.0,
+          "p95": 75296800,
+          "p99": 81521200,
+          "max": 84723300
+        },
+        "stage_publish_cpu": {
+          "p50": 46875000.0,
+          "p95": 78125000,
+          "p99": 78125000,
+          "max": 78125000
+        },
+        "typed_64": {
+          "p50": 1257250.0,
+          "p95": 1905400,
+          "p99": 2527900,
+          "max": 8555100
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1182450.0,
+          "p95": 2037700,
+          "p99": 7653500,
+          "max": 8022300
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 24657920,
+        "ready_private_bytes": 22720512,
+        "save_bytes": 5382625,
+        "typed_section_bytes": 987815,
+        "origin_section_bytes": 3889976,
+        "origin_payload_bytes": 3238271,
+        "origin_key_bytes": 330053,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 6725632,
+        "final_private_bytes": 2560000,
+        "peak_rss_kib": 70656,
+        "ready_incremental_ws_bytes": 20340736,
+        "ready_incremental_private_bytes": 21979136,
+        "average_origin_key_bytes": 32.900019936204146,
+        "average_origin_payload_bytes": 322.794158692185,
+        "average_origin_section_bytes": 387.75677830940987
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 129087900,
+        "fresh_process_read_restore_cpu": 125000000
+      },
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "scale-active",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 3067850.0,
+          "p95": 4971700,
+          "p99": 6709900,
+          "max": 10630500
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 75837450.0,
+          "p95": 99781600,
+          "p99": 107227300,
+          "max": 117166900
+        },
+        "decode_validate_cpu": {
+          "p50": 78125000.0,
+          "p95": 109375000,
+          "p99": 109375000,
+          "max": 125000000
+        },
+        "disk_read_restore": {
+          "p50": 158389050.0,
+          "p95": 195589400,
+          "p99": 208914000,
+          "max": 214446200
+        },
+        "disk_read_restore_cpu": {
+          "p50": 140625000.0,
+          "p95": 187500000,
+          "p99": 203125000,
+          "max": 203125000
+        },
+        "disk_write_flush": {
+          "p50": 6250150.0,
+          "p95": 8884900,
+          "p99": 33843800,
+          "max": 83528800
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 3127950.0,
+          "p95": 4982800,
+          "p99": 5304600,
+          "max": 7474900
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 123950.0,
+          "p95": 189500,
+          "p99": 242700,
+          "max": 725200
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 69820650.0,
+          "p95": 94791900,
+          "p99": 108057500,
+          "max": 167194200
+        },
+        "serialize": {
+          "p50": 63122700.0,
+          "p95": 86740000,
+          "p99": 90745800,
+          "max": 99471000
+        },
+        "serialize_cpu": {
+          "p50": 62500000.0,
+          "p95": 93750000,
+          "p99": 93750000,
+          "max": 93750000
+        },
+        "stage_publish": {
+          "p50": 44975650.0,
+          "p95": 65209400,
+          "p99": 68666600,
+          "max": 74024800
+        },
+        "stage_publish_cpu": {
+          "p50": 46875000.0,
+          "p95": 62500000,
+          "p99": 78125000,
+          "max": 78125000
+        },
+        "typed_64": {
+          "p50": 1374700.0,
+          "p95": 2231800,
+          "p99": 3611700,
+          "max": 3821400
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1365800.0,
+          "p95": 2183800,
+          "p99": 3811300,
+          "max": 4566600
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 27377664,
+        "ready_private_bytes": 26107904,
+        "save_bytes": 4900580,
+        "typed_section_bytes": 987968,
+        "origin_section_bytes": 3557329,
+        "origin_payload_bytes": 2910637,
+        "origin_key_bytes": 325022,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4304896,
+        "baseline_private_bytes": 729088,
+        "final_ws_bytes": 6057984,
+        "final_private_bytes": 2478080,
+        "peak_rss_kib": 70068,
+        "ready_incremental_ws_bytes": 23072768,
+        "ready_incremental_private_bytes": 25378816,
+        "average_origin_key_bytes": 32.39852472089314,
+        "average_origin_payload_bytes": 290.1352671451356,
+        "average_origin_section_bytes": 354.59818580542264
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 119015300,
+        "fresh_process_read_restore_cpu": 125000000
+      },
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "reserves",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 729100.0,
+          "p95": 1306900,
+          "p99": 1810700,
+          "max": 3737600
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 838200.0,
+          "p95": 1451900,
+          "p99": 2642500,
+          "max": 4544000
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 35154750.0,
+          "p95": 62867600,
+          "p99": 69213000,
+          "max": 80938000
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 62500000,
+          "p99": 62500000,
+          "max": 78125000
+        },
+        "retry": {
+          "p50": 37450.0,
+          "p95": 62700,
+          "p99": 83700,
+          "max": 113200
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 11186176,
+        "ready_private_bytes": 7524352,
+        "save_bytes": 2257848,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5398528,
+        "final_private_bytes": 1355776,
+        "peak_rss_kib": 21248,
+        "ready_incremental_ws_bytes": 6873088,
+        "ready_incremental_private_bytes": 6787072
+      }
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "ordinary",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 749750.0,
+          "p95": 1443700,
+          "p99": 2246100,
+          "max": 2799300
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 848650.0,
+          "p95": 1575200,
+          "p99": 2094700,
+          "max": 3906600
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 23238400.0,
+          "p95": 40949000,
+          "p99": 41961400,
+          "max": 43895400
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 46875000,
+          "p99": 46875000,
+          "max": 46875000
+        },
+        "retry": {
+          "p50": 27600.0,
+          "p95": 48900,
+          "p99": 58200,
+          "max": 84600
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 10829824,
+        "ready_private_bytes": 7393280,
+        "save_bytes": 1645985,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 729088,
+        "final_ws_bytes": 5783552,
+        "final_private_bytes": 1691648,
+        "peak_rss_kib": 18852,
+        "ready_incremental_ws_bytes": 6516736,
+        "ready_incremental_private_bytes": 6664192
+      }
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "scale-reserve",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 408300.0,
+          "p95": 483200,
+          "p99": 535600,
+          "max": 535600
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "decode_validate": {
+          "p50": 6461350.0,
+          "p95": 7043900,
+          "p99": 7101500,
+          "max": 7101500
+        },
+        "decode_validate_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 25364600.0,
+          "p95": 34240200,
+          "p99": 39854700,
+          "max": 39854700
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_write_flush": {
+          "p50": 4106800.0,
+          "p95": 4559300,
+          "p99": 4710500,
+          "max": 4710500
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 425100.0,
+          "p95": 482000,
+          "p99": 483800,
+          "max": 483800
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 106650.0,
+          "p95": 119000,
+          "p99": 139500,
+          "max": 139500
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 10043400.0,
+          "p95": 10600400,
+          "p99": 10678400,
+          "max": 10678400
+        },
+        "serialize": {
+          "p50": 5907200.0,
+          "p95": 6173200,
+          "p99": 6392900,
+          "max": 6392900
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3789300.0,
+          "p95": 4121300,
+          "p99": 4841200,
+          "max": 4841200
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 137150.0,
+          "p95": 191700,
+          "p99": 202600,
+          "max": 202600
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 154000.0,
+          "p95": 183300,
+          "p99": 211600,
+          "max": 211600
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 6967296,
+        "ready_private_bytes": 3526656,
+        "save_bytes": 555475,
+        "typed_section_bytes": 102215,
+        "origin_section_bytes": 401126,
+        "origin_payload_bytes": 333521,
+        "origin_key_bytes": 33953,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5906432,
+        "final_private_bytes": 2519040,
+        "peak_rss_kib": 13088,
+        "ready_incremental_ws_bytes": 2650112,
+        "ready_incremental_private_bytes": 2789376,
+        "average_origin_key_bytes": 32.900193798449614,
+        "average_origin_payload_bytes": 323.17926356589146,
+        "average_origin_section_bytes": 388.68798449612405
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 12680900,
+        "fresh_process_read_restore_cpu": 15625000
+      },
+      "checkpoint_sha256": "c3e36666a8a1d315f9a9782233bb1c83479cf4c486edbda389b0635d8b78e153"
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "scale-active",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 381400.0,
+          "p95": 505000,
+          "p99": 529700,
+          "max": 529700
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 5969550.0,
+          "p95": 6516900,
+          "p99": 6685900,
+          "max": 6685900
+        },
+        "decode_validate_cpu": {
+          "p50": 7812500.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 26363950.0,
+          "p95": 39679900,
+          "p99": 48516900,
+          "max": 48516900
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 31250000,
+          "p99": 31250000,
+          "max": 31250000
+        },
+        "disk_write_flush": {
+          "p50": 3965400.0,
+          "p95": 5243400,
+          "p99": 109988000,
+          "max": 109988000
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 370850.0,
+          "p95": 440600,
+          "p99": 454200,
+          "max": 454200
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 90550.0,
+          "p95": 110500,
+          "p99": 115600,
+          "max": 115600
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 9062400.0,
+          "p95": 10107600,
+          "p99": 115164900,
+          "max": 115164900
+        },
+        "serialize": {
+          "p50": 5165050.0,
+          "p95": 5491000,
+          "p99": 5492600,
+          "max": 5492600
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3358700.0,
+          "p95": 3883600,
+          "p99": 4082400,
+          "max": 4082400
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 148100.0,
+          "p95": 165400,
+          "p99": 181100,
+          "max": 181100
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 161750.0,
+          "p95": 212900,
+          "p99": 233100,
+          "max": 233100
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 7172096,
+        "ready_private_bytes": 3756032,
+        "save_bytes": 505880,
+        "typed_section_bytes": 102368,
+        "origin_section_bytes": 366829,
+        "origin_payload_bytes": 299737,
+        "origin_key_bytes": 33422,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5820416,
+        "final_private_bytes": 1589248,
+        "peak_rss_kib": 12024,
+        "ready_incremental_ws_bytes": 2854912,
+        "ready_incremental_private_bytes": 3018752,
+        "average_origin_key_bytes": 32.38565891472868,
+        "average_origin_payload_bytes": 290.4428294573643,
+        "average_origin_section_bytes": 355.45445736434107
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 10801400,
+        "fresh_process_read_restore_cpu": 0
+      },
+      "checkpoint_sha256": "a6b2757a2c0160c9e5f233c1a96ef399e19c4c8ddc2343e61a067a42db9b39ee"
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "reserves",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 131150.0,
+          "p95": 175700,
+          "p99": 178400,
+          "max": 178400
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "reject": {
+          "p50": 167650.0,
+          "p95": 189600,
+          "p99": 196600,
+          "max": 196600
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "restore": {
+          "p50": 3462150.0,
+          "p95": 3647600,
+          "p99": 4330700,
+          "max": 4330700
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 36650.0,
+          "p95": 40100,
+          "p99": 64800,
+          "max": 64800
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5566464,
+        "ready_private_bytes": 1757184,
+        "save_bytes": 232848,
+        "baseline_ws_bytes": 4329472,
+        "baseline_private_bytes": 757760,
+        "final_ws_bytes": 5246976,
+        "final_private_bytes": 1355776,
+        "peak_rss_kib": 6720,
+        "ready_incremental_ws_bytes": 1236992,
+        "ready_incremental_private_bytes": 999424
+      }
+    },
+    {
+      "round": 2,
+      "revision": "corrected",
+      "scenario": "ordinary",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 102350.0,
+          "p95": 116700,
+          "p99": 120600,
+          "max": 120600
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "reject": {
+          "p50": 116450.0,
+          "p95": 136300,
+          "p99": 136400,
+          "max": 136400
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "restore": {
+          "p50": 2202900.0,
+          "p95": 2337000,
+          "p99": 2374900,
+          "max": 2374900
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 23800.0,
+          "p95": 25200,
+          "p99": 25200,
+          "max": 25200
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5402624,
+        "ready_private_bytes": 1503232,
+        "save_bytes": 169985,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5033984,
+        "final_private_bytes": 905216,
+        "peak_rss_kib": 6364,
+        "ready_incremental_ws_bytes": 1085440,
+        "ready_incremental_private_bytes": 765952
+      }
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 7175150.0,
+          "p95": 11124600,
+          "p99": 13260000,
+          "max": 15242700
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 75927700.0,
+          "p95": 99736300,
+          "p99": 115483800,
+          "max": 117855300
+        },
+        "decode_validate_cpu": {
+          "p50": 78125000.0,
+          "p95": 93750000,
+          "p99": 109375000,
+          "max": 125000000
+        },
+        "disk_read_restore": {
+          "p50": 159793400.0,
+          "p95": 198909700,
+          "p99": 226277100,
+          "max": 231951500
+        },
+        "disk_read_restore_cpu": {
+          "p50": 140625000.0,
+          "p95": 187500000,
+          "p99": 218750000,
+          "max": 218750000
+        },
+        "disk_write_flush": {
+          "p50": 7253450.0,
+          "p95": 11656000,
+          "p99": 28655300,
+          "max": 106587700
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 7222000.0,
+          "p95": 12275500,
+          "p99": 15626400,
+          "max": 16698600
+        },
+        "reject_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 139250.0,
+          "p95": 208900,
+          "p99": 402400,
+          "max": 1366700
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 72601700.0,
+          "p95": 99006700,
+          "p99": 109300100,
+          "max": 164371400
+        },
+        "serialize": {
+          "p50": 64938200.0,
+          "p95": 89218100,
+          "p99": 98119300,
+          "max": 101433400
+        },
+        "serialize_cpu": {
+          "p50": 62500000.0,
+          "p95": 93750000,
+          "p99": 93750000,
+          "max": 109375000
+        },
+        "stage_publish": {
+          "p50": 45280550.0,
+          "p95": 73325000,
+          "p99": 83775400,
+          "max": 92093200
+        },
+        "stage_publish_cpu": {
+          "p50": 46875000.0,
+          "p95": 78125000,
+          "p99": 78125000,
+          "max": 93750000
+        },
+        "typed_64": {
+          "p50": 1236250.0,
+          "p95": 1888800,
+          "p99": 2971400,
+          "max": 6052700
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1197700.0,
+          "p95": 1712400,
+          "p99": 2798400,
+          "max": 4081800
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 24608768,
+        "ready_private_bytes": 22675456,
+        "save_bytes": 5382625,
+        "typed_section_bytes": 987815,
+        "origin_section_bytes": 3889976,
+        "origin_payload_bytes": 3238271,
+        "origin_key_bytes": 330053,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 745472,
+        "final_ws_bytes": 6909952,
+        "final_private_bytes": 2928640,
+        "peak_rss_kib": 70588,
+        "ready_incremental_ws_bytes": 20291584,
+        "ready_incremental_private_bytes": 21929984,
+        "average_origin_key_bytes": 32.900019936204146,
+        "average_origin_payload_bytes": 322.794158692185,
+        "average_origin_section_bytes": 387.75677830940987
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 124522500,
+        "fresh_process_read_restore_cpu": 125000000
+      },
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "scale-active",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 6975550.0,
+          "p95": 11505500,
+          "p99": 15942800,
+          "max": 21820900
+        },
+        "admit_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 69687400.0,
+          "p95": 101049500,
+          "p99": 120100400,
+          "max": 124505200
+        },
+        "decode_validate_cpu": {
+          "p50": 78125000.0,
+          "p95": 109375000,
+          "p99": 109375000,
+          "max": 125000000
+        },
+        "disk_read_restore": {
+          "p50": 147779300.0,
+          "p95": 194481400,
+          "p99": 225053600,
+          "max": 237811200
+        },
+        "disk_read_restore_cpu": {
+          "p50": 140625000.0,
+          "p95": 171875000,
+          "p99": 203125000,
+          "max": 218750000
+        },
+        "disk_write_flush": {
+          "p50": 6992300.0,
+          "p95": 10341700,
+          "p99": 12693000,
+          "max": 19742300
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 7040200.0,
+          "p95": 11562700,
+          "p99": 16351700,
+          "max": 20038700
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 31250000
+        },
+        "retry": {
+          "p50": 123800.0,
+          "p95": 205000,
+          "p99": 319300,
+          "max": 905800
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 66004500.0,
+          "p95": 94320200,
+          "p99": 104166700,
+          "max": 105489200
+        },
+        "serialize": {
+          "p50": 59442700.0,
+          "p95": 87257000,
+          "p99": 96239400,
+          "max": 98218400
+        },
+        "serialize_cpu": {
+          "p50": 62500000.0,
+          "p95": 93750000,
+          "p99": 93750000,
+          "max": 93750000
+        },
+        "stage_publish": {
+          "p50": 41578950.0,
+          "p95": 64731300,
+          "p99": 67377500,
+          "max": 70500500
+        },
+        "stage_publish_cpu": {
+          "p50": 46875000.0,
+          "p95": 62500000,
+          "p99": 62500000,
+          "max": 78125000
+        },
+        "typed_64": {
+          "p50": 1229050.0,
+          "p95": 2244800,
+          "p99": 4062200,
+          "max": 4403500
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_reject": {
+          "p50": 1173350.0,
+          "p95": 1798400,
+          "p99": 2899500,
+          "max": 5535000
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 27508736,
+        "ready_private_bytes": 25841664,
+        "save_bytes": 4900580,
+        "typed_section_bytes": 987968,
+        "origin_section_bytes": 3557329,
+        "origin_payload_bytes": 2910637,
+        "origin_key_bytes": 325022,
+        "origin_records": 10032,
+        "people_count": 9031,
+        "infrastructure_count": 501,
+        "organizations_count": 500,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 6230016,
+        "final_private_bytes": 2060288,
+        "peak_rss_kib": 71236,
+        "ready_incremental_ws_bytes": 23195648,
+        "ready_incremental_private_bytes": 25100288,
+        "average_origin_key_bytes": 32.39852472089314,
+        "average_origin_payload_bytes": 290.1352671451356,
+        "average_origin_section_bytes": 354.59818580542264
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 112637500,
+        "fresh_process_read_restore_cpu": 109375000
+      },
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "reserves",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 3116700.0,
+          "p95": 5628800,
+          "p99": 9934900,
+          "max": 11574200
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 3182800.0,
+          "p95": 5568900,
+          "p99": 6444100,
+          "max": 10043300
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 36423100.0,
+          "p95": 53036000,
+          "p99": 60174600,
+          "max": 62518100
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 46875000,
+          "p99": 62500000,
+          "max": 62500000
+        },
+        "retry": {
+          "p50": 39750.0,
+          "p95": 63500,
+          "p99": 201300,
+          "max": 721000
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 11128832,
+        "ready_private_bytes": 7397376,
+        "save_bytes": 2257848,
+        "baseline_ws_bytes": 4313088,
+        "baseline_private_bytes": 733184,
+        "final_ws_bytes": 6488064,
+        "final_private_bytes": 4517888,
+        "peak_rss_kib": 21580,
+        "ready_incremental_ws_bytes": 6815744,
+        "ready_incremental_private_bytes": 6664192
+      }
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "ordinary",
+      "size": 10000,
+      "samples": 200,
+      "timings_ns": {
+        "admit": {
+          "p50": 2943000.0,
+          "p95": 5351800,
+          "p99": 10125100,
+          "max": 17079500
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 3030250.0,
+          "p95": 5617800,
+          "p99": 9465000,
+          "max": 12927200
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "restore": {
+          "p50": 22987600.0,
+          "p95": 37681500,
+          "p99": 46855300,
+          "max": 63584200
+        },
+        "restore_cpu": {
+          "p50": 31250000.0,
+          "p95": 46875000,
+          "p99": 46875000,
+          "max": 62500000
+        },
+        "retry": {
+          "p50": 28200.0,
+          "p95": 49500,
+          "p99": 80700,
+          "max": 114600
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 10510336,
+        "ready_private_bytes": 6766592,
+        "save_bytes": 1645985,
+        "baseline_ws_bytes": 4308992,
+        "baseline_private_bytes": 737280,
+        "final_ws_bytes": 5509120,
+        "final_private_bytes": 1511424,
+        "peak_rss_kib": 18700,
+        "ready_incremental_ws_bytes": 6201344,
+        "ready_incremental_private_bytes": 6029312
+      }
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "scale-reserve",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 729800.0,
+          "p95": 822700,
+          "p99": 828900,
+          "max": 828900
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "decode_validate": {
+          "p50": 6406150.0,
+          "p95": 6874200,
+          "p99": 6973700,
+          "max": 6973700
+        },
+        "decode_validate_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 23104100.0,
+          "p95": 33558000,
+          "p99": 35429100,
+          "max": 35429100
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 31250000,
+          "max": 31250000
+        },
+        "disk_write_flush": {
+          "p50": 4107800.0,
+          "p95": 4822000,
+          "p99": 5313300,
+          "max": 5313300
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 763400.0,
+          "p95": 901300,
+          "p99": 942000,
+          "max": 942000
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "retry": {
+          "p50": 109850.0,
+          "p95": 120500,
+          "p99": 128000,
+          "max": 128000
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "save_with_flush": {
+          "p50": 9910500.0,
+          "p95": 10751100,
+          "p99": 11049800,
+          "max": 11049800
+        },
+        "serialize": {
+          "p50": 5699550.0,
+          "p95": 6031500,
+          "p99": 6227800,
+          "max": 6227800
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3717850.0,
+          "p95": 4210200,
+          "p99": 4437100,
+          "max": 4437100
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 136950.0,
+          "p95": 171600,
+          "p99": 193100,
+          "max": 193100
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 154300.0,
+          "p95": 186600,
+          "p99": 189000,
+          "max": 189000
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 6983680,
+        "ready_private_bytes": 4022272,
+        "save_bytes": 555475,
+        "typed_section_bytes": 102215,
+        "origin_section_bytes": 401126,
+        "origin_payload_bytes": 333521,
+        "origin_key_bytes": 33953,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4321280,
+        "baseline_private_bytes": 749568,
+        "final_ws_bytes": 5709824,
+        "final_private_bytes": 1560576,
+        "peak_rss_kib": 12560,
+        "ready_incremental_ws_bytes": 2662400,
+        "ready_incremental_private_bytes": 3272704,
+        "average_origin_key_bytes": 32.900193798449614,
+        "average_origin_payload_bytes": 323.17926356589146,
+        "average_origin_section_bytes": 388.68798449612405
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 11606800,
+        "fresh_process_read_restore_cpu": 0
+      },
+      "checkpoint_sha256": "c3e36666a8a1d315f9a9782233bb1c83479cf4c486edbda389b0635d8b78e153"
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "scale-active",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 687050.0,
+          "p95": 826300,
+          "p99": 833300,
+          "max": 833300
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "decode_validate": {
+          "p50": 5839150.0,
+          "p95": 6464400,
+          "p99": 6465800,
+          "max": 6465800
+        },
+        "decode_validate_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_read_restore": {
+          "p50": 26955000.0,
+          "p95": 37112900,
+          "p99": 38193200,
+          "max": 38193200
+        },
+        "disk_read_restore_cpu": {
+          "p50": 15625000.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "disk_write_flush": {
+          "p50": 3995100.0,
+          "p95": 4891200,
+          "p99": 5025300,
+          "max": 5025300
+        },
+        "disk_write_flush_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 682600.0,
+          "p95": 771300,
+          "p99": 776400,
+          "max": 776400
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 94900.0,
+          "p95": 156400,
+          "p99": 187600,
+          "max": 187600
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "save_with_flush": {
+          "p50": 8977800.0,
+          "p95": 9816600,
+          "p99": 10005000,
+          "max": 10005000
+        },
+        "serialize": {
+          "p50": 4989950.0,
+          "p95": 5438500,
+          "p99": 5466100,
+          "max": 5466100
+        },
+        "serialize_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "stage_publish": {
+          "p50": 3299550.0,
+          "p95": 3612900,
+          "p99": 3649500,
+          "max": 3649500
+        },
+        "stage_publish_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "typed_64": {
+          "p50": 147650.0,
+          "p95": 167100,
+          "p99": 168800,
+          "max": 168800
+        },
+        "typed_64_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "typed_reject": {
+          "p50": 152350.0,
+          "p95": 173800,
+          "p99": 174200,
+          "max": 174200
+        },
+        "typed_reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 7147520,
+        "ready_private_bytes": 3743744,
+        "save_bytes": 505880,
+        "typed_section_bytes": 102368,
+        "origin_section_bytes": 366829,
+        "origin_payload_bytes": 299737,
+        "origin_key_bytes": 33422,
+        "origin_records": 1032,
+        "people_count": 931,
+        "infrastructure_count": 51,
+        "organizations_count": 50,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 745472,
+        "final_ws_bytes": 5795840,
+        "final_private_bytes": 2019328,
+        "peak_rss_kib": 12032,
+        "ready_incremental_ws_bytes": 2830336,
+        "ready_incremental_private_bytes": 2998272,
+        "average_origin_key_bytes": 32.38565891472868,
+        "average_origin_payload_bytes": 290.4428294573643,
+        "average_origin_section_bytes": 355.45445736434107
+      },
+      "fresh_process_ns": {
+        "fresh_process_read_restore": 10902500,
+        "fresh_process_read_restore_cpu": 15625000
+      },
+      "checkpoint_sha256": "a6b2757a2c0160c9e5f233c1a96ef399e19c4c8ddc2343e61a067a42db9b39ee"
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "reserves",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 272600.0,
+          "p95": 401100,
+          "p99": 429300,
+          "max": 429300
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "reject": {
+          "p50": 302350.0,
+          "p95": 355000,
+          "p99": 355300,
+          "max": 355300
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "restore": {
+          "p50": 3098000.0,
+          "p95": 3260400,
+          "p99": 3531400,
+          "max": 3531400
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 33800.0,
+          "p95": 37900,
+          "p99": 46600,
+          "max": 46600
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5435392,
+        "ready_private_bytes": 1527808,
+        "save_bytes": 232848,
+        "baseline_ws_bytes": 4317184,
+        "baseline_private_bytes": 741376,
+        "final_ws_bytes": 5206016,
+        "final_private_bytes": 2117632,
+        "peak_rss_kib": 6656,
+        "ready_incremental_ws_bytes": 1118208,
+        "ready_incremental_private_bytes": 786432
+      }
+    },
+    {
+      "round": 2,
+      "revision": "base",
+      "scenario": "ordinary",
+      "size": 1000,
+      "samples": 30,
+      "timings_ns": {
+        "admit": {
+          "p50": 264400.0,
+          "p95": 272500,
+          "p99": 287700,
+          "max": 287700
+        },
+        "admit_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "reject": {
+          "p50": 272200.0,
+          "p95": 279900,
+          "p99": 293100,
+          "max": 293100
+        },
+        "reject_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "restore": {
+          "p50": 2201850.0,
+          "p95": 2318900,
+          "p99": 2331400,
+          "max": 2331400
+        },
+        "restore_cpu": {
+          "p50": 0.0,
+          "p95": 15625000,
+          "p99": 15625000,
+          "max": 15625000
+        },
+        "retry": {
+          "p50": 24650.0,
+          "p95": 25500,
+          "p99": 26300,
+          "max": 26300
+        },
+        "retry_cpu": {
+          "p50": 0.0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        }
+      },
+      "counters": {
+        "ready_ws_bytes": 5341184,
+        "ready_private_bytes": 1470464,
+        "save_bytes": 169985,
+        "baseline_ws_bytes": 4288512,
+        "baseline_private_bytes": 696320,
+        "final_ws_bytes": 5005312,
+        "final_private_bytes": 905216,
+        "peak_rss_kib": 6280,
+        "ready_incremental_ws_bytes": 1052672,
+        "ready_incremental_private_bytes": 774144
+      }
+    }
+  ],
+  "samples_sha256": "1d56d0cbcb15d39120fb1080f23bdf07c46872666caab64a35b75a4f2bb62456",
+  "failures": [],
+  "status": "PASS"
+}

@@ -1,0 +1,30 @@
+{
+  "total": 617,
+  "passed": 616,
+  "skipped": [
+    "ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt"
+  ],
+  "failed": 0,
+  "junit_sha256": "a86523a8387368e7c2903423144b86a5ffa4090906697c94b9eae591e3b101c1",
+  "original_universe_checkpoints": {
+    "fixture.station": {
+      "observed_sha256": "c9401434103a6cbaa7720bf2dd1ec76226b66a7c3e196a32f2ef264b798be2da",
+      "expected_sha256": "c9401434103a6cbaa7720bf2dd1ec76226b66a7c3e196a32f2ef264b798be2da",
+      "bytes": 12360,
+      "matches": true
+    },
+    "fixture.village": {
+      "observed_sha256": "fe18cb0ee3b7581bb9ea4e9e341b62d294256f2c05c5b4a9b3f6c658c2af8ae4",
+      "expected_sha256": "fe18cb0ee3b7581bb9ea4e9e341b62d294256f2c05c5b4a9b3f6c658c2af8ae4",
+      "bytes": 10888,
+      "matches": true
+    },
+    "fixture.industry": {
+      "observed_sha256": "8af9258a9349cb2d379b458d99210b2643da3b69be737c4ac90aa0b6d173b4b9",
+      "expected_sha256": "8af9258a9349cb2d379b458d99210b2643da3b69be737c4ac90aa0b6d173b4b9",
+      "bytes": 14404,
+      "matches": true
+    }
+  },
+  "published_junit_sha256": "f50d565f4535a55bca494d8669564f21c18da1da2cd770efd711301859c68215"
+}

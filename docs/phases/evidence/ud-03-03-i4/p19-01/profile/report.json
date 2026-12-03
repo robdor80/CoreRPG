@@ -1,0 +1,48 @@
+{
+  "revision": {
+    "commit": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+    "tree": "edbc98bd7cac3dac265a1562bfa25709e0aa4d1d"
+  },
+  "cmake": {
+    "CMAKE_CXX_FLAGS": "/DWIN32 /D_WINDOWS /EHsc",
+    "CMAKE_CXX_FLAGS_RELEASE": "/O2 /Ob2 /DNDEBUG",
+    "CMAKE_GENERATOR": "Visual Studio 18 2026",
+    "CMAKE_GENERATOR_PLATFORM": "x64",
+    "CMAKE_GENERATOR_TOOLSET": ""
+  },
+  "library_sha256": "07c0bd906add18096836019ef88e9a3b6b4a56cd40d772f776b851ccf0045767",
+  "exe_sha256": "972a7718329e64fce5fc0c431be2bdf7385ff01b1491043564d45ed3e49b60d2",
+  "instrumented_sources_sha256": {
+    "procedural_admission.cpp": "f0b5a4e98951d7d491ccd6c32b112d2b9dc062433e6a2309dae0f494290c0f8b",
+    "benchmark.cpp": "fd5e07cdd23349aeeecd105e0178b546b72fb82c9073044926765f84cd8b32a9",
+    "p19_01_profile.hpp": "30ac78930647138b3ec1e68fdcb051fc6f76a4a603edcbb888bea1739ab4f5ab",
+    "p19_01_profile.py": "481e1289b62f2f82a049107212fccfe787d1c4d59ac2301b73fce0c3118019b5"
+  },
+  "samples_per_case": 24,
+  "runs": [
+    {
+      "mode": "scale-active",
+      "size": 1000,
+      "samples_sha256": "3f05a986deee69d12e2a039f58528927b24ba805dee7116d2b2d189064fc888e",
+      "checkpoint_sha256": "a6b2757a2c0160c9e5f233c1a96ef399e19c4c8ddc2343e61a067a42db9b39ee"
+    },
+    {
+      "mode": "scale-reserve",
+      "size": 1000,
+      "samples_sha256": "4bc182f51129f5e1593038dfee062d62b4f9cefccd843c2bccb285f07b07aa64",
+      "checkpoint_sha256": "c3e36666a8a1d315f9a9782233bb1c83479cf4c486edbda389b0635d8b78e153"
+    },
+    {
+      "mode": "scale-active",
+      "size": 10000,
+      "samples_sha256": "b2d340e594570943cbbc36728e80b9470bf77ae4b865d38b172d2f9b27fd2cc6",
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "mode": "scale-reserve",
+      "size": 10000,
+      "samples_sha256": "9eb04ab050a8c46100d1204b4dc55d01df44c9101beb8e792909ecb54dc7ca25",
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    }
+  ]
+}

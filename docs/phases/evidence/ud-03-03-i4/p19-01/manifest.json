@@ -1,0 +1,66 @@
+{
+  ".gitattributes": {
+    "sha256": "b5932295a10d71ef00e4cd92a3ca4bafe2cdee44582fe9af247a4d997428fac4",
+    "bytes": 61
+  },
+  "ci.json": {
+    "sha256": "f2aed980fc99ed8d0c39829d01435a75c86747a41591a58b475fdfcad5e51148",
+    "bytes": 2851
+  },
+  "comparison-signals.json": {
+    "sha256": "9d7545d85cd46b894ae982c87c8b1dea92b9b70d79a20ba85c404581ca6bb143",
+    "bytes": 2610
+  },
+  "goldens.txt": {
+    "sha256": "70c1c6645ff81202396d6edc3dafbbf8a490f771ba61ba55041047bc7372b16c",
+    "bytes": 519
+  },
+  "historical-signals.json": {
+    "sha256": "e580d831b8b3c003027654f58535086718695474437cb26aac960074a0d441fa",
+    "bytes": 4928
+  },
+  "measurement.json": {
+    "sha256": "cfa5f36605e290902ab56a4ecec279a7ef737fa48feb641f4fe55e50727424ae",
+    "bytes": 95974
+  },
+  "profile/report.json": {
+    "sha256": "04393e5b42482e8185977178c109e60d8dbd78fcefa43e1efd6473dfddd1ce67",
+    "bytes": 2008
+  },
+  "profile/scale-active-1000.csv": {
+    "sha256": "3f05a986deee69d12e2a039f58528927b24ba805dee7116d2b2d189064fc888e",
+    "bytes": 241308
+  },
+  "profile/scale-active-10000.csv": {
+    "sha256": "b2d340e594570943cbbc36728e80b9470bf77ae4b865d38b172d2f9b27fd2cc6",
+    "bytes": 242833
+  },
+  "profile/scale-reserve-1000.csv": {
+    "sha256": "4bc182f51129f5e1593038dfee062d62b4f9cefccd843c2bccb285f07b07aa64",
+    "bytes": 241563
+  },
+  "profile/scale-reserve-10000.csv": {
+    "sha256": "9eb04ab050a8c46100d1204b4dc55d01df44c9101beb8e792909ecb54dc7ca25",
+    "bytes": 243386
+  },
+  "profile/summary.json": {
+    "sha256": "eb1b0ec1eca6bc49d715cb1dc7b113f25cb30753aa22f4bdaeb0f6d8e8d0f503",
+    "bytes": 21262
+  },
+  "regressions.json": {
+    "sha256": "d88bd8f8864fa8080ae2efa52fc16d90812609f60a15e404397a89085227ebfe",
+    "bytes": 1167
+  },
+  "regressions.xml": {
+    "sha256": "f50d565f4535a55bca494d8669564f21c18da1da2cd770efd711301859c68215",
+    "bytes": 556320
+  },
+  "RESULTADOS.md": {
+    "sha256": "952d64a015d21ec68150679cf823e2a31555c87bcab368c3267e09f8fb6c63ff",
+    "bytes": 9212
+  },
+  "samples.csv": {
+    "sha256": "1d56d0cbcb15d39120fb1080f23bdf07c46872666caab64a35b75a4f2bb62456",
+    "bytes": 2581087
+  }
+}
