@@ -142,6 +142,35 @@ void run(std::size_t target, std::size_t residents, std::string_view mode) {
     }
 }
 
+void run_direct(std::size_t target, std::size_t residents) {
+    using namespace composite_fixture;
+    WorldState world;
+    RandomStreams rng{seed};
+    Timeline time;
+    const auto config = profile();
+    emit(0, "baseline", 0, residents, {});
+    check(enable_typed(world, rng, time, config, {}, residents));
+    emit(0, "ready", 0, residents, {});
+    const std::array<EntityTarget, 2> participants{actor, first};
+    for (std::size_t offset = 0; offset < target; offset += batch) {
+        const auto units = std::min(batch, target - offset);
+        const auto start = Clock::now();
+        for (std::size_t i = 1; i <= units; ++i) {
+            const auto id = offset + i;
+            const auto source = id % 2 ? actor : first;
+            const auto destination = id % 2 ? first : actor;
+            const std::array<CompositeEffect, 1> effects{TransferProperty{
+                source, balance, destination, balance, 1}};
+            const auto result = TypedState::apply(world, CompositeTransaction{
+                1, config.campaign, id, 12, actor, 7, 15, world.revision(), 3, participants, read_policy, effects});
+            check(result.status == StateStatus::ok);
+        }
+        const auto elapsed = Clock::now() - start;
+        if (offset / batch >= warmup) emit(offset + units, "advance", offset / batch, units, elapsed);
+    }
+    emit(target, "executed", 0, target, {});
+}
+
 std::size_t number(const char* input) {
     const std::string_view text{input};
     std::size_t result = 0;
@@ -154,11 +183,13 @@ std::size_t number(const char* input) {
 int main(int argc, char** argv) {
     if (argc != 4) return 1;
     const std::string_view mode{argv[1]};
-    if (mode != "legacy" && mode != "extended" && mode != "backlog" && mode != "typed") return 1;
+    if (mode != "legacy" && mode != "extended" && mode != "backlog" &&
+        mode != "typed" && mode != "typed-direct") return 1;
     const auto terminal = number(argv[2]), residents = number(argv[3]);
     if (terminal == 0 || terminal > 100'000 || (mode == "legacy" && terminal > Timeline::max_records) ||
         (mode == "backlog" && terminal > AgendaConfig::max_pending_entries) ||
-        (mode == "typed" && residents < 3) || residents == 0 || residents > 30'000) return 1;
+        ((mode == "typed" || mode == "typed-direct") && residents < 3) || residents == 0 || residents > 30'000) return 1;
     std::cout << "terminal,operation,sample,units,ns,archive_bytes,rss_kib,hwm_kib\n";
-    run(terminal, residents, mode);
+    if (mode == "typed-direct") run_direct(terminal, residents);
+    else run(terminal, residents, mode);
 }
