@@ -8,6 +8,16 @@
 namespace corerpg {
 TimelineStatus Timeline::schedule(const WorldState& world,const TimedAction& action) {
     if (world.typed_profile_active()) return TimelineStatus::profile_requires_transaction;
+    if (extended()) {
+        try {
+            AgendaRequest request;
+            request.key = {action.due, AgendaClass::legacy, action.id};
+            request.actor = action.actor;
+            request.payload = action.operation;
+            if (action.parent) request.causes.push_back({action.parent, CauseKind::requires_success});
+            return schedule(world, request);
+        } catch (const std::bad_alloc&) { return TimelineStatus::allocation_failure; }
+    }
     if (action.id>0 && action.id<=state_.records.size())
         return detail::timed_equal(state_.records[static_cast<std::size_t>(action.id-1)].action,action)
             ? TimelineStatus::no_change : TimelineStatus::key_conflict;
@@ -17,23 +27,31 @@ TimelineStatus Timeline::schedule(const WorldState& world,const TimedAction& act
             state_.records[static_cast<std::size_t>(action.parent-1)].action.due>action.due))
         return TimelineStatus::invalid_request;
     if (state_.records.size()>=max_records) return TimelineStatus::limit_exceeded;
-    state_.records.push_back(TimedRecord{action});
+    prepare_queue_entry({action.due, AgendaClass::legacy, action.id});
+    try {
+        state_.records.push_back(TimedRecord{action});
+    } catch (...) {
+        queue_.pop_back();
+        heap_positions_.pop_back();
+        throw;
+    }
+    promote_last();
     return TimelineStatus::completed;
 }
 TimelineResult Timeline::advance(WorldState& world,RandomStreams& random,std::uint64_t horizon,
                                   std::size_t limit) noexcept {
-    if (world.typed_profile_active()) return {TimelineStatus::profile_requires_transaction,0};
-    if (horizon<state_.now) return {TimelineStatus::backwards_time,0};
+    if (extended()) return advance_extended(world, random, horizon, limit);
+    if (world.typed_profile_active()) return {TimelineStatus::profile_requires_transaction, 0, now(), false, {}};
+    if (horizon<state_.now) return {TimelineStatus::backwards_time, 0, now(), false, {}};
     std::size_t processed=0;
     for (;;) {
-        TimedRecord* next=nullptr;
-        for (auto& record:state_.records)
-            if (record.state==TimedState::pending && record.action.due<=horizon &&
-                (!next || std::tie(record.action.due,record.action.id)<std::tie(next->action.due,next->action.id)))
-                next=&record;
-        if (!next) { state_.now=horizon; return {TimelineStatus::completed,processed}; }
-        if (processed==limit) return {TimelineStatus::action_limit,processed};
-        auto& record=*next;
+        if (queue_.empty() || queue_.front().due > horizon) {
+            state_.now = horizon;
+            return {TimelineStatus::completed, processed, now(), false, {}};
+        }
+        const AgendaContinuation continuation{horizon, queue_.front()};
+        if (processed==limit) return {TimelineStatus::action_limit, processed, now(), true, continuation};
+        auto& record = state_.records[static_cast<std::size_t>(queue_.front().id - 1)];
         const auto parent=record.action.parent;
         if (parent && state_.records[static_cast<std::size_t>(parent-1)].state!=TimedState::accepted &&
             state_.records[static_cast<std::size_t>(parent-1)].state!=TimedState::no_change) {
@@ -50,15 +68,16 @@ TimelineResult Timeline::advance(WorldState& world,RandomStreams& random,std::ui
                 if (const auto* roll=std::get_if<RollConsequence>(&result.consequence)) {
                     record.has_roll=true; record.roll=roll->value;
                 }
-            } catch (const std::bad_alloc&) { return {TimelineStatus::allocation_failure,processed}; }
-              catch (const std::length_error&) { return {TimelineStatus::capacity_failure,processed}; }
+            } catch (const std::bad_alloc&) { return {TimelineStatus::allocation_failure, processed, now(), true, continuation}; }
+              catch (const std::length_error&) { return {TimelineStatus::capacity_failure, processed, now(), true, continuation}; }
         }
+        remove_next();
         state_.now=record.action.due;
         ++processed;
     }
 }
 bool Timeline::validate(const TimelineSnapshot& snapshot,std::uint64_t last,std::uint64_t revision) noexcept {
-    if (snapshot.records.size()>max_records) return false;
+    if (snapshot.agenda || snapshot.records.size()>max_records) return false;
     const TimedRecord* last_completed=nullptr;
     for (std::size_t i=0;i<snapshot.records.size();++i) {
         const auto& r=snapshot.records[i]; const auto& a=r.action;
@@ -94,11 +113,18 @@ bool Timeline::validate(const TimelineSnapshot& snapshot,std::uint64_t last,std:
     if (last_completed) for (const auto& r:snapshot.records)
         if (r.state==TimedState::pending && std::tie(r.action.due,r.action.id)<
             std::tie(last_completed->action.due,last_completed->action.id)) return false;
-    // Revisions follow execution order even when scheduling order differs.
-    for (const auto& a:snapshot.records) if (a.state!=TimedState::pending)
-        for (const auto& b:snapshot.records) if (b.state!=TimedState::pending &&
-            std::tie(a.action.due,a.action.id)<std::tie(b.action.due,b.action.id) &&
-            a.revision_after>b.revision_before) return false;
+    // Historical records are bounded; fixed scratch preserves noexcept validation.
+    std::array<const TimedRecord*, max_records> ordered;
+    std::size_t count = 0;
+    for (const auto& record : snapshot.records)
+        if (record.state != TimedState::pending) ordered[count++] = &record;
+    const auto key = [](const TimedRecord* record) {
+        return std::pair{record->action.due, record->action.id};
+    };
+    auto terminal = std::span{ordered}.first(count);
+    std::ranges::sort(terminal, {}, key);
+    for (std::size_t i = 1; i < count; ++i)
+        if (ordered[i - 1]->revision_after > ordered[i]->revision_before) return false;
     return true;
 }
 } // namespace corerpg

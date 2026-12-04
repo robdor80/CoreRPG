@@ -237,7 +237,7 @@ std::optional<OriginRead> TypedState::origin(const WorldState& world, const Proc
 AdmissionResult TypedState::activate_and_admit(WorldState& world, const Timeline& timeline, const Profile& profile,
     const AdmissionRequest& request, const AdmissionCatalog& catalog) noexcept {
     if (world.typed_profile_active()) return {{StateStatus::profile_conflict, world.revision(), world.revision()}};
-    if (world.activation_blocked_ || timeline.now() || !timeline.records().empty() || world.entity_count() ||
+    if (world.activation_blocked_ || timeline.now() || timeline.extended() || !timeline.records().empty() || world.entity_count() ||
         world.revision() || !world.containment_.empty() || !world.definitions_.empty() ||
         !world.relations_.empty() || !world.populations_.empty() || !world.population_memberships_.empty() ||
         !world.knowledge_.empty()) return {{StateStatus::ineligible_world, world.revision(), world.revision()}};

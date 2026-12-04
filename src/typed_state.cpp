@@ -448,8 +448,9 @@ bool TypedState::prepare_save_budget(const WorldState& world, detail::State& sta
         (state.profile.admission ? corerpg::detail::save_v5_section_header_size
                                  : corerpg::detail::save_v4_section_header_size);
     const auto streams = std::max(observed_streams, state.profile.save_budget.reserved_streams);
-    if (maximum < overhead || streams > limits.max_streams) return false;
-    limits.max_bytes = maximum - overhead;
+    const auto agenda = state.profile.save_budget.reserved_agenda_bytes;
+    if (maximum < overhead || agenda > maximum - overhead || streams > limits.max_streams) return false;
+    limits.max_bytes = maximum - overhead - agenda;
     const auto base = corerpg::detail::save_v3_minimum_size_for(
         world.containment_.size(), streams, world.definitions_.size(), world.relations_.size(),
         world.populations_.size(), world.population_memberships_.size(), world.knowledge_.size(), limits);
@@ -483,7 +484,7 @@ StateStatus TypedState::activate_checked(WorldState& world, const Timeline& time
     std::span<const EntityEnrollment> enrollment, const AdmissionCatalog* catalog) noexcept {
     if (world.typed_profile_active()) return StateStatus::profile_conflict;
     if (profile.admission.has_value() != (catalog != nullptr)) return StateStatus::profile_conflict;
-    if (world.activation_blocked_ || !timeline.records().empty()) return StateStatus::ineligible_world;
+    if (world.activation_blocked_ || timeline.extended() || !timeline.records().empty()) return StateStatus::ineligible_world;
     if (!detail::valid_campaign(profile.campaign)) return StateStatus::invalid_campaign;
     if (!detail::valid_profile(profile)) return StateStatus::missing_validator;
     if (catalog && !detail::catalog_matches(*profile.admission, *catalog)) return StateStatus::incompatible_catalog;

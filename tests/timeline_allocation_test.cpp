@@ -2,6 +2,7 @@
 #include <corerpg/simulation.hpp>
 
 #include <gtest/gtest.h>
+#include "fixtures/agenda_typed_fixture.hpp"
 
 #include <array>
 #include <cstdlib>
@@ -152,3 +153,97 @@ TEST(TimelineAllocation, CompletedPrefixSurvivesFailureAndResumesWithoutReplay) 
 }
 } // namespace
 
+
+namespace {
+using namespace agenda_fixture;
+
+TEST(TimelineAllocation, I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_EQ(time.schedule(world, legacy(1, 1, actor, RemoveContainmentAction{actor})), TimelineStatus::completed);
+    const auto before = save(world, rng, time).bytes;
+    auto request = legacy(2, 1, actor, StreamRollAction{7, 0, UINT64_MAX});
+    request.causes = {{1, CauseKind::requires_success}};
+    std::size_t injected = 0;
+    for (; injected < 256; ++injected) {
+        TimelineStatus status;
+        { AllocationFailure failure{injected}; status = time.schedule(world, request); }
+        if (status == TimelineStatus::completed) break;
+        ASSERT_EQ(status, TimelineStatus::allocation_failure);
+        EXPECT_EQ(save(world, rng, time).bytes, before);
+    }
+    EXPECT_GT(injected, 0U);
+    EXPECT_LT(injected, 256U);
+    EXPECT_EQ(time.schedule(world, request), TimelineStatus::no_change);
+    RecordProperty("injected_schedule_allocations", static_cast<int>(injected));
+}
+
+TEST(TimelineAllocation, I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_EQ(time.schedule(world, legacy(1, 1, actor, RemoveContainmentAction{actor})), TimelineStatus::completed);
+    ASSERT_EQ(time.schedule(world, legacy(2, 1, actor, StreamRollAction{7, 0, UINT64_MAX})), TimelineStatus::completed);
+    TimelineResult result;
+    { AllocationFailure failure{0}; result = time.advance(world, rng, 2); }
+    EXPECT_EQ(result.status, TimelineStatus::allocation_failure);
+    EXPECT_EQ(result.processed, 1U);
+    EXPECT_EQ(time.find(1)->receipt.state, TimedState::no_change);
+    EXPECT_EQ(time.find(2)->receipt.state, TimedState::pending);
+    EXPECT_FALSE(rng.contains_stream(7));
+    ASSERT_TRUE(time.snapshot().continuation);
+    const auto checkpoint = save(world, rng, time);
+    ASSERT_EQ(checkpoint.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load(checkpoint.bytes, world, rng, time), CampaignArchiveStatus::success);
+    EXPECT_EQ(time.advance(world, rng, 2).processed, 1U);
+    EXPECT_EQ(time.advance(world, rng, 2).processed, 0U);
+    EXPECT_TRUE(time.find(2)->receipt.roll);
+}
+
+TEST(TimelineAllocation, I1TypedAdvanceAndJointRestoreInjectEveryAllocation) {
+    using namespace composite_fixture;
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto config = profile();
+    ASSERT_TRUE(enable_typed(world, rng, time, config));
+    ASSERT_EQ(time.schedule(world, transfer(1, AgendaClass::autonomous, config)), TimelineStatus::completed);
+    const auto before = save(world, rng, time);
+    ASSERT_EQ(before.status, CampaignArchiveStatus::success);
+    std::size_t advance_failures = 0;
+    for (; advance_failures < 256; ++advance_failures) {
+        TimelineResult result;
+        { AllocationFailure failure{advance_failures}; result = time.advance(world, rng, 5); }
+        if (result.status == TimelineStatus::completed) break;
+        ASSERT_EQ(result.status, TimelineStatus::allocation_failure);
+        EXPECT_EQ(result.processed, 0U);
+        EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
+        EXPECT_EQ(time.find(1)->receipt.state, TimedState::pending);
+        EXPECT_EQ(number(TypedState::property(world, actor, balance)), 100U);
+    }
+    EXPECT_GT(advance_failures, 0U);
+    EXPECT_LT(advance_failures, 256U);
+    EXPECT_EQ(number(TypedState::property(world, actor, balance)), 95U);
+    EXPECT_EQ(time.find(1)->receipt.state, TimedState::accepted);
+    const auto after = save(world, rng, time);
+    std::size_t restore_failures = 0;
+    for (; restore_failures < 256; ++restore_failures) {
+        CampaignArchiveStatus result;
+        { AllocationFailure failure{restore_failures};
+          result = CampaignPersistence::load_typed(before.bytes, world, rng, time, config); }
+        if (result == CampaignArchiveStatus::success) break;
+        EXPECT_EQ(result, CampaignArchiveStatus::allocation_failure);
+        EXPECT_EQ(save(world, rng, time).bytes, after.bytes);
+    }
+    EXPECT_GT(restore_failures, 0U);
+    EXPECT_LT(restore_failures, 256U);
+    EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
+    RecordProperty("injected_advance_allocations", static_cast<int>(advance_failures));
+    RecordProperty("injected_restore_allocations", static_cast<int>(restore_failures));
+}
+} // namespace

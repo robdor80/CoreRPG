@@ -64,13 +64,13 @@ struct StateLimits final {
 };
 
 enum class StateStatus : std::uint8_t {
-    ok, profile_required, profile_conflict, ineligible_world, invalid_campaign,
-    missing_validator, limit_exceeded, invalid_entity, unregistered_entity, unknown_type,
-    invalid_lifecycle, noncanonical, invalid_property, missing_property, read_only,
-    arithmetic_overflow, conservation_violation, invalid_transaction, stale_revision,
-    revision_exhausted, domain_rejected, domain_exception, allocation_failure,
-    invalid_scope, invalid_structure, invalid_observation,
-    origin_conflict, incompatible_catalog,
+    ok = 0, profile_required = 1, profile_conflict = 2, ineligible_world = 3, invalid_campaign = 4,
+    missing_validator = 5, limit_exceeded = 6, invalid_entity = 7, unregistered_entity = 8,
+    unknown_type = 9, invalid_lifecycle = 10, noncanonical = 11, invalid_property = 12,
+    missing_property = 13, read_only = 14, arithmetic_overflow = 15, conservation_violation = 16,
+    invalid_transaction = 17, stale_revision = 18, revision_exhausted = 19, domain_rejected = 20,
+    domain_exception = 21, allocation_failure = 22, invalid_scope = 23, invalid_structure = 24,
+    invalid_observation = 25, origin_conflict = 26, incompatible_catalog = 27,
 };
 
 enum class ReadStatus : std::uint8_t {
@@ -295,6 +295,7 @@ struct AdmissionLimits final {
 struct SaveBudget final {
     PersistenceLimits limits{};
     std::uint64_t reserved_streams{};
+    std::uint64_t reserved_agenda_bytes{}; // Extra over the historical CRPGTIME envelope.
     bool operator==(const SaveBudget&) const = default;
 };
 

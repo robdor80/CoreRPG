@@ -1,0 +1,71 @@
+#include "fixtures/agenda_typed_fixture.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+namespace {
+using namespace agenda_fixture;
+
+bool write_bytes(const std::filesystem::path& path, const CampaignArchiveBytes& archive) {
+    if (archive.status != CampaignArchiveStatus::success) return false;
+    std::ofstream file{path, std::ios::binary | std::ios::trunc};
+    file.write(reinterpret_cast<const char*>(archive.bytes.data()), static_cast<std::streamsize>(archive.bytes.size()));
+    file.close();
+    return file.good();
+}
+
+std::vector<std::uint8_t> read_bytes(const std::filesystem::path& path) {
+    std::ifstream file{path, std::ios::binary};
+    return {std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+}
+
+bool stage(WorldState& world, RandomStreams& rng, Timeline& time, const typed::Profile* profile) {
+    if (profile) {
+        if (!enable_typed(world, rng, time, *profile)) return false;
+    } else {
+        const auto actor = world.create_entity();
+        if (!actor.is_valid() || !enable(world, rng, time)) return false;
+    }
+    for (std::uint64_t id = 1; id <= 11; ++id) {
+        auto action = profile ? transfer(id, AgendaClass::autonomous, *profile)
+                              : legacy(id, 5, EntityId{1}, StreamRollAction{5, 0, UINT64_MAX});
+        if (id > 3) action.causes = {{1, CauseKind::requires_success}, {3, CauseKind::association}};
+        if (time.schedule(world, action) != TimelineStatus::completed) return false;
+    }
+    return true;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 4) return 1;
+    const std::string_view mode{argv[1]}, kind{argv[2]};
+    const std::filesystem::path checkpoint{argv[3]};
+    auto final = checkpoint;
+    final += ".final";
+    const auto typed = composite_fixture::profile();
+    const auto* profile = kind == "typed" ? &typed : nullptr;
+    WorldState world;
+    RandomStreams rng{17};
+    Timeline time;
+    if (mode == "write") {
+        if (!stage(world, rng, time, profile)) return 2;
+        const auto first = time.advance(world, rng, 10, 4);
+        if (!first.more || first.processed != 4 || first.reached_tick != 5 ||
+            !write_bytes(checkpoint, save(world, rng, time))) return 3;
+        if (time.advance(world, rng, 10).processed != 7 || !write_bytes(final, save(world, rng, time))) return 4;
+        return 0;
+    }
+    if (mode != "read") return 5;
+    const auto bytes = read_bytes(checkpoint);
+    const auto status = profile ? CampaignPersistence::load_typed(bytes, world, rng, time, *profile)
+                                : CampaignPersistence::load(bytes, world, rng, time);
+    if (status != CampaignArchiveStatus::success || save(world, rng, time).bytes != bytes) return 6;
+    const auto continuation = time.snapshot().continuation;
+    if (!continuation || continuation->horizon != 10 || continuation->next.id != 5 ||
+        time.terminal_count() != 4 || time.pending_count() != 7) return 7;
+    for (std::uint64_t id = 5; id != 12; ++id)
+        if (time.advance(world, rng, 10, 1).processed != 1) return 8;
+    if (time.advance(world, rng, 10).processed || time.now() != 10) return 9;
+    return save(world, rng, time).bytes == read_bytes(final) ? 0 : 10;
+}
