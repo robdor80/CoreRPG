@@ -8,7 +8,15 @@
 #include <iostream>
 #include <string>
 #include <source_location>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <psapi.h>
+#else
 #include <sys/resource.h>
+#endif
 
 using namespace admission_fixture;
 using Clock = std::chrono::steady_clock;
@@ -49,13 +57,42 @@ void require(bool condition, std::source_location location = std::source_locatio
     }
 }
 
+#ifdef _WIN32
+PROCESS_MEMORY_COUNTERS_EX memory() {
+    PROCESS_MEMORY_COUNTERS_EX result{};
+    result.cb = sizeof(result);
+    require(GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&result),
+                                 sizeof(result)) != 0);
+    return result;
+}
+
+std::uint64_t thread_cpu_ns() {
+    FILETIME creation{}, exit{}, kernel{}, user{};
+    require(GetThreadTimes(GetCurrentThread(), &creation, &exit, &kernel, &user) != 0);
+    const auto ticks = [](FILETIME t) {
+        return (static_cast<std::uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime;
+    };
+    return 100 * (ticks(kernel) + ticks(user));
+}
+#endif
+
 void measure(const char* operation, auto&& work, std::size_t sample) {
+#ifdef _WIN32
+    const auto cpu_start = thread_cpu_ns();
+#endif
     const auto start = Clock::now();
     const auto ok = work();
     const auto end = Clock::now();
+#ifdef _WIN32
+    const auto cpu_end = thread_cpu_ns();
+#endif
     require(ok);
-    if (sample) std::cout << operation << ',' << sample << ','
-                          << std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() << '\n';
+    if (!sample) return;
+    std::cout << operation << ',' << sample << ','
+              << std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count() << '\n';
+#ifdef _WIN32
+    std::cout << operation << "_cpu," << sample << ',' << cpu_end - cpu_start << '\n';
+#endif
 }
 
 void admission(std::size_t size, std::size_t samples, bool reserves) {
@@ -72,6 +109,11 @@ void admission(std::size_t size, std::size_t samples, bool reserves) {
         const Batch batch{run, i, std::min(size - i, AdmissionLimits::max_candidates), reserves};
         require(submit(run, batch).status == StateStatus::ok);
     }
+#ifdef _WIN32
+    const auto ready = memory();
+    std::cout << "ready_ws_bytes,0," << ready.WorkingSetSize << '\n'
+              << "ready_private_bytes,0," << ready.PrivateUsage << '\n';
+#endif
     const auto base = run.save();
     require(base.status == CampaignArchiveStatus::success);
     const Batch batch{run, size, AdmissionLimits::max_candidates, reserves};
@@ -116,7 +158,52 @@ void composition(std::size_t samples, bool scarce) {
 }
 #endif
 
+#ifdef CORERPG_BENCH_I4
+#include "scale.hpp"
+#endif
+
+#ifdef _WIN32
+void emit_memory(const PROCESS_MEMORY_COUNTERS_EX& baseline) {
+    const auto final = memory();
+    std::cout << "baseline_ws_bytes,0," << baseline.WorkingSetSize << '\n'
+              << "baseline_private_bytes,0," << baseline.PrivateUsage << '\n'
+              << "final_ws_bytes,0," << final.WorkingSetSize << '\n'
+              << "final_private_bytes,0," << final.PrivateUsage << '\n'
+              << "peak_rss_kib,0," << final.PeakWorkingSetSize / 1024 << '\n';
+}
+#else
+void emit_memory() {
+    rusage usage{};
+    require(getrusage(RUSAGE_SELF, &usage) == 0);
+    std::cout << "peak_rss_kib,0," << usage.ru_maxrss << '\n';
+}
+#endif
+
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    const auto baseline = memory();
+#endif
+#ifdef CORERPG_BENCH_I4
+    if (argc == 5 || argc == 6) {
+        const std::string_view mode{argv[1]};
+        const auto size = std::stoul(argv[2]);
+        if ((mode != "scale-active" && mode != "scale-reserve" && mode != "scale-control") ||
+            (size != 1000 && size != 10000)) return 1;
+        if (argc == 6 && std::string_view{argv[5]} == "read") {
+            scale_benchmark::read(size, argv[4], mode);
+            return 0;
+        }
+        const auto samples = std::stoul(argv[3]);
+        if (argc != 5 || !samples) return 1;
+        scale_benchmark::run(size, samples, mode, argv[4]);
+#ifdef _WIN32
+        emit_memory(baseline);
+#else
+        emit_memory();
+#endif
+        return 0;
+    }
+#endif
     if (argc != 4) return 1;
     const auto samples = std::stoul(argv[3]);
     const std::string_view mode = argv[1];
@@ -126,6 +213,10 @@ int main(int argc, char** argv) {
         if (mode == "reserves") return 1;
 #endif
         admission(std::stoul(argv[2]), samples, mode == "reserves");
+#ifdef CORERPG_BENCH_I4
+    } else if (mode == "portfolio") {
+        scale_benchmark::composition(argv[2], samples);
+#endif
 #ifdef CORERPG_BENCH_I3
     } else if (mode == "plan") {
         composition(samples, std::string_view{argv[2]} == "scarce");
@@ -133,7 +224,9 @@ int main(int argc, char** argv) {
     } else {
         return 1;
     }
-    rusage usage{};
-    require(getrusage(RUSAGE_SELF, &usage) == 0);
-    std::cout << "peak_rss_kib,0," << usage.ru_maxrss << '\n';
+#ifdef _WIN32
+    emit_memory(baseline);
+#else
+    emit_memory();
+#endif
 }

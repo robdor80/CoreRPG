@@ -349,19 +349,23 @@ AdmissionResult TypedState::admit_checked(WorldState& world, const Profile* boot
                           StateStatus::revision_exhausted);
         auto candidate = before ? std::make_shared<detail::State>(*before) : std::make_shared<detail::State>(profile);
         auto registry = std::make_shared<detail::OriginRegistry>();
-        const auto previous_count = before ? before->origins->records.size() : 0U;
-        registry->records.reserve(previous_count + additions);
-        if (before) registry->records.insert(registry->records.end(), before->origins->records.begin(),
-                                             before->origins->records.end());
-        candidate->entities.reserve(candidate->entities.size() + additions);
+        const auto validated_enrollments = candidate->entities.size();
+        candidate->entities.reserve(validated_enrollments + additions);
+        std::array<std::shared_ptr<const detail::OriginRecord>, AdmissionLimits::max_candidates> new_records{};
+        std::size_t new_count = 0;
         for (const auto& entry : plan) {
             if (!entry.create) continue;
             const auto& input = *entry.input;
-            registry->records.push_back(entry.record);
+            new_records[new_count++] = entry.record;
             candidate->entities.push_back({entry.id, profile.schema.find_type(input.type)->id, input.lifecycle});
         }
-        std::ranges::sort(registry->records, {}, [](const auto& record) { return detail::key_parts(record->key); });
-        registry->prepare(*profile.admission);
+        const auto new_origins = std::span{new_records}.first(new_count);
+        if (before) {
+            registry->prepare_append(*before->origins, new_origins);
+        } else {
+            registry->records.assign(new_origins.begin(), new_origins.end());
+            registry->prepare(*profile.admission);
+        }
         candidate->origins = std::move(registry);
 
         WorldState staged{world};
@@ -409,7 +413,9 @@ AdmissionResult TypedState::admit_checked(WorldState& world, const Profile* boot
             }
         }
 
-        require_ok(detail::validate_complete(*candidate, staged.entity_count()));
+        // All staged properties are initial values for the newly issued IDs.
+        // The committed enrollments, schema and their required properties are unchanged.
+        require_ok(detail::validate_complete(*candidate, staged.entity_count(), validated_enrollments));
         require_admission(prepare_save_budget(staged, *candidate, candidate->accounted_streams), StateStatus::limit_exceeded);
         const corerpg::detail::WorldValidationView view{
             staged.entity_count(), staged.revision(), staged.containment_, staged.definitions_,

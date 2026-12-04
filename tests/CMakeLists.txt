@@ -150,6 +150,31 @@ set_tests_properties(ProceduralCompositionProcess.write PROPERTIES FIXTURES_SETU
 add_test(NAME ProceduralCompositionProcess.read COMMAND corerpg_procedural_composition_process read "${composition_archive}")
 set_tests_properties(ProceduralCompositionProcess.read PROPERTIES FIXTURES_REQUIRED composition_archive)
 
+add_executable(corerpg_procedural_universes_process procedural_universes_process.cpp)
+target_link_libraries(corerpg_procedural_universes_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_procedural_universes_process PRIVATE cxx_std_20)
+set_target_properties(corerpg_procedural_universes_process PROPERTIES CXX_EXTENSIONS NO)
+foreach(profile IN ITEMS station village industry)
+    set(archive "${CMAKE_CURRENT_BINARY_DIR}/procedural-${profile}.bin")
+    add_test(NAME ProceduralUniverses.${profile}.write
+        COMMAND corerpg_procedural_universes_process write fixture.${profile} "${archive}")
+    add_test(NAME ProceduralUniverses.${profile}.read
+        COMMAND corerpg_procedural_universes_process read fixture.${profile} "${archive}")
+    set_tests_properties(ProceduralUniverses.${profile}.write PROPERTIES FIXTURES_SETUP universe_${profile})
+    set_tests_properties(ProceduralUniverses.${profile}.read PROPERTIES FIXTURES_REQUIRED universe_${profile})
+endforeach()
+
+# Compile the cross-platform P19 driver in the normal test matrix.
+add_executable(corerpg_admission_benchmark ../benchmarks/procedural-admission/benchmark.cpp)
+target_link_libraries(corerpg_admission_benchmark PRIVATE CoreRPG::CoreRPG)
+target_include_directories(corerpg_admission_benchmark PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(corerpg_admission_benchmark PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_admission_benchmark PRIVATE CORERPG_BENCH_I3 CORERPG_BENCH_I4)
+set_target_properties(corerpg_admission_benchmark PROPERTIES CXX_EXTENSIONS NO)
+if(WIN32)
+    target_link_libraries(corerpg_admission_benchmark PRIVATE Psapi)
+endif()
+
 add_executable(corerpg_composite_process composite_process.cpp)
 target_link_libraries(corerpg_composite_process PRIVATE CoreRPG::CoreRPG)
 target_compile_features(corerpg_composite_process PRIVATE cxx_std_20)

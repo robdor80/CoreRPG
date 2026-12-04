@@ -59,7 +59,10 @@ struct State final {
 [[nodiscard]] bool valid_lifecycle(Lifecycle) noexcept;
 [[nodiscard]] ValueView view(const StoredValue&) noexcept;
 [[nodiscard]] std::shared_ptr<const std::vector<std::uint8_t>> canonical_descriptor(const SchemaRegistry&);
-[[nodiscard]] StateStatus validate_complete(const State&, std::uint64_t issued) noexcept;
+// Admission may supply a prefix copied from the committed state without edits.
+// Activation, persistence and restore validate the complete enrollment table.
+[[nodiscard]] StateStatus validate_complete(const State&, std::uint64_t issued,
+                                             std::size_t validated_prefix = 0) noexcept;
 [[nodiscard]] ValueStatus validate_initial_value(const State&, PropertyKey, const PropertySpec&,
                                                 const ValueView&) noexcept;
 [[nodiscard]] StateStatus mutable_enrollment(const State&, EntityId) noexcept;
