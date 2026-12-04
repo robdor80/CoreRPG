@@ -27,8 +27,8 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | Certificada PC/headless; P01–P20 PASS, I4 fusionada, [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
-| UD-03.04 | I0 diseño ratificado; PR #52 pendiente de CI/fusión | [Plan I0–I4](../phases/ud-03-04-agenda-causality-plan.md), [dictamen I0 y contrato I1](../phases/ud-03-04-i0-architecture-and-i1-contract.md); I1 sólo tras G0 |
+| UD-03.03 | **CERTIFICADA PC/headless Y CERRADA** (2026-12-04); P01–P20 PASS, I4 fusionada, [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
+| UD-03.04 | Próxima puerta de diseño; I0 documental fusionada en PR #52 | [Plan I0–I4](../phases/ud-03-04-agenda-causality-plan.md), [dictamen I0 y contrato I1](../phases/ud-03-04-i0-architecture-and-i1-contract.md); I1 sólo tras G0 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
 | UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
@@ -131,7 +131,7 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. UD-03.03 P01–P20 PASS, #51 fusionada; verificar [CI posfusión Core](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) y [HOST](https://github.com/robdor80/Videojuego_StarTrek/actions/runs/47295544602). No repetir MSI ni Codex ni B04. Tras CI verde, registrar cierre PC y preparar diseño UD-03.04; no iniciar código antes de G1.
+1. UD-03.03 **CERTIFICADA PC/headless Y CERRADA**: P01–P20 PASS, [CoreRPG posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47295633942), [HOST posfusión 5/5 PASS](https://github.com/robdor80/Videojuego_StarTrek/actions/runs/47295544602), [CoreRPG documental 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47296088358). Nimroel #97: árbol de merge idéntico al candidato 1/1, workflow focal PR-only, sin inventar CI posfusión. Comparación candidato ecd1ca80 con main 48b5cdc9: sólo docs; sin cambios funcionales ni pins. G2/G3/UDA03 satisfechos exclusivamente en alcance PC/headless. [Acta final](../phases/ud-03-03-closure-pc.md). UD-03.04 es la siguiente puerta de diseño; I0 [#52](https://github.com/robdor80/CoreRPG/pull/52) ya fusionada. No iniciar código antes de su gate ni repetir MSI/Codex.
 2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
 3. I+D: INV-04/06/11.01 archivadas; consolidar INV-11.01 antes de .04. PR #36 de fisiología y coordinación documental permanece independiente, reconciliar con control maestro antes de su eventual fusión. No iniciar fisiología, agenda ni genética desde .03.
 
