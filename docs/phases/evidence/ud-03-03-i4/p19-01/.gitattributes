@@ -1,0 +1,4 @@
+*.csv -text
+*.xml -text
+*.json text eol=lf
+*.txt text eol=lf

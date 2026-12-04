@@ -1,0 +1,508 @@
+{
+  "candidate": "3d5c676672f46906f547f454eb858a934f0dd7e3",
+  "completion": {
+    "admission_complete": true,
+    "dynamic_complete": true,
+    "composite_complete": true
+  },
+  "limits": {
+    "p95_ms": 10,
+    "p99_ms": 25,
+    "memory_bytes": 268435456,
+    "snapshot_bytes": 134217728,
+    "default_archive_bytes": 67108864,
+    "save_load_ms": 3000
+  },
+  "limits_failed": [
+    {
+      "scenario": "scale-active",
+      "round": 1,
+      "metric": "admit_p95_ms",
+      "value": 12.2194,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-active",
+      "round": 1,
+      "metric": "reject_p95_ms",
+      "value": 11.765,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-active",
+      "round": 2,
+      "metric": "admit_p95_ms",
+      "value": 10.8847,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-active",
+      "round": 2,
+      "metric": "reject_p95_ms",
+      "value": 10.9915,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-reserve",
+      "round": 1,
+      "metric": "admit_p95_ms",
+      "value": 12.7121,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-reserve",
+      "round": 1,
+      "metric": "reject_p95_ms",
+      "value": 12.4934,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-reserve",
+      "round": 2,
+      "metric": "admit_p95_ms",
+      "value": 12.0986,
+      "limit": 10
+    },
+    {
+      "scenario": "scale-reserve",
+      "round": 2,
+      "metric": "reject_p95_ms",
+      "value": 11.7124,
+      "limit": 10
+    }
+  ],
+  "repeated_signals": [
+    {
+      "metric": "admission/ordinary/10000/retry/p99",
+      "increase_pct_by_round": [
+        48.59,
+        63.18
+      ]
+    },
+    {
+      "metric": "dynamic/resident-100000/writer/query_structure/p99",
+      "increase_pct_by_round": [
+        35.72,
+        109.5
+      ]
+    },
+    {
+      "metric": "dynamic/latent-1000000/writer/before_save/working_set_delta_bytes",
+      "increase_pct_by_round": [
+        12.0,
+        12.0
+      ]
+    },
+    {
+      "metric": "dynamic/latent-1000000/writer/captured/working_set_delta_bytes",
+      "increase_pct_by_round": [
+        13.79,
+        13.79
+      ]
+    },
+    {
+      "metric": "composite/10000/transfer/save/p95_ms",
+      "increase_pct_by_round": [
+        62.21,
+        32.29
+      ]
+    },
+    {
+      "metric": "composite/10000/transfer/save/p99_ms",
+      "increase_pct_by_round": [
+        175.97,
+        133.39
+      ]
+    },
+    {
+      "metric": "composite/10000/late-reject/restore/p95_ms",
+      "increase_pct_by_round": [
+        16.64,
+        26.91
+      ]
+    }
+  ],
+  "at_10000": [
+    {
+      "scenario": "ordinary",
+      "round": 1,
+      "samples": 200,
+      "bytes": 1645985,
+      "working_set_ready_delta_bytes": 6467584,
+      "working_set_peak_delta_bytes": 15032320,
+      "admit": {
+        "p50": 2.9423,
+        "p95": 5.8654,
+        "p99": 7.9203,
+        "max": 10.6492
+      },
+      "reject": {
+        "p50": 3.0045,
+        "p95": 5.8698,
+        "p99": 7.7238,
+        "max": 10.1858
+      },
+      "retry": {
+        "p50": 0.0282,
+        "p95": 0.0501,
+        "p99": 0.0844,
+        "max": 0.2542
+      }
+    },
+    {
+      "scenario": "ordinary",
+      "round": 2,
+      "samples": 200,
+      "bytes": 1645985,
+      "working_set_ready_delta_bytes": 6467584,
+      "working_set_peak_delta_bytes": 15024128,
+      "admit": {
+        "p50": 2.93855,
+        "p95": 3.7354,
+        "p99": 5.6106,
+        "max": 8.5321
+      },
+      "reject": {
+        "p50": 3.05365,
+        "p95": 4.518,
+        "p99": 7.3428,
+        "max": 7.8985
+      },
+      "retry": {
+        "p50": 0.0288,
+        "p95": 0.0367,
+        "p99": 0.078,
+        "max": 0.1021
+      }
+    },
+    {
+      "scenario": "reserves",
+      "round": 1,
+      "samples": 200,
+      "bytes": 2257848,
+      "working_set_ready_delta_bytes": 7147520,
+      "working_set_peak_delta_bytes": 17842176,
+      "admit": {
+        "p50": 3.17255,
+        "p95": 6.0838,
+        "p99": 8.6724,
+        "max": 35.4351
+      },
+      "reject": {
+        "p50": 3.2434,
+        "p95": 6.2884,
+        "p99": 10.8171,
+        "max": 18.5207
+      },
+      "retry": {
+        "p50": 0.0405,
+        "p95": 0.0659,
+        "p99": 0.0828,
+        "max": 0.3027
+      }
+    },
+    {
+      "scenario": "reserves",
+      "round": 2,
+      "samples": 200,
+      "bytes": 2257848,
+      "working_set_ready_delta_bytes": 8175616,
+      "working_set_peak_delta_bytes": 17584128,
+      "admit": {
+        "p50": 2.94385,
+        "p95": 5.6296,
+        "p99": 8.7439,
+        "max": 17.2079
+      },
+      "reject": {
+        "p50": 3.00875,
+        "p95": 5.4706,
+        "p99": 5.9741,
+        "max": 10.0512
+      },
+      "retry": {
+        "p50": 0.0383,
+        "p95": 0.0638,
+        "p99": 0.1015,
+        "max": 0.7278
+      }
+    },
+    {
+      "scenario": "scale-active",
+      "round": 1,
+      "samples": 200,
+      "bytes": 4900580,
+      "working_set_ready_delta_bytes": 21712896,
+      "working_set_peak_delta_bytes": 69042176,
+      "admit": {
+        "p50": 7.3197,
+        "p95": 12.2194,
+        "p99": 13.8064,
+        "max": 22.0899
+      },
+      "reject": {
+        "p50": 7.15325,
+        "p95": 11.765,
+        "p99": 12.7644,
+        "max": 21.1317
+      },
+      "retry": {
+        "p50": 0.1236,
+        "p95": 0.1981,
+        "p99": 0.3228,
+        "max": 0.3888
+      },
+      "typed_64": {
+        "p50": 1.28525,
+        "p95": 2.1066,
+        "p99": 2.9528,
+        "max": 3.4342
+      },
+      "typed_reject": {
+        "p50": 1.27005,
+        "p95": 1.9774,
+        "p99": 3.0073,
+        "max": 6.491
+      },
+      "save_with_flush": {
+        "p50": 70.6293,
+        "p95": 98.7561,
+        "p99": 102.2464,
+        "max": 463.6819
+      },
+      "disk_read_restore": {
+        "p50": 156.0407,
+        "p95": 196.3438,
+        "p99": 209.575,
+        "max": 210.9698
+      },
+      "fresh_restore_ms": 122.9061,
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "scenario": "scale-active",
+      "round": 2,
+      "samples": 200,
+      "bytes": 4900580,
+      "working_set_ready_delta_bytes": 21655552,
+      "working_set_peak_delta_bytes": 67731456,
+      "admit": {
+        "p50": 7.01505,
+        "p95": 10.8847,
+        "p99": 13.5064,
+        "max": 15.6845
+      },
+      "reject": {
+        "p50": 7.1133,
+        "p95": 10.9915,
+        "p99": 14.4593,
+        "max": 17.8116
+      },
+      "retry": {
+        "p50": 0.126,
+        "p95": 0.1985,
+        "p99": 0.2896,
+        "max": 1.8117
+      },
+      "typed_64": {
+        "p50": 1.27645,
+        "p95": 2.4346,
+        "p99": 4.9178,
+        "max": 6.0317
+      },
+      "typed_reject": {
+        "p50": 1.20865,
+        "p95": 1.717,
+        "p99": 4.1571,
+        "max": 8.151
+      },
+      "save_with_flush": {
+        "p50": 67.48345,
+        "p95": 90.3358,
+        "p99": 106.5983,
+        "max": 126.8872
+      },
+      "disk_read_restore": {
+        "p50": 148.70275,
+        "p95": 189.9223,
+        "p99": 201.1676,
+        "max": 209.8019
+      },
+      "fresh_restore_ms": 112.5467,
+      "checkpoint_sha256": "26dee12099fbca55f9f5a29d68e9f69c8bc3c4cfad2f15647518b1658187e84f"
+    },
+    {
+      "scenario": "scale-reserve",
+      "round": 1,
+      "samples": 200,
+      "bytes": 5382625,
+      "working_set_ready_delta_bytes": 20340736,
+      "working_set_peak_delta_bytes": 68411392,
+      "admit": {
+        "p50": 7.8403,
+        "p95": 12.7121,
+        "p99": 15.5256,
+        "max": 16.3757
+      },
+      "reject": {
+        "p50": 7.54825,
+        "p95": 12.4934,
+        "p99": 16.7219,
+        "max": 18.3224
+      },
+      "retry": {
+        "p50": 0.139,
+        "p95": 0.2398,
+        "p99": 0.5067,
+        "max": 0.6965
+      },
+      "typed_64": {
+        "p50": 1.3039,
+        "p95": 2.0377,
+        "p99": 2.5469,
+        "max": 6.266
+      },
+      "typed_reject": {
+        "p50": 1.2715,
+        "p95": 1.9701,
+        "p99": 2.3589,
+        "max": 3.3478
+      },
+      "save_with_flush": {
+        "p50": 81.3208,
+        "p95": 108.517,
+        "p99": 115.7126,
+        "max": 119.3264
+      },
+      "disk_read_restore": {
+        "p50": 173.7721,
+        "p95": 218.8303,
+        "p99": 237.7467,
+        "max": 260.4217
+      },
+      "fresh_restore_ms": 127.9327,
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    },
+    {
+      "scenario": "scale-reserve",
+      "round": 2,
+      "samples": 200,
+      "bytes": 5382625,
+      "working_set_ready_delta_bytes": 20434944,
+      "working_set_peak_delta_bytes": 68124672,
+      "admit": {
+        "p50": 7.53965,
+        "p95": 12.0986,
+        "p99": 14.7112,
+        "max": 15.1968
+      },
+      "reject": {
+        "p50": 7.3744,
+        "p95": 11.7124,
+        "p99": 13.7076,
+        "max": 18.8793
+      },
+      "retry": {
+        "p50": 0.14135,
+        "p95": 0.2126,
+        "p99": 0.3804,
+        "max": 0.5688
+      },
+      "typed_64": {
+        "p50": 1.26055,
+        "p95": 1.9021,
+        "p99": 3.6208,
+        "max": 8.141
+      },
+      "typed_reject": {
+        "p50": 1.23905,
+        "p95": 1.9182,
+        "p99": 3.7037,
+        "max": 5.9193
+      },
+      "save_with_flush": {
+        "p50": 72.7775,
+        "p95": 94.1432,
+        "p99": 105.3633,
+        "max": 111.6727
+      },
+      "disk_read_restore": {
+        "p50": 157.7435,
+        "p95": 191.5576,
+        "p99": 201.646,
+        "max": 215.7627
+      },
+      "fresh_restore_ms": 123.6272,
+      "checkpoint_sha256": "e41857ad6b4321245e35c38746710079057c2a42bf34c8a2fae0dadcc7fa1f0a"
+    },
+    {
+      "scenario": "scale-control",
+      "round": 1,
+      "samples": 200,
+      "bytes": 1338731,
+      "working_set_ready_delta_bytes": 16535552,
+      "working_set_peak_delta_bytes": 33923072,
+      "typed_64": {
+        "p50": 1.07355,
+        "p95": 1.6879,
+        "p99": 3.2513,
+        "max": 7.411
+      },
+      "typed_reject": {
+        "p50": 1.10325,
+        "p95": 1.875,
+        "p99": 3.3344,
+        "max": 5.1002
+      },
+      "save_with_flush": {
+        "p50": 20.45065,
+        "p95": 28.7292,
+        "p99": 33.0296,
+        "max": 53.2367
+      },
+      "disk_read_restore": {
+        "p50": 46.69465,
+        "p95": 66.4199,
+        "p99": 73.2012,
+        "max": 77.7042
+      },
+      "fresh_restore_ms": 28.5798,
+      "checkpoint_sha256": "631bb6e6a93b606bb0bdceb8e5d808c1a76a855b5f223b0c9f62228ebdecc9eb"
+    },
+    {
+      "scenario": "scale-control",
+      "round": 2,
+      "samples": 200,
+      "bytes": 1338731,
+      "working_set_ready_delta_bytes": 17027072,
+      "working_set_peak_delta_bytes": 33783808,
+      "typed_64": {
+        "p50": 0.99065,
+        "p95": 1.6112,
+        "p99": 2.6215,
+        "max": 2.8971
+      },
+      "typed_reject": {
+        "p50": 1.09505,
+        "p95": 1.7211,
+        "p99": 4.384,
+        "max": 5.4123
+      },
+      "save_with_flush": {
+        "p50": 20.19265,
+        "p95": 29.6287,
+        "p99": 32.857,
+        "max": 37.6625
+      },
+      "disk_read_restore": {
+        "p50": 45.35135,
+        "p95": 65.7612,
+        "p99": 78.9998,
+        "max": 82.7386
+      },
+      "fresh_restore_ms": 28.1191,
+      "checkpoint_sha256": "631bb6e6a93b606bb0bdceb8e5d808c1a76a855b5f223b0c9f62228ebdecc9eb"
+    }
+  ],
+  "runner_failures": []
+}

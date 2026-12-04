@@ -1,6 +1,6 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
-Última actualización: 2026-12-02. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
+Última actualización: 2026-12-04. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
 
@@ -10,6 +10,7 @@
 - Una sola fase funcional activa; las investigaciones independientes pueden avanzar sin modificar producción. Si un hallazgo exige alterar una puerta ya aprobada, elevarlo a coordinación ANTES de implementar.
 - Preferencia operativa: ChatGPT Instant para gestión, síntesis y prompts; avisar al propietario antes de recomendar Medio/Alto para auditorías complejas. Codex Local MSI para pruebas comparables de Windows/rendimiento; Cloud para tareas compatibles con su entorno, sin atribuirle resultados MSI.
 - En cada cierre: verificar SHA, PR, CI previa y posfusión, alcance, limitaciones, evidencias y siguiente paso. Actualizar este fichero; no confundir fusionado con certificado.
+- Toda investigación o ampliación de I+D que se cierre debe actualizar la [hoja de ruta de transferencia](ud-roadmap-id-transfer.md) (#50 fusionada), asignar aportaciones a fase/incremento y justificar las diferidas o descartadas.
 - Fuente normativa: [UD-02](https://github.com/robdor80/Videojuego_StarTrek/blob/757f83c49018951a625502f2a60c9494a5385257/proyecto/docs/architecture/host/UD_02_CONTRATOS_UNIVERSO_DINAMICO_v1_2026-11-29.md). En caso de conflicto prevalece el contrato; no modificarlo sin revisión explícita.
 
 ## 2. Registro UD
@@ -26,8 +27,8 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | I3 fusionada; CI posfusión pendiente; G1-I4 diseño ratificado | [PR #48](https://github.com/robdor80/CoreRPG/pull/48), candidato 0f4ff821, main fba46cbb, CI previa 12/12; [diseño I4](../phases/ud-03-03-i4-certification-design.md); I4 no implementada |
-| UD-03.04 | Pendiente | Agenda y causalidad; depende de .02 |
+| UD-03.03 | P01–P20 PASS PC/headless; I4 fusionada, CI posfusión pendiente | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
+| UD-03.04 | Siguiente; diseño tras CI posfusión .03 | Agenda y causalidad; [mapa de transferencia I+D](ud-roadmap-id-transfer.md) |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
 | UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
@@ -130,7 +131,7 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## 6. Próxima orden
 
-1. UD-03.02 cerrada; UD-03.03-I1/I2 certificadas. I3 fusionada (#48), CI previa 12/12; verificar posfusión fba46cbb. G1-I4 ratificada, pendiente CI y fusión documental, luego Codex Local MSI I4, P19/P20. No certificar producto ni ARM64. No reabrir .02 ni repetir pruebas históricas ya aceptadas sin motivo técnico.
+1. UD-03.03 P01–P20 PASS, #51 fusionada; verificar [CI posfusión Core](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) y [HOST](https://github.com/robdor80/Videojuego_StarTrek/actions/runs/47295544602). No repetir MSI ni Codex ni B04. Tras CI verde, registrar cierre PC y preparar diseño UD-03.04; no iniciar código antes de G1.
 2. PR #24 fusionada (estado verificado); comprobar CI posfusión si queda pendiente. PR #21/#22/#23 cerradas con CI posterior aprobada. Incorporar persistencia escalable al mapa .03–.08.
 3. I+D: INV-04/06/11.01 archivadas; consolidar INV-11.01 antes de .04. PR #36 de fisiología y coordinación documental permanece independiente, reconciliar con control maestro antes de su eventual fusión. No iniciar fisiología, agenda ni genética desde .03.
 
@@ -161,3 +162,6 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - 2026-12-02: #44 fusionada en 8f160859, CI posfusión 6/6. #46 I2 5587bb9c auditada favorablemente y fusionada en `6853bb1ee2452a0b925821d73ba3514819d1b9e5`. CI candidata [46926735885](https://github.com/robdor80/CoreRPG/actions/runs/46926735885) 6/6; GCC 586 PASS, MSVC 585 PASS + 1 SKIP histórico, Core-only ASan/UBSan 465 PASS, 18 pruebas I2, 68 fallos de asignación Cloud reportados, golden recalculados independientemente. [Dictamen](https://github.com/robdor80/CoreRPG/pull/46#issuecomment-7352671413). CI posfusión pendiente. G1-I3 [diseño](../phases/ud-03-03-i3-reserves-composition-design.md) ratificado documentalmente: reserva única legacy, origen v2/section v2 dentro SAVE v5, I2 v1 intacta, composición externa con 120/90/100. Riesgo de rendimiento: Cloud Debug una muestra 125,8ms por 32 altas a 10k; comparar Release en I3, MSI/P19/P20 en I4. No certificar producto ni C07; no cambiar pins. Implementación I3 pendiente de gates.
 
 - 2026-12-03: I2 CI posfusión 46930316153 6/6; #47 documental fusionada e76f09c, CI documental y posfusión 46930597187/46931918656 6/6 cada una. I3 #48 0f4ff8211aa4cda68450132ef35614ccf06aa8d7, A-I3-01 resuelta, R-I3-01 sin regresión reproducible confirmada. CI [push](https://github.com/robdor80/CoreRPG/actions/runs/47039821071) y [PR](https://github.com/robdor80/CoreRPG/actions/runs/47039826222) 12/12; GCC 609 PASS, MSVC 608 PASS + 1 SKIP histórico, 488 Core-only y ASan/UBSan reportadas. Fusionada en `fba46cbb515920fb6200b6384ebad5c7c57a1e42`. CI posfusión pendiente. G1-I4 [diseño](../phases/ud-03-03-i4-certification-design.md) ratificado, objetivos previos a medición MSI, P18–P20 y tres perfiles externos, sin pins ni producción. No certificar I4 antes de evidencia.
+
+
+- 2026-12-04: UD-03.03 I4 P01–P20 PASS; #51, #247 y #97 fusionadas. [Acta y custodia](../phases/ud-03-03-closure-pc.md). P19-01 optimización medida MSI 5,867 ms p95 máximo; P20 final exacto Windows CI. CI posfusión automática pendiente. #50 integrada, hoja de ruta enlazada. No se cambia pin ni se certifica producto.

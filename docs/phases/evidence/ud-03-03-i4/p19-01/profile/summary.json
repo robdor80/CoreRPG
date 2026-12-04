@@ -1,0 +1,774 @@
+{
+  "scale-active/1000": {
+    "reject": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 58400.0,
+        "median_thread_cycles": 143447.0,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 450.0,
+        "median_thread_cycles": 967.5,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 55850.0,
+        "median_thread_cycles": 134980.5,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 15350.0,
+        "median_thread_cycles": 37253.0,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 114250.0,
+        "median_thread_cycles": 276371.0,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 49350.0,
+        "median_thread_cycles": 119378.0,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 6800.0,
+        "median_thread_cycles": 16328.5,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 14350.0,
+        "median_thread_cycles": 32656.5,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 114750.0,
+        "median_thread_cycles": 274675.5,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 185750.0,
+        "median_thread_cycles": 449450.5,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 3400.0,
+        "median_thread_cycles": 8224.5,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 25850.0,
+        "median_thread_cycles": 62410.0,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 300.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 5250.0,
+        "median_thread_cycles": 12579.0,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 483.5,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 87050.0,
+        "median_thread_cycles": 210574.0,
+        "samples": 24
+      }
+    },
+    "admit": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 54600.0,
+        "median_thread_cycles": 132924.0,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 300.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 60550.0,
+        "median_thread_cycles": 146471.0,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 16350.0,
+        "median_thread_cycles": 39792.5,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 117650.0,
+        "median_thread_cycles": 283385.5,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 51800.0,
+        "median_thread_cycles": 125425.0,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 8050.0,
+        "median_thread_cycles": 19473.0,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 14650.0,
+        "median_thread_cycles": 33867.0,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 124300.0,
+        "median_thread_cycles": 299472.5,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 189100.0,
+        "median_thread_cycles": 457432.5,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 3350.0,
+        "median_thread_cycles": 8103.5,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 25200.0,
+        "median_thread_cycles": 60959.0,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 5000.0,
+        "median_thread_cycles": 12095.0,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 58750.0,
+        "median_thread_cycles": 142237.0,
+        "samples": 24
+      }
+    },
+    "retry": {
+      "before_existing_origin_parse": {
+        "median_qpc_ns": 55200.0,
+        "median_thread_cycles": 132199.0,
+        "samples": 24
+      },
+      "parse_existing_origin": {
+        "median_qpc_ns": 53350.0,
+        "median_thread_cycles": 126874.0,
+        "samples": 24
+      },
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 100.0,
+        "median_thread_cycles": 242.0,
+        "samples": 24
+      },
+      "retry_admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 483.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 400.0,
+        "median_thread_cycles": 967.0,
+        "samples": 24
+      }
+    }
+  },
+  "scale-reserve/1000": {
+    "reject": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 58350.0,
+        "median_thread_cycles": 137156.5,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 8350.0,
+        "median_thread_cycles": 20198.5,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 53000.0,
+        "median_thread_cycles": 128207.0,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 13050.0,
+        "median_thread_cycles": 31568.0,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 112450.0,
+        "median_thread_cycles": 272016.5,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 49700.0,
+        "median_thread_cycles": 120224.5,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 7400.0,
+        "median_thread_cycles": 18021.0,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 21400.0,
+        "median_thread_cycles": 49951.0,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 93000.0,
+        "median_thread_cycles": 223636.0,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 171700.0,
+        "median_thread_cycles": 415463.0,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 3200.0,
+        "median_thread_cycles": 7862.0,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 25300.0,
+        "median_thread_cycles": 61200.5,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 350.0,
+        "median_thread_cycles": 726.0,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 4800.0,
+        "median_thread_cycles": 11611.0,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 362.5,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 80800.0,
+        "median_thread_cycles": 195576.0,
+        "samples": 24
+      }
+    },
+    "admit": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 54800.0,
+        "median_thread_cycles": 134254.5,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 8200.0,
+        "median_thread_cycles": 19715.0,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 61850.0,
+        "median_thread_cycles": 149615.0,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 15000.0,
+        "median_thread_cycles": 36164.5,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 113450.0,
+        "median_thread_cycles": 274314.5,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 51500.0,
+        "median_thread_cycles": 124457.5,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 11000.0,
+        "median_thread_cycles": 26488.0,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 26100.0,
+        "median_thread_cycles": 60838.0,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 144800.0,
+        "median_thread_cycles": 346883.5,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 178750.0,
+        "median_thread_cycles": 432396.0,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 3450.0,
+        "median_thread_cycles": 8225.0,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 26000.0,
+        "median_thread_cycles": 62894.0,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 400.0,
+        "median_thread_cycles": 726.0,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 4700.0,
+        "median_thread_cycles": 11248.5,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 58600.0,
+        "median_thread_cycles": 141148.5,
+        "samples": 24
+      }
+    },
+    "retry": {
+      "before_existing_origin_parse": {
+        "median_qpc_ns": 60250.0,
+        "median_thread_cycles": 143931.0,
+        "samples": 24
+      },
+      "parse_existing_origin": {
+        "median_qpc_ns": 58150.0,
+        "median_thread_cycles": 140421.0,
+        "samples": 24
+      },
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "retry_admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 483.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 400.0,
+        "median_thread_cycles": 967.5,
+        "samples": 24
+      }
+    }
+  },
+  "scale-active/10000": {
+    "reject": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 84350.0,
+        "median_thread_cycles": 204889.0,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 500.0,
+        "median_thread_cycles": 1088.5,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 551250.0,
+        "median_thread_cycles": 1316298.5,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 156050.0,
+        "median_thread_cycles": 377848.0,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 1943250.0,
+        "median_thread_cycles": 4597914.0,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 527750.0,
+        "median_thread_cycles": 1256549.0,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 77750.0,
+        "median_thread_cycles": 188077.5,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 67000.0,
+        "median_thread_cycles": 159292.5,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 818400.0,
+        "median_thread_cycles": 1919356.5,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 1869450.0,
+        "median_thread_cycles": 4513975.0,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 103850.0,
+        "median_thread_cycles": 251696.5,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 330000.0,
+        "median_thread_cycles": 796093.0,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 300.0,
+        "median_thread_cycles": 725.5,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 31050.0,
+        "median_thread_cycles": 74989.0,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 300.0,
+        "median_thread_cycles": 604.5,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 258800.0,
+        "median_thread_cycles": 626884.0,
+        "samples": 24
+      }
+    },
+    "admit": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 87350.0,
+        "median_thread_cycles": 212146.5,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 500.0,
+        "median_thread_cycles": 967.5,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 601150.0,
+        "median_thread_cycles": 1430596.5,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 93850.0,
+        "median_thread_cycles": 221096.5,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 1971550.0,
+        "median_thread_cycles": 4684515.0,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 523450.0,
+        "median_thread_cycles": 1261509.0,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 75500.0,
+        "median_thread_cycles": 182876.5,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 44350.0,
+        "median_thread_cycles": 108617.0,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 820000.0,
+        "median_thread_cycles": 1973179.0,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 1943050.0,
+        "median_thread_cycles": 4637464.5,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 101550.0,
+        "median_thread_cycles": 246012.5,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 328150.0,
+        "median_thread_cycles": 793915.5,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 300.0,
+        "median_thread_cycles": 726.0,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 28350.0,
+        "median_thread_cycles": 67973.5,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 400.0,
+        "median_thread_cycles": 968.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 319300.0,
+        "median_thread_cycles": 759445.5,
+        "samples": 24
+      }
+    },
+    "retry": {
+      "before_existing_origin_parse": {
+        "median_qpc_ns": 75500.0,
+        "median_thread_cycles": 181062.5,
+        "samples": 24
+      },
+      "parse_existing_origin": {
+        "median_qpc_ns": 59350.0,
+        "median_thread_cycles": 142359.5,
+        "samples": 24
+      },
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 242.0,
+        "samples": 24
+      },
+      "retry_admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 500.0,
+        "median_thread_cycles": 1209.0,
+        "samples": 24
+      }
+    }
+  },
+  "scale-reserve/10000": {
+    "reject": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 76500.0,
+        "median_thread_cycles": 185295.5,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 9900.0,
+        "median_thread_cycles": 23827.0,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 520750.0,
+        "median_thread_cycles": 1260177.5,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 135000.0,
+        "median_thread_cycles": 326807.0,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 1817850.0,
+        "median_thread_cycles": 4343435.5,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 497500.0,
+        "median_thread_cycles": 1203090.0,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 92950.0,
+        "median_thread_cycles": 224967.0,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 163950.0,
+        "median_thread_cycles": 395141.5,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 771100.0,
+        "median_thread_cycles": 1864928.0,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 1739850.0,
+        "median_thread_cycles": 4205190.0,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 85400.0,
+        "median_thread_cycles": 206704.0,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 306400.0,
+        "median_thread_cycles": 741181.5,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 500.0,
+        "median_thread_cycles": 1088.5,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 25800.0,
+        "median_thread_cycles": 62410.0,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 300.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 236200.0,
+        "median_thread_cycles": 570037.5,
+        "samples": 24
+      }
+    },
+    "admit": {
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 78200.0,
+        "median_thread_cycles": 189650.0,
+        "samples": 24
+      },
+      "plan_population_and_limits": {
+        "median_qpc_ns": 10150.0,
+        "median_thread_cycles": 24431.5,
+        "samples": 24
+      },
+      "copy_state": {
+        "median_qpc_ns": 567950.0,
+        "median_thread_cycles": 1373145.0,
+        "samples": 24
+      },
+      "copy_origin_records_append_enrollments": {
+        "median_qpc_ns": 82900.0,
+        "median_thread_cycles": 199446.5,
+        "samples": 24
+      },
+      "sort_origin_keys": {
+        "median_qpc_ns": 1864450.0,
+        "median_thread_cycles": 4497041.5,
+        "samples": 24
+      },
+      "prepare_origin_registry": {
+        "median_qpc_ns": 546400.0,
+        "median_thread_cycles": 1320411.0,
+        "samples": 24
+      },
+      "copy_world": {
+        "median_qpc_ns": 90750.0,
+        "median_thread_cycles": 219403.5,
+        "samples": 24
+      },
+      "stage_entities_bindings_and_links": {
+        "median_qpc_ns": 133350.0,
+        "median_thread_cycles": 321487.0,
+        "samples": 24
+      },
+      "parse_new_origin": {
+        "median_qpc_ns": 779950.0,
+        "median_thread_cycles": 1881377.5,
+        "samples": 24
+      },
+      "validate_complete": {
+        "median_qpc_ns": 1790700.0,
+        "median_thread_cycles": 4253932.0,
+        "samples": 24
+      },
+      "prepare_save_budget": {
+        "median_qpc_ns": 91150.0,
+        "median_thread_cycles": 220855.0,
+        "samples": 24
+      },
+      "validate_world_structure": {
+        "median_qpc_ns": 310700.0,
+        "median_thread_cycles": 749647.5,
+        "samples": 24
+      },
+      "prepare_callback_scope": {
+        "median_qpc_ns": 500.0,
+        "median_thread_cycles": 1209.5,
+        "samples": 24
+      },
+      "candidate_state_callback": {
+        "median_qpc_ns": 26000.0,
+        "median_thread_cycles": 63015.0,
+        "samples": 24
+      },
+      "admission_callback": {
+        "median_qpc_ns": 400.0,
+        "median_thread_cycles": 967.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 274100.0,
+        "median_thread_cycles": 664136.5,
+        "samples": 24
+      }
+    },
+    "retry": {
+      "before_existing_origin_parse": {
+        "median_qpc_ns": 73150.0,
+        "median_thread_cycles": 175618.5,
+        "samples": 24
+      },
+      "parse_existing_origin": {
+        "median_qpc_ns": 61750.0,
+        "median_thread_cycles": 148286.5,
+        "samples": 24
+      },
+      "preflight_scope_encode_and_definition_checks": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "retry_admission_callback": {
+        "median_qpc_ns": 200.0,
+        "median_thread_cycles": 484.0,
+        "samples": 24
+      },
+      "return_and_cleanup": {
+        "median_qpc_ns": 400.0,
+        "median_thread_cycles": 968.0,
+        "samples": 24
+      }
+    }
+  }
+}

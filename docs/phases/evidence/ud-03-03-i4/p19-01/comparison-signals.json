@@ -1,0 +1,149 @@
+{
+  "criterion": "strictly more than 10% in both rounds",
+  "signals": [
+    {
+      "scenario": "reserves",
+      "size": 1000,
+      "phase": "retry",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          59000,
+          137900
+        ],
+        [
+          46600,
+          64800
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-active",
+      "size": 1000,
+      "phase": "disk_write_flush",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          5041500,
+          6463100
+        ],
+        [
+          5025300,
+          109988000
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-active",
+      "size": 1000,
+      "phase": "save_with_flush",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          9888400,
+          11231900
+        ],
+        [
+          10005000,
+          115164900
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-active",
+      "size": 10000,
+      "phase": "disk_write_flush",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          8625900,
+          10331900
+        ],
+        [
+          12693000,
+          33843800
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "phase": "retry",
+      "metric": "p95",
+      "base_corrected_ns_by_round": [
+        [
+          145700,
+          250700
+        ],
+        [
+          208900,
+          240700
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "phase": "retry",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          198900,
+          354700
+        ],
+        [
+          402400,
+          489900
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "phase": "serialize",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          63171700,
+          101590700
+        ],
+        [
+          98119300,
+          108199700
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "phase": "typed_reject",
+      "metric": "p95",
+      "base_corrected_ns_by_round": [
+        [
+          1270200,
+          1792400
+        ],
+        [
+          1712400,
+          2037700
+        ]
+      ]
+    },
+    {
+      "scenario": "scale-reserve",
+      "size": 10000,
+      "phase": "typed_reject",
+      "metric": "p99",
+      "base_corrected_ns_by_round": [
+        [
+          1543700,
+          2660400
+        ],
+        [
+          2798400,
+          7653500
+        ]
+      ]
+    }
+  ]
+}

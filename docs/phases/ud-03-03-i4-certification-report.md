@@ -1,5 +1,7 @@
 # UD-03.03-I4 — Informe de certificación
 
+> Informe histórico provisional del candidato inicial. P19/P20 fueron resueltas mediante P19-01 y recertificación I4-002. El dictamen y estado actuales se mantienen en el [acta de certificación PC](ud-03-03-closure-pc.md). Se conserva el informe inicial sin reescribir sus mediciones.
+
 **Dictamen provisional.** P01–P18 aprobados en Cloud en el alcance Core y fixtures. P19 (MSI Release) y P20 (compatibilidad histórica integral PC) siguen pendientes. La evidencia de Nimroel en Linux headless cubre el bridge y V001. Las puertas G2/G3 y UDA03 quedan abiertas para auditoría técnica.
 
 ## Identidad y puerta de entrada

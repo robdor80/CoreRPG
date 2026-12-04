@@ -1,0 +1,178 @@
+{
+  "source": "https://github.com/robdor80/CoreRPG/blob/710ab9af53a1416c60b135ed9fc0b80b246dbf41/docs/phases/evidence/ud-03-03-i4/msi-p19/RESULTADOS.md",
+  "signals": [
+    {
+      "metric": "admission/ordinary/10000/retry/p99",
+      "increase_pct_by_round": [
+        48.59,
+        63.18
+      ]
+    },
+    {
+      "metric": "dynamic/resident-100000/writer/query_structure/p99",
+      "increase_pct_by_round": [
+        35.72,
+        109.5
+      ]
+    },
+    {
+      "metric": "dynamic/latent-1000000/writer/before_save/working_set_delta_bytes",
+      "increase_pct_by_round": [
+        12.0,
+        12.0
+      ]
+    },
+    {
+      "metric": "dynamic/latent-1000000/writer/captured/working_set_delta_bytes",
+      "increase_pct_by_round": [
+        13.79,
+        13.79
+      ]
+    },
+    {
+      "metric": "composite/10000/transfer/save/p95_ms",
+      "increase_pct_by_round": [
+        62.21,
+        32.29
+      ]
+    },
+    {
+      "metric": "composite/10000/transfer/save/p99_ms",
+      "increase_pct_by_round": [
+        175.97,
+        133.39
+      ]
+    },
+    {
+      "metric": "composite/10000/late-reject/restore/p95_ms",
+      "increase_pct_by_round": [
+        16.64,
+        26.91
+      ]
+    }
+  ],
+  "composite_10000": {
+    "i3": {
+      "1:transfer": [
+        {
+          "p50_ms": 11.7727,
+          "p95_ms": 12.508,
+          "p99_ms": 12.6104,
+          "operations_per_second": 85.12983292702756
+        },
+        {
+          "p50_ms": 27.7969,
+          "p95_ms": 34.0503,
+          "p99_ms": 38.4632,
+          "operations_per_second": 34.720249115472726
+        }
+      ],
+      "1:late-reject": [
+        {
+          "p50_ms": 11.2104,
+          "p95_ms": 12.393,
+          "p99_ms": 12.8597,
+          "operations_per_second": 88.70758372960984
+        },
+        {
+          "p50_ms": 25.6851,
+          "p95_ms": 31.4458,
+          "p99_ms": 38.8676,
+          "operations_per_second": 37.04392903716778
+        }
+      ],
+      "2:transfer": [
+        {
+          "p50_ms": 10.6606,
+          "p95_ms": 12.0329,
+          "p99_ms": 12.2952,
+          "operations_per_second": 91.83883386722309
+        },
+        {
+          "p50_ms": 24.6126,
+          "p95_ms": 33.3402,
+          "p99_ms": 37.2416,
+          "operations_per_second": 37.93448739316858
+        }
+      ],
+      "2:late-reject": [
+        {
+          "p50_ms": 10.7086,
+          "p95_ms": 11.8916,
+          "p99_ms": 12.1195,
+          "operations_per_second": 93.06593628519872
+        },
+        {
+          "p50_ms": 25.0571,
+          "p95_ms": 28.5669,
+          "p99_ms": 29.1751,
+          "operations_per_second": 40.00115736681981
+        }
+      ]
+    },
+    "i4": {
+      "1:transfer": [
+        {
+          "p50_ms": 11.1537,
+          "p95_ms": 20.2894,
+          "p99_ms": 34.8005,
+          "operations_per_second": 81.20255571510351
+        },
+        {
+          "p50_ms": 27.4801,
+          "p95_ms": 39.911,
+          "p99_ms": 40.6366,
+          "operations_per_second": 34.16863496986668
+        }
+      ],
+      "1:late-reject": [
+        {
+          "p50_ms": 10.6875,
+          "p95_ms": 12.8276,
+          "p99_ms": 13.4137,
+          "operations_per_second": 91.11858080988016
+        },
+        {
+          "p50_ms": 26.8125,
+          "p95_ms": 36.6769,
+          "p99_ms": 39.4226,
+          "operations_per_second": 36.22415361359477
+        }
+      ],
+      "2:transfer": [
+        {
+          "p50_ms": 10.7821,
+          "p95_ms": 15.918,
+          "p99_ms": 28.6953,
+          "operations_per_second": 86.24833540712663
+        },
+        {
+          "p50_ms": 27.3594,
+          "p95_ms": 36.3246,
+          "p99_ms": 36.8215,
+          "operations_per_second": 35.06594150299638
+        }
+      ],
+      "2:late-reject": [
+        {
+          "p50_ms": 11.1219,
+          "p95_ms": 13.3716,
+          "p99_ms": 54.7261,
+          "operations_per_second": 78.58233280560931
+        },
+        {
+          "p50_ms": 25.8426,
+          "p95_ms": 36.253,
+          "p99_ms": 40.6656,
+          "operations_per_second": 37.144848814274525
+        }
+      ]
+    }
+  },
+  "impact": {
+    "retry": "Repetido en ambas rondas con el microbanco y los perfiles afectados. La salida idempotente precede a la rama modificada.",
+    "legacy_query_structure": "Consulta de fixture sin perfil de admisión sobre vecinos de estructura. La ruta de consulta y sus índices están intactos.",
+    "latent_working_set": "Contador legacy y captura. Los incrementos registrados fueron de 12 KiB antes de guardar y 16 KiB en captura. La ruta es ajena a la admisión procedural.",
+    "composite_save_restore": "La carga usa TypedState::apply, guarda con FlushFileBuffers y lee el archivo antes de restaurar. Los cambios de P19-01 solo afectan la publicación de altas procedurales y dejan intacta la validación completa de restore. Las muestras no separan el coste de E/S del cómputo en estos casos."
+  }
+}
