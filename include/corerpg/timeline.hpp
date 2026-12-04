@@ -134,6 +134,7 @@ public:
     [[nodiscard]] std::span<const TimedRecord> records() const noexcept { return state_.records; }
     [[nodiscard]] TimelineSnapshot snapshot() const;
     [[nodiscard]] bool extended() const noexcept { return state_.agenda.has_value(); }
+    [[nodiscard]] std::optional<AgendaContinuation> continuation() const noexcept { return state_.continuation; }
     [[nodiscard]] const AgendaRecord* find(std::uint64_t id) const noexcept;
     [[nodiscard]] std::size_t pending_count() const noexcept { return queue_.size(); }
     [[nodiscard]] std::size_t terminal_count() const noexcept {
@@ -171,5 +172,6 @@ private:
     std::map<std::uint64_t, AgendaRecord> terminal_{std::less<std::uint64_t>{}};
     std::uint64_t last_id_{};
     std::uint64_t charged_bytes_{};
+    bool advancing_{};
 };
 } // namespace corerpg

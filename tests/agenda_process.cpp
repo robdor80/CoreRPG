@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
     const auto status = profile ? CampaignPersistence::load_typed(bytes, world, rng, time, *profile)
                                 : CampaignPersistence::load(bytes, world, rng, time);
     if (status != CampaignArchiveStatus::success || save(world, rng, time).bytes != bytes) return 6;
-    const auto continuation = time.snapshot().continuation;
+    const auto continuation = time.continuation();
     if (!continuation || continuation->horizon != 10 || continuation->next.id != 5 ||
         time.terminal_count() != 4 || time.pending_count() != 7) return 7;
     for (std::uint64_t id = 5; id != 12; ++id)

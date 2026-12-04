@@ -230,6 +230,7 @@ const AgendaRecord* Timeline::find(std::uint64_t id) const noexcept {
 }
 
 TimelineSnapshot Timeline::snapshot() const {
+    if (advancing_) throw std::logic_error("campaign snapshot during agenda execution");
     auto snapshot = state_;
     snapshot.pending.reserve(pending_.size());
     snapshot.terminal.reserve(terminal_.size());
@@ -293,7 +294,7 @@ bool Timeline::bound_to(const WorldState& world) const noexcept {
 }
 
 TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& request) {
-    if (!extended() || !bound_to(world)) return TimelineStatus::invalid_request;
+    if (!extended() || advancing_ || !bound_to(world)) return TimelineStatus::invalid_request;
     const auto id = request.key.id;
     if (const auto* previous = find(id))
         return equal(previous->request, request) ? TimelineStatus::no_change : TimelineStatus::key_conflict;
@@ -332,10 +333,15 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
 
 TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& random,
                                            std::uint64_t horizon, std::size_t limit) noexcept {
-    if (!bound_to(world) || random.stream_limit_ != state_.agenda->reserved_streams)
+    if (advancing_ || !bound_to(world) || random.stream_limit_ != state_.agenda->reserved_streams)
         return {TimelineStatus::invalid_request, 0, now(), false, {}};
     if (horizon < now()) return {TimelineStatus::backwards_time, 0, now(), state_.continuation.has_value(),
                                  state_.continuation};
+    advancing_ = true;
+    const struct ResetOnExit {
+        bool& flag;
+        ~ResetOnExit() { flag = false; }
+    } reset{advancing_};
     std::size_t processed = 0;
     const auto pause = [&](TimelineStatus status) {
         const AgendaContinuation continuation{horizon, queue_.front()};

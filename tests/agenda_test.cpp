@@ -139,10 +139,10 @@ TEST(AgendaI1, P04PartitionsContinuationAndMonotonicFrontier) {
         if (resume) {
             const auto part = time.advance(world, rng, 1, 3);
             EXPECT_EQ(part.reached_tick, 1U);
-            EXPECT_EQ(part.continuation, time.snapshot().continuation);
+            EXPECT_EQ(part.continuation, time.continuation());
             const auto bytes = save(world, rng, time).bytes;
             EXPECT_EQ(CampaignPersistence::load(bytes, world, rng, time), CampaignArchiveStatus::success);
-            EXPECT_EQ(part.continuation, time.snapshot().continuation);
+            EXPECT_EQ(part.continuation, time.continuation());
             const auto invalid = legacy(112, 0, actor, RemoveContainmentAction{actor});
             EXPECT_EQ(time.schedule(world, invalid), TimelineStatus::invalid_request);
             EXPECT_EQ(time.advance(world, rng, 0).status, TimelineStatus::backwards_time);
@@ -222,6 +222,40 @@ TEST(AgendaI1, P05TypedCompositeRevalidatesAuthorityReadsetAndRevision) {
     EXPECT_EQ(CampaignPersistence::deserialize(saved.bytes).status, CampaignArchiveStatus::profile_incompatible);
     EXPECT_EQ(CampaignPersistence::deserialize_typed(saved.bytes, profile(true)).status,
               CampaignArchiveStatus::profile_incompatible);
+}
+
+TEST(AgendaI1, P05ReentrantAgendaMutationAndSnapshotAreDenied) {
+    using namespace composite_fixture;
+    WorldState world;
+    RandomStreams rng{31};
+    Timeline time;
+    struct Attempt {
+        WorldState& world;
+        RandomStreams& rng;
+        Timeline& time;
+    } attempt{world, rng, time};
+    static thread_local Attempt* caller = nullptr;
+    auto config = profile();
+    config.composite_validator = [](const CompositeValidation& validation) {
+        if (validation.transaction) {
+            const auto& c = *caller;
+            EXPECT_EQ(c.time.advance(c.world, c.rng, 6).status, TimelineStatus::invalid_request);
+            EXPECT_EQ(c.time.schedule(c.world, transfer(2, AgendaClass::autonomous, profile())),
+                      TimelineStatus::invalid_request);
+            EXPECT_THROW((void)CampaignPersistence::capture(c.world, c.rng, c.time), std::logic_error);
+        }
+        return energy_domain(validation);
+    };
+    ASSERT_TRUE(enable_typed(world, rng, time, config));
+    ASSERT_EQ(time.schedule(world, transfer(1, AgendaClass::autonomous, config)), TimelineStatus::completed);
+    caller = &attempt;
+    const auto result = time.advance(world, rng, 5);
+    caller = nullptr;
+    ASSERT_EQ(result.processed, 1U);
+    EXPECT_EQ(time.find(1)->receipt.state, TimedState::accepted);
+    EXPECT_EQ(time.pending_count(), 0U);
+    EXPECT_EQ(time.terminal_count(), 1U);
+    EXPECT_EQ(save(world, rng, time).status, CampaignArchiveStatus::success);
 }
 
 TEST(AgendaI1, P05ExactReservationAndRuntimeGrowth) {

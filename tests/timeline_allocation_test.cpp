@@ -196,7 +196,7 @@ TEST(TimelineAllocation, I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan) {
     EXPECT_EQ(time.find(1)->receipt.state, TimedState::no_change);
     EXPECT_EQ(time.find(2)->receipt.state, TimedState::pending);
     EXPECT_FALSE(rng.contains_stream(7));
-    ASSERT_TRUE(time.snapshot().continuation);
+    ASSERT_TRUE(time.continuation());
     const auto checkpoint = save(world, rng, time);
     ASSERT_EQ(checkpoint.status, CampaignArchiveStatus::success);
     ASSERT_EQ(CampaignPersistence::load(checkpoint.bytes, world, rng, time), CampaignArchiveStatus::success);

@@ -260,6 +260,7 @@ CampaignArchiveStatus CampaignPersistence::restore_typed(const CampaignArchiveSn
 CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchiveSnapshot& s,WorldState& w,RandomStreams& r,
         Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog,const typed::Profile* profile,
         const typed::AdmissionCatalog* publication) {
+    if (t.advancing_) return CampaignArchiveStatus::invalid_timeline;
     if (!profile && (w.typed_profile_active() || s.campaign.has_typed_profile()))
         return CampaignArchiveStatus::profile_incompatible;
     const auto status=validate(s,limits);
