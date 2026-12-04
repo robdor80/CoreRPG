@@ -219,8 +219,10 @@ TEST(TimelineAllocation, I1AllocationFailureDuringExplicitMigrationPreservesLega
     const auto before = save(world, rng, time).bytes;
     std::size_t injected = 0;
     for (; injected < 256; ++injected) {
-        DecodedCampaignArchive candidate;
-        { AllocationFailure failure{injected}; candidate = CampaignPersistence::extended_copy(original, {}); }
+        const auto candidate = [&] {
+            AllocationFailure failure{injected};
+            return CampaignPersistence::extended_copy(original, {});
+        }();
         if (candidate.status == CampaignArchiveStatus::success) {
             ASSERT_TRUE(candidate.snapshot);
             EXPECT_EQ(candidate.snapshot->timeline.pending.size(), 2U);
