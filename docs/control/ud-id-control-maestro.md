@@ -27,8 +27,8 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I1 | Certificada PC | [PR #19](https://github.com/robdor80/CoreRPG/pull/19) |
 | UD-03.02-I2 | Certificada PC | [PR #20](https://github.com/robdor80/CoreRPG/pull/20), HOST #238 |
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
-| UD-03.03 | P01–P20 PASS PC/headless; I4 fusionada, CI posfusión pendiente | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
-| UD-03.04 | Siguiente; diseño tras CI posfusión .03 | Agenda y causalidad; [mapa de transferencia I+D](ud-roadmap-id-transfer.md) |
+| UD-03.03 | Certificada PC/headless; P01–P20 PASS, I4 fusionada, [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
+| UD-03.04 | I0 diseño ratificado; PR #52 pendiente de CI/fusión | [Plan I0–I4](../phases/ud-03-04-agenda-causality-plan.md), [dictamen I0 y contrato I1](../phases/ud-03-04-i0-architecture-and-i1-contract.md); I1 sólo tras G0 |
 | UD-03.05 | Pendiente | Psicología, memoria y relaciones; depende de .02/.04 |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
 | UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
@@ -165,3 +165,9 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 
 - 2026-12-04: UD-03.03 I4 P01–P20 PASS; #51, #247 y #97 fusionadas. [Acta y custodia](../phases/ud-03-03-closure-pc.md). P19-01 optimización medida MSI 5,867 ms p95 máximo; P20 final exacto Windows CI. CI posfusión automática pendiente. #50 integrada, hoja de ruta enlazada. No se cambia pin ni se certifica producto.
+
+## Apertura UD-03.04 — 2026-12-04
+
+- Puerta .03 superada: CI 47295633942 6/6 PASS; main documental c3bd2c53 CI 47296088358 success. .03 cerrada PC/headless, no producto/ARM64 físico.
+- [PR #52](https://github.com/robdor80/CoreRPG/pull/52): I0 documental, D01–D10, P01–P24 y G0–G5. I1 agenda/causas, I2 vencimientos/urgencias/fanout, I3 integración selectiva, I4 fronteras de compromisos y compatibilidad. ChatGPT dirige/audita; Codex Cloud Medio/Medio/Alto propuesto/Medio implementa; MSI sólo si imprescindible, avisar antes. No implementación hasta G0 y SHA de main confirmado.
+- Selección P0 de INV09/14 documentada en el dictamen I0 (sin dar por cerradas PR #45/#36). Una sola agenda, índice derivado, causalidad y dedup durables, reserva de bytes conjunta, modo histórico intacto, CRPGTIME v4 opt-in candidato. 30k residentes prioritario; 100k estrés separado, sin certificar cognición. Revisar nuevas I+D antes de cada puerta.
