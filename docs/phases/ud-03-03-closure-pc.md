@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-04. Dirección técnica por delegación del propietario.
 
-**P01–P20: PASS en el alcance PC/headless. PR #51 fusionada.** Pendiente únicamente la CI automática posfusión del SHA de integración. No iniciar implementación .04 antes de confirmar la puerta posfusión.
+**UD-03.03 CERTIFICADA PC/headless Y CERRADA (2026-12-04).** P01–P20 PASS; PR #51 fusionada. CI posfusión CoreRPG 6/6 PASS, HOST 5/5 PASS y CI documental CoreRPG 6/6 PASS. Sin nueva certificación de MSI ni integración productiva.
 
 ## Identidad e integración
 
@@ -35,6 +35,15 @@ Nimroel: `NIMROEL-COMPAT-UD-03.03-I4-002`, Windows CI Release x64, 129/129 bridg
 
 P20 original MSI para 3d5c6766 se conserva; final exacto revalidado focalmente en Windows CI, no en MSI. No se repiten DLL control y controles estrictos intactos. Se revisó evidencia, no se reejecutó físicamente el MSI desde ChatGPT.
 
+## Dictamen final de CI y equivalencia funcional
+
+- [CoreRPG posfusión 47295633942](https://github.com/robdor80/CoreRPG/actions/runs/47295633942): **6/6 SUCCESS** (Windows/MSVC, Linux/GCC, ASan+UBSan, Core-only Release Windows/Linux y ContentJson externo).
+- [HOST posfusión 47295544602](https://github.com/robdor80/Videojuego_StarTrek/actions/runs/47295544602): **5/5 SUCCESS** (producto Windows/Linux y nativo Windows/Linux/sanitizers).
+- [CoreRPG documental 47296088358](https://github.com/robdor80/CoreRPG/actions/runs/47296088358): **6/6 SUCCESS**; no reabrir por CI documental del presente registro.
+- Nimroel: workflow focal PR-only ya acreditado; árbol del merge idéntico al candidato 1/1. No se afirma ni se exige CI posfusión inexistente.
+- Comparación del candidato `ecd1ca80f8ed75919b2a9f83b50dd8938170b243` con `main` a 2026-12-04 (`48b5cdc91b2b142a38f5da74e0a4cf7af8e972fb`): 10 commits posteriores; diferencias exclusivamente bajo `docs/`, **sin cambios funcionales, pins ni código**. Se preserva el candidato funcional certificado.
+- **G2/G3/UDA03 satisfechos exclusivamente en el alcance PC/headless acreditado**. UD-03.04 es la siguiente puerta de diseño; I0 documental ya fusionada en [#52](https://github.com/robdor80/CoreRPG/pull/52), sin autorizar implementación por este cierre.
+
 ## Límites y relevo
 
-G2/G3 y UDA03 se consideran satisfechos en alcance funcional PC una vez verde CI posfusión; no se autoriza integración productiva, cambios de pins, Android/ARM64 físico, exportación, aceptación visual, History tipado, agenda nueva o almacenamiento segmentado. UDA10 y C07 autónomo conservan sus propias puertas. Próximo trabajo: diseño UD-03.04 (agenda y causalidad), contrastar [hoja de ruta I+D](../control/ud-roadmap-id-transfer.md) e INV-11.01 antes de autorizar implementación.
+G2/G3 y UDA03 quedan satisfechos en alcance funcional PC/headless tras CI posfusión verde; no se autoriza integración productiva, cambios de pins, Android/ARM64 físico, exportación, aceptación visual, History tipado, agenda nueva o almacenamiento segmentado. UDA10 y C07 autónomo conservan sus propias puertas. Próximo trabajo: diseño UD-03.04 (agenda y causalidad), contrastar [hoja de ruta I+D](../control/ud-roadmap-id-transfer.md) e INV-11.01 antes de autorizar implementación.
