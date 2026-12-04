@@ -59,6 +59,16 @@ struct AgendaRequest {
     EntityId actor;
     std::variant<ActionOperation, AgendaTransfer> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
+
+    AgendaRequest() = default;
+    AgendaRequest(const AgendaRequest&) = default;
+    AgendaRequest& operator=(const AgendaRequest&) = default;
+    // Checked-iterator containers can allocate when moving despite noexcept
+    // declarations. Allocate any proxy and copy the payload before swapping.
+    AgendaRequest(AgendaRequest&& other)
+        : key{other.key}, actor{other.actor}, payload{other.payload} {
+        causes.swap(other.causes);
+    }
 };
 
 struct AgendaReceipt {

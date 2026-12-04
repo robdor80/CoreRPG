@@ -52,6 +52,11 @@ DecodedCampaignArchive CampaignPersistence::extended_copy(const CampaignArchiveS
         auto& timeline = extended.timeline;
         timeline.now = original.timeline.now;
         timeline.agenda = config;
+        const auto terminal_count = std::ranges::count_if(original.timeline.records, [](const TimedRecord& record) {
+            return record.state != TimedState::pending;
+        });
+        timeline.terminal.reserve(static_cast<std::size_t>(terminal_count));
+        timeline.pending.reserve(original.timeline.records.size() - static_cast<std::size_t>(terminal_count));
         for (const auto& record : original.timeline.records) {
             const auto& action = record.action;
             const AgendaKey key{action.due, AgendaClass::legacy, action.id};

@@ -205,6 +205,37 @@ TEST(TimelineAllocation, I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan) {
     EXPECT_TRUE(time.find(2)->receipt.roll);
 }
 
+TEST(TimelineAllocation, I1AllocationFailureDuringExplicitMigrationPreservesLegacy) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    for (std::uint64_t id = 1; id <= 4; ++id) {
+        ASSERT_EQ(time.schedule(world, {id, id, id - 1, actor, RemoveContainmentAction{actor}}),
+                  TimelineStatus::completed);
+    }
+    ASSERT_EQ(time.advance(world, rng, 2).processed, 2U);
+    const auto original = CampaignPersistence::capture(world, rng, time);
+    const auto before = save(world, rng, time).bytes;
+    std::size_t injected = 0;
+    for (; injected < 256; ++injected) {
+        DecodedCampaignArchive candidate;
+        { AllocationFailure failure{injected}; candidate = CampaignPersistence::extended_copy(original, {}); }
+        if (candidate.status == CampaignArchiveStatus::success) {
+            ASSERT_TRUE(candidate.snapshot);
+            EXPECT_EQ(candidate.snapshot->timeline.pending.size(), 2U);
+            EXPECT_EQ(candidate.snapshot->timeline.terminal.size(), 2U);
+            break;
+        }
+        EXPECT_EQ(candidate.status, CampaignArchiveStatus::allocation_failure);
+        EXPECT_FALSE(candidate.snapshot);
+        EXPECT_EQ(save(world, rng, time).bytes, before);
+    }
+    EXPECT_GT(injected, 0U);
+    EXPECT_LT(injected, 256U);
+    RecordProperty("injected_migration_allocations", static_cast<int>(injected));
+}
+
 TEST(TimelineAllocation, I1TypedAdvanceAndJointRestoreInjectEveryAllocation) {
     using namespace composite_fixture;
     WorldState world;
