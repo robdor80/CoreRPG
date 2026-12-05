@@ -1,0 +1,77 @@
+Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = AgendaI1.P06PendingReceiptCannotBeRestoredAsTerminal:AgendaI1.P06ChecksReceiptFrontierAndCauseAcrossPartitions
+[==========] Running 2 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 2 tests from AgendaI1
+[ RUN      ] AgendaI1.P06PendingReceiptCannotBeRestoredAsTerminal
+/workspace/CoreRPG/tests/agenda_test.cpp:434: Failure
+Expected equality of these values:
+  CampaignPersistence::validate(snapshot)
+    Which is: 1-byte object <00>
+  invalid_timeline
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_test.cpp:436: Failure
+Expected equality of these values:
+  serialized.status
+    Which is: 1-byte object <00>
+  invalid_timeline
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_test.cpp:437: Failure
+Value of: serialized.bytes.empty()
+  Actual: false
+Expected: true
+
+/workspace/CoreRPG/tests/agenda_test.cpp:447: Failure
+Expected equality of these values:
+  decoded.status
+    Which is: 1-byte object <00>
+  invalid_timeline
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_test.cpp:448: Failure
+Value of: decoded.snapshot
+  Actual: true
+Expected: false
+
+/workspace/CoreRPG/tests/agenda_test.cpp:456: Failure
+Expected equality of these values:
+  CampaignPersistence::restore(snapshot, world, rng, time)
+    Which is: 1-byte object <00>
+  invalid_timeline
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_test.cpp:457: Failure
+Expected equality of these values:
+  save(world, rng, time).bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x4' (4), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '<' (60, 0x3C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+  before.bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x4' (4), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', 'L' (76, 0x4C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+
+/workspace/CoreRPG/tests/agenda_test.cpp:458: Failure
+Expected equality of these values:
+  CampaignPersistence::load(corrupt, world, rng, time)
+    Which is: 1-byte object <00>
+  invalid_timeline
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_test.cpp:459: Failure
+Expected equality of these values:
+  save(world, rng, time).bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x4' (4), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '<' (60, 0x3C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+  before.bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x4' (4), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', 'L' (76, 0x4C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+
+[  FAILED  ] AgendaI1.P06PendingReceiptCannotBeRestoredAsTerminal (0 ms)
+[ RUN      ] AgendaI1.P06ChecksReceiptFrontierAndCauseAcrossPartitions
+[       OK ] AgendaI1.P06ChecksReceiptFrontierAndCauseAcrossPartitions (0 ms)
+[----------] 2 tests from AgendaI1 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 2 tests from 1 test suite ran. (1 ms total)
+[  PASSED  ] 1 test.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] AgendaI1.P06PendingReceiptCannotBeRestoredAsTerminal
+
+ 1 FAILED TEST

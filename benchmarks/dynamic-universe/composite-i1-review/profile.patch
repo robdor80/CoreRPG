@@ -1,0 +1,69 @@
+--- a/src/composite_effects.cpp
++++ b/src/composite_effects.cpp
+@@ -1,6 +1,7 @@
+ #include <corerpg/typed_state.hpp>
+ #include <corerpg/world_state.hpp>
+
++#include "profile.hpp"
+ #include "persistence_internal.hpp"
+ #include "typed_persistence_internal.hpp"
+ #include "world_state_internal.hpp"
+@@ -287,6 +288,7 @@
+ } // namespace
+
+ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction& tx) noexcept {
++    ::composite_profile::Apply profile;
+     const auto revision = world.revision();
+     const auto reject = [revision](StateStatus status) { return CompositeResult{{status, revision, revision}}; };
+     if (!world.typed_profile_active()) return reject(StateStatus::profile_required);
+@@ -351,23 +353,29 @@
+     plan.scope = std::span{scope}.first(selected.size() + reads.size());
+
+     try {
++        profile.mark(::composite_profile::typed_copy);
+         auto candidate = std::make_shared<State>(before);
++        profile.mark(::composite_profile::creation_setup);
+         for (std::size_t i = 0; i < result.creation_count; ++i) {
+             const auto* type = before.profile.schema.find_type(initial[i]->type);
+             candidate->entities.push_back({result.creations[i].entity, type->id, initial[i]->lifecycle});
+         }
+         // A detached scratch world reuses the legacy primitives. The live
+         // typed slot remains bound throughout staging and domain validation.
++        profile.mark(::composite_profile::world_copy);
+         WorldState staged{world};
+         WorldState::TypedSlot detached;
+         staged.typed_state_.swap(detached);
++        profile.mark(::composite_profile::staging);
+         Staging effects{staged, *candidate, plan};
+         for (const auto& effect : tx.effects) {
+             const auto status = std::visit(effects, effect);
+             if (status != StateStatus::ok) return reject(status);
+         }
++        profile.mark(::composite_profile::conservation);
+         if (!effects.conserved(before, std::span{initial}.first(result.creation_count)))
+             return reject(StateStatus::conservation_violation);
++        profile.mark(::composite_profile::save_budget);
+         if (staged.revision_ == revision) ++staged.revision_;
+         if (structural) {
+             if (!prepare_save_budget(staged, *candidate, candidate->accounted_streams))
+@@ -380,16 +388,20 @@
+                 return reject(StateStatus::invalid_structure);
+         }
+         if (!structural && !detail::fits_save_budget(*candidate)) return reject(StateStatus::limit_exceeded);
++        profile.mark(::composite_profile::snapshot_validator);
+         auto status = candidate->domain_snapshot(ValidationPhase::candidate, staged, selected, plan.scope);
+         if (status != StateStatus::ok) return reject(status);
++        profile.mark(::composite_profile::transaction_validator);
+         status = candidate->domain_composite({
+             ValidationPhase::apply, &tx, {}, selected, reads, result.created(),
+             {&before, plan.scope, &world}, {candidate.get(), plan.scope, &staged}});
+         if (status != StateStatus::ok) return reject(status);
++        profile.mark(::composite_profile::publication);
+         result.revision_after = staged.revision();
+         staged.typed_state_.swap(detached);
+         staged.typed_state_.publish(std::move(candidate));
+         world.swap_state(staged);
++        profile.mark(::composite_profile::cleanup);
+         return result;
+     } catch (const std::bad_alloc&) {
+         return reject(StateStatus::allocation_failure);
