@@ -189,6 +189,131 @@ TEST(CompositeEffects, ReverseDependencyRequiresScopeAndProtectsTheSnapshotInvar
     EXPECT_EQ(TypedState::apply(campaign.world, tx).status, StateStatus::ok);
 }
 
+struct SnapshotTrace {
+    std::vector<std::pair<char, EntityId>> calls;
+    EntityId failed_provider;
+    bool allocation_failure{};
+    EntityId rejected_anchor;
+};
+
+thread_local SnapshotTrace snapshot_trace;
+
+std::size_t changing_dependencies(EntityId id, const ValidationView& view, std::span<EntityId> output) {
+    snapshot_trace.calls.emplace_back('d', id);
+    if (id == snapshot_trace.failed_provider) {
+        if (snapshot_trace.allocation_failure) throw std::bad_alloc{};
+        throw 1;
+    }
+    const auto enrolled = view.entity(id);
+    EXPECT_TRUE(enrolled);
+    EXPECT_FALSE(view.entity(outsider));
+    EXPECT_EQ(view.property(outsider, peers).status, ReadStatus::entity_not_found);
+    const auto links = view.property(id, peers);
+    if (id == policy) {
+        EXPECT_EQ(links.status, ReadStatus::unknown_property);
+        return 0;
+    }
+    EXPECT_EQ(view.property(id, limit).status, ReadStatus::unknown_property);
+    EXPECT_EQ(view.property(id, peer).status, ReadStatus::absent);
+    EXPECT_EQ(number(view.property(id, balance)), 100U);
+    output[0] = policy;
+    if (!links.value) {
+        EXPECT_EQ(links.status, ReadStatus::absent);
+        return 1;
+    }
+    EXPECT_EQ(links.status, ReadStatus::present);
+    const auto stored = std::get<std::span<const ScalarValue>>(*links.value);
+    if (stored.empty()) return 1;
+    output[1] = std::get<ReferenceValue>(stored.front()).entity;
+    return 2;
+}
+
+bool traced_snapshot(const CompositeValidation& validation) {
+    snapshot_trace.calls.emplace_back(validation.transaction ? 'a' : 'v', validation.anchor);
+    if (validation.transaction) return true;
+    const auto& view = validation.after;
+    EXPECT_TRUE(view.entity(validation.anchor));
+    for (const auto id : validation.read_dependencies) {
+        EXPECT_TRUE(view.contains(id));
+        EXPECT_EQ(number(view.property(id, id == policy ? limit : balance)), id == policy ? 50U : 100U);
+    }
+    return validation.anchor != snapshot_trace.rejected_anchor;
+}
+
+TEST(CompositeEffects, SnapshotWalkPreservesSparseAnchorReadsDynamicScopeAndFailureOrder) {
+    snapshot_trace = {};
+    Campaign campaign;
+    campaign.config.bootstrap_dependencies = changing_dependencies;
+    campaign.config.composite_validator = traced_snapshot;
+    for (std::uint64_t id = 1; id <= 11; ++id) ASSERT_EQ(campaign.world.create_entity(), EntityId{id});
+    constexpr EntityId tail{11};
+    const std::array stock{InitialProperty{balance, amount(100)}, InitialProperty{condition, amount(0, other_units)},
+                           InitialProperty{reserve, amount(0)}};
+    const std::array cap{InitialProperty{limit, amount(50, other_units)}};
+    const std::array enroll{EntityEnrollment{actor, item, Lifecycle::active, stock},
+                            EntityEnrollment{policy, rules, Lifecycle::active, cap},
+                            EntityEnrollment{first, item, Lifecycle::active, stock},
+                            EntityEnrollment{second, item, Lifecycle::active, stock},
+                            EntityEnrollment{tail, item, Lifecycle::active, stock}};
+    ASSERT_EQ(TypedState::activate(campaign.world, campaign.time, campaign.config, enroll), StateStatus::ok);
+    (void)campaign.rng.stream(3).next();
+    const std::array links{CompositeScalar{ReferenceValue{second, item}}};
+    const std::array first_selected{EntityTarget{first}, EntityTarget{actor}};
+    const std::array first_reads{second, policy};
+    const std::array set_link{CompositeEffect{EditEntity{first, CompositeProperty{peers, std::span{links}}}}};
+    ASSERT_EQ(TypedState::apply(campaign.world, request(campaign.world, campaign.config, set_link,
+        first_selected, first_reads)).status, StateStatus::ok);
+    const auto saved = campaign.saved();
+    const auto revision = campaign.world.revision();
+
+    const std::array second_selected{EntityTarget{second}, EntityTarget{actor}};
+    const std::array second_reads{first, policy};
+    const std::array edit{CompositeEffect{EditEntity{second, AdjustProperty{condition, 1, false}}}};
+    auto tx = request(campaign.world, campaign.config, edit, second_selected);
+    using Call = std::pair<char, EntityId>;
+    const std::vector<Call> prefix{{'d', actor}, {'v', actor}, {'d', policy}, {'d', first}};
+    snapshot_trace.calls.clear();
+    EXPECT_EQ(TypedState::apply(campaign.world, tx).status, StateStatus::invalid_scope);
+    EXPECT_EQ(snapshot_trace.calls, prefix);
+    tx.read_dependencies = second_reads;
+    snapshot_trace.failed_provider = tail;
+    snapshot_trace.rejected_anchor = first;
+    snapshot_trace.calls.clear();
+    EXPECT_EQ(TypedState::apply(campaign.world, tx).status, StateStatus::domain_rejected);
+    auto rejected = prefix;
+    rejected.emplace_back('v', first);
+    EXPECT_EQ(snapshot_trace.calls, rejected);
+    snapshot_trace.rejected_anchor = {};
+    auto failed = rejected;
+    failed.insert(failed.end(), {{'d', second}, {'v', second}, {'d', tail}});
+    for (const auto status : {StateStatus::domain_exception, StateStatus::allocation_failure}) {
+        snapshot_trace.allocation_failure = status == StateStatus::allocation_failure;
+        snapshot_trace.calls.clear();
+        const auto result = TypedState::apply(campaign.world, tx);
+        EXPECT_EQ(result.status, status);
+        EXPECT_EQ(result.revision_before, revision);
+        EXPECT_EQ(result.revision_after, revision);
+        EXPECT_EQ(snapshot_trace.calls, failed);
+        EXPECT_EQ(campaign.saved(), saved);
+    }
+
+    snapshot_trace = {};
+    Campaign restored;
+    restored.config = campaign.config;
+    ASSERT_EQ(CampaignPersistence::load_typed(saved, restored.world, restored.rng, restored.time, restored.config),
+              CampaignArchiveStatus::success);
+    EXPECT_EQ(restored.saved(), saved);
+    const std::array unlink{CompositeEffect{EditEntity{first, UnsetProperty{peers}}}};
+    ASSERT_EQ(TypedState::apply(restored.world, request(restored.world, restored.config, unlink,
+        first_selected)).status, StateStatus::ok);
+    snapshot_trace.calls.clear();
+    EXPECT_EQ(TypedState::apply(restored.world, request(restored.world, restored.config, edit,
+        second_selected)).status, StateStatus::ok);
+    const std::vector<Call> unlinked{{'d', actor}, {'v', actor}, {'d', policy}, {'d', first}, {'d', second},
+                                     {'v', second}, {'d', tail}, {'a', EntityId{}}};
+    EXPECT_EQ(snapshot_trace.calls, unlinked);
+}
+
 TEST(CompositeEffects, ActivationChecksPreExistingParticipantsTogether) {
     const auto config = profile();
     WorldState world;
