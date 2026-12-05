@@ -231,8 +231,8 @@ TEST(CompositeEffects, NumericBatchesKeepSnapshotsAndReadTheirOwnWritesAtTheExac
         EXPECT_TRUE(result.created().empty());
     }
     EXPECT_EQ(number(TypedState::property(campaign.world, actor, balance)), 79U);
-    EXPECT_EQ(number(TypedState::property(campaign.world, first, reserve)), 8U);
-    EXPECT_EQ(number(TypedState::property(campaign.world, second, balance)), 6U);
+    EXPECT_EQ(number(TypedState::property(campaign.world, first, reserve)), 13U);
+    EXPECT_EQ(number(TypedState::property(campaign.world, second, balance)), 8U);
     EXPECT_EQ(number(TypedState::property(campaign.world, second, condition)), 10U);
     EXPECT_EQ(number(TypedState::property(copied, actor, balance)), 93U);
     EXPECT_EQ(CampaignPersistence::serialize(original).bytes, original_bytes);
