@@ -263,6 +263,38 @@ PropertyRead State::read(EntityId id, PropertyId key) const noexcept {
                             : PropertyRead{ReadStatus::present, view(found->value)};
 }
 
+struct SnapshotAnchor {
+    const EntityRecord& record;
+    std::span<const PropertyRecord>& remaining;
+    const TypeSpec*& last_type;
+    std::optional<std::span<const PropertyRecord>> properties;
+
+    PropertyRead read(const SchemaRegistry& schema, PropertyId key) noexcept {
+        if (!properties) {
+            // Both tables are ordered by entity ID. Dense walks start at the
+            // next block, and sparse walks jump over unread entities.
+            if (!remaining.empty() && remaining.front().key.first < record.id) {
+                const auto first = std::ranges::lower_bound(remaining, record.id, {},
+                    [](const PropertyRecord& entry) { return entry.key.first; });
+                remaining = {first, remaining.end()};
+            }
+            auto end = remaining.begin();
+            while (end != remaining.end() && end->key.first == record.id) ++end;
+            properties.emplace(remaining.begin(), end);
+            remaining = {end, remaining.end()};
+        }
+        const auto found = std::ranges::lower_bound(*properties, key, {},
+            [](const PropertyRecord& entry) { return entry.key.second; });
+        // Stored records already carry canonical, schema-validated keys.
+        if (found != properties->end() && found->key.second == key)
+            return {ReadStatus::present, view(found->value)};
+        if (last_type == nullptr || last_type->id != record.type) last_type = schema.find_type(record.type);
+        if (last_type != nullptr && std::ranges::binary_search(last_type->properties, key, {}, &PropertySpec::id))
+            return {ReadStatus::absent, {}};
+        return {ReadStatus::unknown_property, {}};
+    }
+};
+
 StateStatus State::domain(ValidationPhase phase, const State* before, const Transaction* transaction,
                           std::span<const EntityId> scope) const noexcept {
     if (!profile.validator) return StateStatus::missing_validator;
@@ -293,14 +325,20 @@ StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& worl
     const noexcept {
     if (entities.empty()) return StateStatus::ineligible_world;
     const bool restricted = phase == ValidationPhase::candidate;
+    std::span<const PropertyRecord> remaining = properties;
+    const TypeSpec* last_type = nullptr;
+    auto participant = participants.begin();
     try {
         for (const auto& record : entities) {
-            const bool directly_affected = !restricted || std::ranges::binary_search(participants, record.id);
+            while (participant != participants.end() && *participant < record.id) ++participant;
+            const bool directly_affected = !restricted ||
+                (participant != participants.end() && *participant == record.id);
             if (!directly_affected && !profile.bootstrap_dependencies) continue;
             std::array<EntityId, StateLimits::max_read_dependencies> ids{};
             const std::span anchor{&record.id, 1U};
+            SnapshotAnchor anchor_lookup{record, remaining, last_type, {}};
             const auto count = profile.bootstrap_dependencies
-                ? profile.bootstrap_dependencies(record.id, {this, anchor, &world}, ids)
+                ? profile.bootstrap_dependencies(record.id, {this, anchor, &world, &anchor_lookup}, ids)
                 : 0U;
             if (count > ids.size()) return StateStatus::limit_exceeded;
             auto dependencies = std::span{ids}.first(count);
@@ -318,9 +356,10 @@ StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& worl
             const auto scope = std::span{ordered}.first(count + 1);
             std::ranges::merge(anchor, dependencies, scope.begin());
             const auto status = admission
-                ? domain_admission({*admission, nullptr, record.id, scope, {nullptr, {}}, {this, scope, &world}})
+                ? domain_admission({*admission, nullptr, record.id, scope, {nullptr, {}},
+                    {this, scope, &world, &anchor_lookup}})
                 : domain_composite({phase, nullptr, record.id, anchor, dependencies, {},
-                    {nullptr, {}}, {this, scope, &world}});
+                    {nullptr, {}}, {this, scope, &world, &anchor_lookup}});
             if (status != StateStatus::ok) return status;
         }
         return StateStatus::ok;
@@ -405,12 +444,17 @@ StateStatus validate_complete(const State& state, std::uint64_t issued, std::siz
 } // namespace detail
 
 std::optional<EntityProfile> ValidationView::entity(EntityId id) const noexcept {
+    if (anchor_ && anchor_->record.id == id) return EntityProfile{anchor_->record.type, anchor_->record.lifecycle};
     if (state_ == nullptr || !permits(id)) return std::nullopt;
     const auto* found = state_->entity(id);
     return found == nullptr ? std::nullopt : std::optional{EntityProfile{found->type, found->lifecycle}};
 }
 
 PropertyRead ValidationView::property(EntityId id, PropertyId key) const noexcept {
+    if (anchor_ && anchor_->record.id == id) {
+        if (!world_->contains(id)) return {ReadStatus::entity_not_found, {}};
+        return anchor_->read(state_->profile.schema, key);
+    }
     if (state_ == nullptr || !permits(id)) return {ReadStatus::entity_not_found, {}};
     if (world_ && !world_->contains(id)) return {ReadStatus::entity_not_found, {}};
     return state_->read(id, key);
