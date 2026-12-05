@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="14" failures="0" disabled="0" errors="0" time="2.631" timestamp="2026-12-04T22:14:35.507" name="AllTests">
+  <testsuite name="AgendaI1" tests="13" failures="0" disabled="0" skipped="0" errors="0" time="0.365" timestamp="2026-12-04T22:14:35.507">
+    <testcase name="P01HeapMatchesIndependentSortedOracle" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="15" status="run" result="completed" time="0.022" timestamp="2026-12-04T22:14:35.507" classname="AgendaI1" />
+    <testcase name="P02OrderedMultipleCausesAndExactRetry" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="41" status="run" result="completed" time="0." timestamp="2026-12-04T22:14:35.530" classname="AgendaI1" />
+    <testcase name="P03Ledger4096" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="119" status="run" result="completed" time="0.073" timestamp="2026-12-04T22:14:35.530" classname="AgendaI1">
+      <properties>
+        <property name="count" value="4096"/>
+        <property name="archive_bytes" value="397559"/>
+      </properties>
+    </testcase>
+    <testcase name="P03Ledger4097" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="120" status="run" result="completed" time="0.072" timestamp="2026-12-04T22:14:35.603" classname="AgendaI1">
+      <properties>
+        <property name="count" value="4097"/>
+        <property name="archive_bytes" value="397656"/>
+      </properties>
+    </testcase>
+    <testcase name="P03Ledger10000" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="121" status="run" result="completed" time="0.184" timestamp="2026-12-04T22:14:35.675" classname="AgendaI1">
+      <properties>
+        <property name="count" value="10000"/>
+        <property name="archive_bytes" value="970247"/>
+      </properties>
+    </testcase>
+    <testcase name="P04PartitionsContinuationAndMonotonicFrontier" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="124" status="run" result="completed" time="0.005" timestamp="2026-12-04T22:14:35.860" classname="AgendaI1" />
+    <testcase name="P05TypedCompositeRevalidatesAuthorityReadsetAndRevision" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="174" status="run" result="completed" time="0.001" timestamp="2026-12-04T22:14:35.866" classname="AgendaI1" />
+    <testcase name="P05ReentrantAgendaMutationAndSnapshotAreDenied" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="227" status="run" result="completed" time="0." timestamp="2026-12-04T22:14:35.867" classname="AgendaI1" />
+    <testcase name="P05ExactReservationAndRuntimeGrowth" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="261" status="run" result="completed" time="0." timestamp="2026-12-04T22:14:35.867" classname="AgendaI1" />
+    <testcase name="P05V5ReservationPreventsAdmissionAndPreservesPopulation" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="305" status="run" result="completed" time="0.002" timestamp="2026-12-04T22:14:35.868" classname="AgendaI1" />
+    <testcase name="P05PendingAndCauseCountBounds" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="349" status="run" result="completed" time="0.001" timestamp="2026-12-04T22:14:35.870" classname="AgendaI1" />
+    <testcase name="P06IndependentGoldenCorruptionAndHistory" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="383" status="run" result="completed" time="0.001" timestamp="2026-12-04T22:14:35.871" classname="AgendaI1" />
+    <testcase name="P06MigrationPreservesHistoricalBytesAndDoesNotReplay" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="418" status="run" result="completed" time="0." timestamp="2026-12-04T22:14:35.873" classname="AgendaI1" />
+  </testsuite>
+  <testsuite name="AgendaI1Stress" tests="1" failures="0" disabled="0" skipped="0" errors="0" time="2.265" timestamp="2026-12-04T22:14:35.873">
+    <testcase name="P03Ledger100000" file="/tmp/corerpg-i1-verified-src/tests/agenda_test.cpp" line="122" status="run" result="completed" time="2.265" timestamp="2026-12-04T22:14:35.873" classname="AgendaI1Stress">
+      <properties>
+        <property name="count" value="100000"/>
+        <property name="archive_bytes" value="9700247"/>
+      </properties>
+    </testcase>
+  </testsuite>
+</testsuites>

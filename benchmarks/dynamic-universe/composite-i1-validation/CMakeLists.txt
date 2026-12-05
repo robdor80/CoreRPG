@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.25)
+project(composite_i1_validation LANGUAGES CXX)
+
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(CORERPG_BUILD_CONTENT_JSON OFF CACHE BOOL "" FORCE)
+add_subdirectory("${CORE_SOURCE_DIR}" core)
+
+set(REVIEW "${CMAKE_CURRENT_SOURCE_DIR}/../composite-i1-review")
+add_executable(composite_i1_validation benchmark.cpp)
+target_compile_features(composite_i1_validation PRIVATE cxx_std_20)
+target_include_directories(composite_i1_validation PRIVATE "${CORE_SOURCE_DIR}/tests" "${REVIEW}")
+target_link_libraries(composite_i1_validation PRIVATE CoreRPG::CoreRPG)
+if(PROFILE_COMPOSITE)
+    target_include_directories(CoreRPG PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${REVIEW}")
+    target_compile_definitions(composite_i1_validation PRIVATE PROFILE_COMPOSITE)
+endif()

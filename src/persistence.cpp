@@ -29,12 +29,14 @@ std::optional<SaveAccounting> snapshot_accounting(
     auto limits = budget.limits;
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
-    const auto overhead = detail::campaign_archive_overhead +
+    const auto legacy_overhead = detail::campaign_archive_overhead +
         (snapshot.format_version == save_format_version_v5 ? detail::save_v5_section_header_size
                                                           : detail::save_v4_section_header_size);
     const auto actual = static_cast<std::uint64_t>(snapshot.streams.size());
     const auto streams = std::max(actual, budget.reserved_streams);
-    if (maximum < overhead || streams > limits.max_streams) return std::nullopt;
+    if (maximum < legacy_overhead || budget.reserved_agenda_bytes > maximum - legacy_overhead ||
+        streams > limits.max_streams) return std::nullopt;
+    const auto overhead = legacy_overhead + budget.reserved_agenda_bytes;
     const auto extra = streams - actual;
     if (extra > (maximum - overhead) / 16U) return std::nullopt;
     limits.max_bytes = maximum - overhead - extra * 16U;
@@ -533,6 +535,7 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
 PersistenceStatus Persistence::restore(const CampaignSnapshot& snapshot, WorldState& world,
                                        RandomStreams& random, PersistenceLimits limits,
                                        const ContentCatalog* catalog) {
+    if (world.agenda_limits_) return PersistenceStatus::profile_incompatible;
     return restore_checked(snapshot, world, random, limits, catalog, nullptr);
 }
 

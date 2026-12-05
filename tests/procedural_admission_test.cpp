@@ -303,6 +303,72 @@ TEST(ProceduralAdmission, RestoreRecountsBudgetForTypedAndStructuralMutations) {
     EXPECT_EQ(target.save().bytes, saved);
 }
 
+TEST(ProceduralAdmission, NumericEditsAndNewOriginsFitTheExactSizeAfterRestore) {
+    constexpr PropertyId energy{"energy"}, notes{"notes"};
+    Fixture source;
+    const std::array fields{
+        PropertySpec{enabled, ScalarSpec{BooleanSpec{}}, Presence::required},
+        PropertySpec{energy, ScalarSpec{SignedSpec{SignedInteger{-10}, SignedInteger{10}, UnitId{"unit"}}},
+                     Presence::optional, Mutability::effect_mutable},
+        PropertySpec{home, ScalarSpec{ReferenceSpec{site_type}}, Presence::required},
+        PropertySpec{notes, CollectionSpec{ScalarSpec{BooleanSpec{}}, 0, 3}, Presence::optional,
+                     Mutability::effect_mutable},
+    };
+    const std::array types{TypeSpec{person_type, fields}, TypeSpec{site_type, {}}};
+    const auto schema_result = SchemaRegistry::build({NamespaceId{"test.pack"}, 1, types, {}});
+    ASSERT_TRUE(schema_result.registry);
+    source.profile.schema = *schema_result.registry;
+    ASSERT_EQ(source.bootstrap().status, StateStatus::ok);
+    static_cast<void>(source.rng.stream(3).next());
+    const auto original = source.save().bytes;
+    const std::array list{CompositeScalar{ScalarValue{BooleanValue{false}}},
+                          CompositeScalar{ScalarValue{BooleanValue{true}}}};
+    const std::array set{
+        CompositeEffect{EditEntity{person_id, CompositeProperty{energy,
+            CompositeScalar{ScalarValue{SignedValue{SignedInteger{-1}, UnitId{"unit"}}}}}}},
+        CompositeEffect{EditEntity{person_id, CompositeProperty{notes, std::span{list}}}},
+    };
+    const std::array shrink{CompositeEffect{EditEntity{person_id, CompositeProperty{notes, std::span{list}.first(0)}}}};
+    const std::array unset{CompositeEffect{EditEntity{person_id, UnsetProperty{notes}}}};
+    const std::array adjust{CompositeEffect{EditEntity{person_id, AdjustProperty{energy, 2, false}}}};
+    const std::array<EntityTarget, 1> scope{person_id};
+    const auto apply = [&](Fixture& run, std::span<const CompositeEffect> effects) {
+        return TypedState::apply(run.world, CompositeTransaction{1, campaign, 1, 1, person_id, 7, 1,
+            run.world.revision(), 1, scope, {}, effects}).status;
+    };
+    ASSERT_EQ(apply(source, set), StateStatus::ok);
+    EXPECT_EQ(source.save().bytes.size(), original.size() + 19 + 17);
+    ASSERT_EQ(apply(source, shrink), StateStatus::ok);
+    EXPECT_EQ(source.save().bytes.size(), original.size() + 19 + 13);
+    ASSERT_EQ(apply(source, unset), StateStatus::ok);
+    EXPECT_EQ(source.save().bytes.size(), original.size() + 19);
+    const auto intermediate = source.save().bytes;
+    ASSERT_EQ(apply(source, adjust), StateStatus::ok);
+    EXPECT_EQ(source.save().bytes.size(), intermediate.size());
+
+    const auto key = *ProceduralKey::parse("test.pack", "region/b", "site", "site/2");
+    const std::array candidates{AdmissionCandidate{key, source.site_recipe, OriginKind::authored,
+        source.outpost, site_type, Lifecycle::active, {}, {}, {}}};
+    const std::array writers{person_id};
+    const auto admit = [&](Fixture& run) {
+        return TypedState::admit(run.world, run.request(candidates, person_id, writers), run.trusted()).status;
+    };
+    ASSERT_EQ(admit(source), StateStatus::ok);
+    const auto expected = source.save().bytes;
+    ASSERT_GT(expected.size(), intermediate.size());
+    for (const bool exact : {false, true}) {
+        Fixture target;
+        target.profile.schema = source.profile.schema;
+        target.profile.save_budget.limits.max_bytes = expected.size() - (exact ? 0 : 1);
+        ASSERT_EQ(CampaignPersistence::load_typed(intermediate, target.world, target.rng, target.timeline,
+                  target.profile, target.trusted()), CampaignArchiveStatus::success);
+        ASSERT_EQ(apply(target, adjust), StateStatus::ok);
+        const auto before = target.save().bytes;
+        EXPECT_EQ(admit(target), exact ? StateStatus::ok : StateStatus::limit_exceeded);
+        EXPECT_EQ(target.save().bytes, exact ? expected : before);
+    }
+}
+
 TEST(ProceduralAdmission, RejectsMixedVersionsCorruptionAndSnapshotForgery) {
     Fixture run;
     ASSERT_EQ(run.bootstrap().status, StateStatus::ok);

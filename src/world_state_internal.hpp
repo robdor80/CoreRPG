@@ -36,10 +36,11 @@ static_assert(std::is_nothrow_move_assignable_v<ContainmentLinks::value_type>);
 }
 
 // Both production operations and boundary tests use these complete transitions.
+template<class BeforeInsert = void (*)()>
 [[nodiscard]] inline ContainmentChange place_entity(ContainmentLinks& links,
                                                     EntityId::value_type last_entity_id,
                                                     std::uint64_t& revision, EntityId entity,
-                                                    EntityId container) {
+                                                    EntityId container, BeforeInsert before = +[] {}) {
     if (!entity.is_valid() || entity.value() > last_entity_id) {
         return ContainmentChange::entity_not_found;
     }
@@ -75,6 +76,7 @@ static_assert(std::is_nothrow_move_assignable_v<ContainmentLinks::value_type>);
         links[static_cast<ContainmentLinks::size_type>(position - links.cbegin())].second = container;
     } else {
         // vector insertion has the strong guarantee for these nonthrowing value types.
+        before();
         links.insert(position, {entity, container});
     }
     ++revision;

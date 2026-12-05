@@ -1,0 +1,66 @@
+build/dev/CMakeFiles/CoreRPG.dir/src/world_state.cpp.o
+    <177f6>   DW_AT_name        : (indirect string, offset: 0x1300b): WorldState
+    <177fa>   DW_AT_byte_size   : 264
+build/dev/tests/CMakeFiles/corerpg_nimroel_integration_tests.dir/nimroel_content_pack_test.cpp.o
+    <6f479>   DW_AT_name        : (indirect string, offset: 0x8a064): WorldState
+    <6f47d>   DW_AT_byte_size   : 256
+std::_Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release()
+/usr/include/c++/14/bits/shared_ptr_base.h:337
+std::__shared_count<(__gnu_cxx::_Lock_policy)2>::~__shared_count()
+/usr/include/c++/14/bits/shared_ptr_base.h:1070
+std::__shared_ptr<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const, (__gnu_cxx::_Lock_policy)2>::~__shared_ptr()
+/usr/include/c++/14/bits/shared_ptr_base.h:1525
+std::shared_ptr<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const>::~shared_ptr()
+/usr/include/c++/14/bits/shared_ptr.h:175
+corerpg::KnownFact::~KnownFact()
+/workspace/CoreRPG/include/corerpg/knowledge.hpp:32
+corerpg::KnowledgeRecord::~KnowledgeRecord()
+/workspace/CoreRPG/include/corerpg/knowledge.hpp:51
+void std::destroy_at<corerpg::KnowledgeRecord>(corerpg::KnowledgeRecord*)
+/usr/include/c++/14/bits/stl_construct.h:89
+void std::_Destroy<corerpg::KnowledgeRecord>(corerpg::KnowledgeRecord*)
+/usr/include/c++/14/bits/stl_construct.h:153
+void std::_Destroy_aux<false>::__destroy<corerpg::KnowledgeRecord*>(corerpg::KnowledgeRecord*, corerpg::KnowledgeRecord*)
+/usr/include/c++/14/bits/stl_construct.h:162 (discriminator 2)
+void std::_Destroy<corerpg::KnowledgeRecord*>(corerpg::KnowledgeRecord*, corerpg::KnowledgeRecord*)
+/usr/include/c++/14/bits/stl_construct.h:197
+void std::_Destroy<corerpg::KnowledgeRecord*, corerpg::KnowledgeRecord>(corerpg::KnowledgeRecord*, corerpg::KnowledgeRecord*, std::allocator<corerpg::KnowledgeRecord>&)
+/usr/include/c++/14/bits/alloc_traits.h:994
+corerpg::WorldState::~WorldState()
+/workspace/CoreRPG/include/corerpg/world_state.hpp:45 (discriminator 2)
+(anonymous namespace)::Fixture::~Fixture()
+/workspace/CoreRPG/tests/nimroel_content_pack_test.cpp:66
+std::default_delete<(anonymous namespace)::Fixture>::operator()((anonymous namespace)::Fixture*) const
+/usr/include/c++/14/bits/unique_ptr.h:93 (discriminator 1)
+std::unique_ptr<(anonymous namespace)::Fixture, std::default_delete<(anonymous namespace)::Fixture> >::~unique_ptr()
+/usr/include/c++/14/bits/unique_ptr.h:400
+(anonymous namespace)::NimroelPackTest::~NimroelPackTest()
+/workspace/CoreRPG/tests/nimroel_content_pack_test.cpp:105 (discriminator 1)
+(anonymous namespace)::NimroelPackTest_CatalogIsDeclarativeAndMemoryMatchesFilesystem_Test::~NimroelPackTest_CatalogIsDeclarativeAndMemoryMatchesFilesystem_Test()
+/workspace/CoreRPG/tests/nimroel_content_pack_test.cpp:116
+(anonymous namespace)::NimroelPackTest_CatalogIsDeclarativeAndMemoryMatchesFilesystem_Test::~NimroelPackTest_CatalogIsDeclarativeAndMemoryMatchesFilesystem_Test()
+/workspace/CoreRPG/tests/nimroel_content_pack_test.cpp:116 (discriminator 1)
+testing::Test::DeleteSelf_()
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:335
+void testing::internal::HandleSehExceptionsInMethodIfSupported<testing::Test, void>(testing::Test*, void (testing::Test::*)(), char const*)
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:2638
+void testing::internal::HandleExceptionsInMethodIfSupported<testing::Test, void>(testing::Test*, void (testing::Test::*)(), char const*)
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:2674
+testing::TestInfo::Run()
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:2869
+testing::TestSuite::Run()
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:3039
+testing::internal::UnitTestImpl::RunAllTests()
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:5968
+bool testing::internal::HandleSehExceptionsInMethodIfSupported<testing::internal::UnitTestImpl, bool>(testing::internal::UnitTestImpl*, bool (testing::internal::UnitTestImpl::*)(), char const*)
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:2640
+bool testing::internal::HandleExceptionsInMethodIfSupported<testing::internal::UnitTestImpl, bool>(testing::internal::UnitTestImpl*, bool (testing::internal::UnitTestImpl::*)(), char const*)
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:2674
+testing::UnitTest::Run()
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest.cc:5549
+RUN_ALL_TESTS()
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:2334
+main
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc:64
+_start
+??:?

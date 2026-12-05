@@ -1,0 +1,74 @@
+Sat Dec  5 09:57:31 UTC 2026
+pid 7678's current affinity list: 0-2
+200000 100000
+usage_usec 1431819689
+user_usec 1280952442
+system_usec 150867246
+nice_usec 0
+nr_periods 8920
+nr_throttled 4413
+throttled_usec 391057290
+nr_bursts 0
+burst_usec 0
+8589934592
+    PID PSR COMMAND
+      1   2 tail
+      2   0 cloud-agent-log
+      3   1 caas-prefix-tra
+    190   1 runuser
+    216   2 rootlesskit
+    225   0 exe
+    245   2 slirp4netns
+    255   2 dockerd
+    295   0 containerd
+    564   1 codex
+    573   2 cloud-agent-des
+    574   0 cloud-agent-log
+    575   2 cloud-agent-bro
+    582   1 sites-preview
+    583   1 cloud-agent-log
+    584   0 cloud-agent-mcp
+    659   2 sshd
+    731   1 git
+   3310   2 git
+   4599   2 git
+   7674   2 bash
+   7678   0 bash
+   7682   2 ps
+Sat Dec  5 10:10:43 UTC 2026
+pid 7678's current affinity list: 0-2
+200000 100000
+usage_usec 2223540643
+user_usec 2063507782
+system_usec 160032861
+nice_usec 0
+nr_periods 16840
+nr_throttled 4413
+throttled_usec 391057290
+nr_bursts 0
+burst_usec 0
+8589934592
+    PID PSR COMMAND
+      1   2 tail
+      2   0 cloud-agent-log
+      3   1 caas-prefix-tra
+    190   1 runuser
+    216   2 rootlesskit
+    225   0 exe
+    245   1 slirp4netns
+    255   2 dockerd
+    295   0 containerd
+    564   1 codex
+    573   2 cloud-agent-des
+    574   0 cloud-agent-log
+    575   2 cloud-agent-bro
+    582   1 sites-preview
+    583   1 cloud-agent-log
+    584   0 cloud-agent-mcp
+    659   2 sshd
+    731   1 git
+   3310   2 git
+   4599   2 git
+   7674   2 bash
+   7678   0 bash
+   8210   2 ps

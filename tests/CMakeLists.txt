@@ -16,6 +16,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(
     corerpg_tests
     timeline_test.cpp
+    agenda_test.cpp
     typed_schema_test.cpp
     typed_state_test.cpp
     composite_effects_test.cpp
@@ -77,6 +78,8 @@ if(MSVC)
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(corerpg_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+target_compile_definitions(corerpg_tests PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 include(GoogleTest)
 gtest_discover_tests(corerpg_tests)
@@ -367,3 +370,19 @@ else()
     target_compile_options(corerpg_procedural_allocation_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 gtest_discover_tests(corerpg_procedural_allocation_tests)
+
+add_executable(corerpg_agenda_process agenda_process.cpp)
+target_link_libraries(corerpg_agenda_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_agenda_process PRIVATE cxx_std_20)
+foreach(mode legacy typed)
+    set(checkpoint "${CMAKE_CURRENT_BINARY_DIR}/agenda-i1-${mode}.bin")
+    add_test(NAME AgendaProcess.${mode}.write COMMAND corerpg_agenda_process write "${mode}" "${checkpoint}")
+    set_tests_properties(AgendaProcess.${mode}.write PROPERTIES FIXTURES_SETUP agenda_${mode})
+    add_test(NAME AgendaProcess.${mode}.read COMMAND corerpg_agenda_process read "${mode}" "${checkpoint}")
+    set_tests_properties(AgendaProcess.${mode}.read PROPERTIES FIXTURES_REQUIRED agenda_${mode})
+endforeach()
+
+add_executable(corerpg_agenda_benchmark ../benchmarks/dynamic-universe/agenda_i1.cpp)
+target_link_libraries(corerpg_agenda_benchmark PRIVATE CoreRPG::CoreRPG)
+target_include_directories(corerpg_agenda_benchmark PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(corerpg_agenda_benchmark PRIVATE cxx_std_20)
