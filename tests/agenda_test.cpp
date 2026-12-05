@@ -415,6 +415,81 @@ TEST(AgendaI1, P06IndependentGoldenCorruptionAndHistory) {
     EXPECT_EQ(HistoryPersistence::migrate({}, {1}, world, rng, time, history), HistoryStatus::unsupported_version);
 }
 
+TEST(AgendaI1, P06PendingReceiptCannotBeRestoredAsTerminal) {
+    WorldState world;
+    RandomStreams rng{14};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_EQ(time.schedule(world, legacy(1, 2, actor, RemoveContainmentAction{actor})), TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 2).processed, 1U);
+
+    using enum CampaignArchiveStatus;
+    auto snapshot = CampaignPersistence::capture(world, rng, time);
+    ASSERT_EQ(snapshot.timeline.terminal.size(), 1U);
+    ASSERT_TRUE(snapshot.timeline.pending.empty());
+    const auto valid = CampaignPersistence::serialize(snapshot);
+    ASSERT_EQ(valid.status, success);
+    snapshot.timeline.terminal.front().receipt = {};
+    EXPECT_EQ(CampaignPersistence::validate(snapshot), invalid_timeline);
+    const auto serialized = CampaignPersistence::serialize(snapshot);
+    EXPECT_EQ(serialized.status, invalid_timeline);
+    EXPECT_TRUE(serialized.bytes.empty());
+
+    // CRC is recalculated so the reader must reject the receipt, even with a valid frontier and counts.
+    auto corrupt = valid.bytes;
+    constexpr std::size_t checksum_bytes = 4;
+    constexpr std::size_t receipt_bytes = 28;
+    corrupt.resize(corrupt.size() - checksum_bytes);
+    std::ranges::fill(std::span{corrupt}.last(receipt_bytes), std::uint8_t{0});
+    detail::append_integer(corrupt, detail::save_checksum(corrupt), checksum_bytes);
+    const auto decoded = CampaignPersistence::deserialize(corrupt);
+    EXPECT_EQ(decoded.status, invalid_timeline);
+    EXPECT_FALSE(decoded.snapshot);
+
+    // Make each destination observably different from the malformed input.
+    (void)rng.stream(17).next();
+    ASSERT_TRUE(world.create_entity().is_valid());
+    ASSERT_EQ(time.schedule(world, legacy(2, 3, actor, RemoveContainmentAction{actor})), TimelineStatus::completed);
+    const auto before = save(world, rng, time);
+    ASSERT_EQ(before.status, success);
+    EXPECT_EQ(CampaignPersistence::restore(snapshot, world, rng, time), invalid_timeline);
+    EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
+    ASSERT_EQ(CampaignPersistence::load(before.bytes, world, rng, time), success);
+    EXPECT_EQ(CampaignPersistence::load(corrupt, world, rng, time), invalid_timeline);
+    EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
+}
+
+TEST(AgendaI1, P06ChecksReceiptFrontierAndCauseAcrossPartitions) {
+    WorldState world;
+    RandomStreams rng{14};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_EQ(time.schedule(world, legacy(1, 2, actor, PlaceEntityAction{actor, actor})), TimelineStatus::completed);
+    auto child = legacy(2, 2, actor, RemoveContainmentAction{actor});
+    child.causes = {{1, CauseKind::requires_success}};
+    ASSERT_EQ(time.schedule(world, child), TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 2, 1).status, TimelineStatus::action_limit);
+
+    using enum CampaignArchiveStatus;
+    const auto paused = CampaignPersistence::capture(world, rng, time);
+    ASSERT_EQ(CampaignPersistence::validate(paused), success);
+    auto corrupt = paused;
+    corrupt.timeline.pending.front().receipt = paused.timeline.terminal.front().receipt;
+    EXPECT_EQ(CampaignPersistence::validate(corrupt), invalid_timeline);
+    corrupt = paused;
+    corrupt.timeline.frontier = child.key;
+    EXPECT_EQ(CampaignPersistence::validate(corrupt), invalid_timeline);
+
+    ASSERT_EQ(time.advance(world, rng, 2).processed, 1U);
+    corrupt = CampaignPersistence::capture(world, rng, time);
+    ASSERT_EQ(CampaignPersistence::validate(corrupt), success);
+    ASSERT_EQ(corrupt.timeline.terminal.back().receipt.state, TimedState::causal_rejected);
+    corrupt.timeline.terminal.back().request.causes.front().kind = CauseKind::association;
+    EXPECT_EQ(CampaignPersistence::validate(corrupt), invalid_timeline);
+}
+
 TEST(AgendaI1, P06MigrationPreservesHistoricalBytesAndDoesNotReplay) {
     WorldState world;
     RandomStreams rng{88};

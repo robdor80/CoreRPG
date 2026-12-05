@@ -151,7 +151,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
                     (s.frontier && key <= *s.frontier)) return false;
                 if (!next || key < *next) next = key;
             } else {
-                if (key.due > s.now) return false;
+                if (record.receipt.state == TimedState::pending || key.due > s.now) return false;
                 by_execution.push_back(&record);
             }
         }
