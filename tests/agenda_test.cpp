@@ -1,5 +1,6 @@
 #include "fixtures/agenda_typed_fixture.hpp"
 #include "fixtures/procedural_reserves_fixture.hpp"
+#include "../src/agenda_internal.hpp"
 #include "../src/persistence_internal.hpp"
 
 #include <corerpg/history.hpp>
@@ -300,6 +301,43 @@ TEST(AgendaI1, P05ExactReservationAndRuntimeGrowth) {
     EXPECT_EQ(save(fitting, exact_rng, exact).bytes.size(), config.limits.max_bytes);
     request.key.id = 2;
     EXPECT_EQ(exact.schedule(fitting, request), TimelineStatus::limit_exceeded);
+}
+
+TEST(AgendaI1, TypedTransferFitsExactAgendaAndRngReservations) {
+    using namespace composite_fixture;
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto profile_config = profile();
+    ASSERT_TRUE(enable_typed(world, rng, time, profile_config));
+    const auto request = transfer(1, AgendaClass::autonomous, profile_config);
+    const auto original = CampaignPersistence::capture(world, rng, time);
+    ASSERT_TRUE(original.timeline.agenda);
+    const auto core = Persistence::serialize(original.campaign);
+    ASSERT_EQ(core.status, PersistenceStatus::success);
+    auto exact = original;
+    auto& config = *exact.timeline.agenda;
+    config.reserved_streams = 1;
+    config.entry_bytes = corerpg::detail::request_size(request) + corerpg::detail::receipt_bytes;
+    config.limits.max_bytes = core.bytes.size() + corerpg::detail::agenda_overhead + config.entry_bytes + 16;
+    auto short_by_one = exact;
+    --short_by_one.timeline.agenda->limits.max_bytes;
+    EXPECT_EQ(CampaignPersistence::restore_typed(short_by_one, world, rng, time, profile_config),
+              CampaignArchiveStatus::limit_exceeded);
+    ASSERT_EQ(CampaignPersistence::restore_typed(exact, world, rng, time, profile_config),
+              CampaignArchiveStatus::success);
+    ASSERT_EQ(time.schedule(world, request), TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 5).processed, 1U);
+    ASSERT_EQ(time.find(1)->receipt.state, TimedState::accepted);
+    EXPECT_EQ(rng.stream_count(), 0U);
+    (void)rng.stream(12).next();
+    EXPECT_THROW((void)rng.stream(13), std::length_error);
+    const auto saved = save(world, rng, time);
+    EXPECT_EQ(saved.status, CampaignArchiveStatus::success);
+    EXPECT_EQ(saved.bytes.size(), config.limits.max_bytes);
+    ASSERT_EQ(CampaignPersistence::load_typed(saved.bytes, world, rng, time, profile_config),
+              CampaignArchiveStatus::success);
+    EXPECT_EQ(save(world, rng, time).bytes, saved.bytes);
 }
 
 TEST(AgendaI1, P05V5ReservationPreventsAdmissionAndPreservesPopulation) {

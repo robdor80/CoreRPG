@@ -14,7 +14,7 @@ class Timeline;
 
 namespace corerpg::typed {
 
-namespace detail { struct State; struct SnapshotAnchor; }
+namespace detail { struct State; struct SnapshotAnchor; struct PropertyEdits; }
 
 using CampaignId = std::array<std::uint8_t, 16>;
 
@@ -113,8 +113,9 @@ private:
     friend struct detail::State;
     friend class TypedState;
     ValidationView(const detail::State* state, std::span<const EntityId> scope,
-                   const WorldState* world = nullptr, detail::SnapshotAnchor* anchor = nullptr) noexcept
-        : state_{state}, scope_{scope}, world_{world}, anchor_{anchor} {}
+                   const WorldState* world = nullptr, detail::SnapshotAnchor* anchor = nullptr,
+                   const detail::PropertyEdits* edits = nullptr) noexcept
+        : state_{state}, scope_{scope}, world_{world}, anchor_{anchor}, edits_{edits} {}
 
     [[nodiscard]] bool permits(EntityId id) const noexcept;
 
@@ -122,6 +123,7 @@ private:
     std::span<const EntityId> scope_;
     const WorldState* world_;
     detail::SnapshotAnchor* anchor_;
+    const detail::PropertyEdits* edits_;
 };
 
 struct DomainValidation {

@@ -10,6 +10,7 @@ inline constexpr std::size_t typed_header_size = 48;
 inline constexpr std::size_t max_typed_bytes = 16U * 1024U * 1024U;
 
 [[nodiscard]] std::size_t encoded_state_size(const State&) noexcept;
+[[nodiscard]] std::size_t encoded_property_size(const StoredValue&) noexcept;
 [[nodiscard]] bool fits_save_budget(const State&) noexcept;
 void append_state(std::vector<std::uint8_t>&, const State&);
 

@@ -246,7 +246,10 @@ TEST(TimelineAllocation, I1TypedAdvanceAndJointRestoreInjectEveryAllocation) {
     const auto config = profile();
     ASSERT_TRUE(enable_typed(world, rng, time, config));
     ASSERT_EQ(time.schedule(world, transfer(1, AgendaClass::autonomous, config)), TimelineStatus::completed);
-    const auto before = save(world, rng, time);
+    // Keep an older snapshot alive to exercise publication while the typed
+    // table is shared, even when staging by itself needs no allocation.
+    const auto retained = CampaignPersistence::capture(world, rng, time);
+    const auto before = CampaignPersistence::serialize(retained);
     ASSERT_EQ(before.status, CampaignArchiveStatus::success);
     std::size_t advance_failures = 0;
     for (; advance_failures < 256; ++advance_failures) {
@@ -263,6 +266,7 @@ TEST(TimelineAllocation, I1TypedAdvanceAndJointRestoreInjectEveryAllocation) {
     EXPECT_LT(advance_failures, 256U);
     EXPECT_EQ(number(TypedState::property(world, actor, balance)), 95U);
     EXPECT_EQ(time.find(1)->receipt.state, TimedState::accepted);
+    EXPECT_EQ(CampaignPersistence::serialize(retained).bytes, before.bytes);
     const auto after = save(world, rng, time);
     std::size_t restore_failures = 0;
     for (; restore_failures < 256; ++restore_failures) {
@@ -278,5 +282,41 @@ TEST(TimelineAllocation, I1TypedAdvanceAndJointRestoreInjectEveryAllocation) {
     EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
     RecordProperty("injected_advance_allocations", static_cast<int>(advance_failures));
     RecordProperty("injected_restore_allocations", static_cast<int>(restore_failures));
+}
+
+TEST(TimelineAllocation, NumericDirectPublicationIsAtomicWithAndWithoutASharedSnapshot) {
+    using namespace composite_fixture;
+    for (const bool shared : {false, true}) {
+        SCOPED_TRACE(shared);
+        WorldState world;
+        RandomStreams rng{42};
+        Timeline time;
+        const auto config = profile();
+        ASSERT_TRUE(enable_typed(world, rng, time, config));
+        const auto before = save(world, rng, time).bytes;
+        const auto retained = shared ? std::optional{CampaignPersistence::capture(world, rng, time)} : std::nullopt;
+        const std::array<EntityTarget, 2> scope{actor, first};
+        const std::array<CompositeEffect, 2> effects{TransferProperty{actor, balance, first, reserve, 5},
+            EditEntity{first, AdjustProperty{condition, 2, false}}};
+        const auto tx = request(world, config, effects, scope);
+        std::size_t injected = 0;
+        for (; injected < 256; ++injected) {
+            CompositeResult result;
+            { AllocationFailure failure{injected}; result = TypedState::apply(world, tx); }
+            if (result.status == StateStatus::ok) break;
+            ASSERT_EQ(result.status, StateStatus::allocation_failure);
+            EXPECT_EQ(world.revision(), tx.expected_revision);
+            EXPECT_TRUE(result.created().empty());
+            EXPECT_EQ(save(world, rng, time).bytes, before);
+        }
+        EXPECT_LT(injected, 256U);
+        EXPECT_EQ(world.revision(), tx.expected_revision + 1U);
+        EXPECT_EQ(number(TypedState::property(world, actor, balance)), 95U);
+        EXPECT_EQ(number(TypedState::property(world, first, reserve)), 5U);
+        EXPECT_EQ(number(TypedState::property(world, first, condition)), 2U);
+        if (retained) EXPECT_EQ(CampaignPersistence::serialize(*retained).bytes, before);
+        RecordProperty(shared ? "shared_copy_allocations" : "exclusive_publication_allocations",
+                       static_cast<int>(injected));
+    }
 }
 } // namespace

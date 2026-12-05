@@ -25,6 +25,19 @@ struct PropertyRecord {
     bool operator==(const PropertyRecord&) const noexcept;
 };
 
+// Transaction-local replacements of existing numeric records. The committed
+// table stays untouched until all effects and validators have succeeded.
+struct PropertyEdits final {
+    [[nodiscard]] std::span<const PropertyRecord> records() const noexcept;
+    [[nodiscard]] const PropertyRecord* find(RecordKey) const noexcept;
+    [[nodiscard]] StateStatus adjust(const State&, EntityId, const AdjustProperty&) noexcept;
+    void publish(State&) const noexcept;
+
+private:
+    std::array<PropertyRecord, 2 * StateLimits::max_effects> records_;
+    std::size_t count_{};
+};
+
 struct State final {
     explicit State(const Profile& config);
 
@@ -35,19 +48,21 @@ struct State final {
     std::size_t collection_items{};
     std::shared_ptr<const OriginRegistry> origins;
     // Derived runtime accounting, never serialized or compared as wire state.
+    std::size_t property_bytes{};
     std::uint64_t save_base_bytes{};
     std::uint64_t accounted_streams{};
 
     [[nodiscard]] const EntityRecord* entity(EntityId) const noexcept;
-    [[nodiscard]] const PropertyRecord* property(RecordKey) const noexcept;
-    [[nodiscard]] PropertyRead read(EntityId, PropertyId) const noexcept;
+    [[nodiscard]] const PropertyRecord* property(RecordKey, const PropertyEdits* = nullptr) const noexcept;
+    [[nodiscard]] PropertyRead read(EntityId, PropertyId, const PropertyEdits* = nullptr) const noexcept;
     [[nodiscard]] StateStatus domain(ValidationPhase, const State*, const Transaction*,
                                      std::span<const EntityId>) const noexcept;
     [[nodiscard]] StateStatus domain_bootstrap(ValidationPhase, const WorldState&) const noexcept;
     [[nodiscard]] StateStatus domain_snapshot(ValidationPhase, const WorldState&,
                                                std::span<const EntityId> participants = {},
                                                std::span<const EntityId> scope = {},
-                                               std::optional<AdmissionPhase> admission = {}) const noexcept;
+                                               std::optional<AdmissionPhase> admission = {},
+                                               const PropertyEdits* = nullptr) const noexcept;
     [[nodiscard]] StateStatus domain_composite(const CompositeValidation&) const noexcept;
     [[nodiscard]] StateStatus domain_admission(const AdmissionValidation&) const noexcept;
     [[nodiscard]] StateStatus domain_admission_snapshot(AdmissionPhase, const WorldState&) const noexcept;
@@ -68,6 +83,7 @@ struct State final {
 [[nodiscard]] StateStatus mutable_enrollment(const State&, EntityId) noexcept;
 [[nodiscard]] StateStatus set_property(State&, EntityId, const PropertySpec&, const ValueView&);
 [[nodiscard]] StateStatus edit(State&, const Effect&);
+[[nodiscard]] bool numeric_record(const PropertyRecord*) noexcept;
 
 // Signed values are biased into the unsigned interval. When comparing sums
 // over identical property keys, the biases cancel.
@@ -83,6 +99,6 @@ struct ExactSum {
 };
 
 [[nodiscard]] std::uint64_t conserved_amount(const ScalarValue&) noexcept;
-[[nodiscard]] std::uint64_t conserved_amount(const State&, RecordKey) noexcept;
+[[nodiscard]] std::uint64_t conserved_amount(const State&, RecordKey, const PropertyEdits* = nullptr) noexcept;
 
 } // namespace corerpg::typed::detail

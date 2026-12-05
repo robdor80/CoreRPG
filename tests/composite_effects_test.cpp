@@ -189,6 +189,74 @@ TEST(CompositeEffects, ReverseDependencyRequiresScopeAndProtectsTheSnapshotInvar
     EXPECT_EQ(TypedState::apply(campaign.world, tx).status, StateStatus::ok);
 }
 
+TEST(CompositeEffects, NumericBatchesKeepSnapshotsAndReadTheirOwnWritesAtTheExactBudget) {
+    Campaign campaign;
+    campaign.config.composite_validator = [](const CompositeValidation& validation) {
+        if (validation.transaction && validation.transaction->action_kind == 77) {
+            const auto& before = validation.before;
+            const auto& after = validation.after;
+            if (number(after.property(actor, balance)) + 7 != number(before.property(actor, balance)) ||
+                number(after.property(first, reserve)) != number(before.property(first, reserve)) + 4 ||
+                number(after.property(second, balance)) != number(before.property(second, balance)) + 3 ||
+                number(after.property(second, condition)) != number(before.property(second, condition)) + 3 ||
+                !before.has_relation({first, edge, second}) || !after.has_relation({first, edge, second}) ||
+                before.property(outsider, balance).value || after.property(outsider, balance).value) return false;
+        }
+        return energy_domain(validation);
+    };
+    ASSERT_TRUE(campaign.ready());
+    ASSERT_EQ(build(campaign.world, campaign.config, false).status, StateStatus::ok);
+    const auto original = CampaignPersistence::capture(campaign.world, campaign.rng, campaign.time);
+    const auto original_bytes = CampaignPersistence::serialize(original).bytes;
+    const auto core_bytes = Persistence::serialize(original.campaign).bytes;
+    ASSERT_FALSE(original_bytes.empty());
+    campaign.config.save_budget.limits.max_bytes = original_bytes.size();
+    ASSERT_EQ(CampaignPersistence::load_typed(original_bytes, campaign.world, campaign.rng, campaign.time,
+              campaign.config), CampaignArchiveStatus::success);
+    const auto retained = CampaignPersistence::capture(campaign.world, campaign.rng, campaign.time);
+    const WorldState copied = campaign.world;
+    std::array<CompositeEffect, 4> effects{
+        TransferProperty{actor, balance, first, reserve, 7},
+        TransferProperty{first, reserve, second, balance, 3},
+        EditEntity{second, AdjustProperty{condition, 4, false}},
+        EditEntity{second, AdjustProperty{condition, 1, true}},
+    };
+    const auto initial_revision = campaign.world.revision();
+    for (unsigned i = 0; i < 2; ++i) {
+        auto tx = request(campaign.world, campaign.config, effects, resident_scope);
+        tx.action_kind = 77;
+        const auto result = TypedState::apply(campaign.world, tx);
+        ASSERT_EQ(result.status, StateStatus::ok);
+        EXPECT_EQ(result.revision_after, initial_revision + i + 1);
+        EXPECT_TRUE(result.created().empty());
+    }
+    EXPECT_EQ(number(TypedState::property(campaign.world, actor, balance)), 79U);
+    EXPECT_EQ(number(TypedState::property(campaign.world, first, reserve)), 8U);
+    EXPECT_EQ(number(TypedState::property(campaign.world, second, balance)), 6U);
+    EXPECT_EQ(number(TypedState::property(campaign.world, second, condition)), 10U);
+    EXPECT_EQ(number(TypedState::property(copied, actor, balance)), 93U);
+    EXPECT_EQ(CampaignPersistence::serialize(original).bytes, original_bytes);
+    EXPECT_EQ(CampaignPersistence::serialize(retained).bytes, original_bytes);
+
+    const auto updated = Persistence::capture(campaign.world, campaign.rng);
+    auto limits = campaign.config.save_budget.limits;
+    limits.max_bytes = core_bytes.size();
+    EXPECT_EQ(Persistence::serialize(updated, limits).bytes.size(), core_bytes.size());
+    --limits.max_bytes;
+    EXPECT_EQ(Persistence::serialize(updated, limits).status, PersistenceStatus::limit_exceeded);
+    const auto saved = campaign.saved();
+    EXPECT_EQ(saved.size(), original_bytes.size());
+    effects.back() = EditEntity{second, AdjustProperty{condition, UINT64_MAX, true}};
+    EXPECT_EQ(TypedState::apply(campaign.world, request(campaign.world, campaign.config, effects,
+        resident_scope)).status, StateStatus::arithmetic_overflow);
+    EXPECT_EQ(campaign.saved(), saved);
+    Campaign resumed;
+    resumed.config = campaign.config;
+    ASSERT_EQ(CampaignPersistence::load_typed(saved, resumed.world, resumed.rng, resumed.time, resumed.config),
+              CampaignArchiveStatus::success);
+    EXPECT_EQ(resumed.saved(), saved);
+}
+
 struct SnapshotTrace {
     std::vector<std::pair<char, EntityId>> calls;
     EntityId failed_provider;

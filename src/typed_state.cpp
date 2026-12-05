@@ -119,7 +119,76 @@ StateStatus adjustment(ScalarValue& scalar, const AdjustProperty& adjust) noexce
 
 namespace detail {
 
+bool numeric_record(const PropertyRecord* record) noexcept {
+    const auto* scalar = record ? std::get_if<ScalarValue>(&record->value) : nullptr;
+    return scalar && (std::holds_alternative<UnsignedValue>(*scalar) ||
+        std::holds_alternative<SignedValue>(*scalar) || std::holds_alternative<FixedValue>(*scalar));
+}
+
+namespace {
+
+StateStatus adjusted_property(const State& state, EntityId id, const AdjustProperty& operation,
+                             const PropertyEdits* edits, PropertyRecord& replacement) noexcept {
+    if (const auto status = mutable_enrollment(state, id); status != StateStatus::ok) return status;
+    const auto type = state.entity(id)->type;
+    const auto* spec = state.profile.schema.find_property({type, operation.id});
+    if (!spec) return StateStatus::invalid_property;
+    if (spec->mutability != Mutability::effect_mutable) return StateStatus::read_only;
+    const auto* found = state.property({id, spec->id}, edits);
+    if (!found) return StateStatus::missing_property;
+    if (!numeric_record(found)) return StateStatus::invalid_property;
+    auto value = std::get<ScalarValue>(found->value);
+    if (const auto status = adjustment(value, operation); status != StateStatus::ok) return status;
+    const auto validation = validate_value(state, {type, spec->id}, *spec, value);
+    if (validation == ValueStatus::limit_exceeded) return StateStatus::limit_exceeded;
+    if (validation != ValueStatus::ok) return StateStatus::invalid_property;
+    replacement = {found->key, value};
+    return StateStatus::ok;
+}
+
+void replace_numeric(State& state, const PropertyRecord& record) noexcept {
+    static_assert(std::is_nothrow_copy_assignable_v<ScalarValue>);
+    auto pos = property_position(state, record.key);
+    std::get<ScalarValue>(pos->value) = std::get<ScalarValue>(record.value);
+}
+
+} // namespace
+
+std::span<const PropertyRecord> PropertyEdits::records() const noexcept {
+    return std::span{records_}.first(count_);
+}
+
+const PropertyRecord* PropertyEdits::find(RecordKey key) const noexcept {
+    const auto range = records();
+    const auto found = std::ranges::lower_bound(range, key, {}, &PropertyRecord::key);
+    return found != range.end() && found->key == key ? &*found : nullptr;
+}
+
+StateStatus PropertyEdits::adjust(const State& state, EntityId id, const AdjustProperty& operation) noexcept {
+    PropertyRecord replacement;
+    const auto status = adjusted_property(state, id, operation, this, replacement);
+    if (status != StateStatus::ok) return status;
+    const auto end = records_.begin() + static_cast<std::ptrdiff_t>(count_);
+    const auto pos = std::ranges::lower_bound(records_.begin(), end, replacement.key, {}, &PropertyRecord::key);
+    if (pos == end || pos->key != replacement.key) {
+        std::move_backward(pos, end, end + 1);
+        ++count_;
+    }
+    *pos = std::move(replacement);
+    return StateStatus::ok;
+}
+
+void PropertyEdits::publish(State& state) const noexcept {
+    for (const auto& record : records()) replace_numeric(state, record);
+}
+
 StateStatus edit(State& state, const Effect& effect) {
+    if (const auto* operation = std::get_if<AdjustProperty>(&effect.operation)) {
+        PropertyRecord replacement;
+        const auto status = adjusted_property(state, effect.entity, *operation, nullptr, replacement);
+        if (status == StateStatus::ok) replace_numeric(state, replacement);
+        return status;
+    }
     auto entity = std::ranges::lower_bound(state.entities, effect.entity, {}, &detail::EntityRecord::id);
     if (entity == state.entities.end() || entity->id != effect.entity) return StateStatus::unregistered_entity;
     if (entity->lifecycle == Lifecycle::deceased) return StateStatus::invalid_lifecycle;
@@ -136,26 +205,18 @@ StateStatus edit(State& state, const Effect& effect) {
             if (spec->mutability != Mutability::effect_mutable) return StateStatus::read_only;
             if constexpr (std::same_as<Operation, SetProperty>) {
                 return detail::set_property(state, effect.entity, *spec, operation.value);
-            } else {
+            } else if constexpr (std::same_as<Operation, UnsetProperty>) {
                 const RecordKey key{effect.entity, spec->id};
                 const auto pos = property_position(state, key);
-                const bool exists = pos != state.properties.end() && pos->key == key;
-                if constexpr (std::same_as<Operation, UnsetProperty>) {
-                    if (spec->presence == Presence::required) return StateStatus::missing_property;
-                    if (exists) {
-                        state.collection_items -= items(detail::view(pos->value));
-                        state.properties.erase(pos);
-                    }
-                    return StateStatus::ok;
-                } else {
-                    if (!exists) return StateStatus::missing_property;
-                    const auto* value = std::get_if<ScalarValue>(&pos->value);
-                    if (value == nullptr) return StateStatus::invalid_property;
-                    auto candidate = *value;
-                    const auto status = adjustment(candidate, operation);
-                    return status == StateStatus::ok
-                        ? detail::set_property(state, effect.entity, *spec, candidate) : status;
+                if (spec->presence == Presence::required) return StateStatus::missing_property;
+                if (pos != state.properties.end() && pos->key == key) {
+                    state.collection_items -= items(detail::view(pos->value));
+                    state.property_bytes -= encoded_property_size(pos->value);
+                    state.properties.erase(pos);
                 }
+                return StateStatus::ok;
+            } else {
+                return StateStatus::invalid_transaction; // AdjustProperty is handled above.
             }
         }
     }, effect.operation);
@@ -167,8 +228,8 @@ std::uint64_t conserved_amount(const ScalarValue& scalar) noexcept {
     return ordered_integer(std::get<FixedValue>(scalar).raw);
 }
 
-std::uint64_t conserved_amount(const State& state, RecordKey key) noexcept {
-    return conserved_amount(std::get<ScalarValue>(state.property(key)->value));
+std::uint64_t conserved_amount(const State& state, RecordKey key, const PropertyEdits* edits) noexcept {
+    return conserved_amount(std::get<ScalarValue>(state.property(key, edits)->value));
 }
 
 } // namespace detail
@@ -248,17 +309,20 @@ const EntityRecord* State::entity(EntityId id) const noexcept {
     return found != entities.end() && found->id == id ? &*found : nullptr;
 }
 
-const PropertyRecord* State::property(RecordKey key) const noexcept {
+const PropertyRecord* State::property(RecordKey key, const PropertyEdits* edits) const noexcept {
+    if (edits) {
+        if (const auto* found = edits->find(key)) return found;
+    }
     const auto found = std::ranges::lower_bound(properties, key, {}, &PropertyRecord::key);
     return found != properties.end() && found->key == key ? &*found : nullptr;
 }
 
-PropertyRead State::read(EntityId id, PropertyId key) const noexcept {
+PropertyRead State::read(EntityId id, PropertyId key, const PropertyEdits* edits) const noexcept {
     const auto* entry = entity(id);
     if (entry == nullptr) return {ReadStatus::unregistered_entity, {}};
     const auto* spec = profile.schema.find_property({entry->type, key});
     if (spec == nullptr) return {ReadStatus::unknown_property, {}};
-    const auto* found = property({id, spec->id});
+    const auto* found = property({id, spec->id}, edits);
     return found == nullptr ? PropertyRead{ReadStatus::absent, {}}
                             : PropertyRead{ReadStatus::present, view(found->value)};
 }
@@ -267,9 +331,16 @@ struct SnapshotAnchor {
     const EntityRecord& record;
     std::span<const PropertyRecord>& remaining;
     const TypeSpec*& last_type;
+    std::span<const PropertyRecord> replacements;
     std::optional<std::span<const PropertyRecord>> properties;
 
     PropertyRead read(const SchemaRegistry& schema, PropertyId key) noexcept {
+        if (!replacements.empty()) {
+            const auto found = std::ranges::lower_bound(replacements, key, {},
+                [](const PropertyRecord& entry) { return entry.key.second; });
+            if (found != replacements.end() && found->key.second == key)
+                return {ReadStatus::present, view(found->value)};
+        }
         if (!properties) {
             // Both tables are ordered by entity ID. Dense walks start at the
             // next block, and sparse walks jump over unread entities.
@@ -321,11 +392,12 @@ StateStatus State::domain_composite(const CompositeValidation& validation) const
 
 StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& world,
                                    std::span<const EntityId> participants, std::span<const EntityId> allowed,
-                                   std::optional<AdmissionPhase> admission)
+                                   std::optional<AdmissionPhase> admission, const PropertyEdits* edits)
     const noexcept {
     if (entities.empty()) return StateStatus::ineligible_world;
     const bool restricted = phase == ValidationPhase::candidate;
     std::span<const PropertyRecord> remaining = properties;
+    auto replacements = edits ? edits->records() : std::span<const PropertyRecord>{};
     const TypeSpec* last_type = nullptr;
     auto participant = participants.begin();
     try {
@@ -336,9 +408,14 @@ StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& worl
             if (!directly_affected && !profile.bootstrap_dependencies) continue;
             std::array<EntityId, StateLimits::max_read_dependencies> ids{};
             const std::span anchor{&record.id, 1U};
-            SnapshotAnchor anchor_lookup{record, remaining, last_type, {}};
+            while (!replacements.empty() && replacements.front().key.first < record.id)
+                replacements = replacements.subspan(1);
+            auto end = replacements.begin();
+            while (end != replacements.end() && end->key.first == record.id) ++end;
+            SnapshotAnchor anchor_lookup{record, remaining, last_type, {replacements.begin(), end}, {}};
+            replacements = {end, replacements.end()};
             const auto count = profile.bootstrap_dependencies
-                ? profile.bootstrap_dependencies(record.id, {this, anchor, &world, &anchor_lookup}, ids)
+                ? profile.bootstrap_dependencies(record.id, {this, anchor, &world, &anchor_lookup, edits}, ids)
                 : 0U;
             if (count > ids.size()) return StateStatus::limit_exceeded;
             auto dependencies = std::span{ids}.first(count);
@@ -357,9 +434,9 @@ StateStatus State::domain_snapshot(ValidationPhase phase, const WorldState& worl
             std::ranges::merge(anchor, dependencies, scope.begin());
             const auto status = admission
                 ? domain_admission({*admission, nullptr, record.id, scope, {nullptr, {}},
-                    {this, scope, &world, &anchor_lookup}})
+                    {this, scope, &world, &anchor_lookup, edits}})
                 : domain_composite({phase, nullptr, record.id, anchor, dependencies, {},
-                    {nullptr, {}}, {this, scope, &world, &anchor_lookup}});
+                    {nullptr, {}}, {this, scope, &world, &anchor_lookup, edits}});
             if (status != StateStatus::ok) return status;
         }
         return StateStatus::ok;
@@ -412,8 +489,11 @@ StateStatus set_property(State& state, EntityId id, const PropertySpec& spec, co
         std::ranges::transform(list, copy->begin(), [&](const auto& scalar) { return intern(element, scalar); });
         owned = std::move(copy);
     }
+    const auto previous_bytes = exists ? encoded_property_size(pos->value) : 0;
+    const auto next_bytes = encoded_property_size(owned);
     if (exists) pos->value = std::move(owned);
     else state.properties.insert(pos, {key, std::move(owned)});
+    state.property_bytes = state.property_bytes - previous_bytes + next_bytes;
     state.collection_items = other_items + items(value);
     return StateStatus::ok;
 }
@@ -457,7 +537,7 @@ PropertyRead ValidationView::property(EntityId id, PropertyId key) const noexcep
     }
     if (state_ == nullptr || !permits(id)) return {ReadStatus::entity_not_found, {}};
     if (world_ && !world_->contains(id)) return {ReadStatus::entity_not_found, {}};
-    return state_->read(id, key);
+    return state_->read(id, key, edits_);
 }
 
 bool ValidationView::permits(EntityId id) const noexcept {

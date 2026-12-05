@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the I1 workloads and compare the complete walk with optimized anchor queries."""
+"""Replay the I1 workloads across the reference, anchor and localized staging revisions."""
 
 import argparse
 import csv
@@ -23,7 +23,6 @@ ROUTES = {"direct": ("transfer", "edit", "distributed"), "agenda": ("transfer", 
 CASES = [(scale, route, work) for scale in SCALES for route, workloads in ROUTES.items() for work in workloads]
 CASES += [(10_000, route, work) for route, work in
           itertools.product(ROUTES, ("linked-transfer", "fanout"))]
-VARIANTS = ("base", "anchor", "base-profile", "anchor-profile")
 FIELDS = ("ns", "queries", "allocations", "requested_bytes", "rss_kib", "hwm_kib")
 
 
@@ -31,7 +30,58 @@ def command(*args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
 
 
-def build(path, revision, instrumented, jobs):
+def replace_once(code, old, new):
+    if code.count(old) != 1:
+        raise RuntimeError(f"Expected a single instrumentation marker: {old.strip()}")
+    return code.replace(old, new)
+
+
+def instrument(source, localized, measure_cleanup):
+    composite = source / "src/composite_effects.cpp"
+    if localized:
+        code = '#include "profile.hpp"\n' + composite.read_text()
+        markers = (
+            ("    const auto revision = world.revision();", "preflight"),
+            ("            replacements.emplace();", "staging"),
+            ("            candidate = std::make_shared<State>(before);", "typed_copy"),
+            ("            for (std::size_t i = 0; i < result.creation_count; ++i)", "creation_setup"),
+            ("            staged.emplace(world);", "world_copy"),
+            ("        Staging effects{", "staging"),
+            ("        if (!effects.conserved(", "conservation"),
+            ("        if (staged && staged->revision_", "save_budget"),
+            ("        auto status = after.domain_snapshot(", "snapshot_validator"),
+            ("        status = after.domain_composite({", "transaction_validator"),
+            ("        if (edits) {", "publication"),
+            ("                candidate = std::make_shared<State>(before);", "typed_copy"),
+            ("                edits->publish(*candidate);", "publication"),
+            ("        return result;\n    } catch (const std::bad_alloc&)", "cleanup"),
+        )
+        for marker, phase in markers:
+            if phase == "preflight":
+                hook = "    ::composite_profile::Apply profile;\n"
+            else:
+                indent = marker[:len(marker) - len(marker.lstrip())]
+                hook = f"{indent}profile.mark(::composite_profile::{phase});\n"
+            code = replace_once(code, "\n" + marker, "\n" + hook + marker)
+    else:
+        profile = BENCH.parent / "composite-i1-review" / "profile.patch"
+        subprocess.run(["patch", "-p1", "--input", profile], cwd=source, check=True)
+        code = composite.read_text()
+    if measure_cleanup:
+        code = replace_once(code,
+            "    const auto reject = [revision](StateStatus status) { return CompositeResult{{status, revision, revision}}; };",
+            "    const auto reject = [revision, &profile](StateStatus status) {\n"
+            "        profile.mark(::composite_profile::cleanup);\n"
+            "        return CompositeResult{{status, revision, revision}};\n    };")
+    composite.write_text(code)
+    typed = source / "src/typed_state.cpp"
+    marker = "            const auto count = profile.bootstrap_dependencies\n"
+    typed.write_text('#include "validation_profile.hpp"\n' + replace_once(typed.read_text(), marker,
+        "            if (profile.bootstrap_dependencies) ++::validation_profile::queries;\n" + marker))
+
+
+def build(path, revision, variant, intervention, jobs):
+    instrumented = variant.endswith("-profile")
     path.mkdir(parents=True, exist_ok=True)
     source = path / "source"
     source.mkdir()
@@ -40,16 +90,12 @@ def build(path, revision, instrumented, jobs):
         archive.seek(0)
         with tarfile.open(fileobj=archive) as snapshot:
             snapshot.extractall(source, filter="data")
+    if variant.startswith("localized-general"):
+        composite = source / "src/composite_effects.cpp"
+        marker = "if (std::ranges::all_of(tx.effects,"
+        composite.write_text(replace_once(composite.read_text(), marker, "if (false && std::ranges::all_of(tx.effects,"))
     if instrumented:
-        profile = BENCH.parent / "composite-i1-review" / "profile.patch"
-        subprocess.run(["patch", "-p1", "--input", profile], cwd=source, check=True)
-        typed = source / "src/typed_state.cpp"
-        code = typed.read_text()
-        marker = "            const auto count = profile.bootstrap_dependencies\n"
-        if code.count(marker) != 1:
-            raise RuntimeError(f"Unexpected dependency call in {revision}")
-        typed.write_text('#include "validation_profile.hpp"\n' + code.replace(
-            marker, "            if (profile.bootstrap_dependencies) ++::validation_profile::queries;\n" + marker))
+        instrument(source, variant.startswith("localized"), intervention)
     with (path / "build.log").open("w") as log:
         for arguments in (
             ["cmake", "-S", BENCH, "-B", path / "build", f"-DCORE_SOURCE_DIR={source}",
@@ -78,6 +124,13 @@ def summarize(rows):
                 "p95": ordered[math.ceil(len(values) * 0.95) - 1],
                 "p99": ordered[math.ceil(len(values) * 0.99) - 1],
             }
+        if phase == "batch":
+            rates = sorted(64_000_000_000 / ns for ns in series["ns"])
+            modes[phase]["throughput_tx_per_second"] = {
+                "p50": statistics.median(rates),
+                "p05": rates[math.ceil(len(rates) * 0.05) - 1],
+                "p01": rates[math.ceil(len(rates) * 0.01) - 1],
+            }
     return report
 
 
@@ -93,7 +146,8 @@ def compare(executables, cpu, samples, destination, selected):
         trace_writer = csv.writer(traces)
         trace_writer.writerow(["case", "request", "receipt_fingerprint", "receipt_state", "receipt_rejection",
                                "typed_status", "rev_before", "rev_after", "creations"])
-        for pass_index, variants in enumerate((VARIANTS, tuple(reversed(VARIANTS))), start=1):
+        measured = tuple(executables)
+        for pass_index, variants in enumerate((measured, tuple(reversed(measured))), start=1):
             cases = selected if pass_index == 1 else reversed(selected)
             for enrolled, route, workload in cases:
                 case = f"{enrolled}-{route}-{workload}"
@@ -132,6 +186,7 @@ def main():
     parser.add_argument("base")
     parser.add_argument("anchor")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--localized", help="R-I1-01B engine revision")
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("--phase", choices=("all", "build", "measure"), default="all")
     parser.add_argument("--case", help="Run a single case, e.g. 10000-direct-transfer")
@@ -141,19 +196,26 @@ def main():
     options = parser.parse_args()
     if options.samples_per_pass < 1:
         parser.error("--samples-per-pass must be positive")
-    selected = [case for case in CASES if not options.case or "-".join(map(str, case)) == options.case]
+    cases = CASES if not options.localized else [
+        (scale, route, work) for scale in SCALES for route, workloads in ROUTES.items()
+        for work in (*workloads, "linked-transfer", "fanout")]
+    selected = [case for case in cases if not options.case or "-".join(map(str, case)) == options.case]
     if not selected:
         parser.error("unknown --case")
     revisions = {name: command("git", "rev-parse", f"{value}^{{commit}}", cwd=REPO)
                  for name, value in (("base", options.base), ("anchor", options.anchor))}
     revisions.update({f"{name}-profile": revision for name, revision in revisions.items()})
+    if options.localized:
+        localized = command("git", "rev-parse", f"{options.localized}^{{commit}}", cwd=REPO)
+        revisions.update({name: localized for name in (
+            "localized", "localized-profile", "localized-general", "localized-general-profile")})
     options.work_dir = options.work_dir.resolve()
     executables = {}
     for variant, revision in revisions.items():
         path = options.work_dir / variant
         if options.phase != "measure":
             print(f"build {variant} {revision}", flush=True)
-            build(path, revision, variant.endswith("-profile"), options.jobs)
+            build(path, revision, variant, bool(options.localized), options.jobs)
         elif (path / "revision").read_text().strip() != revision:
             raise RuntimeError(f"Unexpected build revision in {path}")
         executables[variant] = path / "build/composite_i1_validation"

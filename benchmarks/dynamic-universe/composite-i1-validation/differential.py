@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the same behavioral and fault-injection tests against both Release libraries."""
+"""Run the same behavioral and fault-injection tests across the I1 Release libraries."""
 
 import argparse
 import gzip
@@ -18,6 +18,12 @@ GROUPS = {
     "admission-allocation": ("procedural_allocation",),
 }
 
+CHANGED_ALLOCATION_COUNTS = {
+    ("TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation", "injected_advance_allocations"),
+    ("TimelineAllocation.NumericDirectPublicationIsAtomicWithAndWithoutASharedSnapshot", "shared_copy_allocations"),
+    ("TimelineAllocation.NumericDirectPublicationIsAtomicWithAndWithoutASharedSnapshot", "exclusive_publication_allocations"),
+}
+
 
 def outcome(xml):
     return {f"{test.get('classname')}.{test.get('name')}": {
@@ -26,16 +32,39 @@ def outcome(xml):
     } for test in ET.parse(xml).iterfind(".//testcase")}
 
 
+def compare(reference, candidate, allow_allocation_changes):
+    if reference.keys() != candidate.keys():
+        raise RuntimeError("The Release libraries ran different groups")
+    for group, expected_tests in reference.items():
+        actual_tests = candidate[group]
+        if expected_tests.keys() != actual_tests.keys():
+            raise RuntimeError(f"Different tests for {group}")
+        for name, expected in expected_tests.items():
+            actual = actual_tests[name]
+            if expected["result"] != actual["result"] or expected["properties"].keys() != actual["properties"].keys():
+                raise RuntimeError(f"Different outcome for {name}")
+            for key, value in expected["properties"].items():
+                other = actual["properties"][key]
+                if allow_allocation_changes and (name, key) in CHANGED_ALLOCATION_COUNTS:
+                    lower_bound = 0 if key == "exclusive_publication_allocations" else 1
+                    if not lower_bound <= int(other) < int(value):
+                        raise RuntimeError(f"Unexpected allocation count for {name}/{key}: {value} -> {other}")
+                elif value != other:
+                    raise RuntimeError(f"Different evidence for {name}/{key}: {value} -> {other}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work_dir", type=Path, help="directory produced by run.py --phase build")
     parser.add_argument("gtest_build", type=Path, help="configured CoreRPG development build")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--localized", action="store_true", help="compare R-I1-01B with its forced general path")
     options = parser.parse_args()
     options.output.mkdir(parents=True, exist_ok=True)
     gtest = options.gtest_build.resolve()
     manifest = {}
-    for variant in ("base", "anchor"):
+    variants = ("base", "anchor", "localized-general", "localized") if options.localized else ("base", "anchor")
+    for variant in variants:
         root = options.work_dir.resolve() / variant
         source = root / "source"
         manifest[variant] = {"revision": (root / "revision").read_text().strip(), "groups": {}}
@@ -54,8 +83,8 @@ def main():
             with gzip.open(options.output / f"{name}.log.gz", "wb") as log:
                 log.write(data)
             manifest[variant]["groups"][group] = outcome(xml)
-    if manifest["base"]["groups"] != manifest["anchor"]["groups"]:
-        raise RuntimeError("The Release libraries produced different test results or allocation-failure counts")
+    for variant in variants[1:]:
+        compare(manifest["base"]["groups"], manifest[variant]["groups"], variant == "localized")
     with gzip.open(options.output / "differential.json.gz", "wt") as report:
         json.dump(manifest, report, indent=2)
         report.write("\n")
