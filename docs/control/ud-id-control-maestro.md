@@ -53,7 +53,7 @@ I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada
 | INV-04 | Shadows of Doubt | Archivada (#31/#32 fusionadas); [inventario](../investigacion/INV-04_Shadows_of_Doubt/README.md); propuestas seleccionadas en .03, ensayos no ejecutados |
 | INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
 | INV-06 | Crusader Kings III | Archivada (#37 fusionada); [inventario](../investigacion/INV-06_Crusader_Kings_III/README.md); CK14 como referencia de admisión, ensayos no ejecutados |
-| INV-07 | Caves of Qud | Pendiente |
+| INV-07 | Caves of Qud | Cerrada documentalmente (#40 fusionada); 25 protocolos no ejecutados; regularización administrativa de #42 el 08/12 |
 | INV-08 | Kenshi | Pendiente |
 | INV-09 | Investigaciones científicas adicionales | Pendiente |
 | INV-10 | Motores abiertos | Pendiente |
@@ -171,3 +171,15 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 - Puerta .03 superada: CI 47295633942 6/6 PASS; main documental c3bd2c53 CI 47296088358 success. .03 cerrada PC/headless, no producto/ARM64 físico.
 - [PR #52](https://github.com/robdor80/CoreRPG/pull/52): I0 documental, D01–D10, P01–P24 y G0–G5. I1 agenda/causas, I2 vencimientos/urgencias/fanout, I3 integración selectiva, I4 fronteras de compromisos y compatibilidad. ChatGPT dirige/audita; Codex Cloud Medio/Medio/Alto propuesto/Medio implementa; MSI sólo si imprescindible, avisar antes. No implementación hasta G0 y SHA de main confirmado.
 - Selección P0 de INV09/14 documentada en el dictamen I0 (sin dar por cerradas PR #45/#36). Una sola agenda, índice derivado, causalidad y dedup durables, reserva de bytes conjunta, modo histórico intacto, CRPGTIME v4 opt-in candidato. 30k residentes prioritario; 100k estrés separado, sin certificar cognición. Revisar nuevas I+D antes de cada puerta.
+
+## Regularización administrativa — 2026-12-08
+
+Alcance: conciliación documental sin cambios funcionales, contratos, pins ni nuevas investigaciones. Las cuatro PR abiertas verificadas inicialmente fueron #36, #42, #45 y #53.
+
+- **INV-07 / PR #42:** la PR #40 ya estaba fusionada y la aportación específica de #42 consistía en registrar su cierre documental. Se incorpora aquí la regularización sobre el control vigente, sin recuperar el control antiguo de la rama #42 (que revertiría estados posteriores de UD-03.03 y delegaciones). INV-07 queda **cerrada documentalmente**; sus 25 protocolos siguen **no ejecutados**. La CI posfusión histórica de #40 no se declara verificada en esta intervención.
+- **INV-14 / PR #36:** propuesta documental de fisiología, gestación y recuperación para jugador y NPC, con permisos parentales, bajas, cuidados y dotación institucional asignados conceptualmente a UD-03.06. Mantener abierta hasta reconciliar el contenido completo con el mapa de transferencia vigente. No se certifica diseño ni se ejecutan protocolos; conservar alcance multiproyecto.
+- **INV-09 / PR #45:** conservar en borrador sus 76 referencias, 64 fichas y 64 protocolos propuestos (pendientes de ejecución), incluidos autonomía social, relaciones, decisiones y observador pasivo. La transferencia debe desglosarse en UD-03.05 (perfil, afectos, recuerdos y relaciones), UD-03.06 (decisiones, actividades, conversaciones y comportamiento observable), UD-03.07 (escala y simulación por niveles) y UD-03.08 (validación integrada), con fronteras de causalidad en UD-03.04. Son propuestas, no funciones implementadas.
+- **UD-03.04-I1 / PR #53:** conservar abierta y en borrador: incluye código funcional y 128 archivos cambiados. P01–P06 se reportan PASS con 639 pruebas y CI 12/12 en la evidencia de la PR, pero la puerta G1 y el dictamen de rendimiento tipado continúan pendientes. El lote tipado de 64 a 10.000 inscritos declara 238,4 ms p95, por encima de la referencia propuesta; no fusionar administrativamente ni confundir 30.000 NPC objetivo con capacidad certificada.
+- **Dependencias:** UD-03.04 agenda/causalidad precede a .05 psicología y relaciones; .06 actividades e iniciativa; .07 escala y persistencia; .08 integración y validación. HOST y productos consumidores siguen requiriendo puertas propias. Las capacidades específicas de Star Trek deben vivir en reglas/paquetes de producto, sin convertir CoreRPG en un motor exclusivo de ese juego.
+
+No se han modificado los contratos UD-02 ni las certificaciones históricas. Las PR de investigación pendientes no autorizan implementación funcional por sí mismas.
