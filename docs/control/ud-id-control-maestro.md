@@ -54,9 +54,9 @@ I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada
 | INV-05 | X4: Foundations | Investigación documental cerrada y archivada; [inventario](../investigacion/INV-05_X4_Foundations/README.md), PR [#28](https://github.com/robdor80/CoreRPG/pull/28) y [#30](https://github.com/robdor80/CoreRPG/pull/30) fusionadas, CI previa 6/6 cada una; posfusión pendiente de verificación; 25 protocolos no ejecutados |
 | INV-06 | Crusader Kings III | Archivada (#37 fusionada); [inventario](../investigacion/INV-06_Crusader_Kings_III/README.md); CK14 como referencia de admisión, ensayos no ejecutados |
 | INV-07 | Caves of Qud | Cerrada documentalmente (#40 fusionada); 25 protocolos no ejecutados; regularización administrativa de #42 el 08/12 |
-| INV-08 | Kenshi | Pendiente |
-| INV-09 | Investigaciones científicas adicionales | Pendiente |
-| INV-10 | Motores abiertos | Pendiente |
+| INV-08 | Kenshi | Investigación documental archivada; PR #43 fusionada, consultar hoja de transferencia |
+| INV-09 | Estudios científicos del comportamiento | Investigación narrativa documental incorporada; 76 referencias, 64 fichas y 64 protocolos sin ejecutar; transferencia candidata .04–.08/HOST registrada |
+| INV-10 | Personalidad e identidad psicológica NPC (reserva posterior) | Pendiente; no iniciada en esta regularización. Etiqueta antigua «motores abiertos» no reutilizar sin decisión |
 | INV-11 | Optimización y escalabilidad | INV-11.01 archivada (#26 fusionada); contrastar agenda .04, almacenamiento y escala .05/.07; investigación general pendiente |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
@@ -183,3 +183,11 @@ Alcance: conciliación documental sin cambios funcionales, contratos, pins ni nu
 - **Dependencias:** UD-03.04 agenda/causalidad precede a .05 psicología y relaciones; .06 actividades e iniciativa; .07 escala y persistencia; .08 integración y validación. HOST y productos consumidores siguen requiriendo puertas propias. Las capacidades específicas de Star Trek deben vivir en reglas/paquetes de producto, sin convertir CoreRPG en un motor exclusivo de ese juego.
 
 No se han modificado los contratos UD-02 ni las certificaciones históricas. Las PR de investigación pendientes no autorizan implementación funcional por sí mismas.
+
+## Cierre documental complementario — 2026-12-08
+
+- CI del commit administrativo `ff0af148b196ec7282ded1e3441ccf6b753c797e`: workflow CI por evento push **completed/success** comprobado mediante GitHub Actions.
+- INV-09 #45: originales documentales preservados en rama de regularización, transferencia ratificada en [hoja de ruta](ud-roadmap-id-transfer.md). Investigación narrativa completada, **64 protocolos E01–E64 no ejecutados**, sin certificar algoritmos ni rendimiento.
+- INV-14 #36: dictamen y planificación originales preservados; fisiología, gestación, nacimiento y permisos institucionales asignados a .05/.06/.07/.08 y HOST. **Investigación y protocolos pendientes**; no afirmar investigación científica terminada.
+- PR #53: expresamente excluida de esta regularización; G1 y rendimiento tipado pendientes de dictamen técnico. Ningún código funcional modificado.
+- Las PR originales #36/#45 con conflictos del control antiguo se cierran por **sustitución documental íntegra** tras fusionar la PR de regularización; conservar ramas e historial.
