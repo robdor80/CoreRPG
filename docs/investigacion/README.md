@@ -50,3 +50,9 @@ PR exclusivamente documental; revisar alcance y referencias con dirección. No c
 ## Recuperación inicial
 
 INV-01: los seis originales identificados fueron publicados; verificación individual Git SHA 6/6 según comunicado de cierre (commit `a8e5e326c90adde251b52fcd1f7794cee4455599`). INV-02: informe de conversación, fragmentos de transferencia y comunicado técnico publicados (commit `6fa98026b172b1f428eeb36505cf70528ab6f0c1`); los dos Markdown originales v1.0 de especificación técnica y prompts de Codex han sido recuperados por el propietario y publicados íntegramente, con cotejo de huellas Git 2/2. Consultar el [inventario de INV-02](INV-02_Stanford_Google/README.md) para procedencia, huellas y carencias residuales de la interfaz de conversación. No confundir recuperación documental con certificación técnica ni autorización de implementación.
+
+
+## Regularización 08/12/2026
+
+- [INV-09 — Estudios científicos del comportamiento](INV-09_Estudios_Cientificos/README.md): informe narrativo, fuentes, 64 fichas y 64 protocolos pendientes. Transferencia candidata en [hoja de ruta UD](../control/ud-roadmap-id-transfer.md).
+- [INV-14 — Fisiología persistente y gestación](INV-14_Fisiologia_Persistente/README.md): orden de investigación y planificación, sin investigación ni ensayos ejecutados; transferencia candidata a .05–.08/HOST.

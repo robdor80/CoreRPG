@@ -46,3 +46,14 @@ Al finalizar la auditoría de cada investigación o ampliación, y no sólo al p
 ## Ratificación de puerta I0 — UD-03.04 (2026-12-04)
 
 [Dictamen I0 y contrato I1](../phases/ud-03-04-i0-architecture-and-i1-contract.md), PR #52: se ratifican los cuatro incrementos de .04, con preparación I0 y cierre G5. D01–D10 concretan agenda única, orden, causalidad, ledger, prefijos, staging tipado y guardabilidad. P01–P06 son puerta de I1. La matriz §3 del dictamen registra transferencia focal INV03/05/07/08/11.01 e INV09/14 P0 por control; investigaciones #45/#36 siguen abiertas, no se declaran archivadas ni se ejecutan sus experimentos. Revisar ampliaciones antes de cada puerta I2/I3/I4. Las capacidades de dominio quedan en .05–.07 y la migración de producto en UD-04. Esta ratificación no modifica UD-02 ni convierte los objetivos de escala en certificación.
+
+## Conciliación INV-09 e INV-14 — 2026-12-08
+
+Se incorporan los documentos originales completos en `docs/investigacion/INV-09_Estudios_Cientificos/` y `INV-14_Fisiologia_Persistente/` mediante PR documental de regularización, sin reinterpretar protocolos no ejecutados como resultados. La matriz de incrementos anterior ya asigna las aportaciones aprovechables; este cierre **ratifica su clasificación como candidatas de revisión en puerta**, no implementaciones:
+
+| Origen | Transferencia | Exclusiones y condiciones |
+|---|---|---|
+| INV-09 SC01–SC64, E01–E64 | .04 I2–I4: límites de causalidad, suscripciones y actualización; .05 I1–I3: identidad, afectos, recuerdos y vínculos; .06 I1–I3/I6–I7: decisión, conversación, ocio, desempeño e iniciativa; .07 I2–I3: historia y escala; .08 I1–I3: observador pasivo, coherencia y rendimiento; HOST UD-04: expresión y proyección | 76 referencias y 64 protocolos son material documental; no se han ejecutado ensayos ni se fijan parámetros, rendimientos o algoritmos obligatorios. LLM opcional, no autoritativo; realidad independiente de cámara/jugador. |
+| INV-14 / INV-14.01 | .05 I4: estado fisiológico y recuperación; .06 I2–I3/I7: actividad, necesidades, permisos parentales, bajas, turnos, cuidados y reincorporación; .07 I1: reproducción, gestación, nacimiento y ciclo vital; .08: continuidad y compatibilidad; HOST UD-04: representación anatómica | Investigación científica y protocolos pendientes; fisiología según especie/biología, no fórmulas universales; genética compleja diferida salvo utilidad demostrada. Ninguna ampliación automática de UD-02. |
+
+**Decisión de cierre:** se archiva la documentación de INV-09 como investigación narrativa completada, pero se mantienen sus protocolos como pendientes y sus hipótesis sujetas a gates. INV-14 queda **planificada/documentada, no investigada ni implementada**. Las propuestas redundantes con INV-02/03/08/11.01 no abren subsistemas paralelos. No se altera el contrato de la PR #53.
