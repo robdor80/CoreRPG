@@ -18,3 +18,12 @@
 - **Propuestas, no autorizaciones**: los contratos UD, la hoja de ruta, PR #53, certificaciones, código y experimentos quedan intactos.
 
 **Dictamen pendiente:** Control Maestro audita las fuentes, selecciona mecanismos y autoriza —o no— la transferencia, la realización de pruebas y el cierre. **Mantener PR #55 en Draft; no fusionar ni abrir INV-11.**
+
+4. [Ampliación C — Aficiones, intereses y comunidades sociales (09/12/2026)](03_Aficiones_intereses_comunidades.md): catálogo de aficiones y tres niveles de representación; diferenciación entre gusto, conocimiento y habilidad; recomendaciones y conversación con seguimiento; formación autónoma de círculos/clubes ligeros, actividades recurrentes, jugador integrado sin privilegios cognitivos, ajedrez tradicional N3 y gastronomía terrestre para Star Trek Legends; coste, riesgos, transferencia y pruebas X1–X4 reutilizadas.
+
+## Decisión adicional en espera de auditoría — Aficiones
+- **No** se propone motor nuevo de aficiones ni agenda, memoria, diálogo o relaciones paralelos: reutiliza directamente INV-09 (sección 4) y las propuestas cognitivas de INV-10.
+- Los **grupos puntuales** son sesiones existentes, los **círculos informales** son vínculos recurrentes simples, y los **clubes estructurados** son organizaciones ligeras de UD-03.06 I3.
+- El jugador participa mediante **las mismas operaciones autorizadas** que los NPC, con entradas explícitas desde HOST; puede fundar y abandonar clubes, enseñar/aprender, recibir invitaciones y jugar ajedrez tradicional.
+- **Star Trek Legends** adopta ajedrez tradicional como actividad N3, gastronomía terrestre como contexto conversacional prioritario y piano/artes marciales del protagonista como oportunidades sociales. Las reglas particulares quedan en su paquete/juego.
+- Mantener experimentos X1–X4 y protocolos E01–E64 **sin ejecutar**. Sin cambios en contratos, roadmap oficial, código ni PR #53.
