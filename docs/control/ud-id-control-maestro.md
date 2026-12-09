@@ -56,7 +56,7 @@ I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada
 | INV-07 | Caves of Qud | Cerrada documentalmente (#40 fusionada); 25 protocolos no ejecutados; regularización administrativa de #42 el 08/12 |
 | INV-08 | Kenshi | Investigación documental archivada; PR #43 fusionada, consultar hoja de transferencia |
 | INV-09 | Estudios científicos del comportamiento | Investigación narrativa documental incorporada; 76 referencias, 64 fichas y 64 protocolos sin ejecutar; transferencia candidata .04–.08/HOST registrada |
-| INV-10 | Personalidad e identidad psicológica NPC (reserva posterior) | Pendiente; no iniciada en esta regularización. Etiqueta antigua «motores abiertos» no reutilizar sin decisión |
+| INV-10 | Personalidad, inteligencia, aprendizaje, aficiones y vida social NPC | Investigación documental auditada favorablemente y seleccionada en [PR #55](https://github.com/robdor80/CoreRPG/pull/55); [transferencia UD](ud-roadmap-id-transfer.md#dictamen-y-transferencia-inv-10--2026-12-09); X1–X4 no ejecutados; cierre documental efectivo con la fusión. Etiqueta antigua «motores abiertos» no reutilizar sin decisión |
 | INV-11 | Optimización y escalabilidad | INV-11.01 archivada (#26 fusionada); contrastar agenda .04, almacenamiento y escala .05/.07; investigación general pendiente |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
@@ -191,3 +191,12 @@ No se han modificado los contratos UD-02 ni las certificaciones históricas. Las
 - INV-14 #36: dictamen y planificación originales preservados; fisiología, gestación, nacimiento y permisos institucionales asignados a .05/.06/.07/.08 y HOST. **Investigación y protocolos pendientes**; no afirmar investigación científica terminada.
 - PR #53: expresamente excluida de esta regularización; G1 y rendimiento tipado pendientes de dictamen técnico. Ningún código funcional modificado.
 - Las PR originales #36/#45 con conflictos del control antiguo se cierran por **sustitución documental íntegra** tras fusionar la PR de regularización; conservar ramas e historial.
+
+
+## Dictamen final INV-10 — 2026-12-09
+
+- Candidato de investigación auditado: `be1ef1eaa0454aa0857307f7c978be6b3a4c0bb0`, [PR #55](https://github.com/robdor80/CoreRPG/pull/55), cinco documentos, 849 líneas, 55 entradas de referencia (incluidas internas/repetidas). Original y ampliaciones A/B/C preservados. [Índice](../investigacion/INV-10_Cognicion/README.md).
+- Aprobación documental y conceptual; transferencia ratificada y escalonada en [hoja de ruta](ud-roadmap-id-transfer.md#dictamen-y-transferencia-inv-10--2026-12-09): .05 I1–I3; .06 I1–I3/I6–I7; .07 I2–I4; .08 I1–I3; HOST/pack. Sin fases/incrementos nuevos, sin reabrir .04 ni interferir con PR #53. Selección de mecanismos proporcional, no importación de arquitecturas completas.
+- Carrera profesional: separar rango, conocimiento, habilidad, experiencia, mérito, acreditación y puesto efectivo; evolución persistente por hechos, no ascensos automáticos por antigüedad. Aficiones: reutilizar sistemas existentes, primero actividad/conversación, luego círculo y club ligero. Jugador y NPC mismos límites de autoridad; invitaciones voluntarias; aprendizaje declarativo por comunicación acreditada y habilidad por práctica/enseñanza acreditada. Ajedrez tradicional jugable y gastronomía terrestre corresponden al pack Star Trek, no al motor universal.
+- Mantener CoreRPG multiproyecto, modular y sin dependencia obligatoria de LLM; ejemplos de ciencia ficción, fantasía y sociedades históricas como contraste de diseño. Priorizar vertical mínima antes de sofisticación o escala adicional. Sin nueva agenda, memoria, diálogo, organizaciones ni motor de hobbies paralelo.
+- X1–X4 ampliados sin crear protocolos nuevos; E01–E64 de INV-09 no ejecutados. No hay certificación de rendimiento ni funcionalidad. Contraste selectivo de fuentes, no revisión sistemática. Cierre documental efectivo condicionado a fusión de PR #55; futuras decisiones de tipos, pesos, pruebas y límites en puertas de incremento. No Codex, MSI, código ni contratos modificados.
