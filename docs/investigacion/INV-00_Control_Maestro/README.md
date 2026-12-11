@@ -197,3 +197,5 @@ S05: puente de Valhalla 8 estaciones y 48 rotatorios; subtotal Ingeniería 258 h
 | 11/12/2026 | INV-11.02 | Encargo publicado, entrega OP01–OP11, R01–R21 y V1–V5 no ejecutadas; auditoría favorable y selección ratificada; transferencia independiente pendiente |
 
 **Auditoría 11/12/2026:** se ratifican OP01–OP09 y OP11, OP10 por perfilado progresivo, sin abrir fases ni incrementos. Correcciones de precisión A1–A7 en dictamen. Transferir a .06 I2/I3/I6/I7, .07 I3/I4, .08 y HOST/pack; .04 sólo fronteras. Investigación cerrada en alcance documental tras incorporación oficial; no se inicia otra INV hasta orden. Fuentes contrastadas selectivamente (6/21), V1–V5 no ejecutadas.
+
+- **Transferencia independiente:** [PR #58](https://github.com/robdor80/CoreRPG/pull/58), diez archivos documentales, siete blobs idénticos al expediente auditado, sin conflictos; CI pendiente al registrar. No fusionar #57. Cierre oficial de INV-11.02 cuando #58 se fusione.
