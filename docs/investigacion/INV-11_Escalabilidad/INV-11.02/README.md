@@ -1,0 +1,10 @@
+# INV-11.02 — Índice y entrega a Control Maestro I+D
+11/12/2026 · Investigación documental entregada, pendiente de auditoría y ratificación. [Orden](../../INV-00_Control_Maestro/ORDEN_INV-11.02.md) · [PR permanente #57](https://github.com/robdor80/CoreRPG/pull/57).
+- [01 Informe técnico](01_Informe_tecnico.md): OP01–OP11, las once preguntas de la orden, comparación de alternativas y fronteras.
+- [02 Fuentes y contraste](02_Fuentes_y_contraste.md): 21 referencias externas, fuentes internas y límites.
+- [03 Transferencia y validación](03_Transferencia_y_validacion.md): matriz por fase existente, propuesta MVP, verticales Star Trek/Nimrodel/Roma, cinco familias de prueba reutilizadas (no ejecutadas), riesgos y criterios.
+
+## Resultado
+Propuesta de ejecución por procedimientos declarativos pequeños, asignación indexada por demanda, cooperación con roles, tránsito lógico, affordances y reservas, preempción segura, recibos idempotentes, reconciliación HOST/UE y persistencia de actividad. Una agenda, una autoridad y mismos hechos con o sin representación, bajo mismas entradas/modelo. El flujo mínimo empieza con reparación, relevo y ocio; no crear lógica específica por NPC. S05 #274 consultada en head a307dc752e57b3c75b1f2c0275da09e0563dc9e9, incluidos ING04A/B cerrados en diseño. #53 head 26d66ce85936e2c91c1cee5d1156c033958e2a44: 01C mejora coste tipado en Cloud; G1 y PC físico pendientes; no es prueba de autonomía. Transferencias .06 I2/I3/I6/I7, .07 I3/I4, .08, HOST y pack; .04 sólo fronteras genéricas. Candidato de contenido técnico e065fb819545a9c9de03e8dd182d43f28d103da9, índice posterior no altera los informes. 
+## Límites
+Lectura focal documental, no auditoría integral de implementaciones o todas las fichas S05. Fuentes Epic 5.9, no verificación de versión del proyecto ni assets. No experimentos, Codex, MSI, implementación, certificación, cambio de contratos ni selección definitiva de tecnología. Costes hipotéticos; 30k objetivo por medir. No autoaprobar, no fusionar PR permanente, no iniciar otra INV.
