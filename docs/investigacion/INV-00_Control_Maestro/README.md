@@ -1,6 +1,6 @@
 # INV-00 — Control Maestro permanente de I+D de CoreRPG
 
-**Fecha de apertura del registro operativo: 11/12/2026. Mandato del propietario.** Este expediente vivo y su PR permanente constituyen el punto de consulta y entrega compartido de todas las conversaciones I+D, desde INV-00 hasta INV-11.02 y sucesivas. El controlador general de I+D dirige prioridades, audita fuentes y resultados, decide incorporaciones y mantiene trazabilidad. Cada conversación investigadora lee este expediente, desarrolla su encargo y publica resultados en la misma rama/PR; no se autoaprueba.
+**Fecha de apertura del registro operativo: 11/12/2026. Mandato del propietario.** Este expediente vivo y su PR permanente constituyen el punto de consulta y entrega compartido de todas las conversaciones I+D, desde INV-00 hasta INV-15 y sucesivas. El controlador general de I+D dirige prioridades, audita fuentes y resultados, decide incorporaciones y mantiene trazabilidad. Cada conversación investigadora lee este expediente, desarrolla su encargo y publica resultados en la misma rama/PR; no se autoaprueba.
 
 La versión viva es la [PR permanente #57](https://github.com/robdor80/CoreRPG/pull/57); si se consulta este archivo desde main, es una instantánea histórica y prevalece la versión viva para nuevos encargos.
 
@@ -166,13 +166,17 @@ Histórico: [#26](https://github.com/robdor80/CoreRPG/pull/26).
 
 **CERRADA DOCUMENTALMENTE el 11/12/2026; auditoría favorable y transferencia oficial fusionada en PR #58.** [Dictamen de Control Maestro](../INV-11_Escalabilidad/INV-11.02/04_Dictamen_Control_Maestro.md). [Orden completa](ORDEN_INV-11.02.md) · [Índice INV-11.02](../INV-11_Escalabilidad/INV-11.02/README.md) · [Informe OP01–OP11](../INV-11_Escalabilidad/INV-11.02/01_Informe_tecnico.md) · [21 referencias](../INV-11_Escalabilidad/INV-11.02/02_Fuentes_y_contraste.md) · [Transferencia y cinco familias de escenarios](../INV-11_Escalabilidad/INV-11.02/03_Transferencia_y_validacion.md). Candidato de contenido técnico `e065fb819545a9c9de03e8dd182d43f28d103da9`. Procedimientos, asignación por demanda, cobertura efectiva, equipos, tránsito, affordances, reservas, preempción, proyección HOST, escala y persistencia. Sin pruebas ejecutadas ni cambios de producción. No sustituye INV-11.01. No iniciar otra INV hasta orden.
 
+### INV-15 — Descubrimiento científico, investigación e innovación tecnológica autónoma de NPC
+
+**Siguiente encargo autorizado por el propietario el 11/12/2026; pendiente de investigación.** [Orden completa INV-15](ORDEN_INV-15.md). ID nuevo para preservar INV-11/12/13/14. Estudiar iniciativa, hipótesis/evidencia, experimentación, conocimiento, diseños/prototipos, proyectos y recursos, autorización, implantación, difusión, autoría y legado. Reutilizar INV-10, INV-11.02, LORE-02 D y B06 (18/18 COMPLETE_REFERENCE, sin runtime); contrastar mecanismos en Star Trek, Nimrodel y Roma republicana. S05 ING-04A/B cerrados en diseño, 6 plazas I+D dedicadas, subtotal 264; regla de astillero y doble autorización intactas. Entrega exclusiva en #57, sin Codex/MSI, código, nuevas fases ni cambios de contratos; esperar auditoría. 
+
 ### Reservas posteriores (no abrir ahora)
 
 - INV-11 general: optimización integral y escalabilidad, continuará por subinvestigaciones focalizadas; persistencia segmentada/incremental antes de .07.
 - INV-12: arquitecturas híbridas C++/IA, pendiente.
 - INV-13: comparativa global, consolidación continua por puertas.
 - INV-14/14.01: fisiología persistente, gestación y permisos institucionales; [plan original](../INV-14_Fisiologia_Persistente/README.md), [#36](https://github.com/robdor80/CoreRPG/pull/36) cerrada por sustitución documental. Investigación científica y protocolos pendientes; no declararla finalizada.
-- Innovación tecnológica autónoma, a valorar cuando ING-04 presente diseño completo; no asignar nuevo ID por ahora. Diplomacia/instituciones y narrativa emergente: líneas candidatas, no encargos.
+- Diplomacia/instituciones y narrativa emergente: líneas candidatas, no encargos. INV-15 autorizada por separado arriba.
 
 ## 3. Mapa transversal de cobertura y carencias (dictamen 11/12/2026)
 
@@ -183,7 +187,7 @@ Histórico: [#26](https://github.com/robdor80/CoreRPG/pull/26).
 | Economía, logística, instituciones y narrativa | INV04/05/06/07/08 | Base amplia, no implementación certificada |
 | Trabajo, ejecución de actividades, cooperación, desplazamiento y recursos | INV03/04/05/08/09/10/11.01 | INV-11.02 auditada y seleccionada; implementación pendiente |
 | Escala, fuera de escena, continuidad y persistencia | INV11.01 y trabajos anteriores | Profundizar selectivamente en ejecución, no sustituir agenda; persistencia integral futura |
-| Investigación tecnológica autónoma | S05 ING-04 en #274; INV10 da cimientos cognitivos | ING-04A/B cerrados en diseño; valorar encargo específico, separar descubrimiento y despliegue |
+| Investigación tecnológica autónoma | S05 ING-04 en #274; INV10 da cimientos cognitivos | INV-15 autorizada; reutilizar ING-04A/B, B06 y LORE-02 D; separar descubrimiento y despliegue |
 | Fisiología | INV14/14.01 planificada | No anticipar |
 
 S05: puente de Valhalla 8 estaciones y 48 rotatorios; subtotal Ingeniería 258 hasta ING-04A (+0 de servicio provisional), 264 tras ING-04B (+6 I+D dedicada ratificadas, 258 fuera del puente, 6 incluidos en 48); no plantilla definitiva; ING-05 autorizado. Puesto, cualificación, mando efectivo, disponibilidad, horario, reservas, emergencia y función no equivalen. S05 define contenido, UD ejecuta mecanismos genéricos, HOST adapta y Unreal representa. S12 rutas/espacio, S18 acceso, S16 ocio, S15 objetos, S06 relaciones, S17 minijuegos, F04/F05/F11 cadena de mando y formación. S21 datos de nombres cerrados, generador pendiente de traspaso CoreRPG #56. Catálogo S01–S21 no certificado funcionalmente por su control. [Fichas S01–S10](https://github.com/robdor80/Videojuego_StarTrek/blob/main/proyecto/docs/sistemas/FICHAS_S01_S10_FORMALIZADAS_2026-11-19.md) · [S11–S19](https://github.com/robdor80/Videojuego_StarTrek/blob/main/proyecto/docs/sistemas/FICHAS_S11_S19_FORMALIZADAS_2026-11-19.md) · [Matriz](https://github.com/robdor80/Videojuego_StarTrek/blob/main/proyecto/docs/sistemas/MATRIZ_TRANSVERSAL_Y_PENDIENTES_S01_S19_2026-11-19.md) · [F12 Living World](https://github.com/robdor80/Videojuego_StarTrek/blob/main/proyecto/docs/roadmap/master/fases/F12/INVESTIGACION_LIVING_WORLD_2026-11-24.md).
@@ -196,6 +200,12 @@ S05: puente de Valhalla 8 estaciones y 48 rotatorios; subtotal Ingeniería 258 h
 | 11/12/2026 | INV-00, PR permanente | Creación del expediente e inventario; originales preservados |
 | 11/12/2026 | INV-11.02 | Encargo publicado, entrega OP01–OP11, R01–R21 y V1–V5 no ejecutadas; auditoría favorable y selección ratificada; transferencia independiente fusionada (#58) |
 
-**Auditoría 11/12/2026:** se ratifican OP01–OP09 y OP11, OP10 por perfilado progresivo, sin abrir fases ni incrementos. Correcciones de precisión A1–A7 en dictamen. Transferir a .06 I2/I3/I6/I7, .07 I3/I4, .08 y HOST/pack; .04 sólo fronteras. Investigación cerrada en alcance documental; no se inicia otra INV hasta orden. Fuentes contrastadas selectivamente (6/21), V1–V5 no ejecutadas.
+**Auditoría 11/12/2026:** se ratifican OP01–OP09 y OP11, OP10 por perfilado progresivo, sin abrir fases ni incrementos. Correcciones de precisión A1–A7 en dictamen. Transferir a .06 I2/I3/I6/I7, .07 I3/I4, .08 y HOST/pack; .04 sólo fronteras. Investigación cerrada en alcance documental; siguiente orden autorizada: INV-15. Fuentes contrastadas selectivamente (6/21), V1–V5 no ejecutadas.
 
-- **Transferencia independiente:** [PR #58](https://github.com/robdor80/CoreRPG/pull/58), diez archivos documentales, siete blobs idénticos al expediente auditado, sin conflictos; CI previa PR/push 6/6 PASS cada una tras relanzar el job Windows por timeout de descubrimiento. #58 fusionada en accd0af39ec3fec13de583589de3ddf02569f5ee. CI posfusión 48802097976 pendiente. No fusionar #57. INV-11.02 cerrada documentalmente.
+- **Transferencia independiente:** [PR #58](https://github.com/robdor80/CoreRPG/pull/58), diez archivos documentales, siete blobs idénticos al expediente auditado, sin conflictos; CI previa PR/push 6/6 PASS cada una tras relanzar el job Windows por timeout de descubrimiento. #58 fusionada en accd0af39ec3fec13de583589de3ddf02569f5ee. CI posfusión 48802097976 in_progress. No fusionar #57. INV-11.02 cerrada documentalmente.
+
+
+## Conciliación con main y apertura de INV-15 — 11/12/2026
+
+- Conciliación de #57 con main `accd0af39ec3fec13de583589de3ddf02569f5ee`, merge de dos padres `294ec6982bb4a39836d3389ac2054a9901f61f21`. Verificados seis documentos originales y dictamen/orden compartidos por hash (seis archivos idénticos aparte del índice vivo); comparación candidato vs main: cero commits detrás, única diferencia el registro vivo de cierre. Preservado historial, sin force push ni modificación de main.
+- INV-15 autorizada por el propietario, [orden vigente](ORDEN_INV-15.md). Lecturas obligatorias: ING-04B, LORE-02 D y B06; no rediseñar S05 ni duplicar motor. Mantener INV-12/13/14/14.01 reservadas, sin iniciar otras investigaciones.
