@@ -131,6 +131,60 @@ TEST(TimelineAllocation, ReverseIndexAllocationFailureKeepsTheReferenceSemantics
     }
 }
 
+TEST(TimelineAllocation, RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory) {
+    using namespace composite_fixture;
+    auto config = profile();
+    config.bootstrap_dependencies = nullptr;
+    config.dependency_projection = DependencyProjection{1, {{item, policy}, {item, condition}}, true};
+    WorldState source;
+    RandomStreams source_rng{42};
+    Timeline source_time;
+    ASSERT_TRUE(agenda_fixture::enable_typed(source, source_rng, source_time, config, {}, 10));
+    const std::array writers{EntityTarget{first}};
+    const std::array reads{actor, policy};
+    const std::array link{CompositeEffect{EditEntity{first, AdjustProperty{condition, actor.value(), false}}}};
+    auto tx = request(source, config, link, writers, reads);
+    tx.actor = first;
+    ASSERT_EQ(TypedState::apply(source, tx).status, StateStatus::ok);
+    (void)source_rng.stream(5).next();
+    ASSERT_EQ(source_time.schedule(source, agenda_fixture::transfer(1, AgendaClass::autonomous, config)),
+        TimelineStatus::completed);
+    const auto saved = bytes(source, source_rng, source_time);
+    ASSERT_FALSE(saved.empty());
+
+    std::size_t cache_failures = 0;
+    bool reached_end = false;
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        WorldState world;
+        RandomStreams rng{99};
+        Timeline time;
+        ASSERT_EQ(world.create_entity(), actor);
+        const auto before = bytes(world, rng, time);
+        CampaignArchiveStatus status;
+        {
+            AllocationFailure fail{fault};
+            status = CampaignPersistence::load_typed(saved, world, rng, time, config);
+        }
+        if (status == CampaignArchiveStatus::allocation_failure) {
+            ASSERT_TRUE(allocation_failed);
+            EXPECT_EQ(bytes(world, rng, time), before);
+            continue;
+        }
+        ASSERT_EQ(status, CampaignArchiveStatus::success);
+        EXPECT_EQ(bytes(world, rng, time), saved);
+        const std::array actors{EntityTarget{actor}};
+        const std::array edit_actor{CompositeEffect{EditEntity{actor, AdjustProperty{condition, 0, false}}}};
+        EXPECT_EQ(TypedState::apply(world, request(world, config, edit_actor, actors)).status, StateStatus::invalid_scope);
+        if (!allocation_failed) {
+            reached_end = true;
+            break;
+        }
+        ++cache_failures;
+    }
+    EXPECT_TRUE(reached_end);
+    EXPECT_GT(cache_failures, 0U);
+}
+
 TEST(TimelineAllocation, AdvanceFailureLeavesPendingActionAndRngUntouched) {
     WorldState world; RandomStreams rng{42}; Timeline time;
     const auto actor=world.create_entity();

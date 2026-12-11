@@ -3,6 +3,7 @@
 
 #include <charconv>
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <iostream>
 #include <new>
@@ -70,6 +71,12 @@ Memory memory() {
             std::from_chars(line.data() + first_digit, line.data() + line.size(), *output);
     }
     return result;
+}
+
+std::uint64_t thread_cpu_ns() {
+    timespec elapsed{};
+    require(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &elapsed) == 0, "thread clock");
+    return elapsed.tv_sec * 1'000'000'000ULL + elapsed.tv_nsec;
 }
 
 void emit(std::size_t sample, std::string_view phase, std::size_t units,
@@ -213,6 +220,7 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
         rusage usage_before{}, usage_after{};
         const auto cpu_before = sched_getcpu();
         require(getrusage(RUSAGE_THREAD, &usage_before) == 0, "thread usage before batch");
+        const auto cpu_start = thread_cpu_ns();
         const auto start = Clock::now();
         if (agenda) {
             require(time.advance(world, rng, tick, batch_size).processed == batch_size, "advance");
@@ -233,14 +241,12 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
             }
         }
         total.ns = nanos(Clock::now() - start);
+        const auto cpu_ns = thread_cpu_ns() - cpu_start;
         composite_profile::measurements = nullptr;
         validation_profile::batch = nullptr;
         require(getrusage(RUSAGE_THREAD, &usage_after) == 0, "thread usage after batch");
         if (sample >= warmup) {
             emit(sample - warmup, "batch", batch_size, total, validation_profile::queries, memory());
-            const auto nanoseconds = [](timeval time) { return time.tv_sec * 1'000'000'000ULL + time.tv_usec * 1'000ULL; };
-            const auto cpu_ns = nanoseconds(usage_after.ru_utime) + nanoseconds(usage_after.ru_stime) -
-                nanoseconds(usage_before.ru_utime) - nanoseconds(usage_before.ru_stime);
             emit(sample - warmup, "thread_cpu", batch_size, {cpu_ns});
             emit(sample - warmup, "context_switches", usage_after.ru_nivcsw - usage_before.ru_nivcsw,
                  {}, usage_after.ru_nvcsw - usage_before.ru_nvcsw);

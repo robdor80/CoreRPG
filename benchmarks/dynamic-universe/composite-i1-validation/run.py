@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the I1 workloads across the reference, anchor and localized staging revisions."""
+"""Replay the I1 workloads across the reference, anchor, localized and indexed revisions."""
 
 import argparse
 import csv
@@ -218,7 +218,7 @@ def main():
     parser.add_argument("--indexed", help="R-I1-01C engine revision")
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("--phase", choices=("all", "build", "measure"), default="all")
-    parser.add_argument("--case", help="Run a single case, e.g. 10000-direct-transfer")
+    parser.add_argument("--case", action="append", help="Select a case, e.g. 10000-direct-transfer. Repeat to select more.")
     parser.add_argument("--samples-per-pass", type=int, default=16)
     parser.add_argument("--passes", type=int, default=2)
     parser.add_argument("--variants", nargs="+", help="Build and measure only these variants, in the given order")
@@ -233,8 +233,8 @@ def main():
     if options.indexed:
         cases += [(scale, route, work) for scale in SCALES for route in ROUTES
                   for work in (("retained", "valid-fanout", "variable") if route == "direct" else ("retained",))]
-    selected = [case for case in cases if not options.case or "-".join(map(str, case)) == options.case]
-    if not selected:
+    selected = [case for case in cases if not options.case or "-".join(map(str, case)) in options.case]
+    if not selected or (options.case and len(selected) != len(set(options.case))):
         parser.error("unknown --case")
     revisions = {name: command("git", "rev-parse", f"{value}^{{commit}}", cwd=REPO)
                  for name, value in (("base", options.base), ("anchor", options.anchor))}
@@ -272,6 +272,8 @@ def main():
         "architecture": platform.machine(),
         "kernel": platform.release(),
         "cpu": options.cpu,
+        "available_affinity": sorted(os.sched_getaffinity(0)),
+        "thread_cpu_clock": "CLOCK_THREAD_CPUTIME_ID",
         "cpuinfo": next((line.split(":", 1)[-1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                          if line.startswith("model name")), None),
         "cpu_quota": Path("/sys/fs/cgroup/cpu.max").read_text().strip(),
