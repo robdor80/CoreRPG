@@ -409,7 +409,16 @@ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction&
         }
         // Every replacement preserves its key, tag and encoded payload width.
         if (!structural && !detail::fits_save_budget(after)) return reject(StateStatus::limit_exceeded);
-        auto status = after.domain_snapshot(ValidationPhase::candidate, after_world, selected, plan.scope, {}, edits);
+        const auto& projection = before.profile.dependency_projection;
+        const bool indexed = projection && projection->use_reverse_index;
+        const bool properties_only = indexed && !structural && result.creation_count == 0 &&
+            std::ranges::none_of(tx.effects, [](const auto& effect) {
+                const auto* edit = std::get_if<EditEntity>(&effect);
+                return edit && std::holds_alternative<TransitionLifecycle>(edit->operation);
+            });
+        const auto* index = properties_only ? before.reverse_dependencies.get() : nullptr;
+        auto status = after.domain_snapshot(ValidationPhase::candidate, after_world, selected, plan.scope, {}, edits,
+                                            index);
         if (status != StateStatus::ok) return reject(status);
         status = after.domain_composite({
             ValidationPhase::apply, &tx, {}, selected, reads, result.created(),
@@ -419,14 +428,27 @@ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction&
             // All State instances are constructed mutable. A snapshot or a
             // world copy can retain a const owner, in which case detach before writing.
             if (world.typed_state_.share().use_count() == 1) {
-                edits->publish(const_cast<State&>(before));
+                auto& state = const_cast<State&>(before);
+                if (indexed) state.update_dependency_index(before, selected, edits);
+                edits->publish(state);
             } else {
                 candidate = std::make_shared<State>(before);
+                if (indexed) candidate->update_dependency_index(before, selected, edits);
                 edits->publish(*candidate);
                 world.typed_state_.publish(std::move(candidate));
             }
             result.revision_after = ++world.revision_;
         } else {
+            if (properties_only) {
+                // The live world and the detached slot are the two internal
+                // owners. Once only they remain, the candidate can reuse the
+                // index without making a copy of its unaffected buckets.
+                if (world.typed_state_.share().use_count() == 2)
+                    const_cast<State&>(before).reverse_dependencies.reset();
+                candidate->update_dependency_index(before, selected, nullptr);
+            } else if (indexed) {
+                candidate->rebuild_dependency_index();
+            }
             result.revision_after = staged->revision();
             staged->typed_state_.swap(detached);
             staged->typed_state_.publish(std::move(candidate));

@@ -2,6 +2,8 @@
 
 #include <corerpg/typed_state.hpp>
 
+#include <map>
+#include <set>
 #include <vector>
 
 namespace corerpg::typed::detail {
@@ -18,6 +20,7 @@ struct EntityRecord {
 using Collection = std::vector<ScalarValue>;
 using StoredValue = std::variant<ScalarValue, std::shared_ptr<const Collection>>;
 using RecordKey = std::pair<EntityId, PropertyId>;
+using ReverseDependencies = std::map<EntityId, std::set<EntityId>>;
 
 struct PropertyRecord {
     RecordKey key;
@@ -51,6 +54,7 @@ struct State final {
     std::size_t property_bytes{};
     std::uint64_t save_base_bytes{};
     std::uint64_t accounted_streams{};
+    std::shared_ptr<ReverseDependencies> reverse_dependencies;
 
     [[nodiscard]] const EntityRecord* entity(EntityId) const noexcept;
     [[nodiscard]] const PropertyRecord* property(RecordKey, const PropertyEdits* = nullptr) const noexcept;
@@ -62,7 +66,14 @@ struct State final {
                                                std::span<const EntityId> participants = {},
                                                std::span<const EntityId> scope = {},
                                                std::optional<AdmissionPhase> admission = {},
-                                               const PropertyEdits* = nullptr) const noexcept;
+                                               const PropertyEdits* = nullptr,
+                                               const ReverseDependencies* = nullptr) const noexcept;
+    [[nodiscard]] std::span<EntityId> project_dependencies(const EntityRecord&, std::span<EntityId>,
+                                                            const PropertyEdits* = nullptr,
+                                                            SnapshotAnchor* = nullptr) const noexcept;
+    void rebuild_dependency_index(const PropertyEdits* = nullptr) noexcept;
+    void update_dependency_index(const State& before, std::span<const EntityId> participants,
+                                 const PropertyEdits*) noexcept;
     [[nodiscard]] StateStatus domain_composite(const CompositeValidation&) const noexcept;
     [[nodiscard]] StateStatus domain_admission(const AdmissionValidation&) const noexcept;
     [[nodiscard]] StateStatus domain_admission_snapshot(AdmissionPhase, const WorldState&) const noexcept;
@@ -71,6 +82,7 @@ struct State final {
 
 [[nodiscard]] bool valid_campaign(const CampaignId&) noexcept;
 [[nodiscard]] bool valid_profile(const Profile&) noexcept;
+[[nodiscard]] bool same_dependency_projection(const Profile&, const Profile&) noexcept;
 [[nodiscard]] bool valid_lifecycle(Lifecycle) noexcept;
 [[nodiscard]] ValueView view(const StoredValue&) noexcept;
 [[nodiscard]] std::shared_ptr<const std::vector<std::uint8_t>> canonical_descriptor(const SchemaRegistry&);

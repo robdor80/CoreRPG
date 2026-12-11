@@ -79,6 +79,58 @@ void operator delete[](void* allocation, const std::nothrow_t&) noexcept {
 
 namespace {
 using namespace corerpg;
+TEST(TimelineAllocation, ReverseIndexAllocationFailureKeepsTheReferenceSemantics) {
+    using namespace composite_fixture;
+    auto config = profile();
+    config.bootstrap_dependencies = nullptr;
+    config.dependency_projection = DependencyProjection{1, {{item, policy}, {item, condition}}, true};
+    const std::array writers{EntityTarget{first}};
+    const std::array reads{actor, policy};
+    const std::array link{CompositeEffect{EditEntity{first, AdjustProperty{condition, actor.value(), false}}}};
+    const std::array unlink{CompositeEffect{EditEntity{first, AdjustProperty{condition, actor.value(), true}}}};
+    const std::array actor_only{EntityTarget{actor}};
+    const std::array edit_actor{CompositeEffect{EditEntity{actor, AdjustProperty{condition, 0, false}}}};
+    for (const bool retain : {false, true}) {
+        std::size_t cache_failures = 0;
+        bool reached_end = false;
+        for (std::size_t fault = 0; fault < 256; ++fault) {
+            WorldState world;
+            RandomStreams rng{42};
+            Timeline time;
+            ASSERT_TRUE(agenda_fixture::enable_typed(world, rng, time, config, {}, 10));
+            const auto before = bytes(world, rng, time);
+            std::optional<WorldState> retained;
+            if (retain) retained.emplace(world);
+            auto tx = request(world, config, link, writers, reads);
+            tx.actor = first;
+            CompositeResult result{};
+            { AllocationFailure fail{fault}; result = TypedState::apply(world, tx); }
+            const bool injected = allocation_failed;
+            if (retained) EXPECT_EQ(bytes(*retained, rng, time), before);
+            if (result.status == StateStatus::allocation_failure) {
+                ASSERT_TRUE(injected);
+                EXPECT_EQ(bytes(world, rng, time), before);
+                ASSERT_EQ(TypedState::apply(world, tx).status, StateStatus::ok);
+            } else {
+                ASSERT_EQ(result.status, StateStatus::ok);
+                if (injected) ++cache_failures;
+            }
+            EXPECT_EQ(TypedState::apply(world, request(world, config, edit_actor, actor_only)).status,
+                StateStatus::invalid_scope);
+            auto remove = request(world, config, unlink, writers, reads);
+            remove.actor = first;
+            ASSERT_EQ(TypedState::apply(world, remove).status, StateStatus::ok);
+            EXPECT_EQ(TypedState::apply(world, request(world, config, edit_actor, actor_only)).status, StateStatus::ok);
+            if (!injected) {
+                reached_end = true;
+                break;
+            }
+        }
+        EXPECT_TRUE(reached_end);
+        EXPECT_GT(cache_failures, 0U);
+    }
+}
+
 TEST(TimelineAllocation, AdvanceFailureLeavesPendingActionAndRngUntouched) {
     WorldState world; RandomStreams rng{42}; Timeline time;
     const auto actor=world.create_entity();

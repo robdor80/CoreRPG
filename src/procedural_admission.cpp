@@ -429,6 +429,7 @@ AdmissionResult TypedState::admit_checked(WorldState& world, const Profile* boot
             : candidate->domain_snapshot(ValidationPhase::candidate, staged, {changed.begin(), unique.begin()}, scope));
         require_ok(candidate->domain_admission({phase, &request, {}, scope,
             {before, scope, &world}, {candidate.get(), scope, &staged}}));
+        candidate->rebuild_dependency_index();
         receipt.revision_after = staged.revision();
         if (bootstrap) {
             WorldState::TypedSlot prepared{candidate};

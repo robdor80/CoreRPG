@@ -6,6 +6,7 @@
 #include <corerpg/procedural.hpp>
 
 #include <array>
+#include <vector>
 
 namespace corerpg {
 class WorldState;
@@ -216,6 +217,22 @@ using CompositeValidator = bool (*)(const CompositeValidation&);
 // and its anchor-only view. Return the number of IDs written.
 using BootstrapDependencies = std::size_t (*)(EntityId, const ValidationView&, std::span<EntityId>);
 
+// Version 1 accepts a constant ID or a scalar reference/unsigned property of
+// the anchor. Rules are ordered by type. The engine owns and interns the rules
+// when binding a profile. Zero and absent properties contribute no dependency.
+struct DependencyRule final {
+    TypeId type;
+    std::variant<EntityId, PropertyId> source;
+    std::optional<Lifecycle> lifecycle{};
+    bool operator==(const DependencyRule&) const = default;
+};
+
+struct DependencyProjection final {
+    std::uint32_t contract_version{1};
+    std::vector<DependencyRule> rules;
+    bool use_reverse_index{};
+};
+
 enum class OriginKind : std::uint8_t { authored = 1, procedural = 2 };
 // Logical references borrow keys for the duration of the request. An EntityId
 // in this variant can only designate an enrolled legacy entity.
@@ -312,6 +329,8 @@ struct Profile final {
     BootstrapDependencies bootstrap_dependencies{};
     SaveBudget save_budget{};
     std::optional<AdmissionProfile> admission{};
+    // Alternative to bootstrap_dependencies for composite profiles.
+    std::optional<DependencyProjection> dependency_projection{};
 };
 
 struct TransactionResult {

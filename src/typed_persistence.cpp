@@ -256,6 +256,7 @@ bool same_profile(const State& state, const Profile& profile) {
         profile.validator_id == state.profile.validator_id &&
         profile.validator_version == state.profile.validator_version &&
         static_cast<bool>(profile.composite_validator) == static_cast<bool>(state.profile.composite_validator) &&
+        same_dependency_projection(state.profile, profile) &&
         same_admission(state.profile.admission, profile.admission) &&
         profile.schema.fingerprint() == state.profile.schema.fingerprint() &&
         (&state.profile.schema.schema() == &profile.schema.schema() ||

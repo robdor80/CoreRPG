@@ -71,6 +71,47 @@ TEST(ProceduralAdmission, MatchesIndependentOriginStateSaveAndEnvelopeGolden) {
     EXPECT_TRUE(Inspector{run.world}.diagnose().valid());
 }
 
+TEST(ProceduralAdmission, AddsReverseDependenciesBeforeTheNextPropertyTransaction) {
+    Fixture indexed, full;
+    for (auto* run : {&indexed, &full}) {
+        const std::array properties{
+            PropertySpec{enabled, ScalarSpec{BooleanSpec{}}, Presence::required, Mutability::effect_mutable},
+            PropertySpec{home, ScalarSpec{ReferenceSpec{site_type}}, Presence::required},
+        };
+        const std::array types{TypeSpec{person_type, properties}, TypeSpec{site_type, {}}};
+        run->profile.schema = *SchemaRegistry::build({NamespaceId{"test.pack"}, 1, types, {}}).registry;
+        run->profile.dependency_projection = DependencyProjection{1, {{person_type, home}}, run == &indexed};
+        ASSERT_EQ(run->bootstrap().status, StateStatus::ok);
+    }
+    const auto new_key = *ProceduralKey::parse("test.pack", "region/a", "person", "npc/0002");
+    const std::array actor_only{site_id};
+    for (auto* run : {&indexed, &full}) {
+        auto addition = run->batch[0];
+        const AdmissionCandidate fresh{new_key, addition.recipe, addition.kind, addition.definition,
+            addition.type, addition.lifecycle, addition.properties, {}, {}};
+        const auto admitted = TypedState::admit(run->world,
+            run->request({&fresh, 1}, site_id, actor_only), run->trusted());
+        ASSERT_EQ(admitted.status, StateStatus::ok);
+        ASSERT_EQ(admitted.admitted().size(), 1U);
+        EXPECT_EQ(admitted.admitted().front().entity, EntityId{3});
+    }
+    ASSERT_EQ(indexed.save().bytes, full.save().bytes);
+    const std::array<EntityTarget, 2> participants{site_id, person_id};
+    const std::array edit{CompositeEffect{EditEntity{person_id,
+        CompositeProperty{enabled, CompositeScalar{ScalarValue{BooleanValue{false}}}}}}};
+    const std::array read_new{EntityId{3}};
+    for (auto* run : {&indexed, &full}) {
+        const auto before = run->save().bytes;
+        CompositeTransaction tx{1, campaign, 21, 15, site_id, 7, 9, run->world.revision(),
+                               12, participants, {}, edit};
+        EXPECT_EQ(TypedState::apply(run->world, tx).status, StateStatus::invalid_scope);
+        EXPECT_EQ(run->save().bytes, before);
+        tx.read_dependencies = read_new;
+        EXPECT_EQ(TypedState::apply(run->world, tx).status, StateStatus::ok);
+    }
+    EXPECT_EQ(indexed.save().bytes, full.save().bytes);
+}
+
 TEST(ProceduralAdmission, PreservesOriginsAcrossMovesDeathAndRestoreAndRejectsStale) {
     Fixture run;
     ASSERT_EQ(run.bootstrap().status, StateStatus::ok);

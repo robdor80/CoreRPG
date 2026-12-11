@@ -583,28 +583,32 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
     WorldState replacement_world{snapshot, catalog};
     RandomStreams replacement_random{snapshot};
     if (profile != nullptr) {
-        // Recompute from the snapshot even if it carries an immutable state
-        // from an earlier capture. Reuse that state only if every runtime
-        // configuration and accounting field already matches.
+        // Recompute accounting even if the capture retains a typed state.
         const auto accounting = snapshot_accounting(snapshot, profile->save_budget);
         if (!accounting) return PersistenceStatus::limit_exceeded;
         const auto& bound = *replacement_world.typed_state_;
+        const bool indexed = profile->dependency_projection && profile->dependency_projection->use_reverse_index;
+        std::shared_ptr<typed::detail::State> configured;
         if (bound.profile.validator != profile->validator ||
             bound.profile.composite_validator != profile->composite_validator ||
             bound.profile.bootstrap_dependencies != profile->bootstrap_dependencies ||
+            (bound.profile.dependency_projection && bound.profile.dependency_projection->use_reverse_index != indexed) ||
             !typed::detail::same_admission_callbacks(bound.profile.admission, profile->admission) ||
             bound.profile.save_budget != profile->save_budget ||
             bound.save_base_bytes != accounting->base_bytes ||
             bound.accounted_streams != accounting->streams) {
-            auto configured = std::make_shared<typed::detail::State>(bound);
+            configured = std::make_shared<typed::detail::State>(bound);
             configured->profile.validator = profile->validator;
             configured->profile.composite_validator = profile->composite_validator;
             configured->profile.bootstrap_dependencies = profile->bootstrap_dependencies;
             configured->profile.admission = profile->admission;
             configured->profile.save_budget = profile->save_budget;
+            if (configured->profile.dependency_projection)
+                configured->profile.dependency_projection->use_reverse_index = indexed;
             configured->save_base_bytes = accounting->base_bytes;
             configured->accounted_streams = accounting->streams;
-            replacement_world.typed_state_.publish(std::move(configured));
+            configured->reverse_dependencies.reset();
+            replacement_world.typed_state_.publish(configured);
         }
         if (!typed::detail::fits_save_budget(*replacement_world.typed_state_))
             return PersistenceStatus::limit_exceeded;
@@ -635,6 +639,16 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
             const auto admission = candidate.domain_admission_snapshot(typed::AdmissionPhase::restore, replacement_world);
             if (admission == typed::StateStatus::allocation_failure) return PersistenceStatus::allocation_failure;
             if (admission != typed::StateStatus::ok) return PersistenceStatus::invalid_typed_state;
+        }
+        if (indexed) {
+            try {
+                if (!configured) configured = std::make_shared<typed::detail::State>(*replacement_world.typed_state_);
+                configured->rebuild_dependency_index();
+                replacement_world.typed_state_.publish(std::move(configured));
+            } catch (const std::bad_alloc&) {
+                // The validated capture is still usable with its original index
+                // or with the complete walk if it has no index.
+            }
         }
     }
 

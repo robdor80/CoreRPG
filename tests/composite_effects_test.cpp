@@ -1,6 +1,7 @@
-#include "fixtures/composite_campaign_fixture.hpp"
+#include "fixtures/agenda_typed_fixture.hpp"
 
 #include <gtest/gtest.h>
+#include <algorithm>
 
 namespace {
 using namespace composite_fixture;
@@ -425,6 +426,158 @@ TEST(CompositeEffects, RevisionExhaustionAfterCreationRetainsPreviousArchive) {
     EXPECT_EQ(result.status, StateStatus::revision_exhausted);
     EXPECT_TRUE(result.created().empty());
     EXPECT_EQ(campaign.saved(), saved);
+}
+
+Profile projected_profile(bool indexed) {
+    auto config = profile();
+    auto schema = config.schema.schema();
+    std::vector<TypeSpec> types{schema.types.begin(), schema.types.end()};
+    auto* items = &*std::ranges::find(types, item, &TypeSpec::id);
+    std::vector<PropertySpec> properties{items->properties.begin(), items->properties.end()};
+    std::ranges::find(properties, peer, &PropertySpec::id)->mutability = Mutability::effect_mutable;
+    items->properties = properties;
+    schema.types = types;
+    config.schema = *SchemaRegistry::build(schema).registry;
+    config.bootstrap_dependencies = nullptr;
+    config.composite_validator = traced_snapshot;
+    config.dependency_projection = DependencyProjection{1,
+        {{item, policy}, {item, peer}, {item, condition, Lifecycle::active}}, indexed};
+    return config;
+}
+
+TEST(CompositeEffects, ReverseIndexMatchesFullWalkAcrossVariableEdgesAndRestoration) {
+    snapshot_trace = {};
+    Campaign indexed, full;
+    indexed.config = projected_profile(true);
+    full.config = projected_profile(false);
+    for (auto* run : {&indexed, &full}) {
+        ASSERT_TRUE(agenda_fixture::enable_typed(run->world, run->rng, run->time, run->config, {}, 15));
+        (void)run->rng.stream(5).next();
+    }
+
+    const auto compare = [&](CompositeEffect effect, std::span<const EntityTarget> participants,
+                             std::span<const EntityId> reads, StateStatus expected) {
+        const auto apply = [&](Campaign& run) {
+            snapshot_trace.calls.clear();
+            auto tx = request(run.world, run.config, {&effect, 1}, participants, reads);
+            if (participants.size() == 1) tx.actor = std::get<EntityId>(participants.front());
+            return TypedState::apply(run.world, tx);
+        };
+        const auto reference = apply(full);
+        const auto trace = snapshot_trace.calls;
+        const auto actual = apply(indexed);
+        EXPECT_EQ(actual.status, expected);
+        EXPECT_EQ(reference.status, expected);
+        EXPECT_EQ(actual.revision_before, reference.revision_before);
+        EXPECT_EQ(actual.revision_after, reference.revision_after);
+        EXPECT_EQ(snapshot_trace.calls, trace);
+        EXPECT_EQ(indexed.saved(), full.saved());
+    };
+    const std::array set_participants{EntityTarget{actor}, EntityTarget{first}};
+    const std::array effect_participants{EntityTarget{second}, EntityTarget{actor}};
+    const std::array second_only{EntityTarget{second}};
+    const std::array set_reads{second, policy};
+    const std::array effect_reads{first, policy};
+    const auto set_peer = [](EntityId other) -> CompositeEffect {
+        return EditEntity{first, CompositeProperty{peer, CompositeScalar{ReferenceValue{other, item}}}};
+    };
+    const CompositeEffect edit = EditEntity{second, AdjustProperty{condition, 0, false}};
+    compare(set_peer(second), set_participants, set_reads, StateStatus::ok);
+    compare(edit, effect_participants, read_policy, StateStatus::invalid_scope);
+    snapshot_trace.rejected_anchor = actor;
+    compare(edit, effect_participants, read_policy, StateStatus::domain_rejected);
+    EXPECT_EQ(snapshot_trace.calls, (std::vector{std::pair{'v', actor}}));
+    snapshot_trace.rejected_anchor = {};
+    compare(edit, effect_participants, effect_reads, StateStatus::ok);
+    EXPECT_EQ(snapshot_trace.calls, (std::vector{std::pair{'v', actor}, std::pair{'v', first},
+        std::pair{'v', second}, std::pair{'a', EntityId{}}}));
+
+    const auto captured = CampaignPersistence::capture(indexed.world, indexed.rng, indexed.time);
+    const auto saved = indexed.saved();
+    auto copied_world = indexed.world;
+    compare(set_peer(actor), set_participants, read_policy, StateStatus::ok);
+    compare(edit, second_only, read_policy, StateStatus::ok);
+    compare(EditEntity{first, AdjustProperty{condition, second.value(), false}},
+        set_participants, set_reads, StateStatus::ok);
+    compare(edit, second_only, read_policy, StateStatus::invalid_scope);
+    compare(EditEntity{first, TransitionLifecycle{Lifecycle::inactive}}, set_participants, read_policy, StateStatus::ok);
+    compare(edit, second_only, read_policy, StateStatus::ok);
+    compare(EditEntity{first, UnsetProperty{peer}}, set_participants, read_policy, StateStatus::ok);
+    compare(EditEntity{first, AdjustProperty{condition, second.value(), true}},
+        set_participants, read_policy, StateStatus::ok);
+    compare(EditEntity{first, TransitionLifecycle{Lifecycle::active}}, set_participants, read_policy, StateStatus::ok);
+    compare(EditEntity{first, AdjustProperty{condition, 10'000, false}},
+        set_participants, read_policy, StateStatus::invalid_scope);
+
+    const auto restore = [&](Campaign& run) {
+        return CampaignPersistence::restore_typed(captured, run.world, run.rng, run.time, run.config);
+    };
+    EXPECT_EQ(bytes(copied_world, indexed.rng, indexed.time), saved);
+    ASSERT_EQ(restore(full), CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load_typed(saved, indexed.world, indexed.rng, indexed.time, indexed.config),
+        CampaignArchiveStatus::success);
+    compare(edit, effect_participants, read_policy, StateStatus::invalid_scope);
+    compare(edit, effect_participants, effect_reads, StateStatus::ok);
+}
+
+TEST(CompositeEffects, EqualRevisionsInSeparateWorldsKeepDifferentReverseEdges) {
+    snapshot_trace = {};
+    Campaign linked, unlinked;
+    linked.config = unlinked.config = projected_profile(true);
+    for (auto* run : {&linked, &unlinked})
+        ASSERT_TRUE(agenda_fixture::enable_typed(run->world, run->rng, run->time, run->config, {}, 10));
+    const std::array writers{EntityTarget{actor}, EntityTarget{first}};
+    const std::array reads{policy, second};
+    for (auto* run : {&linked, &unlinked}) {
+        const std::array effects{CompositeEffect{EditEntity{first, CompositeProperty{peer,
+            CompositeScalar{ReferenceValue{run == &linked ? second : actor, item}}}}}};
+        ASSERT_EQ(TypedState::apply(run->world, request(run->world, run->config, effects, writers, reads)).status,
+            StateStatus::ok);
+    }
+    ASSERT_EQ(linked.world.revision(), unlinked.world.revision());
+    const std::array participants{EntityTarget{actor}, EntityTarget{second}};
+    const std::array edit{CompositeEffect{EditEntity{second, AdjustProperty{condition, 0, false}}}};
+    const auto apply = [&](Campaign& run) {
+        // The unlinked world still requires first when actor participates.
+        // Use second as actor so only second is a write participant.
+        auto tx = request(run.world, run.config, edit, std::span{participants}.last(1));
+        tx.actor = second;
+        return TypedState::apply(run.world, tx).status;
+    };
+    EXPECT_EQ(apply(linked), StateStatus::invalid_scope);
+    EXPECT_EQ(apply(unlinked), StateStatus::ok);
+}
+
+TEST(CompositeEffects, ProjectionValidatesContractAndKeepsProfileIdentity) {
+    snapshot_trace = {};
+    Campaign original, restored;
+    original.config = projected_profile(true);
+    ASSERT_TRUE(original.ready());
+    const auto captured = CampaignPersistence::capture(original.world, original.rng, original.time);
+    const auto saved = original.saved();
+    auto invalid = original.config;
+    invalid.dependency_projection->contract_version = 2;
+    EXPECT_EQ(CampaignPersistence::load_typed(saved, restored.world, restored.rng, restored.time, invalid),
+        CampaignArchiveStatus::profile_incompatible);
+    invalid = original.config;
+    invalid.bootstrap_dependencies = dependencies;
+    EXPECT_EQ(CampaignPersistence::load_typed(saved, restored.world, restored.rng, restored.time, invalid),
+        CampaignArchiveStatus::profile_incompatible);
+    invalid = original.config;
+    invalid.dependency_projection->rules.push_back({item, peers}); // Collections have no scalar rule.
+    EXPECT_EQ(CampaignPersistence::load_typed(saved, restored.world, restored.rng, restored.time, invalid),
+        CampaignArchiveStatus::profile_incompatible);
+    auto changed = original.config;
+    changed.dependency_projection->rules.pop_back();
+    EXPECT_EQ(CampaignPersistence::restore_typed(captured, restored.world, restored.rng, restored.time, changed),
+        CampaignArchiveStatus::profile_incompatible);
+    ++changed.validator_version;
+    EXPECT_EQ(CampaignPersistence::load_typed(saved, restored.world, restored.rng, restored.time, changed),
+        CampaignArchiveStatus::profile_incompatible);
+    restored.config = projected_profile(false);
+    ASSERT_EQ(CampaignPersistence::restore_typed(captured, restored.world, restored.rng, restored.time, restored.config),
+        CampaignArchiveStatus::success);
+    EXPECT_EQ(restored.saved(), saved);
 }
 
 } // namespace
