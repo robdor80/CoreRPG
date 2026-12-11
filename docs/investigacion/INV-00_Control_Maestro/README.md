@@ -216,3 +216,5 @@ S05: puente de Valhalla 8 estaciones y 48 rotatorios; subtotal Ingeniería 258 h
 - INV-15: ampliación en candidato `350813612ee1d39d923a65bc2b5d4944c539a076` revisada; contraste independiente focal de fuentes públicas, B06 y ADR/RFC Core efectuado por Control Maestro. Pendientes exclusivamente fixture de innovación verificable y matriz de viabilidad Core/oráculos concretos, según [segunda revisión](../INV-15_Innovacion_Autonoma/03_Segunda_revision_Control_Maestro.md). No ratificar ni transferir aún; no abrir otra INV.
 
 - INV-15: entrega final `103b0dea453fc3184825b8c55e073e189bb31a69` revisada íntegramente en sus dos documentos finales; dictamen favorable con cinco precisiones. Cotejo focal de Core main y C04/C06/C07/C08, contraste externo selectivo de resúmenes científicos y documentación comunitaria. A1–A12 no ejecutados. Preparar transferencia independiente; no cerrar #57.
+
+- **Transferencia independiente INV-15:** [PR #59](https://github.com/robdor80/CoreRPG/pull/59), 13 documentos, 17 filas existentes de hoja de ruta/registro actualizadas. Cierre oficial pendiente de CI y fusión. No cerrar #57.
