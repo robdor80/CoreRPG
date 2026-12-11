@@ -56,3 +56,8 @@ INV-01: los seis originales identificados fueron publicados; verificación indiv
 
 - [INV-09 — Estudios científicos del comportamiento](INV-09_Estudios_Cientificos/README.md): informe narrativo, fuentes, 64 fichas y 64 protocolos pendientes. Transferencia candidata en [hoja de ruta UD](../control/ud-roadmap-id-transfer.md).
 - [INV-14 — Fisiología persistente y gestación](INV-14_Fisiologia_Persistente/README.md): orden de investigación y planificación, sin investigación ni ensayos ejecutados; transferencia candidata a .05–.08/HOST.
+
+
+## Expediente permanente y regularización INV-11.02 — 11/12/2026
+
+[PR #57](https://github.com/robdor80/CoreRPG/pull/57) es el registro operativo vivo de Control Maestro I+D; [instantánea del índice](INV-00_Control_Maestro/README.md) enlaza originales históricos y encargos. Mantener la PR permanente abierta; transferencias independientes a main con auditoría y CI. [INV-11.02](INV-11_Escalabilidad/INV-11.02/README.md): cuatro originales preservados, [dictamen favorable](INV-11_Escalabilidad/INV-11.02/04_Dictamen_Control_Maestro.md), V1–V5 no ejecutadas; incorporación documental a incrementos existentes, no certificación funcional. Los estados de entrega originales se leen como históricos y prevalece el dictamen posterior.
