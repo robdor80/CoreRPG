@@ -1,0 +1,5 @@
+sweep scenarios 39 measured_batches 9984 shared_scenarios 27 observed_digest_mismatches 0
+controls scenarios 6 measured_batches 1152 shared_scenarios 6 observed_digest_mismatches 0
+final-t01 scenarios 1 measured_batches 768 shared_scenarios 0 observed_digest_mismatches 0
+final-c07 scenarios 4 measured_batches 1024 shared_scenarios 4 observed_digest_mismatches 0
+final-sweep scenarios 39 measured_batches 2496 shared_scenarios 39 observed_digest_mismatches 0
