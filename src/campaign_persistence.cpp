@@ -28,11 +28,9 @@ bool within(PersistenceLimits a, PersistenceLimits b) noexcept {
         a.max_definition_bytes <= b.max_definition_bytes && a.max_knowledge <= b.max_knowledge;
 }
 
-typed::Profile agenda_profile(const typed::Profile& original, const AgendaConfig& config) {
-    auto profile = original;
+void configure_agenda_profile(typed::Profile& profile, const AgendaConfig& config) noexcept {
     profile.save_budget = {config.limits, config.reserved_streams,
                            detail::agenda_overhead - overhead + config.entry_bytes};
-    return profile;
 }
 
 }
@@ -196,8 +194,13 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         if (profile && (!within(config.limits, profile->save_budget.limits) ||
                         config.reserved_streams < profile->save_budget.reserved_streams))
             return {CampaignArchiveStatus::profile_incompatible, {}};
-        auto decoded = profile ? Persistence::deserialize_typed(core, agenda_profile(*profile, config), config.limits)
-                               : Persistence::deserialize(core, config.limits);
+        std::optional<typed::Profile> configured;
+        if (profile) {
+            configured.emplace(*profile);
+            configure_agenda_profile(*configured, config);
+        }
+        auto decoded = configured ? Persistence::deserialize_typed(core, *configured, config.limits)
+                                  : Persistence::deserialize(core, config.limits);
         if (decoded.status == PersistenceStatus::allocation_failure)
             return {CampaignArchiveStatus::allocation_failure, {}};
         if (decoded.status == PersistenceStatus::profile_incompatible || decoded.status == PersistenceStatus::profile_required)
@@ -282,7 +285,10 @@ CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchive
         if (profile) {
             if (!within(config.limits, profile->save_budget.limits) ||
                 stream_limit < profile->save_budget.reserved_streams) return CampaignArchiveStatus::profile_incompatible;
-            configured.emplace(agenda_profile(*profile, config));
+            // Construct the copy in place. A checked-iterator STL can
+            // allocate when moving a vector from a temporary profile.
+            configured.emplace(*profile);
+            configure_agenda_profile(*configured, config);
             profile = &*configured;
         } else {
             legacy_guard = detail::agenda_world_limits(config);
