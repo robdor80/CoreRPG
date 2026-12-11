@@ -59,11 +59,19 @@ def main():
     parser.add_argument("gtest_build", type=Path, help="configured CoreRPG development build")
     parser.add_argument("output", type=Path)
     parser.add_argument("--localized", action="store_true", help="compare R-I1-01B with its forced general path")
+    parser.add_argument("--indexed", action="store_true", help="compare R-I1-01C with the historical libraries")
     options = parser.parse_args()
     options.output.mkdir(parents=True, exist_ok=True)
     gtest = options.gtest_build.resolve()
     manifest = {}
-    variants = ("base", "anchor", "localized-general", "localized") if options.localized else ("base", "anchor")
+    if options.indexed:
+        variants = ("base", "anchor", "localized", "indexed")
+        # Compile identical historical cases against all four headers. The
+        # C-only tests use new profile declarations and run separately.
+        tests = options.work_dir.resolve() / "localized/source/tests"
+    else:
+        variants = ("base", "anchor", "localized-general", "localized") if options.localized else ("base", "anchor")
+        tests = REPO / "tests"
     for variant in variants:
         root = options.work_dir.resolve() / variant
         source = root / "source"
@@ -75,7 +83,7 @@ def main():
             args = ["c++", "-std=c++20", "-O2", f"-I{source / 'include'}",
                     f"-I{gtest / '_deps/googletest-src/googletest/include'}",
                     f'-DCORERPG_SOURCE_DIR="{REPO}"',
-                    *(REPO / f"tests/{file}_test.cpp" for file in files),
+                    *(tests / f"{file}_test.cpp" for file in files),
                     gtest / "lib/libgtest_main.a", gtest / "lib/libgtest.a",
                     root / "build/core/libCoreRPG.a", "-pthread", "-o", executable]
             subprocess.run(args, check=True)
@@ -84,7 +92,7 @@ def main():
                 log.write(data)
             manifest[variant]["groups"][group] = outcome(xml)
     for variant in variants[1:]:
-        compare(manifest["base"]["groups"], manifest[variant]["groups"], variant == "localized")
+        compare(manifest["base"]["groups"], manifest[variant]["groups"], variant in ("localized", "indexed"))
     with gzip.open(options.output / "differential.json.gz", "wt") as report:
         json.dump(manifest, report, indent=2)
         report.write("\n")

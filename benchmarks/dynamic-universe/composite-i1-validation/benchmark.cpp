@@ -8,6 +8,8 @@
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <sys/resource.h>
+#include <sched.h>
 
 #ifdef PROFILE_COMPOSITE
 namespace {
@@ -16,7 +18,7 @@ void* allocate(std::size_t size, std::size_t alignment = 0) {
     if (alignment == 0) memory = std::malloc(size ? size : 1);
     else if (posix_memalign(&memory, alignment, size ? size : 1) != 0) memory = nullptr;
     if (!memory) throw std::bad_alloc{};
-    for (auto* measured : {composite_profile::current, validation_profile::batch}) {
+    for (auto* measured : {composite_profile::current, validation_profile::batch, validation_profile::index_phase}) {
         if (measured) {
             ++measured->allocations;
             measured->requested_bytes += size;
@@ -79,7 +81,7 @@ void emit(std::size_t sample, std::string_view phase, std::size_t units,
 }
 
 void linked_world(WorldState& world, RandomStreams& rng, Timeline& time, const Profile& config,
-                  std::size_t enrolled, bool fanout) {
+                  std::size_t enrolled, std::size_t dependents) {
     const std::array stock{InitialProperty{balance, amount(100)},
                            InitialProperty{condition, amount(0, other_units)},
                            InitialProperty{reserve, amount(0)}};
@@ -94,7 +96,7 @@ void linked_world(WorldState& world, RandomStreams& rng, Timeline& time, const P
         if (id == outsider) continue;
         if (id != actor) require(world.add_relation({id, edge, actor}) == RelationChange::applied, "relation");
         if (id == policy) enrollments.push_back({id, rules, Lifecycle::active, settings});
-        else enrollments.push_back({id, item, Lifecycle::active, fanout && id > first
+        else enrollments.push_back({id, item, Lifecycle::active, id > first && i - first.value() <= dependents
             ? std::span<const InitialProperty>{linked_stock} : std::span<const InitialProperty>{stock}});
     }
     require(TypedState::activate(world, time, config, enrollments) == StateStatus::ok, "activation");
@@ -102,6 +104,22 @@ void linked_world(WorldState& world, RandomStreams& rng, Timeline& time, const P
     require(snapshot.snapshot && CampaignPersistence::restore_typed(*snapshot.snapshot, world, rng, time, config)
         == CampaignArchiveStatus::success, "agenda restore");
 }
+
+std::size_t variable_dependencies(EntityId anchor, const ValidationView& view, std::span<EntityId> output) {
+    const auto count = dependencies(anchor, view, output);
+    if (anchor == policy) return count;
+    const auto target = number(view.property(anchor, condition));
+    if (target == 0) return count;
+    output[count] = EntityId{target};
+    return count + 1;
+}
+
+#ifdef PROFILE_COMPOSITE
+bool measured_domain(const CompositeValidation& validation) {
+    if (!validation.transaction && validation.phase == ValidationPhase::candidate) ++validation_profile::anchors;
+    return energy_domain(validation);
+}
+#endif
 
 std::pair<EntityId, EntityId> endpoints(std::size_t id, std::size_t enrolled, bool distributed) {
     const auto pair_count = (enrolled - 2) / 2;
@@ -112,28 +130,53 @@ std::pair<EntityId, EntityId> endpoints(std::size_t id, std::size_t enrolled, bo
 }
 
 void run(std::size_t enrolled, std::string_view route, std::string_view workload,
-         std::size_t samples, const std::string& path) {
+         std::size_t samples, const std::string& path, [[maybe_unused]] std::string_view mode) {
     const bool agenda = route == "agenda";
     const bool edit = workload == "edit";
     const bool distributed = workload == "distributed";
     const bool fanout = workload == "fanout";
+    const bool valid_fanout = workload == "valid-fanout";
+    const bool variable = workload == "variable";
+    const bool retained = workload == "retained";
     const auto expected = fanout ? StateStatus::invalid_scope : StateStatus::ok;
     WorldState world;
     RandomStreams rng{seed};
     Timeline time;
-    const auto config = profile();
+    auto config = profile();
+    if (variable) config.bootstrap_dependencies = variable_dependencies;
+#ifdef DEPENDENCY_PROJECTION
+    if (mode != "legacy") {
+        config.bootstrap_dependencies = nullptr;
+        config.dependency_projection = DependencyProjection{1, {{item, policy}, {item, peer}}, mode != "full"};
+        if (variable) config.dependency_projection->rules.push_back({item, condition});
+    }
+#endif
+#ifdef PROFILE_COMPOSITE
+    config.composite_validator = measured_domain;
+#endif
     emit(0, "baseline", enrolled, {}, 0, memory());
-    if (fanout || workload == "linked-transfer") linked_world(world, rng, time, config, enrolled, fanout);
+    if (fanout || valid_fanout || workload == "linked-transfer") {
+        const auto dependents = fanout ? enrolled : valid_fanout ? StateLimits::max_read_dependencies - 1 : 0;
+        linked_world(world, rng, time, config, enrolled, dependents);
+    }
     else require(agenda_fixture::enable_typed(world, rng, time, config, {}, enrolled), "fixture");
     require(world.entity_count() == enrolled + 1, "typed and legacy counts");
     (void)rng.stream(5).next();
     const auto rng_before = rng.find_stream(5)->state();
     emit(0, "ready", enrolled, {}, 0, memory());
+#ifdef PROFILE_COMPOSITE
+    if (validation_profile::rebuilds != 0) {
+        emit(0, "index_construction", enrolled, validation_profile::index_construction);
+        emit(0, "index_restore", enrolled, validation_profile::index_reconstruction);
+    }
+#endif
 
     std::array<EntityId, StateLimits::max_read_dependencies> fanout_reads{};
     fanout_reads[0] = policy;
     for (std::size_t i = 1; i < fanout_reads.size(); ++i) fanout_reads[i] = EntityId{first.value() + i};
-    const auto reads = fanout ? std::span<const EntityId>{fanout_reads} : std::span<const EntityId>{read_policy};
+    const std::array variable_reads{policy, actor};
+    const auto reads = fanout || valid_fanout ? std::span<const EntityId>{fanout_reads}
+        : variable ? std::span<const EntityId>{variable_reads} : std::span<const EntityId>{read_policy};
 
     std::ofstream trace{path + ".trace"};
     trace.exceptions(std::ios::failbit | std::ios::badbit);
@@ -145,6 +188,8 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
         std::array<std::size_t, batch_size> creation_counts{};
         const auto first_id = sample * batch_size + 1;
         const auto tick = sample + 1;
+        std::optional<CampaignSnapshot> capture;
+        if (retained) capture = CampaignPersistence::capture(world, rng, time).campaign;
         if (agenda) {
             for (std::size_t i = 0; i < batch_size; ++i) {
                 const auto id = first_id + i;
@@ -161,8 +206,13 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
             }
         }
         validation_profile::queries = 0;
+        validation_profile::anchors = 0;
+        validation_profile::index_update = {};
         validation_profile::batch = &total;
         composite_profile::measurements = &phases;
+        rusage usage_before{}, usage_after{};
+        const auto cpu_before = sched_getcpu();
+        require(getrusage(RUSAGE_THREAD, &usage_before) == 0, "thread usage before batch");
         const auto start = Clock::now();
         if (agenda) {
             require(time.advance(world, rng, tick, batch_size).processed == batch_size, "advance");
@@ -170,13 +220,14 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
             for (std::size_t i = 0; i < batch_size; ++i) {
                 const auto id = first_id + i;
                 const auto [source, target] = endpoints(id, enrolled, distributed);
-                const std::array<EntityTarget, 2> selection{distributed ? source : actor, distributed ? target : first};
-                const std::array<CompositeEffect, 1> effects{edit
-                    ? CompositeEffect{EditEntity{actor, AdjustProperty{condition, 1, id % 2 == 0}}}
+                const auto initiator = distributed ? source : variable ? first : actor;
+                const std::array<EntityTarget, 2> selection{initiator, distributed ? target : first};
+                const std::array<CompositeEffect, 1> effects{edit || variable
+                    ? CompositeEffect{EditEntity{initiator, AdjustProperty{condition, 1, id % 2 == 0}}}
                     : CompositeEffect{TransferProperty{source, balance, target, balance, 1}}};
                 const auto result = TypedState::apply(world, CompositeTransaction{
-                    1, config.campaign, id, 12, distributed ? source : actor, 7, 15, world.revision(), 3,
-                    std::span{selection}.first(edit ? 1 : 2), reads, effects});
+                    1, config.campaign, id, 12, initiator, 7, 15, world.revision(), 3,
+                    std::span{selection}.first(edit || variable ? 1 : 2), reads, effects});
                 results[i] = result;
                 creation_counts[i] = result.created().size();
             }
@@ -184,9 +235,21 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
         total.ns = nanos(Clock::now() - start);
         composite_profile::measurements = nullptr;
         validation_profile::batch = nullptr;
+        require(getrusage(RUSAGE_THREAD, &usage_after) == 0, "thread usage after batch");
         if (sample >= warmup) {
             emit(sample - warmup, "batch", batch_size, total, validation_profile::queries, memory());
+            const auto nanoseconds = [](timeval time) { return time.tv_sec * 1'000'000'000ULL + time.tv_usec * 1'000ULL; };
+            const auto cpu_ns = nanoseconds(usage_after.ru_utime) + nanoseconds(usage_after.ru_stime) -
+                nanoseconds(usage_before.ru_utime) - nanoseconds(usage_before.ru_stime);
+            emit(sample - warmup, "thread_cpu", batch_size, {cpu_ns});
+            emit(sample - warmup, "context_switches", usage_after.ru_nivcsw - usage_before.ru_nivcsw,
+                 {}, usage_after.ru_nvcsw - usage_before.ru_nvcsw);
+            emit(sample - warmup, "minor_faults", usage_after.ru_minflt - usage_before.ru_minflt);
+            emit(sample - warmup, "cpu_affinity", cpu_before, {}, sched_getcpu());
 #ifdef PROFILE_COMPOSITE
+            emit(sample - warmup, "anchors_reevaluated", batch_size, {}, validation_profile::anchors);
+            if (validation_profile::rebuilds != 0)
+                emit(sample - warmup, "index_update", batch_size, validation_profile::index_update);
             for (std::size_t p = 0; p < phases.size(); ++p)
                 emit(sample - warmup, composite_profile::names[p], batch_size, phases[p],
                      p == composite_profile::snapshot_validator ? validation_profile::queries : 0);
@@ -218,6 +281,8 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
             }
         }
         require(number(TypedState::property(world, actor, condition)) == 0, "net adjustment");
+        if (variable) require(number(TypedState::property(world, first, condition)) == 0, "net variable dependency");
+        if (capture) require(capture->revision == start_revision + first_id - 1, "retained revision");
     }
 
     require(rng.stream_count() == 1 && rng.find_stream(5)->state() == rng_before, "RNG changed");
@@ -235,13 +300,15 @@ void run(std::size_t enrolled, std::string_view route, std::string_view workload
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 6) return 1;
+    if (argc != 6 && argc != 7) return 1;
     const auto enrolled = std::stoul(argv[1]);
     const std::string_view route{argv[2]}, workload{argv[3]};
     const auto samples = std::stoul(argv[4]);
     if (enrolled < 5 || enrolled > 30'000 || samples < 1 || (route != "direct" && route != "agenda") ||
         (workload != "transfer" && workload != "edit" && workload != "linked-transfer" &&
-         workload != "distributed" && workload != "fanout") || (route == "agenda" && workload == "edit")) return 1;
+         workload != "distributed" && workload != "fanout" && workload != "valid-fanout" &&
+         workload != "retained" && workload != "variable") ||
+         (route == "agenda" && (workload == "edit" || workload == "valid-fanout" || workload == "variable"))) return 1;
     std::cout << "sample,phase,units,ns,queries,allocations,requested_bytes,rss_kib,hwm_kib\n";
-    run(enrolled, route, workload, samples, argv[5]);
+    run(enrolled, route, workload, samples, argv[5], argc == 7 ? argv[6] : "");
 }

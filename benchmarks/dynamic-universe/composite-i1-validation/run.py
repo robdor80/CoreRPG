@@ -36,7 +36,7 @@ def replace_once(code, old, new):
     return code.replace(old, new)
 
 
-def instrument(source, localized, measure_cleanup):
+def instrument(source, localized, measure_cleanup, projection):
     composite = source / "src/composite_effects.cpp"
     if localized:
         code = '#include "profile.hpp"\n' + composite.read_text()
@@ -76,12 +76,28 @@ def instrument(source, localized, measure_cleanup):
     composite.write_text(code)
     typed = source / "src/typed_state.cpp"
     marker = "            const auto count = profile.bootstrap_dependencies\n"
-    typed.write_text('#include "validation_profile.hpp"\n' + replace_once(typed.read_text(), marker,
-        "            if (profile.bootstrap_dependencies) ++::validation_profile::queries;\n" + marker))
+    code = replace_once(typed.read_text(), marker,
+        "            if (profile.bootstrap_dependencies) ++::validation_profile::queries;\n" + marker)
+    if projection:
+        for marker, hook in (
+            ("                                                const PropertyEdits* edits, SnapshotAnchor* anchor) const noexcept {\n"
+             "    const auto& rules = profile.dependency_projection->rules;", None),
+            ("        auto index = std::make_shared<ReverseDependencies>();",
+             "::validation_profile::IndexCost cost{::validation_profile::rebuilds++ == 0 ?\n"
+             "            ::validation_profile::index_construction : ::validation_profile::index_reconstruction};"),
+            ("    if (!reverse_dependencies) {", "::validation_profile::IndexCost cost{::validation_profile::index_update};"),
+        ):
+            if hook is None:
+                code = replace_once(code, marker, marker + "\n    ++::validation_profile::queries;")
+            else:
+                indent = marker[:len(marker) - len(marker.lstrip())]
+                code = replace_once(code, "\n" + marker, "\n" + indent + hook + "\n" + marker)
+    typed.write_text('#include "validation_profile.hpp"\n' + code)
 
 
 def build(path, revision, variant, intervention, jobs):
     instrumented = variant.endswith("-profile")
+    projection = variant.startswith(("indexed", "projected"))
     path.mkdir(parents=True, exist_ok=True)
     source = path / "source"
     source.mkdir()
@@ -95,11 +111,12 @@ def build(path, revision, variant, intervention, jobs):
         marker = "if (std::ranges::all_of(tx.effects,"
         composite.write_text(replace_once(composite.read_text(), marker, "if (false && std::ranges::all_of(tx.effects,"))
     if instrumented:
-        instrument(source, variant.startswith("localized"), intervention)
+        instrument(source, variant.startswith("localized") or projection, intervention, projection)
     with (path / "build.log").open("w") as log:
         for arguments in (
             ["cmake", "-S", BENCH, "-B", path / "build", f"-DCORE_SOURCE_DIR={source}",
-             "-DCMAKE_BUILD_TYPE=Release", f"-DPROFILE_COMPOSITE={'ON' if instrumented else 'OFF'}"],
+             "-DCMAKE_BUILD_TYPE=Release", f"-DPROFILE_COMPOSITE={'ON' if instrumented else 'OFF'}",
+             f"-DDEPENDENCY_PROJECTION={'ON' if projection else 'OFF'}"],
             ["cmake", "--build", path / "build", "--parallel", str(jobs)],
         ):
             subprocess.run(arguments, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -134,12 +151,19 @@ def summarize(rows):
     return report
 
 
-def compare(executables, cpu, samples, destination, selected):
+def host_counters():
+    paths = ("/sys/fs/cgroup/cpu.stat", "/proc/stat", "/proc/pressure/cpu",
+             "/proc/pressure/memory", "/proc/interrupts", "/proc/self/status")
+    return {path: Path(path).read_text() for path in paths if Path(path).is_file()}
+
+
+def compare(executables, cpu, samples, destination, selected, passes):
     rows = []
     digests = {}
     with tempfile.TemporaryDirectory(prefix="i1-validation-traces-") as work, \
          gzip.open(destination / "samples.csv.gz", "wt", newline="") as output, \
-         gzip.open(destination / "traces.csv.gz", "wt", newline="") as traces:
+         gzip.open(destination / "traces.csv.gz", "wt", newline="") as traces, \
+         gzip.open(destination / "host.jsonl.gz", "wt") as host:
         writer = csv.DictWriter(output, fieldnames=[
             "variant", "pass", "enrolled", "route", "workload", "sample", "phase", "units", *FIELDS])
         writer.writeheader()
@@ -147,17 +171,21 @@ def compare(executables, cpu, samples, destination, selected):
         trace_writer.writerow(["case", "request", "receipt_fingerprint", "receipt_state", "receipt_rejection",
                                "typed_status", "rev_before", "rev_after", "creations"])
         measured = tuple(executables)
-        for pass_index, variants in enumerate((measured, tuple(reversed(measured))), start=1):
-            cases = selected if pass_index == 1 else reversed(selected)
+        for pass_index in range(1, passes + 1):
+            variants = measured if pass_index % 2 else tuple(reversed(measured))
+            cases = selected if pass_index % 2 else reversed(selected)
             for enrolled, route, workload in cases:
                 case = f"{enrolled}-{route}-{workload}"
                 for variant in variants:
                     print(f"{pass_index} {case} {variant}", flush=True)
                     prefix = Path(work) / case
+                    before = host_counters()
+                    mode = ["full"] if variant.startswith("projected") else ["legacy"] if variant.startswith("legacy") else []
                     csv_output = command("taskset", "-c", str(cpu), executables[variant],
-                                         str(enrolled), route, workload, str(samples), prefix)
+                                         str(enrolled), route, workload, str(samples), prefix, *mode)
                     progress = {"variant": variant, "pass": pass_index, "enrolled": enrolled,
                                 "route": route, "workload": workload}
+                    host.write(json.dumps({**progress, "before": before, "after": host_counters()}) + "\n")
                     metrics = list(csv.DictReader(csv_output.splitlines()))
                     if sum(row["phase"] == "batch" for row in metrics) != samples:
                         raise RuntimeError(f"Incomplete batches for {case} / {variant} / pass {pass_index}")
@@ -187,18 +215,24 @@ def main():
     parser.add_argument("anchor")
     parser.add_argument("output", type=Path)
     parser.add_argument("--localized", help="R-I1-01B engine revision")
+    parser.add_argument("--indexed", help="R-I1-01C engine revision")
     parser.add_argument("--work-dir", required=True, type=Path)
     parser.add_argument("--phase", choices=("all", "build", "measure"), default="all")
     parser.add_argument("--case", help="Run a single case, e.g. 10000-direct-transfer")
     parser.add_argument("--samples-per-pass", type=int, default=16)
+    parser.add_argument("--passes", type=int, default=2)
+    parser.add_argument("--variants", nargs="+", help="Build and measure only these variants, in the given order")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
     options = parser.parse_args()
-    if options.samples_per_pass < 1:
-        parser.error("--samples-per-pass must be positive")
+    if options.samples_per_pass < 1 or options.passes < 1:
+        parser.error("--samples-per-pass and --passes must be positive")
     cases = CASES if not options.localized else [
         (scale, route, work) for scale in SCALES for route, workloads in ROUTES.items()
         for work in (*workloads, "linked-transfer", "fanout")]
+    if options.indexed:
+        cases += [(scale, route, work) for scale in SCALES for route in ROUTES
+                  for work in (("retained", "valid-fanout", "variable") if route == "direct" else ("retained",))]
     selected = [case for case in cases if not options.case or "-".join(map(str, case)) == options.case]
     if not selected:
         parser.error("unknown --case")
@@ -209,13 +243,25 @@ def main():
         localized = command("git", "rev-parse", f"{options.localized}^{{commit}}", cwd=REPO)
         revisions.update({name: localized for name in (
             "localized", "localized-profile", "localized-general", "localized-general-profile")})
+    if options.indexed:
+        indexed = command("git", "rev-parse", f"{options.indexed}^{{commit}}", cwd=REPO)
+        revisions.update({name: indexed for name in (
+            "indexed", "indexed-profile", "projected", "projected-profile", "legacy", "legacy-profile")})
+    if options.variants:
+        if any(name not in revisions for name in options.variants):
+            parser.error("unknown --variants entry")
+        revisions = {name: revisions[name] for name in options.variants}
     options.work_dir = options.work_dir.resolve()
-    executables = {}
+    executables, built = {}, set()
     for variant, revision in revisions.items():
-        path = options.work_dir / variant
-        if options.phase != "measure":
-            print(f"build {variant} {revision}", flush=True)
-            build(path, revision, variant, bool(options.localized), options.jobs)
+        library = variant
+        if variant.startswith(("projected", "legacy")):
+            library = "indexed-profile" if variant.endswith("-profile") else "indexed"
+        path = options.work_dir / library
+        if options.phase != "measure" and library not in built:
+            print(f"build {library} {revision}", flush=True)
+            build(path, revision, library, bool(options.localized), options.jobs)
+            built.add(library)
         elif (path / "revision").read_text().strip() != revision:
             raise RuntimeError(f"Unexpected build revision in {path}")
         executables[variant] = path / "build/composite_i1_validation"
@@ -234,12 +280,13 @@ def main():
         "cmake": command("cmake", "--version").splitlines()[0],
         "build_type": "Release",
         "samples_per_pass": options.samples_per_pass,
+        "passes": options.passes,
         "warmup_per_pass": 4,
         "batch_size": 64,
         "seed": 3401,
     }
     options.output.mkdir(parents=True, exist_ok=True)
-    report = compare(executables, options.cpu, options.samples_per_pass, options.output, selected)
+    report = compare(executables, options.cpu, options.samples_per_pass, options.output, selected, options.passes)
     with gzip.open(options.output / "summary.json.gz", "wt") as summary:
         summary.write(json.dumps({**metadata, **report}, indent=2) + "\n")
 
