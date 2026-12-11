@@ -168,7 +168,7 @@ Histórico: [#26](https://github.com/robdor80/CoreRPG/pull/26).
 
 ### INV-15 — Descubrimiento científico, investigación e innovación tecnológica autónoma de NPC
 
-**Siguiente encargo autorizado por el propietario el 11/12/2026; pendiente de investigación.** [Orden completa INV-15](ORDEN_INV-15.md). ID nuevo para preservar INV-11/12/13/14. Estudiar iniciativa, hipótesis/evidencia, experimentación, conocimiento, diseños/prototipos, proyectos y recursos, autorización, implantación, difusión, autoría y legado. Reutilizar INV-10, INV-11.02, LORE-02 D y B06 (18/18 COMPLETE_REFERENCE, sin runtime); contrastar mecanismos en Star Trek, Nimrodel y Roma republicana. S05 ING-04A/B cerrados en diseño, 6 plazas I+D dedicadas, subtotal 264; regla de astillero y doble autorización intactas. Entrega exclusiva en #57, sin Codex/MSI, código, nuevas fases ni cambios de contratos; esperar auditoría. 
+**Entrega inicial revisada el 11/12/2026: orientación favorable, ampliación exigida, no ratificada.** [Informe inicial](../INV-15_Innovacion_Autonoma/README.md) · [Revisión preliminar y orden de profundización](../INV-15_Innovacion_Autonoma/REVISION_PRELIMINAR_CONTROL_MAESTRO.md). [Orden completa INV-15](ORDEN_INV-15.md). ID nuevo para preservar INV-11/12/13/14. Estudiar iniciativa, hipótesis/evidencia, experimentación, conocimiento, diseños/prototipos, proyectos y recursos, autorización, implantación, difusión, autoría y legado. Reutilizar INV-10, INV-11.02, LORE-02 D y B06 (18/18 COMPLETE_REFERENCE, sin runtime); contrastar mecanismos en Star Trek, Nimrodel y Roma republicana. S05 ING-04A/B cerrados en diseño, 6 plazas I+D dedicadas, subtotal 264; regla de astillero y doble autorización intactas. Entrega exclusiva en #57, sin Codex/MSI, código, nuevas fases ni cambios de contratos; esperar auditoría. 
 
 ### Reservas posteriores (no abrir ahora)
 
@@ -202,10 +202,12 @@ S05: puente de Valhalla 8 estaciones y 48 rotatorios; subtotal Ingeniería 258 h
 
 **Auditoría 11/12/2026:** se ratifican OP01–OP09 y OP11, OP10 por perfilado progresivo, sin abrir fases ni incrementos. Correcciones de precisión A1–A7 en dictamen. Transferir a .06 I2/I3/I6/I7, .07 I3/I4, .08 y HOST/pack; .04 sólo fronteras. Investigación cerrada en alcance documental; siguiente orden autorizada: INV-15. Fuentes contrastadas selectivamente (6/21), V1–V5 no ejecutadas.
 
-- **Transferencia independiente:** [PR #58](https://github.com/robdor80/CoreRPG/pull/58), diez archivos documentales, siete blobs idénticos al expediente auditado, sin conflictos; CI previa PR/push 6/6 PASS cada una tras relanzar el job Windows por timeout de descubrimiento. #58 fusionada en accd0af39ec3fec13de583589de3ddf02569f5ee. CI posfusión 48802097976 in_progress. No fusionar #57. INV-11.02 cerrada documentalmente.
+- **Transferencia independiente:** [PR #58](https://github.com/robdor80/CoreRPG/pull/58), diez archivos documentales, siete blobs idénticos al expediente auditado, sin conflictos; CI previa PR/push 6/6 PASS cada una tras relanzar el job Windows por timeout de descubrimiento. #58 fusionada en accd0af39ec3fec13de583589de3ddf02569f5ee. CI posfusión 48802097976 completed/success comprobada. No fusionar #57. INV-11.02 cerrada documentalmente.
 
 
 ## Conciliación con main y apertura de INV-15 — 11/12/2026
 
 - Conciliación de #57 con main `accd0af39ec3fec13de583589de3ddf02569f5ee`, merge de dos padres `294ec6982bb4a39836d3389ac2054a9901f61f21`. Verificados seis documentos originales y dictamen/orden compartidos por hash (seis archivos idénticos aparte del índice vivo); comparación candidato vs main: cero commits detrás, única diferencia el registro vivo de cierre. Preservado historial, sin force push ni modificación de main.
 - INV-15 autorizada por el propietario, [orden vigente](ORDEN_INV-15.md). Lecturas obligatorias: ING-04B, LORE-02 D y B06; no rediseñar S05 ni duplicar motor. Mantener INV-12/13/14/14.01 reservadas, sin iniciar otras investigaciones.
+
+- INV-15: candidato inicial `6b9dd11b552c726f67765319a390759f1da77010`, revisión preliminar favorable de orientación, siete bloques de profundización exigidos en el expediente de INV-15. No cerrar ni transferir todavía. INV-11.02 CI posfusión comprobada PASS.
