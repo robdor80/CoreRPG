@@ -162,7 +162,7 @@ Histórico: [#26](https://github.com/robdor80/CoreRPG/pull/26).
 
 ### INV-11.02 — Simulación operativa, ejecución de actividades y escalabilidad de NPC
 
-**Siguiente investigación autorizada por el propietario; pendiente de desarrollo y auditoría.** [Orden completa](ORDEN_INV-11.02.md). No confundir con INV-11.01 ni sustituir sus hallazgos.
+**Entrega documental publicada el 11/12/2026; pendiente de auditoría y ratificación por Control Maestro I+D.** [Orden completa](ORDEN_INV-11.02.md) · [Índice INV-11.02](../INV-11_Escalabilidad/INV-11.02/README.md) · [Informe OP01–OP11](../INV-11_Escalabilidad/INV-11.02/01_Informe_tecnico.md) · [21 referencias](../INV-11_Escalabilidad/INV-11.02/02_Fuentes_y_contraste.md) · [Transferencia y cinco familias de escenarios](../INV-11_Escalabilidad/INV-11.02/03_Transferencia_y_validacion.md). Candidato de contenido técnico `e065fb819545a9c9de03e8dd182d43f28d103da9`. Procedimientos, asignación por demanda, cobertura efectiva, equipos, tránsito, affordances, reservas, preempción, proyección HOST, escala y persistencia. Sin pruebas ejecutadas ni cambios de producción. No sustituye INV-11.01. No iniciar otra INV hasta orden.
 
 ### Reservas posteriores (no abrir ahora)
 
@@ -192,4 +192,4 @@ S05: puente de Valhalla 8 estaciones y 48 rotatorios; subtotal Ingeniería 258 h
 |---|---|---|
 | 09/12/2026 | INV-10, #55 | Cerrada documentalmente, transferencia oficial; experimentos pendientes |
 | 11/12/2026 | INV-00, PR permanente | Creación del expediente e inventario; originales preservados |
-| 11/12/2026 | INV-11.02 | Encargo publicado, pendiente de desarrollo |
+| 11/12/2026 | INV-11.02 | Encargo publicado y entrega documental OP01–OP11, R01–R21, V1–V5 no ejecutados; pendiente de auditoría |
