@@ -61,3 +61,8 @@ INV-01: los seis originales identificados fueron publicados; verificación indiv
 ## Expediente permanente y regularización INV-11.02 — 11/12/2026
 
 [PR #57](https://github.com/robdor80/CoreRPG/pull/57) es el registro operativo vivo de Control Maestro I+D; [instantánea del índice](INV-00_Control_Maestro/README.md) enlaza originales históricos y encargos. Mantener la PR permanente abierta; transferencias independientes a main con auditoría y CI. [INV-11.02](INV-11_Escalabilidad/INV-11.02/README.md): cuatro originales preservados, [dictamen favorable](INV-11_Escalabilidad/INV-11.02/04_Dictamen_Control_Maestro.md), V1–V5 no ejecutadas; incorporación documental a incrementos existentes, no certificación funcional. Los estados de entrega originales se leen como históricos y prevalece el dictamen posterior.
+
+
+## INV-15 — 11/12/2026
+
+[Índice de entrega](INV-15_Innovacion_Autonoma/README.md) · [Dictamen final](INV-15_Innovacion_Autonoma/06_Dictamen_final_Control_Maestro.md) · [Fixture modular](INV-15_Innovacion_Autonoma/04_Fixture_invencion_modular.md) · [Matriz de viabilidad](INV-15_Innovacion_Autonoma/05_Matriz_viabilidad_Core_y_oraculos.md). Ratificada documentalmente, A1–A12 no ejecutados; incorporación mediante transferencia independiente. Los estados de candidatos originales son históricos y prevalece dictamen posterior. Registro vivo en #57; sin nuevas fases ni implementación.
