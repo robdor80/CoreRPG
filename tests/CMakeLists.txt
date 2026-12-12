@@ -19,6 +19,7 @@ add_executable(
     agenda_test.cpp
     agenda_i2_test.cpp
     agenda_i3_test.cpp
+    agenda_i4_test.cpp
     typed_schema_test.cpp
     typed_state_test.cpp
     composite_effects_test.cpp
@@ -376,7 +377,7 @@ gtest_discover_tests(corerpg_procedural_allocation_tests)
 add_executable(corerpg_agenda_process agenda_process.cpp)
 target_link_libraries(corerpg_agenda_process PRIVATE CoreRPG::CoreRPG)
 target_compile_features(corerpg_agenda_process PRIVATE cxx_std_20)
-foreach(mode legacy typed legacy-i2 typed-i2 legacy-i3 typed-i3)
+foreach(mode legacy typed legacy-i2 typed-i2 legacy-i3 typed-i3 legacy-i4)
     set(checkpoint "${CMAKE_CURRENT_BINARY_DIR}/agenda-${mode}.bin")
     add_test(NAME AgendaProcess.${mode}.write COMMAND corerpg_agenda_process write "${mode}" "${checkpoint}")
     set_tests_properties(AgendaProcess.${mode}.write PROPERTIES FIXTURES_SETUP agenda_${mode})
@@ -388,3 +389,8 @@ add_executable(corerpg_agenda_benchmark ../benchmarks/dynamic-universe/agenda_i1
 target_link_libraries(corerpg_agenda_benchmark PRIVATE CoreRPG::CoreRPG)
 target_include_directories(corerpg_agenda_benchmark PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(corerpg_agenda_benchmark PRIVATE cxx_std_20)
+
+add_executable(corerpg_commitment_benchmark ../benchmarks/dynamic-universe/agenda_i4.cpp)
+target_link_libraries(corerpg_commitment_benchmark PRIVATE CoreRPG::CoreRPG)
+target_include_directories(corerpg_commitment_benchmark PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(corerpg_commitment_benchmark PRIVATE cxx_std_20)

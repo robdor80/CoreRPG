@@ -17,6 +17,7 @@ inline constexpr std::size_t temporal_header = 8;
 inline constexpr std::size_t temporal_anchor_bytes = 136;
 inline constexpr std::size_t temporal_change_bytes = 101;
 inline constexpr std::size_t temporal_crossing_bytes = 33;
+inline constexpr std::size_t commitment_payload = 98;
 inline constexpr std::size_t lifecycle_header = 31;
 inline constexpr std::size_t max_recipients = 64;
 inline constexpr std::size_t max_causes = 64;
@@ -29,7 +30,7 @@ constexpr std::size_t agenda_receipt_size(bool evolved) noexcept {
     return receipt_bytes + (evolved ? 8 : 0);
 }
 std::uint64_t request_size(const AgendaRequest&) noexcept;
-bool request_valid(const AgendaRequest&, std::uint64_t last_entity, bool typed, bool evolved, bool temporal = false) noexcept;
+bool request_valid(const AgendaRequest&, std::uint64_t last_entity, bool typed, bool evolved, bool temporal = false, bool commitments = false) noexcept;
 bool config_valid(const AgendaConfig&) noexcept;
 std::optional<PersistenceLimits> agenda_core_limits(const AgendaConfig&, bool evolved, bool temporal = false) noexcept;
 std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig&, bool evolved, bool temporal = false) noexcept;
@@ -56,5 +57,5 @@ bool validate_temporal(const TimelineSnapshot&, std::uint64_t last_entity, std::
 
 void append_agenda(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::span<const std::uint8_t> core);
 enum class AgendaDecode { ok, size, version, limit, invalid };
-AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal = false);
+AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal = false, bool commitments = false);
 } // namespace corerpg::detail

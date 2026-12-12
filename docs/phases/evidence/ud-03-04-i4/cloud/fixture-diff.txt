@@ -1,0 +1,3 @@
+tests/fixtures/agenda-v7-golden.hex
+tests/fixtures/agenda_i4_fixture.hpp
+tests/fixtures/generate_agenda_v7_golden.py

@@ -364,7 +364,8 @@ HistoryStatus HistoryPersistence::recover(const std::filesystem::path& path,Hist
         for(const auto& desc:next.segments_){Segment segment;status=read_segment(next,desc,segment,limits,fault);require(status==HistoryStatus::success,status);reduce(computed,segment);}
         require(computed.counts_==next.counts_);bytes=read_file(object_path(dir,next.checkpoint_),limits.records.max_bytes);require(bytes.size()==next.checkpoint_bytes_ && hash(bytes)==next.checkpoint_);
         require(!wire_version(bytes,"CRPGTIME",2) && !wire_version(bytes,"CRPGTIME",3) &&
-                !wire_version(bytes,"CRPGTIME",4),
+                !wire_version(bytes,"CRPGTIME",4) && !wire_version(bytes,"CRPGTIME",5) &&
+                !wire_version(bytes,"CRPGTIME",6) && !wire_version(bytes,"CRPGTIME",7),
                 HistoryStatus::unsupported_version);
         auto snapshot=CampaignPersistence::deserialize(bytes,limits.records);
         if (snapshot.status==CampaignArchiveStatus::unsupported_version ||

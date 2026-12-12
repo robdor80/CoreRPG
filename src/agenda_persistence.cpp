@@ -31,6 +31,18 @@ struct Writer {
         put(anchor.generation); put(anchor.cause);
     }
 
+    void transfer(const AgendaTransfer& transfer) {
+        sequence(transfer.campaign);
+        put(transfer.principal); put(transfer.authority); put(transfer.provenance); put(transfer.action_kind);
+        put(transfer.expected_revision.value_or(0));
+        put(transfer.source.value()); put(transfer.target.value()); put(transfer.read_dependency.value());
+        put(transfer.magnitude);
+        put(transfer.expected_revision.has_value(), 1);
+        put(transfer.debit.size(), 1); put(transfer.credit.size(), 1);
+        sequence(transfer.debit);
+        sequence(transfer.credit);
+    }
+
     void request(const AgendaRequest& request) {
         put(request.key.id);
         put(request.key.due);
@@ -40,19 +52,12 @@ struct Writer {
         const auto* control = std::get_if<AgendaControl>(&request.payload);
         const auto* change = std::get_if<AgendaTemporalChange>(&request.payload);
         const auto* crossing = std::get_if<AgendaTemporalCrossing>(&request.payload);
-        put(crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
+        const auto* commitment = std::get_if<AgendaCommitmentStep>(&request.payload);
+        put(commitment ? 6 : crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
         put(request.causes.size(), 1);
         put(request.lifecycle.has_value(), 1);
         if (typed) {
-            sequence(typed->campaign);
-            put(typed->principal); put(typed->authority); put(typed->provenance); put(typed->action_kind);
-            put(typed->expected_revision.value_or(0));
-            put(typed->source.value()); put(typed->target.value()); put(typed->read_dependency.value());
-            put(typed->magnitude);
-            put(typed->expected_revision.has_value(), 1);
-            put(typed->debit.size(), 1); put(typed->credit.size(), 1);
-            sequence(typed->debit);
-            sequence(typed->credit);
+            transfer(*typed);
         } else if (control) {
             put(static_cast<unsigned>(control->kind), 1);
             put(control->target); put(control->checkpoint);
@@ -66,6 +71,16 @@ struct Writer {
         } else if (crossing) {
             put(crossing->slot, 4); put(crossing->subsystem, 4); put(crossing->generation);
             integer(crossing->threshold); integer(crossing->value); put(crossing->rising, 1);
+        } else if (commitment) {
+            const auto& op = commitment->operation;
+            put(static_cast<unsigned>(op.operation), 1);
+            put(op.commitment); put(op.reservation); put(op.required_reservation);
+            put(op.participant.value()); put(op.resource.value());
+            put(op.window.begin); put(op.window.end); put(op.quantity);
+            put(op.cursor, 4); put(op.generation, 4);
+            put(op.principal); put(op.authority); put(op.provenance);
+            put(commitment->effect() != nullptr, 1);
+            if (commitment->effect()) transfer(*commitment->effect());
         } else {
             for (const auto word : timed_operation(std::get<ActionOperation>(request.payload))) put(word);
         }
@@ -123,7 +138,25 @@ struct Reader {
         return enrollment_valid(row, UINT64_MAX);
     }
 
-    bool request(AgendaRequest& r, bool evolved, bool temporal) {
+    bool transfer(AgendaTransfer& t) {
+        if (bytes.size() < transfer_header) return false;
+        for (auto& byte : t.campaign) byte = static_cast<std::uint8_t>(get(1));
+        t.principal = get(); t.authority = get(); t.provenance = get(); t.action_kind = get();
+        const auto expected = get();
+        t.source = EntityId{get()}; t.target = EntityId{get()}; t.read_dependency = EntityId{get()};
+        t.magnitude = get();
+        const auto has_expected = get(1), debit = get(1), credit = get(1);
+        if (has_expected > 1 || (!has_expected && expected) || debit > max_property_key ||
+            credit > max_property_key || bytes.size() < debit + credit) return false;
+        if (has_expected) t.expected_revision = expected;
+        t.debit.assign(reinterpret_cast<const char*>(bytes.data()), static_cast<std::size_t>(debit));
+        bytes = bytes.subspan(static_cast<std::size_t>(debit));
+        t.credit.assign(reinterpret_cast<const char*>(bytes.data()), static_cast<std::size_t>(credit));
+        bytes = bytes.subspan(static_cast<std::size_t>(credit));
+        return true;
+    }
+
+    bool request(AgendaRequest& r, bool evolved, bool temporal, bool commitments) {
         if (bytes.size() < request_header) return false;
         r.key.id = get(); r.key.due = get(); r.actor = EntityId{get()};
         r.key.priority = static_cast<AgendaClass>(get(1));
@@ -136,21 +169,7 @@ struct Reader {
             if (!read_timed_operation(r.payload.emplace<ActionOperation>(), operation, a, b, c))
                 return false;
         } else if (tag == 2) {
-            if (bytes.size() < transfer_header) return false;
-            auto& t = r.payload.emplace<AgendaTransfer>();
-            for (auto& byte : t.campaign) byte = static_cast<std::uint8_t>(get(1));
-            t.principal = get(); t.authority = get(); t.provenance = get(); t.action_kind = get();
-            const auto expected = get();
-            t.source = EntityId{get()}; t.target = EntityId{get()}; t.read_dependency = EntityId{get()};
-            t.magnitude = get();
-            const auto has_expected = get(1), debit = get(1), credit = get(1);
-            if (has_expected > 1 || (!has_expected && expected) || debit > max_property_key ||
-                credit > max_property_key || bytes.size() < debit + credit) return false;
-            if (has_expected) t.expected_revision = expected;
-            t.debit.assign(reinterpret_cast<const char*>(bytes.data()), static_cast<std::size_t>(debit));
-            bytes = bytes.subspan(static_cast<std::size_t>(debit));
-            t.credit.assign(reinterpret_cast<const char*>(bytes.data()), static_cast<std::size_t>(credit));
-            bytes = bytes.subspan(static_cast<std::size_t>(credit));
+            if (!transfer(r.payload.emplace<AgendaTransfer>())) return false;
         } else if (tag == 3 && evolved) {
             if (bytes.size() < control_payload) return false;
             const auto kind = static_cast<AgendaControlKind>(get(1));
@@ -179,6 +198,24 @@ struct Reader {
             const auto rising = get(1);
             if (rising > 1) return false;
             crossing.rising = rising != 0;
+        } else if (tag == 6 && commitments) {
+            if (bytes.size() < commitment_payload) return false;
+            auto& step = r.payload.emplace<AgendaCommitmentStep>();
+            auto& op = step.operation;
+            op.operation = static_cast<CommitmentOperation>(get(1));
+            op.commitment = get(); op.reservation = get(); op.required_reservation = get();
+            op.participant = EntityId{get()}; op.resource = EntityId{get()};
+            op.window.begin = get(); op.window.end = get(); op.quantity = get();
+            op.cursor = static_cast<std::uint32_t>(get(4));
+            op.generation = static_cast<std::uint32_t>(get(4));
+            op.principal = get(); op.authority = get(); op.provenance = get();
+            const auto effect = get(1);
+            if (effect > 1) return false;
+            if (effect) {
+                AgendaTransfer decoded;
+                if (!transfer(decoded)) return false;
+                step.set_effect(decoded);
+            }
         } else return false;
         if (causes > bytes.size() / 9) return false;
         r.causes.reserve(static_cast<std::size_t>(causes));
@@ -223,7 +260,7 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
-    writer.put(temporal ? 6 : evolved ? 5 : 4, 4);
+    writer.put(s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
     writer.put(1, 4); // tick policy
@@ -259,7 +296,8 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
 }
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
-                         std::span<const std::uint8_t>& core, bool evolved, bool temporal) {
+                         std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments) {
+    s.commitments = commitments;
     if (bytes.size() < archive_overhead(evolved, temporal)) return AgendaDecode::size;
     Reader reader{bytes.subspan(12, bytes.size() - 16)};
     const auto flags = reader.get(4), order = reader.get(4), tick = reader.get(4);
@@ -329,7 +367,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
         const auto count = is_terminal ? terminal : pending;
         for (std::uint64_t i = 0; i < count; ++i) {
             auto& record = records.emplace_back();
-            if (!reader.request(record.request, evolved, temporal) || (is_terminal && !reader.receipt(record.receipt, evolved)))
+            if (!reader.request(record.request, evolved, temporal, commitments) || (is_terminal && !reader.receipt(record.receipt, evolved)))
                 return AgendaDecode::invalid;
             const auto charge = request_size(record.request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;

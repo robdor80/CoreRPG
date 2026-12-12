@@ -5,6 +5,7 @@
 #include <corerpg/persistence.hpp>
 #include <corerpg/typed_state.hpp>
 #include <corerpg/temporal.hpp>
+#include <corerpg/commitment.hpp>
 #include <set>
 #include <map>
 #include <memory>
@@ -82,10 +83,35 @@ struct AgendaLifecycle {
     bool operator==(const AgendaLifecycle&) const = default;
 };
 
+class AgendaCommitmentStep final {
+public:
+    AgendaCommitment operation;
+
+    AgendaCommitmentStep() = default;
+    explicit AgendaCommitmentStep(const AgendaCommitment& operation) : operation{operation} {}
+    AgendaCommitmentStep(const AgendaCommitmentStep& other) : operation{other.operation} {
+        if (other.effect_) set_effect(*other.effect_);
+    }
+    AgendaCommitmentStep(AgendaCommitmentStep&&) noexcept = default;
+    AgendaCommitmentStep& operator=(AgendaCommitmentStep&&) noexcept = default;
+    AgendaCommitmentStep& operator=(const AgendaCommitmentStep& other) {
+        if (this != &other) *this = AgendaCommitmentStep{other};
+        return *this;
+    }
+    void set_effect(const AgendaTransfer& effect) { effect_ = std::make_unique<const AgendaTransfer>(effect); }
+    [[nodiscard]] const AgendaTransfer* effect() const noexcept { return effect_.get(); }
+    bool operator==(const AgendaCommitmentStep& other) const noexcept {
+        return operation == other.operation && (effect_ && other.effect_
+            ? *effect_ == *other.effect_ : effect_.get() == other.effect_.get());
+    }
+private:
+    std::unique_ptr<const AgendaTransfer> effect_;
+};
+
 struct AgendaRequest {
     AgendaKey key;
     EntityId actor;
-    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing> payload;
+    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
 
     std::optional<AgendaLifecycle> lifecycle;
@@ -157,6 +183,7 @@ struct TimelineSnapshot final {
     std::vector<AgendaRecord> terminal = std::vector<AgendaRecord>(0);
     std::optional<AgendaEvolution> evolution;
     std::uint32_t temporal_version{};
+    bool commitments{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
@@ -166,7 +193,8 @@ struct TimelineSnapshot final {
     // Use the throwing count constructor above, then a non-allocating swap.
     TimelineSnapshot(TimelineSnapshot&& other)
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
-          continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version} {
+          continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version},
+          commitments{other.commitments} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);
@@ -274,6 +302,10 @@ public:
     [[nodiscard]] std::optional<TimedState> effective_state(std::uint64_t id) const noexcept;
     /// Includes IDs emitted by confirmed temporal crossings.
     [[nodiscard]] std::uint64_t last_agenda_id() const noexcept { return last_id_; }
+    /// Trusted objective queries over the confirmed agenda prefix.
+    [[nodiscard]] const CommitmentProgress* commitment(std::uint64_t id) const noexcept;
+    [[nodiscard]] const ReservationProgress* reservation(std::uint64_t id) const noexcept;
+    [[nodiscard]] const ReservationCapacity* reservation_capacity(EntityId) const noexcept;
     [[nodiscard]] std::size_t pending_count() const noexcept { return queue_.size(); }
     [[nodiscard]] std::size_t terminal_count() const noexcept {
         return extended() ? terminal_.size() : state_.records.size() - queue_.size();
@@ -356,6 +388,8 @@ private:
     using Subscription = std::pair<std::uint64_t, std::uint32_t>;
     std::set<Subscription> subscriptions_{std::less<Subscription>{}};
     std::uint64_t reserved_crossings_{};
+    detail::CommitmentLedger commitments_;
+    std::map<std::uint64_t, std::uint64_t> expirations_{std::less<std::uint64_t>{}};
     bool advancing_{}; // Transient executing boundary, excluded from snapshots.
 };
 } // namespace corerpg
