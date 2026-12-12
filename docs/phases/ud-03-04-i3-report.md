@@ -46,7 +46,7 @@ python3 benchmarks/dynamic-universe/composite-i1-validation/run_temporal.py \
 
 ## Resultados del banco Cloud
 
-GCC 14.2 Release, AMD EPYC 9V74, CPU lógica 1 y cuota de dos CPU. Serie principal de 3.200 primeras llamadas en 100 casos, más las fases de programación, invalidación, acceso a archivos y lotes de drenaje. Se verificaron los digests entre perfiles comparables de I3 y, por separado, entre cada par de controles v5. Las duraciones de las tablas están en ms de reloj monotónico. El banco también mide CPU de hilo en el invitado. [Resumen completo](evidence/ud-03-04-i3/cloud/summary.json) · [Muestras crudas](evidence/ud-03-04-i3/cloud/samples.csv.gz)
+GCC 14.2 Release, AMD EPYC 9V74, CPU lógica 1 y cuota de dos CPU. Serie principal de 3.200 primeras llamadas en 100 casos, más las fases de programación, invalidación, acceso a archivos y lotes de drenaje. Se verificaron los digests entre perfiles comparables de I3 y, por separado, entre cada par de controles v5. Las duraciones de las tablas están en ms de reloj monotónico. El banco también mide CPU de hilo en el invitado. [Resumen completo](evidence/ud-03-04-i3/cloud/summary.json.gz) · [Muestras crudas](evidence/ud-03-04-i3/cloud/samples.csv.gz)
 
 | Inscritos | Disperso p95, 4 cruces | Ordinario p50 / p95 / p99, 64 cruces | Oráculo discreto ordinario p95 | Año, fronteras remotas, p95 |
 |---:|---:|---:|---:|---:|
@@ -70,7 +70,7 @@ En la restauración v6 a 30.000 el p95 de CPU de hilo llegó a 216,25 ms y el p9
 
 ## Control de regresión I2
 
-Se repitieron 512 lotes v5 adicionales en CPU lógica 2 y con orden candidato/base, tras la serie principal base/candidato. Cada digest v5 coincidió. En el avance ordinario indexado de 10.000 entidades, las medianas de la base y el candidato quedaron entre 0,178 y 0,182 ms. En CPU 1 el p95 subió de 0,263 a 0,294 ms y el p99 de 0,306 a 0,434 ms. En CPU 2 el p95 bajó de 0,255 a 0,217 ms y el p99 de 0,405 a 0,254 ms. Ambas series del candidato quedaron por debajo del registro histórico I2 de 0,485 y 0,510 ms. [Evidencia I2](ud-03-04-i2-report.md) · [Repetición CPU 2, resumen](evidence/ud-03-04-i3/cloud/control-cpu2/summary.json) · [Repetición CPU 2, lotes crudos](evidence/ud-03-04-i3/cloud/control-cpu2/samples.csv.gz)
+Se repitieron 512 lotes v5 adicionales en CPU lógica 2 y con orden candidato/base, tras la serie principal base/candidato. Cada digest v5 coincidió. En el avance ordinario indexado de 10.000 entidades, las medianas de la base y el candidato quedaron entre 0,178 y 0,182 ms. En CPU 1 el p95 subió de 0,263 a 0,294 ms y el p99 de 0,306 a 0,434 ms. En CPU 2 el p95 bajó de 0,255 a 0,217 ms y el p99 de 0,405 a 0,254 ms. Ambas series del candidato quedaron por debajo del registro histórico I2 de 0,485 y 0,510 ms. [Evidencia I2](ud-03-04-i2-report.md) · [Repetición CPU 2, resumen](evidence/ud-03-04-i3/cloud/control-cpu2/summary.json.gz) · [Repetición CPU 2, lotes crudos](evidence/ud-03-04-i3/cloud/control-cpu2/samples.csv.gz)
 
 | Escenario v5 | CPU 1 base → candidato p95 / p99 | CPU 2 base → candidato p95 / p99 |
 |---|---:|---:|

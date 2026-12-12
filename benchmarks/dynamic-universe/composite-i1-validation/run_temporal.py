@@ -152,7 +152,8 @@ def main():
                 if len(set(digests)) != 1:
                     raise RuntimeError(f"{scale} {profile} {scenario}: I2 digest changed")
     write_raw(args.output / "samples.csv.gz", raw)
-    (args.output / "summary.json").write_text(json.dumps(stats, indent=2) + "\n")
+    encoded = (json.dumps(stats, indent=2) + "\n").encode("utf-8")
+    (args.output / "summary.json.gz").write_bytes(gzip.compress(encoded, mtime=0))
 
 
 if __name__ == "__main__":
