@@ -351,4 +351,87 @@ TEST(AgendaI2, IndependentGoldenAndMalformedLifecycle) {
         EXPECT_EQ(save(world, rng, time).bytes, expected);
     }
 }
+TEST(AgendaI2, ReceiptSpaceIsReservedBeforeAdmissionAndMigration) {
+    for (const std::uint64_t capacity : {95, 96, 97}) {
+        WorldState world;
+        RandomStreams rng{42};
+        Timeline time;
+        const auto actor = world.create_entity();
+        AgendaConfig config;
+        config.entry_bytes = capacity;
+        ASSERT_TRUE(enable(world, rng, time, config));
+        ASSERT_TRUE(enable_lifecycle(world, rng, time));
+        const auto request = legacy(1, 1, actor, RemoveContainmentAction{actor});
+        const auto added = time.schedule(world, request);
+        if (capacity < 96) {
+            EXPECT_EQ(added, TimelineStatus::limit_exceeded);
+            EXPECT_EQ(time.pending_count(), 0U);
+        } else {
+            ASSERT_EQ(added, TimelineStatus::completed);
+            EXPECT_EQ(time.advance(world, rng, 1).processed, 1U);
+            EXPECT_EQ(time.schedule(world, legacy(2, 2, actor, RemoveContainmentAction{actor})),
+                      TimelineStatus::limit_exceeded);
+            EXPECT_EQ(time.schedule(world, request), TimelineStatus::no_change);
+        }
+        EXPECT_EQ(save(world, rng, time).status, CampaignArchiveStatus::success);
+    }
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    AgendaConfig v4;
+    v4.entry_bytes = 88;
+    ASSERT_TRUE(enable(world, rng, time, v4));
+    ASSERT_EQ(time.schedule(world, legacy(1, 1, actor, RemoveContainmentAction{actor})), TimelineStatus::completed);
+    const auto source = save(world, rng, time);
+    EXPECT_FALSE(enable_lifecycle(world, rng, time));
+    EXPECT_EQ(save(world, rng, time).bytes, source.bytes);
+}
+TEST(AgendaI2, AncientTerminalAndRetrySurviveBeyondHistoricalRecordLimit) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_lifecycle(world, rng, time));
+    const auto first = legacy(1, 1, actor, RemoveContainmentAction{actor});
+    ASSERT_EQ(time.schedule(world, first), TimelineStatus::completed);
+    for (std::uint64_t id = 2; id <= 4097; ++id) {
+        auto action = legacy(id, 1, actor, RemoveContainmentAction{actor});
+        action.causes = {{1, CauseKind::requires_success}};
+        ASSERT_EQ(time.schedule(world, action), TimelineStatus::completed);
+    }
+    ASSERT_EQ(time.advance(world, rng, 1, 4097).processed, 4097U);
+    EXPECT_EQ(time.poll_propagation(64).examined, 64U);
+    const auto checkpoint = save(world, rng, time);
+    ASSERT_EQ(checkpoint.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load(checkpoint.bytes, world, rng, time), CampaignArchiveStatus::success);
+    EXPECT_EQ(time.terminal_count(), 4097U);
+    EXPECT_EQ(time.schedule(world, first), TimelineStatus::no_change);
+    auto successor = legacy(4098, 2, actor, StreamRollAction{7, 0, UINT64_MAX});
+    successor.causes = {{1, CauseKind::requires_success}, {4097, CauseKind::association}};
+    ASSERT_EQ(time.schedule(world, successor), TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 2).processed, 1U);
+    ASSERT_TRUE(time.event(1));
+    ASSERT_TRUE(time.event(4098));
+    EXPECT_EQ(time.event(4098)->transaction(), 4098U);
+}
+TEST(AgendaI2, CopyOfPendingTimelinePublishesItsOwnPrefix) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_lifecycle(world, rng, time));
+    ASSERT_EQ(time.schedule(world, legacy(1, 1, actor, StreamRollAction{7, 0, UINT64_MAX})),
+              TimelineStatus::completed);
+    auto copied_time = time;
+    auto copied_world = world;
+    auto copied_rng = rng;
+    ASSERT_EQ(copied_time.advance(copied_world, copied_rng, 1).events, 1U);
+    EXPECT_EQ(time.pending_count(), 1U);
+    EXPECT_EQ(rng.stream_count(), 0U);
+    ASSERT_EQ(time.advance(world, rng, 1).events, 1U);
+    EXPECT_EQ(save(world, rng, time).bytes, save(copied_world, copied_rng, copied_time).bytes);
+}
 } // namespace

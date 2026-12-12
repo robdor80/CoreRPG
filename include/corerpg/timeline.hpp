@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace corerpg {
@@ -111,7 +112,7 @@ struct AgendaReceipt {
 struct AgendaRecord {
     AgendaRequest request;
     AgendaReceipt receipt;
-    /// FNV-1a-64 of the canonical v4 request bytes. Exact equality still governs retries.
+    /// FNV-1a-64 of the canonical request bytes. Historical fingerprints retain their v4 encoding.
     [[nodiscard]] std::uint64_t fingerprint() const noexcept;
 };
 
@@ -283,6 +284,7 @@ public:
 
     /// Privileged delivery. Acknowledge only after the recipient has durably handled the
     /// identity (event, recipient). Until then the same delivery is returned again.
+    /// Borrowed objective view, valid until the campaign Timeline is replaced.
     [[nodiscard]] std::optional<AgendaEvent> event(std::uint64_t id) const noexcept;
     [[nodiscard]] AgendaPropagation poll_propagation(std::size_t max_work) noexcept;
     [[nodiscard]] TimelineStatus ack_propagation(const AgendaDelivery&) noexcept;
@@ -326,6 +328,6 @@ private:
     std::optional<AgendaKey> inherited_frontier_;
     std::uint64_t last_id_{};
     std::uint64_t charged_bytes_{};
-    bool advancing_{};
+    bool advancing_{}; // Transient executing boundary, excluded from snapshots.
 };
 } // namespace corerpg

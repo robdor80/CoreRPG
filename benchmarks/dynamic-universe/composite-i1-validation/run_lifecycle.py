@@ -38,7 +38,8 @@ def summarize(rows, samples):
             raise RuntimeError(f"{phase}: expected {samples} samples, got {len(series)}")
         metrics = {
             field: quantiles([int(row[field]) for row in series])
-            for field in ("ns", "allocations", "requested_bytes", "rss_kib", "hwm_kib", "pending", "archive_bytes")
+            for field in ("ns", "allocations", "requested_bytes", "rss_kib", "hwm_kib", "pending", "archive_bytes", "thread_cpu_ns")
+            if field in series[0]
         }
         baseline = int(phases["baseline"][0]["rss_kib"])
         metrics["rss_increment_kib"] = quantiles([int(row["rss_kib"]) - baseline for row in series])

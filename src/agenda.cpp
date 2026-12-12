@@ -447,7 +447,8 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
             std::ranges::sort(ordered);
             const auto inherited = static_cast<std::size_t>(state_.evolution->inherited_terminals);
             if (inherited) inherited_frontier_ = ordered[inherited - 1];
-            event_ids_.reserve(ordered.size() - inherited);
+            // Account for every pending receipt before permitting any effects after restore.
+            event_ids_.reserve(ordered.size() - inherited + pending_.size());
             for (const auto& key : std::span{ordered}.subspan(inherited)) {
                 event_ids_.push_back(key.id);
                 const auto& record = terminal_.find(key.id)->second;
@@ -511,6 +512,14 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
         // Construct a detached node. Vector failure leaves live indexes untouched.
         decltype(pending_) staging{std::less<std::uint64_t>{}};
         staging.try_emplace(id, request, AgendaReceipt{});
+        const auto ordinals = event_ids_.size() + queue_.size() + 1;
+        if (evolved && ordinals > event_ids_.capacity()) {
+            // Reserve the terminal's ordinal at admission, outside the advancing path.
+            const auto maximum = state_.agenda->entry_bytes /
+                (detail::min_request + detail::agenda_receipt_size(true));
+            const auto growth = std::min<std::uint64_t>(maximum, event_ids_.capacity() * 2 + 1);
+            event_ids_.reserve(std::max<std::uint64_t>(ordinals, growth));
+        }
         if (retry && retry->predecessor) {
             const auto position = retries_.emplace(retry->predecessor, id).first;
             try {
@@ -553,6 +562,18 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             status == TimelineStatus::event_limit) state_.continuation = continuation;
         return TimelineResult{status, processed, now(), true, continuation, effects, events};
     };
+    // A standard container copy can drop spare capacity. Repair it before any action.
+    const auto ordinals = event_ids_.size() + queue_.size();
+    if (evolved && ordinals > event_ids_.capacity() && budget.actions && budget.events &&
+        !queue_.empty() && queue_.front().due <= horizon) {
+        try {
+            event_ids_.reserve(ordinals);
+        } catch (const std::bad_alloc&) {
+            return pause(TimelineStatus::allocation_failure);
+        } catch (const std::length_error&) {
+            return pause(TimelineStatus::capacity_failure);
+        }
+    }
     while (!queue_.empty() && queue_.front().due <= horizon) {
         if (processed == budget.actions) return pause(TimelineStatus::action_limit);
         if (evolved && events == budget.events) return pause(TimelineStatus::event_limit);
@@ -576,17 +597,6 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const bool permitted = eligible && (!control || active_actor(world, request.actor)) &&
             (!(control || request.lifecycle) || authorize(world, request, control ? lookup(control->target) : nullptr));
         if (permitted && !control && effects == budget.effects) return pause(TimelineStatus::effect_limit);
-        if (evolved && event_ids_.size() == event_ids_.capacity()) {
-            try {
-                const auto max_events = state_.agenda->entry_bytes /
-                    (detail::min_request + detail::agenda_receipt_size(true));
-                event_ids_.reserve(std::min<std::uint64_t>(max_events, event_ids_.size() * 2 + 1));
-            } catch (const std::bad_alloc&) {
-                return pause(TimelineStatus::allocation_failure);
-            } catch (const std::length_error&) {
-                return pause(TimelineStatus::capacity_failure);
-            }
-        }
         if (prevention) {
             receipt.state = TimedState::cancelled;
             receipt.intervention = prevention;

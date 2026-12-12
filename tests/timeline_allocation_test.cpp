@@ -473,7 +473,7 @@ TEST(TimelineAllocation, I2WorldRngAndEventPublicationAreAtomicAtEveryFailure) {
             if (completed) break;
         }
         EXPECT_TRUE(completed);
-        EXPECT_GT(failures, 1U);
+        EXPECT_GT(failures, 0U);
     }
 }
 
@@ -521,5 +521,76 @@ TEST(TimelineAllocation, I2RestoreOfControlAndPartiallyDeliveredEventIsAtomic) {
     ASSERT_TRUE(remaining);
     EXPECT_EQ(remaining->recipient, witness);
     EXPECT_EQ(target_time.find(1)->receipt.intervention, 2U);
+}
+TEST(TimelineAllocation, I2ControlAllocationDoesNotStopTheTargetUntilCommit) {
+    bool completed = false;
+    std::size_t injected = 0;
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        WorldState world;
+        RandomStreams rng{42};
+        Timeline time;
+        const auto actor = world.create_entity();
+        ASSERT_TRUE(enable(world, rng, time));
+        ASSERT_TRUE(enable_lifecycle(world, rng, time));
+        ASSERT_EQ(time.schedule(world, legacy(1, 2, actor, StreamRollAction{7, 0, UINT64_MAX})),
+                  TimelineStatus::completed);
+        ASSERT_EQ(time.schedule(world, control(2, 1, actor, AgendaControlKind::cancel, 1)),
+                  TimelineStatus::completed);
+        const auto before = save(world, rng, time);
+        TimelineResult result;
+        { AllocationFailure fail{fault}; result = time.advance(world, rng, 1, AgendaWorkBudget{}, allow); }
+        if (result.status == TimelineStatus::allocation_failure) {
+            ++injected;
+            EXPECT_TRUE(allocation_failed);
+            EXPECT_EQ(time.effective_state(1), TimedState::pending);
+            EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
+            continue;
+        }
+        ASSERT_EQ(result.status, TimelineStatus::completed);
+        EXPECT_FALSE(allocation_failed);
+        EXPECT_EQ(time.effective_state(1), TimedState::cancelled);
+        EXPECT_EQ(time.advance(world, rng, 2).processed, 1U);
+        EXPECT_EQ(time.find(1)->receipt.intervention, 2U);
+        EXPECT_EQ(rng.stream_count(), 0U);
+        completed = true;
+        break;
+    }
+    EXPECT_TRUE(completed);
+    EXPECT_GT(injected, 0U);
+}
+TEST(TimelineAllocation, I2AdmissionReservesTheFutureEventBeforeIssuingIdentity) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_lifecycle(world, rng, time));
+    auto request = legacy(1, 1, actor, RemoveContainmentAction{actor});
+    request.lifecycle.emplace().recipients = {actor};
+    const auto original = save(world, rng, time);
+    bool scheduled = false;
+    std::size_t injected = 0;
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        TimelineStatus status;
+        { AllocationFailure fail{fault}; status = time.schedule(world, request); }
+        if (status == TimelineStatus::allocation_failure) {
+            ++injected;
+            EXPECT_TRUE(allocation_failed);
+            EXPECT_EQ(save(world, rng, time).bytes, original.bytes);
+            continue;
+        }
+        ASSERT_EQ(status, TimelineStatus::completed);
+        EXPECT_FALSE(allocation_failed);
+        scheduled = true;
+        break;
+    }
+    ASSERT_TRUE(scheduled);
+    EXPECT_GT(injected, 1U);
+    TimelineResult result;
+    { AllocationFailure fail{0}; result = time.advance(world, rng, 1, AgendaWorkBudget{}, allow); }
+    EXPECT_FALSE(allocation_failed);
+    ASSERT_EQ(result.status, TimelineStatus::completed);
+    EXPECT_EQ(result.events, 1U);
+    EXPECT_EQ(time.schedule(world, request), TimelineStatus::no_change);
 }
 } // namespace

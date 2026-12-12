@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <ctime>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -42,23 +43,36 @@ Memory memory() {
     return result;
 }
 
-template<class Run>
-composite_profile::Measurement measure(const Run& run) {
-    composite_profile::Measurement result{};
-    validation_profile::batch = &result;
-    const auto start = Clock::now();
-    run();
-    result.ns = nanos(Clock::now() - start);
-    validation_profile::batch = nullptr;
-    return result;
+std::uint64_t thread_cpu_ns() {
+    timespec elapsed{};
+    require(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &elapsed) == 0, "thread clock");
+    return static_cast<std::uint64_t>(elapsed.tv_sec) * 1'000'000'000ULL + elapsed.tv_nsec;
 }
 
-void emit(std::size_t sample, std::string_view phase, composite_profile::Measurement value,
+struct Sample {
+    composite_profile::Measurement measurement;
+    std::uint64_t thread_ns{};
+};
+
+template<class Run>
+Sample measure(const Run& run) {
+    Sample sample;
+    validation_profile::batch = &sample.measurement;
+    const auto cpu_start = thread_cpu_ns();
+    const auto start = Clock::now();
+    run();
+    sample.measurement.ns = nanos(Clock::now() - start);
+    sample.thread_ns = thread_cpu_ns() - cpu_start;
+    validation_profile::batch = nullptr;
+    return sample;
+}
+
+void emit(std::size_t sample, std::string_view phase, const Sample& value,
           std::size_t units, std::size_t pending, std::size_t bytes = 0) {
     const auto usage = memory();
-    std::cout << sample << ',' << phase << ',' << units << ',' << value.ns << ','
-              << value.allocations << ',' << value.requested_bytes << ',' << usage.rss << ','
-              << usage.high << ',' << pending << ',' << bytes << '\n';
+    std::cout << sample << ',' << phase << ',' << units << ',' << value.measurement.ns << ','
+              << value.measurement.allocations << ',' << value.measurement.requested_bytes << ',' << usage.rss << ','
+              << usage.high << ',' << pending << ',' << bytes << ',' << value.thread_ns << '\n';
 }
 
 struct Digest {
@@ -224,7 +238,7 @@ void run(std::size_t enrolled, bool indexed, std::string_view scenario, std::siz
 int main(int argc, char** argv) {
     try {
         if (argc != 6) return 2;
-        std::cout << "sample,phase,units,ns,allocations,requested_bytes,rss_kib,hwm_kib,pending,archive_bytes\n";
+        std::cout << "sample,phase,units,ns,allocations,requested_bytes,rss_kib,hwm_kib,pending,archive_bytes,thread_cpu_ns\n";
         run(std::stoul(argv[1]), std::string_view(argv[2]) == "indexed", argv[3],
             std::stoul(argv[4]), std::string_view(argv[5]) == "v5");
     } catch (const std::exception& error) {
