@@ -19,6 +19,18 @@ struct Writer {
         for (const auto value : range) bytes.push_back(static_cast<std::uint8_t>(value));
     }
 
+    void integer(std::int64_t value) { put(ordered_value(value)); }
+    void anchor(const TemporalAnchor& anchor) {
+        const auto& row = anchor.definition;
+        const auto& rule = row.rule;
+        put(row.identity.owner.value()); put(row.identity.subsystem, 4);
+        put(anchor.tick); integer(row.value); integer(rule.rate); integer(rule.minimum); integer(rule.maximum);
+        put(rule.version, 1); put(rule.enabled, 1); put(rule.threshold_count, 1); put(anchor.sides, 1);
+        for (const auto value : rule.thresholds) integer(value);
+        for (const auto key : row.dependencies) put(key);
+        put(anchor.generation); put(anchor.cause);
+    }
+
     void request(const AgendaRequest& request) {
         put(request.key.id);
         put(request.key.due);
@@ -26,7 +38,9 @@ struct Writer {
         put(static_cast<unsigned>(request.key.priority), 1);
         const auto* typed = std::get_if<AgendaTransfer>(&request.payload);
         const auto* control = std::get_if<AgendaControl>(&request.payload);
-        put(control ? 3 : typed ? 2 : 1, 1);
+        const auto* change = std::get_if<AgendaTemporalChange>(&request.payload);
+        const auto* crossing = std::get_if<AgendaTemporalCrossing>(&request.payload);
+        put(crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
         put(request.causes.size(), 1);
         put(request.lifecycle.has_value(), 1);
         if (typed) {
@@ -43,6 +57,15 @@ struct Writer {
             put(static_cast<unsigned>(control->kind), 1);
             put(control->target); put(control->checkpoint);
             put(control->principal); put(control->authority); put(control->provenance);
+        } else if (change) {
+            put(change->identity.owner.value()); put(change->identity.subsystem, 4); put(change->dependency);
+            integer(change->rate); integer(change->minimum); integer(change->maximum);
+            for (const auto key : change->dependencies) put(key);
+            put(change->replace_dependencies, 1);
+            put(change->principal); put(change->authority); put(change->provenance);
+        } else if (crossing) {
+            put(crossing->slot, 4); put(crossing->subsystem, 4); put(crossing->generation);
+            integer(crossing->threshold); integer(crossing->value); put(crossing->rising, 1);
         } else {
             for (const auto word : timed_operation(std::get<ActionOperation>(request.payload))) put(word);
         }
@@ -80,7 +103,27 @@ struct Reader {
         bytes = bytes.subspan(width);
         return result;
     }
-    bool request(AgendaRequest& r, bool evolved) {
+    std::int64_t integer() noexcept { return signed_value(get()); }
+    bool anchor(TemporalAnchor& anchor) noexcept {
+        if (bytes.size() < temporal_anchor_bytes) return false;
+        auto& row = anchor.definition;
+        auto& rule = row.rule;
+        row.identity.owner = EntityId{get()}; row.identity.subsystem = static_cast<std::uint32_t>(get(4));
+        anchor.tick = get(); row.value = integer(); rule.rate = integer();
+        rule.minimum = integer(); rule.maximum = integer();
+        rule.version = static_cast<std::uint8_t>(get(1));
+        const auto enabled = get(1);
+        if (enabled > 1) return false;
+        rule.enabled = enabled != 0;
+        rule.threshold_count = static_cast<std::uint8_t>(get(1));
+        anchor.sides = static_cast<std::uint8_t>(get(1));
+        for (auto& value : rule.thresholds) value = integer();
+        for (auto& key : row.dependencies) key = get();
+        anchor.generation = get(); anchor.cause = get();
+        return enrollment_valid(row, UINT64_MAX);
+    }
+
+    bool request(AgendaRequest& r, bool evolved, bool temporal) {
         if (bytes.size() < request_header) return false;
         r.key.id = get(); r.key.due = get(); r.actor = EntityId{get()};
         r.key.priority = static_cast<AgendaClass>(get(1));
@@ -114,6 +157,28 @@ struct Reader {
             const auto target = get(), checkpoint = get();
             const auto principal = get(), authority = get(), provenance = get();
             r.payload.emplace<AgendaControl>(kind, target, checkpoint, principal, authority, provenance);
+        } else if (tag == 4 && temporal) {
+            if (bytes.size() < temporal_change_bytes) return false;
+            auto& change = r.payload.emplace<AgendaTemporalChange>();
+            change.identity.owner = EntityId{get()};
+            change.identity.subsystem = static_cast<std::uint32_t>(get(4));
+            change.dependency = get();
+            change.rate = integer(); change.minimum = integer(); change.maximum = integer();
+            for (auto& key : change.dependencies) key = get();
+            const auto replace = get(1);
+            if (replace > 1) return false;
+            change.replace_dependencies = replace != 0;
+            change.principal = get(); change.authority = get(); change.provenance = get();
+        } else if (tag == 5 && temporal) {
+            if (bytes.size() < temporal_crossing_bytes) return false;
+            auto& crossing = r.payload.emplace<AgendaTemporalCrossing>();
+            crossing.slot = static_cast<std::uint32_t>(get(4));
+            crossing.subsystem = static_cast<std::uint32_t>(get(4));
+            crossing.generation = get();
+            crossing.threshold = integer(); crossing.value = integer();
+            const auto rising = get(1);
+            if (rising > 1) return false;
+            crossing.rising = rising != 0;
         } else return false;
         if (causes > bytes.size() / 9) return false;
         r.causes.reserve(static_cast<std::size_t>(causes));
@@ -157,9 +222,10 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
                    std::span<const std::uint8_t> core) {
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
-    writer.put(evolved ? 5 : 4, 4);
+    const bool temporal = s.temporal_version != 0;
+    writer.put(temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
-    writer.put(evolved ? 2 : 1, 4); // order policy
+    writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
     writer.put(1, 4); // tick policy
     writer.put(core.size()); writer.put(s.now);
     writer.put(s.pending.size()); writer.put(s.terminal.size());
@@ -178,7 +244,12 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
         writer.put(s.evolution->propagation.event);
         writer.put(s.evolution->propagation.recipient);
     }
+    if (temporal) {
+        writer.put(s.temporal_version, 4);
+        writer.put(s.anchors.size(), 4);
+    }
     bytes.insert(bytes.end(), core.begin(), core.end());
+    for (const auto& anchor : s.anchors) writer.anchor(anchor);
     for (const auto& record : s.pending) writer.request(record.request);
     for (const auto& record : s.terminal) {
         writer.request(record.request);
@@ -188,17 +259,17 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
 }
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
-                         std::span<const std::uint8_t>& core, bool evolved) {
-    if (bytes.size() < archive_overhead(evolved)) return AgendaDecode::size;
+                         std::span<const std::uint8_t>& core, bool evolved, bool temporal) {
+    if (bytes.size() < archive_overhead(evolved, temporal)) return AgendaDecode::size;
     Reader reader{bytes.subspan(12, bytes.size() - 16)};
     const auto flags = reader.get(4), order = reader.get(4), tick = reader.get(4);
-    if ((flags != 1 && flags != 3) || order != (evolved ? 2U : 1U) || tick != 1) return AgendaDecode::version;
+    if ((flags != 1 && flags != 3) || order != (temporal ? 3U : evolved ? 2U : 1U) || tick != 1) return AgendaDecode::version;
     const auto core_size = reader.get();
     s.now = reader.get();
     const auto pending = reader.get(), terminal = reader.get(), last_id = reader.get();
     const auto due = reader.get(), id = reader.get(), priority = reader.get(), horizon = reader.get();
     if (id) {
-        if (priority > 2 || (!evolved && !priority)) return AgendaDecode::invalid;
+        if (priority > (temporal ? 4U : 2U) || (!evolved && !priority)) return AgendaDecode::invalid;
         s.frontier = AgendaKey{due, static_cast<AgendaClass>(priority), id};
     } else if (due || priority) return AgendaDecode::invalid;
     if (flags == 1 && horizon) return AgendaDecode::invalid;
@@ -220,10 +291,28 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
             evolution.propagation.event > terminal - evolution.inherited_terminals ||
             evolution.propagation.recipient >= max_recipients) return AgendaDecode::invalid;
     }
+    std::uint64_t anchors{};
+    if (temporal) {
+        s.temporal_version = static_cast<std::uint32_t>(reader.get(4));
+        if (s.temporal_version != 1) return AgendaDecode::version;
+        anchors = reader.get(4);
+        if (anchors > AgendaConfig::max_pending_entries || anchors > config.entry_bytes / temporal_anchor_bytes)
+            return AgendaDecode::limit;
+    }
     if (!config_valid(config) || bytes.size() > limits.max_bytes) return AgendaDecode::limit;
     if (core_size > reader.bytes.size()) return AgendaDecode::size;
     core = reader.bytes.first(static_cast<std::size_t>(core_size));
     reader.bytes = reader.bytes.subspan(static_cast<std::size_t>(core_size));
+    if (reader.bytes.size() > config.entry_bytes) return AgendaDecode::limit;
+    if (anchors > reader.bytes.size() / temporal_anchor_bytes) return AgendaDecode::size;
+    std::optional<AgendaKey> next;
+    s.anchors.reserve(static_cast<std::size_t>(anchors));
+    for (std::uint32_t slot = 0; slot < anchors; ++slot) {
+        auto& anchor = s.anchors.emplace_back();
+        if (!reader.anchor(anchor)) return AgendaDecode::invalid;
+        const auto wake = plan(anchor, slot).key;
+        if (wake && (!next || *wake < *next)) next = wake;
+    }
     const auto min_record = min_request;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = config.entry_bytes / (min_record + receipt_size);
@@ -234,14 +323,13 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
         return AgendaDecode::size;
     s.pending.reserve(static_cast<std::size_t>(pending));
     s.terminal.reserve(static_cast<std::size_t>(terminal));
-    std::optional<AgendaKey> next;
-    std::uint64_t charged = 0;
+    std::uint64_t charged = anchors * temporal_anchor_bytes;
     for (const bool is_terminal : {false, true}) {
         auto& records = is_terminal ? s.terminal : s.pending;
         const auto count = is_terminal ? terminal : pending;
         for (std::uint64_t i = 0; i < count; ++i) {
             auto& record = records.emplace_back();
-            if (!reader.request(record.request, evolved) || (is_terminal && !reader.receipt(record.receipt, evolved)))
+            if (!reader.request(record.request, evolved, temporal) || (is_terminal && !reader.receipt(record.receipt, evolved)))
                 return AgendaDecode::invalid;
             const auto charge = request_size(record.request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;

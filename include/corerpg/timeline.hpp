@@ -4,6 +4,8 @@
 #include <corerpg/random_streams.hpp>
 #include <corerpg/persistence.hpp>
 #include <corerpg/typed_state.hpp>
+#include <corerpg/temporal.hpp>
+#include <set>
 #include <map>
 #include <memory>
 #include <span>
@@ -28,7 +30,7 @@ struct TimedRecord final {
     ActionRejection rejection{ActionRejection::none};
     bool has_roll{};
 };
-enum class AgendaClass : std::uint8_t { control = 0, legacy = 1, autonomous = 2 };
+enum class AgendaClass : std::uint8_t { control = 0, legacy = 1, autonomous = 2, temporal_crossing = 3, temporal_change = 4 };
 enum class CauseKind : std::uint8_t { requires_success = 1, association = 2 };
 
 struct AgendaKey {
@@ -83,7 +85,7 @@ struct AgendaLifecycle {
 struct AgendaRequest {
     AgendaKey key;
     EntityId actor;
-    std::variant<ActionOperation, AgendaTransfer, AgendaControl> payload;
+    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
 
     std::optional<AgendaLifecycle> lifecycle;
@@ -154,6 +156,8 @@ struct TimelineSnapshot final {
     std::vector<AgendaRecord> pending = std::vector<AgendaRecord>(0);
     std::vector<AgendaRecord> terminal = std::vector<AgendaRecord>(0);
     std::optional<AgendaEvolution> evolution;
+    std::uint32_t temporal_version{};
+    std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
     TimelineSnapshot& operator=(const TimelineSnapshot&) = default;
@@ -162,10 +166,11 @@ struct TimelineSnapshot final {
     // Use the throwing count constructor above, then a non-allocating swap.
     TimelineSnapshot(TimelineSnapshot&& other)
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
-          continuation{other.continuation}, evolution{other.evolution} {
+          continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);
+        anchors.swap(other.anchors);
     }
 };
 enum class TimelineStatus : std::uint8_t {
@@ -189,6 +194,7 @@ struct AgendaWorkBudget {
 // Trusted, deterministic policy over current state. Called only on a stable prefix.
 // A control also supplies the target record, as read-only context for scope validation.
 using AgendaAuthorization = bool (*)(const WorldState&, const AgendaRequest&, const AgendaRecord* target) noexcept;
+using TemporalEnrollmentAuthorization = bool (*)(const WorldState&, const TemporalEnrollment&) noexcept;
 
 struct AgendaEvent {
     static constexpr unsigned version = 1;
@@ -266,11 +272,20 @@ public:
     [[nodiscard]] const AgendaRecord* find(std::uint64_t id) const noexcept;
     /// A pending slot already prevented by a committed control reports cancelled.
     [[nodiscard]] std::optional<TimedState> effective_state(std::uint64_t id) const noexcept;
+    /// Includes IDs emitted by confirmed temporal crossings.
+    [[nodiscard]] std::uint64_t last_agenda_id() const noexcept { return last_id_; }
     [[nodiscard]] std::size_t pending_count() const noexcept { return queue_.size(); }
     [[nodiscard]] std::size_t terminal_count() const noexcept {
         return extended() ? terminal_.size() : state_.records.size() - queue_.size();
     }
     [[nodiscard]] TimelineStatus schedule(const WorldState&, const AgendaRequest&);
+    /// Privileged enrollment at a completely confirmed campaign tick.
+    [[nodiscard]] TimelineStatus enroll_temporal(const WorldState&, const TemporalEnrollment&, TemporalEnrollmentAuthorization);
+    /// Objective read for a trusted caller. A partial tick can be unavailable.
+    [[nodiscard]] std::optional<std::int64_t> temporal_value(TemporalIdentity, std::uint64_t tick) const noexcept;
+    /// First crossing predicted by the current segment. The agenda separately orders future inputs.
+    [[nodiscard]] std::optional<std::uint64_t> temporal_frontier(TemporalIdentity) const noexcept;
+    [[nodiscard]] std::size_t temporal_subscription_count() const noexcept { return subscriptions_.size(); }
     /// Exact duplicate returns no_change even after completion. Collision fails safely.
     /// No borrowed preconditions/revision guards are retained. ActionEngine rechecks
     /// structural validity at execution. Domain authorization is a host responsibility.
@@ -304,6 +319,14 @@ private:
     void promote_last() noexcept;
     void remove_next() noexcept;
     void sift_down(std::size_t) noexcept;
+    void sift_up(std::size_t) noexcept;
+    void remove_queue_entry(std::size_t) noexcept;
+    [[nodiscard]] std::uint32_t& queue_position(AgendaKey) noexcept;
+    void update_wake(std::uint32_t, std::optional<AgendaKey>) noexcept;
+    void rebuild_temporal(const TimelineSnapshot&);
+    [[nodiscard]] std::size_t required_event_ordinals(std::uint64_t reserved_crossings) const noexcept;
+    [[nodiscard]] TimelineStatus execute_crossing(WorldState&, AgendaKey);
+    [[nodiscard]] TimelineStatus apply_temporal_change(const AgendaRequest&, const AgendaTemporalChange&);
     void swap_queue_entries(std::size_t, std::size_t) noexcept;
     void rebuild(const TimelineSnapshot&);
     void swap(Timeline&) noexcept;
@@ -328,6 +351,11 @@ private:
     std::optional<AgendaKey> inherited_frontier_;
     std::uint64_t last_id_{};
     std::uint64_t charged_bytes_{};
+    std::vector<std::uint32_t> wake_positions_ = std::vector<std::uint32_t>(0);
+    std::map<TemporalIdentity, std::uint32_t> temporal_slots_{std::less<TemporalIdentity>{}};
+    using Subscription = std::pair<std::uint64_t, std::uint32_t>;
+    std::set<Subscription> subscriptions_{std::less<Subscription>{}};
+    std::uint64_t reserved_crossings_{};
     bool advancing_{}; // Transient executing boundary, excluded from snapshots.
 };
 } // namespace corerpg
