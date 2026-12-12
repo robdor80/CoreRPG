@@ -123,7 +123,7 @@ foreach(target agenda_lifecycle agenda_temporal agenda_i4)
 endforeach()
 target_compile_definitions(agenda_lifecycle PRIVATE PROFILE_COMPOSITE AGENDA_LIFECYCLE)
 target_compile_definitions(agenda_temporal PRIVATE PROFILE_COMPOSITE)
-""".replace("\\${", "${"))
+""")
 
 def quantiles(values):
     values = sorted(values)
@@ -193,9 +193,9 @@ def main():
     require(os.name == "nt" and platform.architecture()[0] == "64bit", "Windows x64 Python required")
     require(Path(git("rev-parse", "--show-toplevel")).resolve() == CORE.resolve(), "repository root mismatch")
     require(not git("status", "--porcelain", "--untracked-files=no"), "tracked checkout is dirty")
-    require(not git("diff", "--name-only", PIN, "HEAD", "--", "src", "include", "tests",
-                    "CMakeLists.txt", "benchmarks/dynamic-universe/composite-i1-validation",
-                    "benchmarks/dynamic-universe/composite-i1-review", "benchmarks/dynamic-universe/agenda_i4.cpp"),
+    changed = git("diff", "--name-only", PIN, "HEAD").splitlines()
+    require(all(p.startswith("docs/") or p.startswith("benchmarks/dynamic-universe/g5-windows/")
+                or p == ".github/workflows/g5-windows-smoke.yml" for p in changed),
             "functional candidate or original benchmark changed")
     if args.cpu is not None:
         import ctypes
@@ -211,7 +211,7 @@ def main():
               "tree": git("rev-parse", "HEAD^{tree}"), "smoke": args.smoke,
               "platform": platform.platform(), "processor": platform.processor(),
               "generator": args.generator, "cpu_affinity": args.cpu, "warmup": 4,
-              "samples": 32, "script_sha256": sha(Path(__file__)), "scenarios": {}}
+              "samples": 32, "script_sha256": sha(Path(__file__)), "changed_from_pin": changed, "scenarios": {}}
     logged(["cmake", "--version"], out / "cmake-version.txt")
     logged(["powershell", "-NoProfile", "-Command",
             "Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors; "
@@ -253,7 +253,13 @@ def main():
             require(rows and all(None not in row and None not in row.values() for row in rows), "malformed CSV")
             result["scenarios"][label] = {"command": command, "phases": summarize(rows, bank),
                 "digest_log": (out / (label+".log")).read_text(encoding="utf-8").strip()}
-            (out / "checkpoint.tmp").unlink(missing_ok=True)
+            checkpoint = out / "checkpoint.tmp"
+            if bank == "agenda_i4":
+                require(checkpoint.is_file(), "missing durable checkpoint")
+                result["scenarios"][label]["last_checkpoint_sha256"] = sha(checkpoint)
+                for phase in ("save-durable", "load-durable"):
+                    require(result["scenarios"][label]["phases"][phase]["samples"] == 32, "missing durable samples")
+            checkpoint.unlink(missing_ok=True)
             publish()
     require(initial == git("rev-parse", "HEAD") and not git("status", "--porcelain", "--untracked-files=no"),
             "checkout changed")
@@ -265,6 +271,11 @@ def main():
         a = result["scenarios"]["agenda_temporal-10000-indexed-ordinary-32"]["digest_log"]
         b = result["scenarios"]["agenda_temporal-10000-discrete-ordinary-32"]["digest_log"]
         require(a == b, "temporal reference digest mismatch")
+        for n in (10000, 30000):
+            for v in ("v4", "v5"):
+                a = result["scenarios"][f"agenda_lifecycle-{n}-indexed-ordinary-32-{v}"]["digest_log"]
+                b = result["scenarios"][f"agenda_lifecycle-{n}-full-ordinary-32-{v}"]["digest_log"]
+                require(a.startswith("canonical_digest=") and a == b, "index/full digest mismatch")
     result["completed"] = True
     publish()
     write(out / "SHA256SUMS", "".join(f"{sha(p)}  {p.name}\n" for p in sorted(out.iterdir()) if p.is_file()))

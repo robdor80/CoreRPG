@@ -7,6 +7,16 @@
 #endif
 #include <windows.h>
 #include <psapi.h>
+// The temporal workload uses a member named far; Windows SDK has legacy macros.
+#ifdef far
+#undef far
+#endif
+#ifdef near
+#undef near
+#endif
+#ifdef small
+#undef small
+#endif
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
