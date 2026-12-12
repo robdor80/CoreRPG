@@ -101,3 +101,7 @@ GitHub Actions ejecuta las suites completas Core-only y ContentJson con pack ext
 Proponer la aceptación funcional de P13–P18 para la regla entera acotada v1. El avance conserva el orden causal, el prefijo restaurable y la guardabilidad. La comparación diferencial y los lotes Cloud muestran un coste ligado a cruces y suscriptores efectivos. El caso sin acontecimientos procesa cero filas al cruzar el año simulado. La semántica v1 de capacidad, el presupuesto de órdenes globales y la validación de generaciones históricas delimitan el alcance de esta entrega.
 
 La certificación física C07, la integración de consumidores y los dominios de actividad e iniciativa quedan en las puertas asignadas. Dirección Técnica decide G3, la fusión y cualquier autorización de I4 sobre el SHA definitivo publicado en la PR. [Plan UD-03.04](ud-03-04-agenda-causality-plan.md) · [PR en borrador](https://github.com/robdor80/CoreRPG/pull/61)
+
+## Subsanación de auditoría
+
+A-I3-01 reforzó la validación de cruces históricos y mantiene la evidencia de I3 original. La reproducción, los casos de regresión y el control focal de coste se documentan aparte. [Subsanación y recertificación](ud-03-04-i3-a-i3-01.md)

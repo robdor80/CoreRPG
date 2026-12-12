@@ -1,0 +1,3 @@
+ordinary advance temporal_digest=11972017903994739942
+restore save temporal_digest=4713661728652986661
+restore restore temporal_digest=4713661728652986661

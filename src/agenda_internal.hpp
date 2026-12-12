@@ -51,7 +51,8 @@ std::int64_t project(const TemporalAnchor&, std::uint64_t) noexcept;
 std::uint8_t sides(const TemporalEnrollment&) noexcept;
 TemporalPlan plan(const TemporalAnchor&, std::uint32_t slot) noexcept;
 bool validate_temporal(const TimelineSnapshot&, std::uint64_t last_entity, std::uint64_t charged,
-                       std::span<const AgendaRecord* const> by_id, std::optional<AgendaKey>& next);
+                       std::span<const AgendaRecord* const> by_id, std::span<const AgendaRecord* const> by_execution,
+                       std::optional<AgendaKey>& next);
 
 void append_agenda(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::span<const std::uint8_t> core);
 enum class AgendaDecode { ok, size, version, limit, invalid };

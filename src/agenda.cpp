@@ -337,7 +337,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         if (cursor.event > events || (cursor.recipient && (cursor.event == events ||
             cursor.recipient >= recipients(by_execution[inherited + cursor.event]->request).size()))) return false;
     }
-    if (!validate_temporal(s, last, charged, by_id, next)) return false;
+    if (!validate_temporal(s, last, charged, by_id, by_execution, next)) return false;
     return !s.continuation || (next && *next == s.continuation->next &&
         next->due <= s.continuation->horizon);
 }

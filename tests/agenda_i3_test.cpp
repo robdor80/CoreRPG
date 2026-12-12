@@ -350,4 +350,111 @@ TEST(AgendaI3, TenThousandSimultaneousCrossingsKeepOrderAndResolveOldCause) {
     RandomStreams oracle{42};
     EXPECT_EQ(time.find(count + 1)->receipt.roll, oracle.stream(7).next());
 }
+TEST(AgendaI3, HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_temporal(world, rng, time));
+    const auto row = temporal_row(actor, 1, 0, 1, 0, 100, {1});
+    ASSERT_EQ(time.enroll_temporal(world, row, allow_enrollment), TimelineStatus::completed);
+    ASSERT_EQ(time.schedule(world, temporal_change(1, 2, actor, row.identity, 0, 0, 0, 100)),
+              TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 4, AgendaWorkBudget{}, allow).processed, 2U);
+    const auto original = save(world, rng, time);
+    ASSERT_EQ(original.status, CampaignArchiveStatus::success);
+    auto damaged = CampaignPersistence::capture(world, rng, time);
+    ASSERT_EQ(damaged.timeline.anchors[0].generation, 2U);
+    ASSERT_EQ(damaged.timeline.anchors[0].tick, 2U);
+    auto& crossing = damaged.timeline.terminal[1].request;
+    ASSERT_EQ(crossing.key.due, 1U);
+    ASSERT_EQ(std::get<AgendaTemporalCrossing>(crossing.payload).generation, 1U);
+    crossing.key.due = 3;
+    damaged.timeline.frontier = crossing.key;
+
+    auto bytes = original.bytes;
+    const auto core = Persistence::serialize(damaged.campaign);
+    ASSERT_EQ(core.status, PersistenceStatus::success);
+    const auto crossing_due = detail::archive_overhead(true, true) - 4 + core.bytes.size() +
+        detail::temporal_anchor_bytes + detail::request_size(damaged.timeline.terminal[0].request) +
+        detail::agenda_receipt_size(true) + 8;
+    ASSERT_EQ(bytes.at(crossing_due), 1U);
+    ASSERT_EQ(bytes.at(64), 2U); // Frontier due
+    ASSERT_EQ(bytes.at(72), 1U); // Frontier ID
+    ASSERT_EQ(bytes.at(80), 4U); // Frontier class
+    bytes[crossing_due] = 3;
+    bytes[64] = 3;
+    bytes[72] = 2;
+    bytes[80] = 3;
+    bytes.resize(bytes.size() - 4);
+    detail::append_integer(bytes, detail::save_checksum(bytes), 4);
+
+    constexpr auto invalid = CampaignArchiveStatus::invalid_timeline;
+    EXPECT_EQ(CampaignPersistence::validate(damaged), invalid);
+    EXPECT_EQ(CampaignPersistence::serialize(damaged).status, invalid);
+    EXPECT_EQ(CampaignPersistence::deserialize(bytes).status, invalid);
+    EXPECT_EQ(CampaignPersistence::restore(damaged, world, rng, time), invalid);
+    EXPECT_EQ(save(world, rng, time).bytes, original.bytes);
+    ASSERT_EQ(CampaignPersistence::load(original.bytes, world, rng, time), CampaignArchiveStatus::success);
+    EXPECT_EQ(CampaignPersistence::load(bytes, world, rng, time), invalid);
+    EXPECT_EQ(save(world, rng, time).bytes, original.bytes);
+}
+TEST(AgendaI3, HistoricalCrossingsRetainTheirOwnChangeAndSubscriptionEpoch) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_temporal(world, rng, time));
+    const auto a = temporal_row(actor, 1, 0, 1, 0, 100, {1}, {7});
+    const auto b = temporal_row(actor, 2, 0, 0, 0, 100, {1}, {7});
+    ASSERT_EQ(time.enroll_temporal(world, a, allow_enrollment), TimelineStatus::completed);
+    ASSERT_EQ(time.enroll_temporal(world, b, allow_enrollment), TimelineStatus::completed);
+    auto replacement = temporal_change(3, 3, actor, a.identity, 0, 1, 0, 100);
+    auto& edit = std::get<AgendaTemporalChange>(replacement.payload);
+    edit.replace_dependencies = true;
+    edit.dependencies = {9};
+    for (const auto& order : {temporal_change(1, 2, actor, {}, 7, -3, 0, 100),
+                              temporal_change(2, 2, actor, b.identity, 0, -4, 0, 100),
+                              replacement,
+                              temporal_change(4, 3, actor, {}, 7, 1, 0, 100),
+                              temporal_change(5, 4, actor, {}, 9, 0, 0, 100)})
+        ASSERT_EQ(time.schedule(world, order), TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 5, AgendaWorkBudget{}, allow).processed, 9U);
+    const auto archive = save(world, rng, time);
+    ASSERT_EQ(archive.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load(archive.bytes, world, rng, time), CampaignArchiveStatus::success);
+    EXPECT_EQ(save(world, rng, time).bytes, archive.bytes);
+
+    const auto snapshot = CampaignPersistence::capture(world, rng, time);
+    ASSERT_EQ(snapshot.timeline.anchors[0].generation, 4U);
+    ASSERT_EQ(snapshot.timeline.anchors[1].generation, 4U);
+    ASSERT_EQ(snapshot.timeline.terminal[6].request.key.due, 3U);
+    ASSERT_EQ(snapshot.timeline.terminal[7].request.key.due, 4U);
+    ASSERT_EQ(snapshot.timeline.terminal[6].request.causes.front().id, 1U);
+    ASSERT_EQ(snapshot.timeline.terminal[7].request.causes.front().id, 3U);
+
+    constexpr auto invalid = CampaignArchiveStatus::invalid_timeline;
+    auto wrong_actor = snapshot;
+    wrong_actor.timeline.terminal[6].request.causes.front().id = 2;
+    EXPECT_EQ(CampaignPersistence::validate(wrong_actor), invalid);
+
+    auto removed_subscription = snapshot;
+    removed_subscription.timeline.terminal[7].request.causes.front().id = 4;
+    EXPECT_EQ(CampaignPersistence::validate(removed_subscription), invalid);
+
+    auto inconsistent_origin = snapshot;
+    std::get<AgendaTemporalCrossing>(inconsistent_origin.timeline.terminal[7].request.payload).generation = 2;
+    EXPECT_EQ(CampaignPersistence::validate(inconsistent_origin), invalid);
+
+    auto impossible_generation = snapshot;
+    std::get<AgendaTemporalCrossing>(impossible_generation.timeline.terminal[6].request.payload).generation = 3;
+    EXPECT_EQ(CampaignPersistence::validate(impossible_generation), invalid);
+
+    auto impossible_anchor = snapshot;
+    impossible_anchor.timeline.anchors[0].generation = 6;
+    EXPECT_EQ(CampaignPersistence::validate(impossible_anchor), invalid);
+    EXPECT_EQ(save(world, rng, time).bytes, archive.bytes);
+}
 } // namespace

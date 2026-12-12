@@ -1,0 +1,78 @@
+Internal ctest changing into directory: /workspace/CoreRPG/build/dev
+Test project /workspace/CoreRPG/build/dev
+    Start 48: AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration
+1/1 Test #48: AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration ...***Failed    0.01 sec
+Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from AgendaI3
+[ RUN      ] AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:394: Failure
+Expected equality of these values:
+  CampaignPersistence::validate(damaged)
+    Which is: 1-byte object <00>
+  invalid
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:395: Failure
+Expected equality of these values:
+  CampaignPersistence::serialize(damaged).status
+    Which is: 1-byte object <00>
+  invalid
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:396: Failure
+Expected equality of these values:
+  CampaignPersistence::deserialize(bytes).status
+    Which is: 1-byte object <00>
+  invalid
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:397: Failure
+Expected equality of these values:
+  CampaignPersistence::restore(damaged, world, rng, time)
+    Which is: 1-byte object <00>
+  invalid
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:398: Failure
+Expected equality of these values:
+  save(world, rng, time).bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x6' (6), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x3' (3), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '<' (60, 0x3C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+  original.bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x6' (6), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x3' (3), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '<' (60, 0x3C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:401: Failure
+Expected equality of these values:
+  CampaignPersistence::load(bytes, world, rng, time)
+    Which is: 1-byte object <00>
+  invalid
+    Which is: 1-byte object <06>
+
+/workspace/CoreRPG/tests/agenda_i3_test.cpp:402: Failure
+Expected equality of these values:
+  save(world, rng, time).bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x6' (6), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x3' (3), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '<' (60, 0x3C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+  original.bytes
+    Which is: { 'C' (67, 0x43), 'R' (82, 0x52), 'P' (80, 0x50), 'G' (71, 0x47), 'T' (84, 0x54), 'I' (73, 0x49), 'M' (77, 0x4D), 'E' (69, 0x45), '\x6' (6), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '\x3' (3), '\0', '\0', '\0', '\x1' (1), '\0', '\0', '\0', '<' (60, 0x3C), '\0', '\0', '\0', '\0', '\0', '\0', '\0', ... }
+
+[  FAILED  ] AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration (1 ms)
+[----------] 1 test from AgendaI3 (1 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (1 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration
+
+ 1 FAILED TEST
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.03 sec
+
+The following tests FAILED:
+	 48 - AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration (Failed)
+Errors while running CTest

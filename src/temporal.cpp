@@ -110,73 +110,167 @@ TemporalPlan plan(const TemporalAnchor& anchor, std::uint32_t slot) noexcept {
 }
 
 bool validate_temporal(const TimelineSnapshot& s, std::uint64_t last, std::uint64_t charged,
-                       std::span<const AgendaRecord* const> by_id, std::optional<AgendaKey>& next) {
+                       std::span<const AgendaRecord* const> by_id, std::span<const AgendaRecord* const> by_execution,
+                       std::optional<AgendaKey>& next) {
     if (!s.temporal_version) return s.anchors.empty();
     if (s.temporal_version != 1 || !s.evolution || s.anchors.size() > AgendaConfig::max_pending_entries ||
         s.anchors.size() > (s.agenda->entry_bytes - charged) / temporal_anchor_bytes) return false;
     charged += s.anchors.size() * temporal_anchor_bytes;
-    std::set<TemporalIdentity> identities;
+    struct History {
+        const TemporalDependencies* dependencies{};
+        std::optional<AgendaKey> last_direct, witness, origin;
+        std::uint64_t direct{}, possible_shared{}, shared_baseline{};
+        std::uint64_t generation{1}, direct_at_witness{}, possible_at_witness{};
+        std::uint8_t crossed{};
+    };
+    std::map<TemporalIdentity, std::uint32_t> slots;
+    std::multimap<std::uint64_t, std::uint32_t> openings;
+    std::vector<History> histories(s.anchors.size());
     std::size_t pending = s.pending.size();
     std::optional<AgendaKey> last_wake;
     if (s.frontier && s.frontier->priority == AgendaClass::temporal_crossing) {
         const auto& crossing = std::get<AgendaTemporalCrossing>(by_id[s.frontier->id - 1]->request.payload);
         last_wake = AgendaKey{s.frontier->due, AgendaClass::temporal_crossing, crossing.slot + 1ULL};
     }
-    for (const auto& anchor : s.anchors)
+    for (std::uint32_t slot = 0; slot < s.anchors.size(); ++slot) {
+        const auto& anchor = s.anchors[slot];
         if (!enrollment_valid(anchor.definition, last) || !anchor.generation || anchor.tick > s.now ||
             (anchor.generation == 1) != (anchor.cause == 0) ||
             (!anchor.definition.rule.enabled && anchor.generation != 1) ||
-            !identities.insert(anchor.definition.identity).second) return false;
-    std::vector<std::uint8_t> confirmed(s.anchors.size());
+            !slots.emplace(anchor.definition.identity, slot).second) return false;
+        histories[slot].dependencies = &anchor.definition.dependencies;
+        if (!anchor.cause) continue;
+        if (anchor.cause > by_id.size()) return false;
+        const auto& record = *by_id[anchor.cause - 1];
+        const auto* change = std::get_if<AgendaTemporalChange>(&record.request.payload);
+        const auto& row = anchor.definition;
+        if (!change || record.receipt.state != TimedState::accepted || record.request.key.due != anchor.tick ||
+            (change->dependency ? std::ranges::find(row.dependencies, change->dependency) == row.dependencies.end()
+                                : change->identity != row.identity) ||
+            change->rate != row.rule.rate || change->minimum != row.rule.minimum || change->maximum != row.rule.maximum ||
+            (change->replace_dependencies && change->dependencies != row.dependencies)) return false;
+        openings.emplace(anchor.cause, slot);
+    }
+    // Before the first persisted replacement the original subscriptions are
+    // unknown. Without a replacement the current subscriptions held throughout.
+    for (const auto* record : by_execution) {
+        const auto* change = std::get_if<AgendaTemporalChange>(&record->request.payload);
+        if (!change || !change->replace_dependencies || record->receipt.state != TimedState::accepted) continue;
+        const auto found = slots.find(change->identity);
+        if (found == slots.end()) return false;
+        histories[found->second].dependencies = nullptr;
+    }
+    std::map<std::uint64_t, std::vector<AgendaKey>> shared_by_key;
+    std::vector<AgendaKey> shared(0);
+    const auto shared_prefix = [&](const TemporalDependencies* dependencies, std::optional<AgendaKey> through = {}) {
+        const auto count_through = [through](const auto& keys) {
+            return through ? static_cast<std::size_t>(std::ranges::upper_bound(keys, *through) - keys.begin())
+                           : keys.size();
+        };
+        if (!dependencies) return count_through(shared);
+        std::size_t count{};
+        for (const auto key : *dependencies)
+            if (const auto found = shared_by_key.find(key); found != shared_by_key.end())
+                count += count_through(found->second);
+        return count;
+    };
+    const auto observe = [&](History& history, std::uint64_t generation, std::optional<AgendaKey> origin,
+                             AgendaKey key) {
+        const auto possible = history.direct + history.possible_shared +
+            (shared_prefix(history.dependencies) - history.shared_baseline);
+        if (generation < history.generation || (history.last_direct && origin < history.last_direct)) return false;
+        const auto delta = generation - history.generation;
+        if (delta < history.direct - history.direct_at_witness) return false;
+        if (delta) {
+            if (!origin || (history.witness && origin <= history.witness)) return false;
+            const auto possible_at_origin = history.direct + history.possible_shared +
+                (shared_prefix(history.dependencies, origin) - history.shared_baseline);
+            if (possible_at_origin < history.possible_at_witness ||
+                delta > possible_at_origin - history.possible_at_witness) return false;
+            history.crossed = 0;
+        } else if (origin != history.origin) return false;
+        history.generation = generation;
+        history.origin = origin;
+        history.witness = key;
+        history.direct_at_witness = history.direct;
+        history.possible_at_witness = possible;
+        return true;
+    };
     std::optional<std::tuple<std::uint64_t, std::uint32_t, std::int64_t>> previous_crossing;
-    for (const auto& record : s.terminal) {
-        const auto* crossing = std::get_if<AgendaTemporalCrossing>(&record.request.payload);
+    std::uint64_t previous_crossing_id{};
+    for (const auto* record : by_execution) {
+        const auto& request = record->request;
+        const auto* change = std::get_if<AgendaTemporalChange>(&request.payload);
+        if (change && record->receipt.state == TimedState::accepted) {
+            if (change->dependency) {
+                shared.push_back(request.key);
+                shared_by_key.try_emplace(change->dependency, 0).first->second.push_back(request.key);
+            } else {
+                const auto found = slots.find(change->identity);
+                if (found == slots.end()) return false;
+                const auto& anchor = s.anchors[found->second];
+                if (!anchor.definition.rule.enabled || !anchor.cause ||
+                    request.key > by_id[anchor.cause - 1]->request.key) return false;
+                auto& history = histories[found->second];
+                ++history.direct;
+                history.last_direct = request.key;
+                if (change->replace_dependencies) {
+                    history.possible_shared += shared_prefix(history.dependencies) - history.shared_baseline;
+                    history.dependencies = &change->dependencies;
+                    history.shared_baseline = shared_prefix(history.dependencies);
+                }
+            }
+            const auto [first, end] = openings.equal_range(request.key.id);
+            for (auto it = first; it != end; ++it) {
+                const auto slot = it->second;
+                if (!observe(histories[slot], s.anchors[slot].generation, request.key, request.key)) return false;
+            }
+        }
+        const auto* crossing = std::get_if<AgendaTemporalCrossing>(&request.payload);
         if (!crossing) continue;
-        if (crossing->slot >= s.anchors.size()) return false;
+        if (crossing->slot >= s.anchors.size() || !request.key.due) return false;
         const auto& anchor = s.anchors[crossing->slot];
         const auto& row = anchor.definition;
         const auto thresholds = std::span{row.rule.thresholds}.first(row.rule.threshold_count);
         const auto threshold = std::ranges::find(thresholds, crossing->threshold);
-        const auto key = std::tuple{record.request.key.due, crossing->slot, crossing->threshold};
-        if ((previous_crossing && key <= *previous_crossing) ||
+        const auto key = std::tuple{request.key.due, crossing->slot, crossing->threshold};
+        if ((previous_crossing && key <= *previous_crossing) || request.key.id <= previous_crossing_id ||
             (crossing->value >= crossing->threshold) != crossing->rising ||
-            !row.rule.enabled || row.identity.owner != record.request.actor ||
+            !row.rule.enabled || row.identity.owner != request.actor ||
             row.identity.subsystem != crossing->subsystem || crossing->generation > anchor.generation ||
-            threshold == thresholds.end() || (crossing->generation == 1) != record.request.causes.empty())
-            return false;
+            threshold == thresholds.end() || (crossing->generation == 1) != request.causes.empty() ||
+            (crossing->generation < anchor.generation && request.key.due > anchor.tick)) return false;
         previous_crossing = key;
-        if (!record.request.causes.empty()) {
-            const auto& parent = *by_id[record.request.causes.front().id - 1];
-            const auto* change = std::get_if<AgendaTemporalChange>(&parent.request.payload);
-            if (!change || parent.receipt.state != TimedState::accepted ||
-                (change->rate > 0) != crossing->rising || !change->rate ||
-                crossing->value < change->minimum || crossing->value > change->maximum) return false;
+        previous_crossing_id = request.key.id;
+        auto& history = histories[crossing->slot];
+        std::optional<AgendaKey> origin;
+        if (!request.causes.empty()) {
+            const auto& parent = *by_id[request.causes.front().id - 1];
+            const auto* source = std::get_if<AgendaTemporalChange>(&parent.request.payload);
+            if (!source || parent.receipt.state != TimedState::accepted ||
+                (source->dependency ? history.dependencies &&
+                    std::ranges::find(*history.dependencies, source->dependency) == history.dependencies->end()
+                    : source->identity != row.identity) ||
+                (source->rate > 0) != crossing->rising || !source->rate ||
+                crossing->value < source->minimum || crossing->value > source->maximum) return false;
+            origin = parent.request.key;
         }
+        if (!observe(history, crossing->generation, origin, request.key)) return false;
+        const auto bit = static_cast<std::uint8_t>(1U << (threshold - thresholds.begin()));
+        if (history.crossed & bit) return false;
+        history.crossed |= bit;
         if (crossing->generation == anchor.generation) {
-            if (record.request.key.due <= anchor.tick ||
-                (anchor.cause ? record.request.causes.size() != 1 ||
-                    record.request.causes.front().id != anchor.cause : !record.request.causes.empty())) return false;
-            const auto bit = static_cast<std::uint8_t>(1U << (threshold - thresholds.begin()));
-            const auto due = record.request.key.due;
-            if ((confirmed[crossing->slot] & bit) || project(anchor, due) != crossing->value ||
+            const auto due = request.key.due;
+            if (due <= anchor.tick || project(anchor, due) != crossing->value ||
                 (project(anchor, due - 1) >= crossing->threshold) == crossing->rising) return false;
-            confirmed[crossing->slot] |= bit;
         }
     }
     for (std::uint32_t slot = 0; slot < s.anchors.size(); ++slot) {
         const auto& anchor = s.anchors[slot];
         const auto& row = anchor.definition;
-        if (anchor.sides != (sides(row) ^ confirmed[slot])) return false;
-        if (anchor.cause) {
-            if (anchor.cause > by_id.size()) return false;
-            const auto& record = *by_id[anchor.cause - 1];
-            const auto* change = std::get_if<AgendaTemporalChange>(&record.request.payload);
-            if (!change || record.receipt.state != TimedState::accepted || record.request.key.due != anchor.tick ||
-                (change->dependency ? std::ranges::find(row.dependencies, change->dependency) == row.dependencies.end()
-                                    : change->identity != row.identity) ||
-                change->rate != row.rule.rate || change->minimum != row.rule.minimum || change->maximum != row.rule.maximum ||
-                (change->replace_dependencies && change->dependencies != row.dependencies)) return false;
-        }
+        const auto& history = histories[slot];
+        if (!history.dependencies || *history.dependencies != row.dependencies ||
+            anchor.sides != (sides(row) ^ history.crossed)) return false;
         const auto future = plan(anchor, slot);
         if (!future.key) continue;
         if (future.key->due < s.now || (last_wake && *future.key < *last_wake) ||
