@@ -600,12 +600,35 @@ TEST(TypedHistory, VersionGuardsRejectRehashedCheckpointAndSegment) {
         EXPECT_EQ(archive.locate(actor, world.entity_count()), HistoryLocation::archived);
     };
 
-    const auto checkpoint_hash = HistoryPersistence::hash(golden_v4);
-    ASSERT_TRUE(write_bytes(object(checkpoint_hash), golden_v4));
-    auto typed_checkpoint = manifest;
-    std::copy(checkpoint_hash.begin(), checkpoint_hash.end(), typed_checkpoint.begin() + 68);
-    put_u64(std::span{typed_checkpoint}.subspan(100), golden_v4.size());
-    try_restore(std::move(typed_checkpoint));
+    const auto try_checkpoint = [&](std::span<const std::uint8_t> checkpoint) {
+        const auto checkpoint_hash = HistoryPersistence::hash(checkpoint);
+        ASSERT_TRUE(write_bytes(object(checkpoint_hash), checkpoint));
+        auto typed_checkpoint = manifest;
+        std::copy(checkpoint_hash.begin(), checkpoint_hash.end(), typed_checkpoint.begin() + 68);
+        put_u64(std::span{typed_checkpoint}.subspan(100), checkpoint.size());
+        try_restore(std::move(typed_checkpoint));
+    };
+    try_checkpoint(golden_v4);
+
+    auto legacy = CampaignPersistence::capture(world, rng, time);
+    auto extended = CampaignPersistence::extended_copy(legacy, {});
+    ASSERT_EQ(extended.status, CampaignArchiveStatus::success);
+    auto lifecycle = CampaignPersistence::lifecycle_copy(*extended.snapshot);
+    ASSERT_EQ(lifecycle.status, CampaignArchiveStatus::success);
+    auto temporal = CampaignPersistence::temporal_copy(*lifecycle.snapshot);
+    ASSERT_EQ(temporal.status, CampaignArchiveStatus::success);
+    for (const auto* snapshot : {&*lifecycle.snapshot, &*temporal.snapshot}) {
+        auto checkpoint = CampaignPersistence::serialize(*snapshot);
+        ASSERT_EQ(checkpoint.status, CampaignArchiveStatus::success);
+        try_checkpoint(checkpoint.bytes);
+
+        // Authenticate the modified object in History, but invalidate its CRC.
+        // Unsupported format must win before the campaign decoder checks the CRC.
+        checkpoint.bytes.back() ^= 1U;
+        ASSERT_EQ(CampaignPersistence::deserialize(checkpoint.bytes).status,
+                  CampaignArchiveStatus::checksum_mismatch);
+        try_checkpoint(checkpoint.bytes);
+    }
 
     auto segment = read_bytes(object(archive.segments().front().hash));
     ASSERT_GT(segment.size(), 124U);
