@@ -34,6 +34,8 @@ public:
     [[nodiscard]] static DecodedCampaignArchive lifecycle_copy(const CampaignArchiveSnapshot&);
     /// Explicit CRPGTIME v5 to v6 migration of a copy. Enrollments are opt-in.
     [[nodiscard]] static DecodedCampaignArchive temporal_copy(const CampaignArchiveSnapshot&);
+    /// Explicit CRPGTIME v6 to v7 migration of a validated copy.
+    [[nodiscard]] static DecodedCampaignArchive commitment_copy(const CampaignArchiveSnapshot&);
     [[nodiscard]] static CampaignArchiveSnapshot capture(const WorldState&,const RandomStreams&,const Timeline&);
     [[nodiscard]] static CampaignArchiveStatus validate(const CampaignArchiveSnapshot&,PersistenceLimits = {});
     [[nodiscard]] static CampaignArchiveBytes serialize(const CampaignArchiveSnapshot&,PersistenceLimits = {});

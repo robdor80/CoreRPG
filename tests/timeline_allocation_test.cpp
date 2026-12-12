@@ -2,7 +2,7 @@
 #include <corerpg/simulation.hpp>
 
 #include <gtest/gtest.h>
-#include "fixtures/agenda_i3_fixture.hpp"
+#include "fixtures/agenda_i4_fixture.hpp"
 
 #include <array>
 #include <cstdlib>
@@ -593,6 +593,53 @@ TEST(TimelineAllocation, I2AdmissionReservesTheFutureEventBeforeIssuingIdentity)
     EXPECT_EQ(result.events, 1U);
     EXPECT_EQ(time.schedule(world, request), TimelineStatus::no_change);
 }
+TEST(TimelineAllocation, CommitmentReservationKeepsPrefixOnAllocationFailure) {
+    using namespace agenda_fixture;
+    using enum CommitmentOperation;
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity(), resource = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_commitments(world, rng, time));
+    const std::array opening{
+        commitment_request(1, 0, actor, {.operation = propose, .participant = actor, .window = {0, 9}, .cursor = 1}),
+        commitment_request(2, 9, actor, {.operation = expire, .commitment = 1}),
+        commitment_request(3, 0, actor, {.operation = register_resource, .resource = resource, .quantity = 1}),
+        commitment_request(4, 0, actor, {.operation = accept, .commitment = 1}),
+        commitment_request(5, 1, actor, {.operation = reserve, .commitment = 1, .resource = resource, .quantity = 1}, {3, 4})};
+    for (const auto& request : opening) ASSERT_EQ(time.schedule(world, request), TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 0, AgendaWorkBudget{}, allow).processed, 3U);
+    const auto prefix = save(world, rng, time).bytes;
+    TimelineResult result;
+    { AllocationFailure fail{0}; result = time.advance(world, rng, 1, AgendaWorkBudget{}, allow); }
+    EXPECT_TRUE(allocation_failed);
+    EXPECT_EQ(result.status, TimelineStatus::allocation_failure);
+    EXPECT_EQ(result.processed, 0U);
+    EXPECT_EQ(save(world, rng, time).bytes, prefix);
+    EXPECT_EQ(time.reservation(5), nullptr);
+    EXPECT_EQ(time.reservation_capacity(resource)->available(), 1U);
+    ASSERT_EQ(time.advance(world, rng, 1, AgendaWorkBudget{}, allow).processed, 1U);
+    EXPECT_EQ(time.reservation(5)->state, ReservationState::held);
+    EXPECT_EQ(time.reservation_capacity(resource)->available(), 0U);
+
+    const auto archive = save(world, rng, time).bytes;
+    ASSERT_NE(archive, prefix);
+    bool reached_end = false;
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        CampaignArchiveStatus status;
+        { AllocationFailure fail{fault}; status = CampaignPersistence::load(prefix, world, rng, time); }
+        if (status == CampaignArchiveStatus::success) {
+            reached_end = true;
+            EXPECT_EQ(save(world, rng, time).bytes, prefix);
+            break;
+        }
+        EXPECT_EQ(status, CampaignArchiveStatus::allocation_failure);
+        EXPECT_EQ(save(world, rng, time).bytes, archive);
+    }
+    EXPECT_TRUE(reached_end);
+}
+
 } // namespace
 
 TEST(TimelineAllocation, I3EnrollmentChangeCrossingAndRestorePreserveAtomicity) {

@@ -1,4 +1,4 @@
-#include "fixtures/agenda_i3_fixture.hpp"
+#include "fixtures/agenda_i4_fixture.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -41,6 +41,21 @@ bool stage(WorldState& world, RandomStreams& rng, Timeline& time, const typed::P
     }
     return true;
 }
+bool stage_commitment(WorldState& world, RandomStreams& rng, Timeline& time) {
+    using enum CommitmentOperation;
+    const auto actor = world.create_entity();
+    if (!actor.is_valid() || !enable(world, rng, time) || !enable_commitments(world, rng, time)) return false;
+    const std::array requests{
+        commitment_request(1, 0, actor, {.operation = propose, .participant = actor, .window = {1, 10}, .cursor = 1}),
+        commitment_request(2, 10, actor, {.operation = expire, .commitment = 1}),
+        commitment_request(3, 0, actor, {.operation = accept, .commitment = 1}),
+        commitment_request(4, 0, actor, {.operation = schedule, .commitment = 1}, {3}),
+        commitment_request(5, 1, actor, {.operation = start, .commitment = 1}, {4}),
+        commitment_request(6, 4, actor, {.operation = checkpoint, .commitment = 1, .generation = 1}, {5})};
+    return std::ranges::all_of(requests, [&](const auto& request) {
+        return time.schedule(world, request) == TimelineStatus::completed;
+    });
+}
 bool drain(Timeline& time, std::uint64_t first, std::uint64_t last) {
     for (auto id = first; id <= last; ++id) {
         const auto next = time.poll_propagation(1).delivery;
@@ -66,6 +81,22 @@ int main(int argc, char** argv) {
     const auto advance = [&](std::size_t budget) {
         return time.advance(world, rng, 10, AgendaWorkBudget{budget, budget, budget}, allow);
     };
+    if (kind == "legacy-i4") {
+        if (mode == "write") {
+            if (!stage_commitment(world, rng, time) || advance(5).processed != 5 ||
+                !write_bytes(checkpoint, save(world, rng, time))) return 11;
+            if (advance(64).processed != 1 || !write_bytes(final, save(world, rng, time))) return 12;
+            return 0;
+        }
+        const auto bytes = read_bytes(checkpoint);
+        if (mode != "read" || CampaignPersistence::load(bytes, world, rng, time) != CampaignArchiveStatus::success ||
+            save(world, rng, time).bytes != bytes) return 13;
+        const auto* progress = time.commitment(1);
+        if (!progress || progress->cursor != 1 || progress->confirmed_ticks != 3 ||
+            progress->state != CommitmentState::active || advance(1).processed != 1 ||
+            progress->state != CommitmentState::expired) return 14;
+        return save(world, rng, time).bytes == read_bytes(final) ? 0 : 15;
+    }
     if (mode == "write") {
         if (!stage(world, rng, time, profile, evolved, temporal)) return 2;
         if (temporal) {

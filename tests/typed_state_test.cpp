@@ -617,7 +617,9 @@ TEST(TypedHistory, VersionGuardsRejectRehashedCheckpointAndSegment) {
     ASSERT_EQ(lifecycle.status, CampaignArchiveStatus::success);
     auto temporal = CampaignPersistence::temporal_copy(*lifecycle.snapshot);
     ASSERT_EQ(temporal.status, CampaignArchiveStatus::success);
-    for (const auto* snapshot : {&*lifecycle.snapshot, &*temporal.snapshot}) {
+    auto commitments = CampaignPersistence::commitment_copy(*temporal.snapshot);
+    ASSERT_EQ(commitments.status, CampaignArchiveStatus::success);
+    for (const auto* snapshot : {&*lifecycle.snapshot, &*temporal.snapshot, &*commitments.snapshot}) {
         auto checkpoint = CampaignPersistence::serialize(*snapshot);
         ASSERT_EQ(checkpoint.status, CampaignArchiveStatus::success);
         try_checkpoint(checkpoint.bytes);
