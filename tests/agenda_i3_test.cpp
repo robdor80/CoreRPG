@@ -310,4 +310,44 @@ TEST(AgendaI3, CrossingSpaceIsReservedBeforeEnrollmentAndCannotBeTakenByOtherWor
     ASSERT_EQ(CampaignPersistence::load(end.bytes, world, rng, time), CampaignArchiveStatus::success);
     EXPECT_EQ(save(world, rng, time).bytes, end.bytes);
 }
+TEST(AgendaI3, TenThousandSimultaneousCrossingsKeepOrderAndResolveOldCause) {
+    constexpr std::size_t count = 10'000;
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    for (std::size_t id = 1; id <= count; ++id) ASSERT_EQ(world.create_entity(), EntityId{id});
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_temporal(world, rng, time));
+    for (std::size_t id = count; id > 0; --id) {
+        const auto row = temporal_row(EntityId{id}, 1, 0, 1, 0, 1, {1});
+        ASSERT_EQ(time.enroll_temporal(world, row, allow_enrollment), TimelineStatus::completed);
+    }
+    const auto initial = save(world, rng, time);
+    ASSERT_EQ(initial.status, CampaignArchiveStatus::success);
+    const auto all = time.advance(world, rng, 1, AgendaWorkBudget{count, 0, count}, allow);
+    ASSERT_EQ(all.processed, count);
+    const auto expected = save(world, rng, time);
+    ASSERT_EQ(expected.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load(initial.bytes, world, rng, time), CampaignArchiveStatus::success);
+    auto partial = time.advance(world, rng, 1, AgendaWorkBudget{5001, 0, 5001}, allow);
+    ASSERT_EQ(partial.processed, 5001U);
+    ASSERT_TRUE(partial.more);
+    const auto middle = save(world, rng, time);
+    ASSERT_EQ(middle.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load(middle.bytes, world, rng, time), CampaignArchiveStatus::success);
+    do {
+        partial = time.advance(world, rng, 1, AgendaWorkBudget{64, 0, 64}, allow);
+        ASSERT_GT(partial.processed, 0U);
+    } while (partial.more);
+    EXPECT_EQ(save(world, rng, time).bytes, expected.bytes);
+    EXPECT_EQ(time.find(1)->request.actor, EntityId{count});
+    EXPECT_EQ(time.find(count)->request.actor, EntityId{1});
+    auto child = legacy(count + 1, 2, EntityId{1}, StreamRollAction{7, 0, UINT64_MAX});
+    child.causes = {{1, CauseKind::requires_success}};
+    ASSERT_EQ(time.schedule(world, child), TimelineStatus::completed);
+    EXPECT_EQ(time.advance(world, rng, 2, AgendaWorkBudget{}, allow).processed, 1U);
+    EXPECT_EQ(time.find(count + 1)->receipt.state, TimedState::accepted);
+    RandomStreams oracle{42};
+    EXPECT_EQ(time.find(count + 1)->receipt.roll, oracle.stream(7).next());
+}
 } // namespace

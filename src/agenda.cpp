@@ -75,7 +75,8 @@ template<class Lookup>
 bool valid_control(const AgendaRequest& request, const AgendaControl& control, const Lookup& find) noexcept {
     const auto* target = find(control.target);
     if (!target || target->request.key <= request.key ||
-        std::holds_alternative<AgendaControl>(target->request.payload)) return false;
+        (std::holds_alternative<AgendaControl>(target->request.payload) ||
+         std::holds_alternative<AgendaTemporalCrossing>(target->request.payload))) return false;
     if (control.kind == AgendaControlKind::revoke)
         return grant(target->request).has_value();
     if (control.kind != AgendaControlKind::interrupt_after) return true;

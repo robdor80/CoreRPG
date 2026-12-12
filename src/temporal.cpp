@@ -240,7 +240,10 @@ TimelineStatus Timeline::enroll_temporal(const WorldState& world, const Temporal
         !detail::enrollment_valid(row, world.entity_count()) || !world.contains(row.identity.owner))
         return TimelineStatus::invalid_request;
     if (!authorize) return TimelineStatus::authorization_required;
-    if (!authorize(world, row)) return TimelineStatus::invalid_request;
+    advancing_ = true;
+    const auto permitted = authorize(world, row);
+    advancing_ = false;
+    if (!permitted) return TimelineStatus::invalid_request;
     if (temporal_slots_.contains(row.identity)) return TimelineStatus::key_conflict;
     const auto slot = static_cast<std::uint32_t>(state_.anchors.size());
     const TemporalAnchor anchor{row, now(), 1, 0, detail::sides(row)};
