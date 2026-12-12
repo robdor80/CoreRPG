@@ -1,4 +1,4 @@
-#include "fixtures/agenda_i2_fixture.hpp"
+#include "fixtures/agenda_i3_fixture.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -20,14 +20,18 @@ std::vector<std::uint8_t> read_bytes(const std::filesystem::path& path) {
     return {std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
 }
 
-bool stage(WorldState& world, RandomStreams& rng, Timeline& time, const typed::Profile* profile, bool evolved) {
+bool stage(WorldState& world, RandomStreams& rng, Timeline& time, const typed::Profile* profile, bool evolved, bool temporal) {
     if (profile) {
         if (!enable_typed(world, rng, time, *profile)) return false;
     } else {
         const auto actor = world.create_entity();
         if (!actor.is_valid() || !enable(world, rng, time)) return false;
     }
-    if (evolved && !enable_lifecycle(world, rng, time, profile)) return false;
+    if (temporal) {
+        if (!enable_temporal(world, rng, time, profile) ||
+            time.enroll_temporal(world, temporal_row(EntityId{1}, 1, 0, 3, 0, 100, {13, 14}, {71}), allow_enrollment) !=
+                TimelineStatus::completed) return false;
+    } else if (evolved && !enable_lifecycle(world, rng, time, profile)) return false;
     for (std::uint64_t id = 1; id <= 11; ++id) {
         auto action = profile ? transfer(id, AgendaClass::autonomous, *profile)
                               : legacy(id, 5, EntityId{1}, StreamRollAction{5, 0, UINT64_MAX});
@@ -53,7 +57,8 @@ int main(int argc, char** argv) {
     auto final = checkpoint;
     final += ".final";
     const auto typed = composite_fixture::profile();
-    const bool evolved = kind.ends_with("-i2");
+    const bool temporal = kind.ends_with("-i3");
+    const bool evolved = temporal || kind.ends_with("-i2");
     const auto* profile = kind.starts_with("typed") ? &typed : nullptr;
     WorldState world;
     RandomStreams rng{17};
@@ -62,7 +67,15 @@ int main(int argc, char** argv) {
         return time.advance(world, rng, 10, AgendaWorkBudget{budget, budget, budget}, allow);
     };
     if (mode == "write") {
-        if (!stage(world, rng, time, profile, evolved)) return 2;
+        if (!stage(world, rng, time, profile, evolved, temporal)) return 2;
+        if (temporal) {
+            const auto first = advance(12);
+            if (!first.more || first.processed != 12 || first.reached_tick != 5 || !drain(time, 1, 2) ||
+                !write_bytes(checkpoint, save(world, rng, time))) return 3;
+            if (advance(64).processed != 1 || !drain(time, 3, 11) ||
+                !write_bytes(final, save(world, rng, time))) return 4;
+            return 0;
+        }
         const auto first = advance(4);
         if (!first.more || first.processed != 4 || first.reached_tick != 5 || (evolved && !drain(time, 1, 2)) ||
             !write_bytes(checkpoint, save(world, rng, time))) return 3;
@@ -76,6 +89,14 @@ int main(int argc, char** argv) {
                                 : CampaignPersistence::load(bytes, world, rng, time);
     if (status != CampaignArchiveStatus::success || save(world, rng, time).bytes != bytes) return 6;
     const auto continuation = time.continuation();
+    if (temporal) {
+        if (!continuation || continuation->horizon != 10 ||
+            continuation->next != AgendaKey{5, AgendaClass::temporal_crossing, 1} ||
+            time.terminal_count() != 12 || time.pending_count() != 1 ||
+            time.temporal_subscription_count() != 1) return 7;
+        if (advance(1).processed != 1 || !drain(time, 3, 11)) return 8;
+        return save(world, rng, time).bytes == read_bytes(final) ? 0 : 10;
+    }
     if (!continuation || continuation->horizon != 10 || continuation->next.id != 5 ||
         time.terminal_count() != 4 || time.pending_count() != 7) return 7;
     for (std::uint64_t id = 5; id != 12; ++id)

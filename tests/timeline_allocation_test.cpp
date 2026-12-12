@@ -2,7 +2,7 @@
 #include <corerpg/simulation.hpp>
 
 #include <gtest/gtest.h>
-#include "fixtures/agenda_i2_fixture.hpp"
+#include "fixtures/agenda_i3_fixture.hpp"
 
 #include <array>
 #include <cstdlib>
@@ -594,3 +594,72 @@ TEST(TimelineAllocation, I2AdmissionReservesTheFutureEventBeforeIssuingIdentity)
     EXPECT_EQ(time.schedule(world, request), TimelineStatus::no_change);
 }
 } // namespace
+
+TEST(TimelineAllocation, I3EnrollmentChangeCrossingAndRestorePreserveAtomicity) {
+    using namespace agenda_fixture;
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_temporal(world, rng, time));
+    const auto pristine = save(world, rng, time);
+    ASSERT_EQ(pristine.status, CampaignArchiveStatus::success);
+    const auto row = temporal_row(actor, 1, 100, 10, 0, 1000, {150}, {5, 6});
+    bool enrolled{};
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        ASSERT_EQ(CampaignPersistence::load(pristine.bytes, world, rng, time), CampaignArchiveStatus::success);
+        TimelineStatus status;
+        { AllocationFailure fail{fault}; status = time.enroll_temporal(world, row, allow_enrollment); }
+        if (status == TimelineStatus::completed) {
+            enrolled = true;
+            break;
+        }
+        ASSERT_EQ(status, TimelineStatus::allocation_failure) << fault;
+        EXPECT_EQ(save(world, rng, time).bytes, pristine.bytes);
+    }
+    ASSERT_TRUE(enrolled);
+    auto change = temporal_change(1, 3, actor, row.identity, 0, 5, 0, 1000);
+    auto& payload = std::get<AgendaTemporalChange>(change.payload);
+    payload.replace_dependencies = true;
+    payload.dependencies = {7, 9};
+    ASSERT_EQ(time.schedule(world, change), TimelineStatus::completed);
+    const auto pending = save(world, rng, time);
+    ASSERT_EQ(pending.status, CampaignArchiveStatus::success);
+    const auto exercise = [&](const auto& starting, std::uint64_t horizon) {
+        for (std::size_t fault = 0; fault < 256; ++fault) {
+            ASSERT_EQ(CampaignPersistence::load(starting.bytes, world, rng, time), CampaignArchiveStatus::success);
+            TimelineResult result;
+            { AllocationFailure fail{fault}; result = time.advance(world, rng, horizon, AgendaWorkBudget{}, allow); }
+            if (result.status == TimelineStatus::completed) {
+                EXPECT_EQ(result.processed, 1U);
+                return;
+            }
+            ASSERT_EQ(result.status, TimelineStatus::allocation_failure) << fault;
+            EXPECT_EQ(result.processed, 0U);
+            EXPECT_EQ(save(world, rng, time).bytes, starting.bytes);
+        }
+        ADD_FAILURE() << "allocation sweep never reached a successful advance";
+    };
+    exercise(pending, 4);
+    const auto changed = save(world, rng, time);
+    ASSERT_EQ(changed.status, CampaignArchiveStatus::success);
+    exercise(changed, 8);
+    const auto crossed = save(world, rng, time);
+    ASSERT_EQ(crossed.status, CampaignArchiveStatus::success);
+    bool restored{};
+    for (std::size_t fault = 0; fault < 512; ++fault) {
+        CampaignArchiveStatus status;
+        { AllocationFailure fail{fault}; status = CampaignPersistence::load(changed.bytes, world, rng, time); }
+        if (status == CampaignArchiveStatus::success) {
+            restored = true;
+            break;
+        }
+        ASSERT_EQ(status, CampaignArchiveStatus::allocation_failure) << fault;
+        EXPECT_EQ(save(world, rng, time).bytes, crossed.bytes);
+    }
+    ASSERT_TRUE(restored);
+    EXPECT_EQ(save(world, rng, time).bytes, changed.bytes);
+    EXPECT_EQ(time.temporal_frontier(row.identity), 7U);
+    EXPECT_EQ(time.temporal_subscription_count(), 2U);
+}

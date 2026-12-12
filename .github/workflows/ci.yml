@@ -109,6 +109,6 @@ jobs:
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - name: Build real integration
-        run: cmake --build build/external-sanitizers --target corerpg_nimroel_integration_tests --parallel 2
+        run: cmake --build build/external-sanitizers --parallel 2
       - name: Test instrumented external pack
-        run: ctest --test-dir build/external-sanitizers -R Nimroel --output-on-failure
+        run: ctest --test-dir build/external-sanitizers --output-on-failure
