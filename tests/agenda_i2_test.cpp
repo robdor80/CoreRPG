@@ -142,6 +142,8 @@ TEST(AgendaI2, InterruptBeforeAndAfterCommitAndResumeFromCheckpoint) {
     auto next = legacy(4, 5, actor, RemoveContainmentAction{actor});
     next.causes = {{3, CauseKind::requires_success}};
     ASSERT_EQ(time.schedule(world, next), TimelineStatus::completed);
+    EXPECT_EQ(time.schedule(world, control(5, 2, actor, AgendaControlKind::interrupt_after, 4, 3)),
+              TimelineStatus::invalid_request); // Urgency cannot insert before a confirmed checkpoint.
     const auto interrupt = control(5, 3, actor, AgendaControlKind::interrupt_after, 4, 3);
     const auto previous = time.find(3)->receipt;
     ASSERT_EQ(time.schedule(world, interrupt), TimelineStatus::completed);
@@ -218,6 +220,7 @@ TEST(AgendaI2, RestoreFanoutAndInvalidateSessionWithoutLeakingPrivateCauses) {
     ASSERT_EQ(CampaignPersistence::load(checkpoint.bytes, world, rng, time), CampaignArchiveStatus::success);
     EXPECT_FALSE(time.ack_observation(*session, *notice));
     EXPECT_FALSE(time.observe(world, *session, *first, project));
+    EXPECT_EQ(time.ack_propagation(*second), TimelineStatus::invalid_request);
     const auto replay = time.poll_propagation(1).delivery;
     ASSERT_TRUE(replay);
     EXPECT_EQ(replay->cursor, second->cursor);

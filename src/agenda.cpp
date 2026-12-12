@@ -401,7 +401,7 @@ void Timeline::swap(Timeline& other) noexcept {
     revocations_.swap(other.revocations_);
     retries_.swap(other.retries_);
     event_ids_.swap(other.event_ids_);
-    observation_epoch_.swap(other.observation_epoch_);
+    delivery_epoch_.swap(other.delivery_epoch_);
     swap(inherited_frontier_, other.inherited_frontier_);
     swap(last_id_, other.last_id_);
     swap(charged_bytes_, other.charged_bytes_);
@@ -432,6 +432,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
         }
         last_id_ = pending_.size() + terminal_.size();
         if (state_.evolution) {
+            delivery_epoch_ = std::make_shared<const int>(0);
             const auto register_retry = [&](const auto& entry) {
                 if (const auto* current = attempt(entry.second.request); current && current->predecessor)
                     retries_.emplace(current->predecessor, entry.first);
@@ -673,14 +674,14 @@ AgendaPropagation Timeline::poll_propagation(std::size_t max_work) noexcept {
         const auto audience = recipients(terminal_.find(id)->second.request);
         ++examined;
         if (cursor.recipient < audience.size())
-            return {AgendaDelivery{cursor, id, audience[cursor.recipient]}, examined, true};
+            return {AgendaDelivery{cursor, id, audience[cursor.recipient], this, delivery_epoch_}, examined, true};
         cursor = {cursor.event + 1, 0};
     }
     return {{}, examined, cursor.event < event_ids_.size()};
 }
 
-bool Timeline::current_delivery(const AgendaDelivery& delivery) const noexcept {
-    if (!state_.evolution || delivery.cursor != state_.evolution->propagation ||
+bool Timeline::live_delivery(const AgendaDelivery& delivery) const noexcept {
+    if (!state_.evolution || delivery.owner_ != this || delivery.epoch_ != delivery_epoch_ ||
         delivery.cursor.event >= event_ids_.size() || event_ids_[delivery.cursor.event] != delivery.event)
         return false;
     const auto audience = recipients(terminal_.find(delivery.event)->second.request);
@@ -688,11 +689,8 @@ bool Timeline::current_delivery(const AgendaDelivery& delivery) const noexcept {
 }
 
 TimelineStatus Timeline::ack_propagation(const AgendaDelivery& delivery) noexcept {
-    if (advancing_ || !state_.evolution || delivery.cursor.event >= event_ids_.size() ||
-        event_ids_[delivery.cursor.event] != delivery.event) return TimelineStatus::invalid_request;
+    if (advancing_ || !live_delivery(delivery)) return TimelineStatus::invalid_request;
     const auto audience = recipients(terminal_.find(delivery.event)->second.request);
-    if (delivery.cursor.recipient >= audience.size() || audience[delivery.cursor.recipient] != delivery.recipient)
-        return TimelineStatus::invalid_request;
     auto& cursor = state_.evolution->propagation;
     if (delivery.cursor < cursor) return TimelineStatus::no_change;
     if (delivery.cursor != cursor) return TimelineStatus::invalid_request;
@@ -702,18 +700,18 @@ TimelineStatus Timeline::ack_propagation(const AgendaDelivery& delivery) noexcep
 
 std::optional<AgendaSession> Timeline::open_observation_session(EntityId observer) {
     if (advancing_ || !state_.evolution || !observer.is_valid()) return {};
-    if (!observation_epoch_) observation_epoch_ = std::make_shared<const int>(0);
-    return AgendaSession{this, observer, observation_epoch_, std::make_shared<const int>(0)};
+    return AgendaSession{this, observer, delivery_epoch_, std::make_shared<const int>(0)};
 }
 
 bool Timeline::live_session(const AgendaSession& session) const noexcept {
-    return session.owner_ == this && session.identity_ && session.epoch_ == observation_epoch_;
+    return session.owner_ == this && session.identity_ && session.epoch_ == delivery_epoch_;
 }
 
 std::optional<AgendaObservationReceipt> Timeline::observe(const WorldState& world, AgendaSession& session,
         const AgendaDelivery& delivery, AgendaObservationPolicy authorize) noexcept {
     if (advancing_ || !live_session(session) || !authorize || !bound_to(world) ||
-        session.observer_ != delivery.recipient || !world.contains(session.observer_) || !current_delivery(delivery))
+        session.observer_ != delivery.recipient || !world.contains(session.observer_) ||
+        !live_delivery(delivery) || delivery.cursor != state_.evolution->propagation)
         return {};
     // The policy can inspect the stable world and event, with campaign writes blocked here.
     advancing_ = true;

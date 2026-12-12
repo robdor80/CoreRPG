@@ -204,6 +204,13 @@ struct AgendaDelivery {
     AgendaPropagationCursor cursor;
     std::uint64_t event{};
     EntityId recipient;
+private:
+    friend class Timeline;
+    AgendaDelivery(AgendaPropagationCursor cursor, std::uint64_t event, EntityId recipient,
+                   const Timeline* owner, const std::shared_ptr<const int>& epoch)
+        : cursor{cursor}, event{event}, recipient{recipient}, owner_{owner}, epoch_{epoch} {}
+    const Timeline* owner_{};
+    std::shared_ptr<const int> epoch_;
 };
 
 struct AgendaPropagation {
@@ -301,7 +308,7 @@ private:
     [[nodiscard]] TimelineResult advance_extended(WorldState&, RandomStreams&, std::uint64_t,
                                                   AgendaWorkBudget, AgendaAuthorization) noexcept;
     [[nodiscard]] bool live_session(const AgendaSession&) const noexcept;
-    [[nodiscard]] bool current_delivery(const AgendaDelivery&) const noexcept;
+    [[nodiscard]] bool live_delivery(const AgendaDelivery&) const noexcept;
     TimelineSnapshot state_;
     // Derived binary heap and dense ID-to-position index shared by both modes.
     static constexpr std::uint32_t no_position = UINT32_MAX;
@@ -315,7 +322,7 @@ private:
     std::map<Grant, std::uint64_t> revocations_{std::less<Grant>{}};
     std::map<std::uint64_t, std::uint64_t> retries_{std::less<std::uint64_t>{}};
     std::vector<std::uint64_t> event_ids_ = std::vector<std::uint64_t>(0);
-    std::shared_ptr<const int> observation_epoch_;
+    std::shared_ptr<const int> delivery_epoch_;
     std::optional<AgendaKey> inherited_frontier_;
     std::uint64_t last_id_{};
     std::uint64_t charged_bytes_{};
