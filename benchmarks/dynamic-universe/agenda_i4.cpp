@@ -154,21 +154,40 @@ struct Bank {
                 require(time.find(root + 4)->receipt.state == (!shared || i < 32 ? TimedState::accepted : TimedState::rejected));
                 put(tick + 2, worker, {.operation = start, .commitment = root}, {root + 3});
                 put(tick + 3, worker, {.operation = interrupt, .commitment = root, .generation = 1});
+                const auto continuation = time.last_agenda_id() + 1;
+                EntityId active = worker;
                 if (i % 2 == 0) {
-                    const EntityId relief{worker.value() == residents ? batch + 1 : worker.value() + 1};
-                    put(tick + 4, relief, {.operation = handoff, .commitment = root,
-                        .participant = relief, .generation = 1});
+                    active = EntityId{worker.value() == residents ? batch + 1 : worker.value() + 1};
+                    put(tick + 4, active, {.operation = handoff, .commitment = root,
+                        .participant = active, .generation = 1});
                 } else put(tick + 4, worker, {.operation = recover, .commitment = root, .generation = 1});
-                put(tick + 5, worker, {.operation = release, .commitment = root, .reservation = root + 4}, {root + 4});
+                put(tick + 5, active, {.operation = checkpoint, .commitment = root, .generation = 2}, {continuation});
+                const auto historical = agenda_fixture::legacy(time.last_agenda_id() + 1, tick + 5, worker,
+                    StreamRollAction{1, 0, UINT64_MAX});
+                require(time.schedule(world, historical) == TimelineStatus::completed);
+                put(tick + 6, worker, {.operation = release, .commitment = root, .reservation = root + 4}, {root + 4});
             }
             advance(tick + 2, batch);
             measure("interrupt", sample, batch, [&] { advance(tick + 3, batch); return std::size_t{}; });
             measure("continue", sample, batch, [&] { advance(tick + 4, batch); return std::size_t{}; });
-            measure("release", sample, batch, [&] { advance(tick + 5, batch); return std::size_t{}; });
+            measure("legacy-prefix", sample, batch, [&] { advance(tick + 5, batch); return std::size_t{}; });
+            measure("checkpoint", sample, batch, [&] { advance(tick + 5, batch); return std::size_t{}; });
+            measure("release", sample, batch, [&] { advance(tick + 6, batch); return std::size_t{}; });
         }
         for (std::size_t sample = 0; sample < warmup + samples; ++sample)
             measure("deadline", sample, batch, [&] { advance(final_deadline, batch); return std::size_t{}; });
         require(time.pending_count() == 0);
+        archives();
+    }
+
+    void latent() {
+        for (std::size_t sample = 0; sample < warmup + samples; ++sample)
+            measure("population-query", sample, batch, [&] {
+                for (std::size_t i = 0; i < batch; ++i)
+                    require(world.population_of(EntityId{1})->latent == 1'000'000);
+                return std::size_t{};
+            });
+        require(world.entity_count() == 1 && time.pending_count() == 0);
         archives();
     }
 
@@ -195,17 +214,20 @@ int main(int argc, char** argv) {
     if (argc != 3) return 2;
     const auto residents = std::stoull(argv[1]);
     const std::string_view mode = argv[2];
-    if (residents <= batch) return 2;
+    if (mode == "latent" ? residents != 1 : residents <= batch) return 2;
     try {
         Bank bank{static_cast<std::size_t>(residents), rss_kib(), mode};
         for (std::size_t i = 0; i < residents; ++i) require(bank.world.create_entity().is_valid());
+        if (mode == "latent")
+            require(bank.world.declare_population(EntityId{1}, 1'000'000) == PopulationChange::applied);
         require(enable(bank.world, bank.rng, bank.time));
         if (mode == "legacy-v5") require(enable_lifecycle(bank.world, bank.rng, bank.time));
         else if (mode == "legacy-v6") require(enable_temporal(bank.world, bank.rng, bank.time));
         else require(enable_commitments(bank.world, bank.rng, bank.time));
         std::cout << "residents,scenario,phase,sample,units,wall_ns,cpu_ns,allocations,allocated_bytes,"
                      "rss_kib,rss_delta_kib,archive_bytes,pending,terminal\n";
-        if (mode == "independent" || mode == "shared") bank.mixed(mode == "shared");
+        if (mode == "latent") bank.latent();
+        else if (mode == "independent" || mode == "shared") bank.mixed(mode == "shared");
         else if (mode == "legacy-100k") bank.legacy(100'000, false);
         else if (mode == "legacy-v5" || mode == "legacy-v6" || mode == "legacy-v7")
             bank.legacy(10'000, mode != "legacy-v5");

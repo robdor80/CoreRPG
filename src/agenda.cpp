@@ -68,6 +68,14 @@ bool valid_attempt(const AgendaRequest& request, const AgendaAttempt& current, c
     if (!previous || previous->receipt.state == TimedState::pending || success(previous->receipt.state) ||
         previous->request.key.due >= request.key.due || previous->request.actor != request.actor ||
         previous->request.payload.index() != request.payload.index()) return false;
+    if (const auto* step = std::get_if<AgendaCommitmentStep>(&request.payload)) {
+        auto operation = step->operation;
+        const auto& original = std::get<AgendaCommitmentStep>(previous->request.payload).operation;
+        operation.principal = original.principal;
+        operation.authority = original.authority;
+        operation.provenance = original.provenance;
+        if (operation != original) return false;
+    }
     const auto* preceding = attempt(previous->request);
     return preceding && preceding->generation < UINT32_MAX &&
         current.generation == preceding->generation + 1 && current.root == preceding->root &&
