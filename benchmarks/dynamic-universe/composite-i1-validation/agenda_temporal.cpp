@@ -60,6 +60,26 @@ std::uint64_t rss() {
     return 0;
 }
 
+struct Digest {
+    std::uint64_t value{14695981039346656037ULL};
+    void add(std::uint64_t word) {
+        for (unsigned byte = 0; byte < 8; ++byte) {
+            value ^= word & 255U;
+            value *= 1099511628211ULL;
+            word >>= 8U;
+        }
+    }
+    void crossing(std::uint64_t tick, std::size_t slot, std::int64_t threshold,
+                  std::int64_t value_at_tick, bool rising) {
+        add(tick);
+        add(slot);
+        add(static_cast<std::uint64_t>(threshold));
+        add(static_cast<std::uint64_t>(value_at_tick));
+        add(rising);
+    }
+    void emit() const { std::cerr << "temporal_digest=" << value << '\n'; }
+};
+
 struct Work {
     std::uint64_t units{}, events{}, evaluated{}, invalidated{}, pending{}, pauses{}, ticks{};
 };
@@ -117,6 +137,7 @@ TemporalEnrollment row(std::size_t index, Scenario config) {
 void reference(std::size_t enrolled, Scenario setup, std::size_t samples) {
     require(setup.ticks <= day && !setup.restore, "reference horizon");
     temporal_reference::Clock clock;
+    Digest digest;
     clock.instances.reserve(enrolled);
     std::vector<std::uint64_t> subscriptions;
     subscriptions.reserve(enrolled);
@@ -138,6 +159,9 @@ void reference(std::size_t enrolled, Scenario setup, std::size_t samples) {
         require(clock.crossings.size() == setup.active, "reference crossing count");
         if (i >= warmup) emit(i - warmup, "advance", advance,
             {setup.active, setup.active, context.enabled * setup.ticks, 0, 0, 0, setup.ticks}, context, false);
+        for (const auto& event : clock.crossings)
+            digest.crossing(event.tick, event.instance, clock.instances[event.instance].thresholds[event.threshold],
+                            event.value, event.up);
         clock.crossings.clear();
         const auto rate = i % 2 == 0 ? -1 : 1;
         const auto changed = std::max(setup.dirty, setup.active);
@@ -151,6 +175,8 @@ void reference(std::size_t enrolled, Scenario setup, std::size_t samples) {
                 {1, 1, enrolled, changed, 0, 0, 0}, context, false);
         }
     }
+    for (const auto& entry : clock.instances) digest.add(static_cast<std::uint64_t>(entry.value));
+    digest.emit();
 }
 
 void integrated(std::size_t enrolled, bool indexed, Scenario setup, std::size_t samples) {
@@ -233,6 +259,17 @@ void integrated(std::size_t enrolled, bool indexed, Scenario setup, std::size_t 
         }
     }
     const auto snapshot = time.snapshot();
+    Digest digest;
+    for (const auto& record : snapshot.terminal)
+        if (const auto* crossing = std::get_if<AgendaTemporalCrossing>(&record.request.payload))
+            digest.crossing(record.request.key.due, crossing->slot, crossing->threshold, crossing->value,
+                            crossing->rising);
+    for (const auto& anchor : snapshot.anchors) {
+        const auto value = time.temporal_value(anchor.definition.identity, time.now());
+        require(value.has_value(), "confirmed projection");
+        digest.add(static_cast<std::uint64_t>(*value));
+    }
+    digest.emit();
     const auto affected = std::max(setup.dirty, setup.active);
     for (std::size_t i = 0; i < snapshot.anchors.size(); ++i)
         require(snapshot.anchors[i].generation == (i < affected ? 1 + samples + warmup : 1), "selective generations");

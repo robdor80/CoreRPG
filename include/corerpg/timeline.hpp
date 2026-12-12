@@ -283,6 +283,7 @@ public:
     [[nodiscard]] TimelineStatus enroll_temporal(const WorldState&, const TemporalEnrollment&, TemporalEnrollmentAuthorization);
     /// Objective read for a trusted caller. A partial tick can be unavailable.
     [[nodiscard]] std::optional<std::int64_t> temporal_value(TemporalIdentity, std::uint64_t tick) const noexcept;
+    /// First crossing predicted by the current segment. The agenda separately orders future inputs.
     [[nodiscard]] std::optional<std::uint64_t> temporal_frontier(TemporalIdentity) const noexcept;
     [[nodiscard]] std::size_t temporal_subscription_count() const noexcept { return subscriptions_.size(); }
     /// Exact duplicate returns no_change even after completion. Collision fails safely.
