@@ -1,4 +1,4 @@
-#include "fixtures/agenda_typed_fixture.hpp"
+#include "fixtures/agenda_i2_fixture.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -20,18 +20,27 @@ std::vector<std::uint8_t> read_bytes(const std::filesystem::path& path) {
     return {std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
 }
 
-bool stage(WorldState& world, RandomStreams& rng, Timeline& time, const typed::Profile* profile) {
+bool stage(WorldState& world, RandomStreams& rng, Timeline& time, const typed::Profile* profile, bool evolved) {
     if (profile) {
         if (!enable_typed(world, rng, time, *profile)) return false;
     } else {
         const auto actor = world.create_entity();
         if (!actor.is_valid() || !enable(world, rng, time)) return false;
     }
+    if (evolved && !enable_lifecycle(world, rng, time, profile)) return false;
     for (std::uint64_t id = 1; id <= 11; ++id) {
         auto action = profile ? transfer(id, AgendaClass::autonomous, *profile)
                               : legacy(id, 5, EntityId{1}, StreamRollAction{5, 0, UINT64_MAX});
+        if (evolved) action.lifecycle.emplace().recipients = {EntityId{1}};
         if (id > 3) action.causes = {{1, CauseKind::requires_success}, {3, CauseKind::association}};
         if (time.schedule(world, action) != TimelineStatus::completed) return false;
+    }
+    return true;
+}
+bool drain(Timeline& time, std::uint64_t first, std::uint64_t last) {
+    for (auto id = first; id <= last; ++id) {
+        const auto next = time.poll_propagation(1).delivery;
+        if (!next || next->event != id || time.ack_propagation(*next) != TimelineStatus::completed) return false;
     }
     return true;
 }
@@ -44,16 +53,21 @@ int main(int argc, char** argv) {
     auto final = checkpoint;
     final += ".final";
     const auto typed = composite_fixture::profile();
-    const auto* profile = kind == "typed" ? &typed : nullptr;
+    const bool evolved = kind.ends_with("-i2");
+    const auto* profile = kind.starts_with("typed") ? &typed : nullptr;
     WorldState world;
     RandomStreams rng{17};
     Timeline time;
+    const auto advance = [&](std::size_t budget) {
+        return time.advance(world, rng, 10, AgendaWorkBudget{budget, budget, budget}, allow);
+    };
     if (mode == "write") {
-        if (!stage(world, rng, time, profile)) return 2;
-        const auto first = time.advance(world, rng, 10, 4);
-        if (!first.more || first.processed != 4 || first.reached_tick != 5 ||
+        if (!stage(world, rng, time, profile, evolved)) return 2;
+        const auto first = advance(4);
+        if (!first.more || first.processed != 4 || first.reached_tick != 5 || (evolved && !drain(time, 1, 2)) ||
             !write_bytes(checkpoint, save(world, rng, time))) return 3;
-        if (time.advance(world, rng, 10).processed != 7 || !write_bytes(final, save(world, rng, time))) return 4;
+        if (advance(64).processed != 7 || (evolved && !drain(time, 3, 11)) ||
+            !write_bytes(final, save(world, rng, time))) return 4;
         return 0;
     }
     if (mode != "read") return 5;
@@ -65,7 +79,7 @@ int main(int argc, char** argv) {
     if (!continuation || continuation->horizon != 10 || continuation->next.id != 5 ||
         time.terminal_count() != 4 || time.pending_count() != 7) return 7;
     for (std::uint64_t id = 5; id != 12; ++id)
-        if (time.advance(world, rng, 10, 1).processed != 1) return 8;
-    if (time.advance(world, rng, 10).processed || time.now() != 10) return 9;
+        if (advance(1).processed != 1) return 8;
+    if (advance(64).processed || time.now() != 10 || (evolved && !drain(time, 3, 11))) return 9;
     return save(world, rng, time).bytes == read_bytes(final) ? 0 : 10;
 }

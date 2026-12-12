@@ -2,7 +2,7 @@
 #include <corerpg/simulation.hpp>
 
 #include <gtest/gtest.h>
-#include "fixtures/agenda_typed_fixture.hpp"
+#include "fixtures/agenda_i2_fixture.hpp"
 
 #include <array>
 #include <cstdlib>
@@ -424,5 +424,102 @@ TEST(TimelineAllocation, NumericDirectPublicationIsAtomicWithAndWithoutASharedSn
         RecordProperty(shared ? "shared_copy_allocations" : "exclusive_publication_allocations",
                        static_cast<int>(injected));
     }
+}
+} // namespace
+
+namespace {
+using namespace agenda_fixture;
+
+TEST(TimelineAllocation, I2WorldRngAndEventPublicationAreAtomicAtEveryFailure) {
+    for (const bool roll : {false, true}) {
+        bool completed = false;
+        std::size_t failures = 0;
+        for (std::size_t fault = 0; fault < 256; ++fault) {
+            WorldState world;
+            RandomStreams rng{42};
+            Timeline time;
+            const auto actor = world.create_entity();
+            const auto destination = world.create_entity();
+            ASSERT_TRUE(enable(world, rng, time));
+            ASSERT_TRUE(enable_lifecycle(world, rng, time));
+            auto request = legacy(1, 1, actor, PlaceEntityAction{actor, destination});
+            if (roll) request.payload = ActionOperation{StreamRollAction{7, 0, UINT64_MAX}};
+            request.lifecycle.emplace().recipients = {actor};
+            ASSERT_EQ(time.schedule(world, request), TimelineStatus::completed);
+            const auto before = save(world, rng, time);
+            TimelineResult result;
+            { AllocationFailure fail{fault}; result = time.advance(world, rng, 1, AgendaWorkBudget{}, allow); }
+            if (result.status == TimelineStatus::allocation_failure) {
+                ++failures;
+                ASSERT_TRUE(allocation_failed);
+                EXPECT_EQ(result.processed, 0U);
+                EXPECT_EQ(save(world, rng, time).bytes, before.bytes);
+                EXPECT_FALSE(time.event(1));
+                EXPECT_FALSE(time.poll_propagation(1).delivery);
+                ASSERT_EQ(time.advance(world, rng, 1, AgendaWorkBudget{}, allow).processed, 1U);
+            } else {
+                ASSERT_EQ(result.status, TimelineStatus::completed);
+                ASSERT_FALSE(allocation_failed);
+                completed = true;
+            }
+            ASSERT_TRUE(time.event(1));
+            EXPECT_EQ(time.event(1)->transaction(), 1U);
+            ASSERT_TRUE(time.poll_propagation(1).delivery);
+            EXPECT_EQ(time.schedule(world, request), TimelineStatus::no_change);
+            if (roll) {
+                RandomStreams independent{42};
+                EXPECT_EQ(time.find(1)->receipt.roll, independent.stream(7).next());
+            } else EXPECT_EQ(world.container_of(actor).container, destination);
+            if (completed) break;
+        }
+        EXPECT_TRUE(completed);
+        EXPECT_GT(failures, 1U);
+    }
+}
+
+TEST(TimelineAllocation, I2RestoreOfControlAndPartiallyDeliveredEventIsAtomic) {
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity(), witness = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_lifecycle(world, rng, time));
+    auto request = legacy(1, 2, actor, StreamRollAction{7, 0, UINT64_MAX});
+    request.lifecycle.emplace().recipients = {actor, witness};
+    ASSERT_EQ(time.schedule(world, request), TimelineStatus::completed);
+    ASSERT_EQ(time.schedule(world, control(2, 1, actor, AgendaControlKind::cancel, 1)),
+              TimelineStatus::completed);
+    ASSERT_EQ(time.advance(world, rng, 2, AgendaWorkBudget{}, allow).processed, 2U);
+    const auto delivery = time.poll_propagation(2).delivery;
+    ASSERT_TRUE(delivery);
+    ASSERT_EQ(time.ack_propagation(*delivery), TimelineStatus::completed);
+    const auto checkpoint = save(world, rng, time);
+    ASSERT_EQ(checkpoint.status, CampaignArchiveStatus::success);
+
+    WorldState target;
+    RandomStreams target_rng{99};
+    Timeline target_time;
+    ASSERT_TRUE(target.create_entity().is_valid());
+    const auto unchanged = save(target, target_rng, target_time);
+    bool completed = false;
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        CampaignArchiveStatus status;
+        { AllocationFailure fail{fault};
+          status = CampaignPersistence::load(checkpoint.bytes, target, target_rng, target_time); }
+        if (status == CampaignArchiveStatus::allocation_failure) {
+            ASSERT_TRUE(allocation_failed);
+            EXPECT_EQ(save(target, target_rng, target_time).bytes, unchanged.bytes);
+            continue;
+        }
+        ASSERT_EQ(status, CampaignArchiveStatus::success);
+        EXPECT_EQ(save(target, target_rng, target_time).bytes, checkpoint.bytes);
+        completed = true;
+        break;
+    }
+    EXPECT_TRUE(completed);
+    const auto remaining = target_time.poll_propagation(1).delivery;
+    ASSERT_TRUE(remaining);
+    EXPECT_EQ(remaining->recipient, witness);
+    EXPECT_EQ(target_time.find(1)->receipt.intervention, 2U);
 }
 } // namespace

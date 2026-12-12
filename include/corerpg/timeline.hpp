@@ -5,6 +5,7 @@
 #include <corerpg/persistence.hpp>
 #include <corerpg/typed_state.hpp>
 #include <map>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -18,7 +19,7 @@ struct TimedAction final {
     EntityId actor;
     ActionOperation operation;
 };
-enum class TimedState : std::uint8_t { pending, accepted, no_change, rejected, causal_rejected };
+enum class TimedState : std::uint8_t { pending, accepted, no_change, rejected, causal_rejected, cancelled, expired };
 struct TimedRecord final {
     TimedAction action;
     TimedState state{TimedState::pending};
@@ -26,7 +27,7 @@ struct TimedRecord final {
     ActionRejection rejection{ActionRejection::none};
     bool has_roll{};
 };
-enum class AgendaClass : std::uint8_t { legacy = 1, autonomous = 2 };
+enum class AgendaClass : std::uint8_t { control = 0, legacy = 1, autonomous = 2 };
 enum class CauseKind : std::uint8_t { requires_success = 1, association = 2 };
 
 struct AgendaKey {
@@ -54,11 +55,37 @@ struct AgendaTransfer {
     bool operator==(const AgendaTransfer&) const = default;
 };
 
+enum class AgendaControlKind : std::uint8_t { cancel = 1, revoke, interrupt_before, interrupt_after };
+
+struct AgendaControl {
+    AgendaControlKind kind{};
+    std::uint64_t target{}, checkpoint{};
+    std::uint64_t principal{}, authority{}, provenance{};
+    bool operator==(const AgendaControl&) const = default;
+};
+
+struct AgendaAttempt {
+    std::uint64_t predecessor{}; // Zero on the first attempt.
+    std::uint32_t generation{};   // One on the first attempt.
+    std::uint64_t root{};         // Agenda ID of the first attempt.
+    bool operator==(const AgendaAttempt&) const = default;
+};
+
+struct AgendaLifecycle {
+    std::optional<std::uint64_t> expires_at; // Exclusive.
+    std::optional<AgendaAttempt> attempt;
+    // Explicit, sorted, unique audience. Authority is still checked at projection.
+    std::vector<EntityId> recipients = std::vector<EntityId>(0);
+    bool operator==(const AgendaLifecycle&) const = default;
+};
+
 struct AgendaRequest {
     AgendaKey key;
     EntityId actor;
-    std::variant<ActionOperation, AgendaTransfer> payload;
+    std::variant<ActionOperation, AgendaTransfer, AgendaControl> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
+
+    std::optional<AgendaLifecycle> lifecycle;
 
     AgendaRequest() = default;
     AgendaRequest(const AgendaRequest&) = default;
@@ -66,7 +93,7 @@ struct AgendaRequest {
     // Checked-iterator containers can allocate when moving despite noexcept
     // declarations. Allocate any proxy and copy the payload before swapping.
     AgendaRequest(AgendaRequest&& other)
-        : key{other.key}, actor{other.actor}, payload{other.payload} {
+        : key{other.key}, actor{other.actor}, payload{other.payload}, lifecycle{other.lifecycle} {
         causes.swap(other.causes);
     }
 };
@@ -77,6 +104,7 @@ struct AgendaReceipt {
     ActionRejection rejection{ActionRejection::none};
     typed::StateStatus typed_status{typed::StateStatus::ok};
     std::optional<std::uint64_t> roll;
+    std::uint64_t intervention{};
     bool operator==(const AgendaReceipt&) const = default;
 };
 
@@ -104,6 +132,18 @@ struct AgendaContinuation {
     bool operator==(const AgendaContinuation&) const = default;
 };
 
+struct AgendaPropagationCursor {
+    std::uint64_t event{}; // Zero-based ordinal after the inherited prefix.
+    std::uint64_t recipient{};
+    auto operator<=>(const AgendaPropagationCursor&) const = default;
+};
+
+struct AgendaEvolution {
+    std::uint64_t inherited_terminals{};
+    AgendaPropagationCursor propagation;
+    bool operator==(const AgendaEvolution&) const = default;
+};
+
 struct TimelineSnapshot final {
     std::uint64_t now{};
     std::vector<TimedRecord> records = std::vector<TimedRecord>(0);
@@ -112,6 +152,7 @@ struct TimelineSnapshot final {
     std::optional<AgendaContinuation> continuation;
     std::vector<AgendaRecord> pending = std::vector<AgendaRecord>(0);
     std::vector<AgendaRecord> terminal = std::vector<AgendaRecord>(0);
+    std::optional<AgendaEvolution> evolution;
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
     TimelineSnapshot& operator=(const TimelineSnapshot&) = default;
@@ -119,7 +160,8 @@ struct TimelineSnapshot final {
     // MSVC checked-iterator vector moves may allocate in a noexcept constructor.
     // Use the throwing count constructor above, then a non-allocating swap.
     TimelineSnapshot(TimelineSnapshot&& other)
-        : now{other.now}, agenda{other.agenda}, frontier{other.frontier}, continuation{other.continuation} {
+        : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
+          continuation{other.continuation}, evolution{other.evolution} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);
@@ -127,7 +169,8 @@ struct TimelineSnapshot final {
 };
 enum class TimelineStatus : std::uint8_t {
     completed, no_change, invalid_request, key_conflict, limit_exceeded,
-    backwards_time, action_limit, allocation_failure, capacity_failure, profile_requires_transaction
+    backwards_time, action_limit, allocation_failure, capacity_failure, profile_requires_transaction,
+    effect_limit, event_limit, authorization_required
 };
 struct TimelineResult final {
     TimelineStatus status{TimelineStatus::completed};
@@ -135,7 +178,74 @@ struct TimelineResult final {
     std::uint64_t reached_tick{};
     bool more{};
     std::optional<AgendaContinuation> continuation;
+    std::size_t effects{}, events{};
 };
+
+struct AgendaWorkBudget {
+    std::size_t actions{64}, effects{64}, events{64};
+};
+
+// Trusted, deterministic policy over current state. Called only on a stable prefix.
+// A control also supplies the target record, as read-only context for scope validation.
+using AgendaAuthorization = bool (*)(const WorldState&, const AgendaRequest&, const AgendaRecord* target) noexcept;
+
+struct AgendaEvent {
+    static constexpr unsigned version = 1;
+    const AgendaRecord& record;
+    [[nodiscard]] std::uint64_t id() const noexcept { return record.request.key.id; }
+    [[nodiscard]] std::uint64_t tick() const noexcept { return record.request.key.due; }
+    // The agenda ID also identifies a committed transaction, including an RNG roll.
+    [[nodiscard]] std::optional<std::uint64_t> transaction() const noexcept;
+};
+
+class Timeline;
+
+struct AgendaDelivery {
+    AgendaPropagationCursor cursor;
+    std::uint64_t event{};
+    EntityId recipient;
+};
+
+struct AgendaPropagation {
+    std::optional<AgendaDelivery> delivery;
+    std::size_t examined{};
+    bool more{};
+};
+
+// Opaque receipt from a single authenticated session. It encodes no universe ID.
+class AgendaObservationReceipt final {
+public:
+    bool operator==(const AgendaObservationReceipt&) const noexcept = default;
+private:
+    friend class Timeline;
+    AgendaObservationReceipt(std::shared_ptr<const int> session, std::uint64_t ordinal)
+        : session_{std::move(session)}, ordinal_{ordinal} {}
+    std::shared_ptr<const int> session_;
+    std::uint64_t ordinal_{};
+};
+
+class AgendaSession final {
+public:
+    AgendaSession(const AgendaSession&) = delete;
+    AgendaSession& operator=(const AgendaSession&) = delete;
+    AgendaSession(AgendaSession&&) noexcept = default;
+    AgendaSession& operator=(AgendaSession&&) noexcept = default;
+private:
+    friend class Timeline;
+    AgendaSession(const Timeline* owner, EntityId observer, std::shared_ptr<const int> epoch,
+                  std::shared_ptr<const int> identity)
+        : owner_{owner}, observer_{observer}, epoch_{std::move(epoch)}, identity_{std::move(identity)} {}
+    const Timeline* owner_{};
+    EntityId observer_;
+    std::shared_ptr<const int> epoch_, identity_;
+    std::optional<AgendaPropagationCursor> delivered_;
+    std::uint64_t ordinal_{};
+    bool awaiting_ack_{};
+};
+
+// Trusted projection policy. Only presence of an authorized notification is exported.
+using AgendaObservationPolicy = bool (*)(const WorldState&, EntityId, AgendaEvent) noexcept;
+
 class CampaignPersistence;
 class Timeline final {
 public:
@@ -146,6 +256,8 @@ public:
     [[nodiscard]] bool extended() const noexcept { return state_.agenda.has_value(); }
     [[nodiscard]] std::optional<AgendaContinuation> continuation() const noexcept { return state_.continuation; }
     [[nodiscard]] const AgendaRecord* find(std::uint64_t id) const noexcept;
+    /// A pending slot already prevented by a committed control reports cancelled.
+    [[nodiscard]] std::optional<TimedState> effective_state(std::uint64_t id) const noexcept;
     [[nodiscard]] std::size_t pending_count() const noexcept { return queue_.size(); }
     [[nodiscard]] std::size_t terminal_count() const noexcept {
         return extended() ? terminal_.size() : state_.records.size() - queue_.size();
@@ -159,6 +271,20 @@ public:
     /// Resume a bounded/failing call with the SAME horizon. Saves are valid at returns.
     [[nodiscard]] TimelineResult advance(WorldState&, RandomStreams&, std::uint64_t horizon,
                                          std::size_t max_actions = 64) noexcept;
+    [[nodiscard]] TimelineResult advance(WorldState&, RandomStreams&, std::uint64_t horizon,
+                                         AgendaWorkBudget, AgendaAuthorization = nullptr) noexcept;
+
+    /// Privileged delivery. Acknowledge only after the recipient has durably handled the
+    /// identity (event, recipient). Until then the same delivery is returned again.
+    [[nodiscard]] std::optional<AgendaEvent> event(std::uint64_t id) const noexcept;
+    [[nodiscard]] AgendaPropagation poll_propagation(std::size_t max_work) noexcept;
+    [[nodiscard]] TimelineStatus ack_propagation(const AgendaDelivery&) noexcept;
+    [[nodiscard]] std::optional<AgendaSession> open_observation_session(EntityId authenticated_observer);
+    [[nodiscard]] std::optional<AgendaObservationReceipt> observe(const WorldState&, AgendaSession&,
+        const AgendaDelivery&, AgendaObservationPolicy) noexcept;
+    [[nodiscard]] bool ack_observation(AgendaSession&, const AgendaObservationReceipt&) const noexcept;
+    void close_observation_session(AgendaSession&) const noexcept;
+
     [[nodiscard]] static bool validate(const TimelineSnapshot&, std::uint64_t last_entity,
                                         std::uint64_t revision) noexcept;
 private:
@@ -172,7 +298,10 @@ private:
     void swap_queue_entries(std::size_t, std::size_t) noexcept;
     void rebuild(const TimelineSnapshot&);
     void swap(Timeline&) noexcept;
-    [[nodiscard]] TimelineResult advance_extended(WorldState&, RandomStreams&, std::uint64_t, std::size_t) noexcept;
+    [[nodiscard]] TimelineResult advance_extended(WorldState&, RandomStreams&, std::uint64_t,
+                                                  AgendaWorkBudget, AgendaAuthorization) noexcept;
+    [[nodiscard]] bool live_session(const AgendaSession&) const noexcept;
+    [[nodiscard]] bool current_delivery(const AgendaDelivery&) const noexcept;
     TimelineSnapshot state_;
     // Derived binary heap and dense ID-to-position index shared by both modes.
     static constexpr std::uint32_t no_position = UINT32_MAX;
@@ -180,6 +309,14 @@ private:
     std::vector<std::uint32_t> heap_positions_ = std::vector<std::uint32_t>(0);
     std::map<std::uint64_t, AgendaRecord> pending_{std::less<std::uint64_t>{}};
     std::map<std::uint64_t, AgendaRecord> terminal_{std::less<std::uint64_t>{}};
+    // Derived from terminal controls and admitted attempts.
+    std::map<std::uint64_t, std::uint64_t> cancellations_{std::less<std::uint64_t>{}};
+    using Grant = std::pair<std::uint64_t, std::uint64_t>;
+    std::map<Grant, std::uint64_t> revocations_{std::less<Grant>{}};
+    std::map<std::uint64_t, std::uint64_t> retries_{std::less<std::uint64_t>{}};
+    std::vector<std::uint64_t> event_ids_ = std::vector<std::uint64_t>(0);
+    std::shared_ptr<const int> observation_epoch_;
+    std::optional<AgendaKey> inherited_frontier_;
     std::uint64_t last_id_{};
     std::uint64_t charged_bytes_{};
     bool advancing_{};
