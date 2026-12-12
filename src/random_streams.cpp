@@ -1,6 +1,7 @@
 #include <corerpg/random_streams.hpp>
 
 #include <cstdint>
+#include <stdexcept>
 
 namespace corerpg {
 namespace {
@@ -25,6 +26,10 @@ bool RandomStreams::contains_stream(stream_id_type stream_id) const noexcept {
 }
 
 DeterministicRandom& RandomStreams::stream(stream_id_type stream_id) {
+    if (streams_.size() >= stream_limit_) {
+        if (const auto existing = streams_.find(stream_id); existing != streams_.end()) return existing->second;
+        throw std::length_error("campaign RNG stream budget");
+    }
     auto [iterator, inserted] = streams_.try_emplace(
         stream_id, derive_seed(master_seed_, stream_id));
     static_cast<void>(inserted);

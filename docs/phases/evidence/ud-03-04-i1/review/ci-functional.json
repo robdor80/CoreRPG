@@ -1,0 +1,132 @@
+[
+  {
+    "conclusion": "success",
+    "databaseId": 47500013203,
+    "event": "pull_request",
+    "headBranch": "codex/ud-03-04-i1",
+    "headSha": "c2c42d6907a0803cdbf7222ebad8f226cd486483",
+    "jobs": [
+      {
+        "completedAt": "2026-12-05T08:40:23Z",
+        "conclusion": "success",
+        "databaseId": 145611678441,
+        "name": "Linux / GCC",
+        "startedAt": "2026-12-05T08:36:54Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203/job/145611678441"
+      },
+      {
+        "completedAt": "2026-12-05T08:39:10Z",
+        "conclusion": "success",
+        "databaseId": 145611678745,
+        "name": "Linux GCC / ContentJson external pack ASan + UBSan",
+        "startedAt": "2026-12-05T08:36:55Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203/job/145611678745"
+      },
+      {
+        "completedAt": "2026-12-05T08:41:09Z",
+        "conclusion": "success",
+        "databaseId": 145611678759,
+        "name": "Core-only Release / Windows MSVC",
+        "startedAt": "2026-12-05T08:36:55Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203/job/145611678759"
+      },
+      {
+        "completedAt": "2026-12-05T08:40:55Z",
+        "conclusion": "success",
+        "databaseId": 145611678771,
+        "name": "Linux GCC / ASan + UBSan",
+        "startedAt": "2026-12-05T08:36:55Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203/job/145611678771"
+      },
+      {
+        "completedAt": "2026-12-05T08:41:02Z",
+        "conclusion": "success",
+        "databaseId": 145611678787,
+        "name": "Windows / MSVC",
+        "startedAt": "2026-12-05T08:36:55Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203/job/145611678787"
+      },
+      {
+        "completedAt": "2026-12-05T08:39:03Z",
+        "conclusion": "success",
+        "databaseId": 145611678856,
+        "name": "Core-only Release / Linux GCC",
+        "startedAt": "2026-12-05T08:36:54Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203/job/145611678856"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500013203"
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 47500009691,
+    "event": "push",
+    "headBranch": "codex/ud-03-04-i1",
+    "headSha": "c2c42d6907a0803cdbf7222ebad8f226cd486483",
+    "jobs": [
+      {
+        "completedAt": "2026-12-05T08:40:15Z",
+        "conclusion": "success",
+        "databaseId": 145611666958,
+        "name": "Linux GCC / ASan + UBSan",
+        "startedAt": "2026-12-05T08:36:52Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691/job/145611666958"
+      },
+      {
+        "completedAt": "2026-12-05T08:41:23Z",
+        "conclusion": "success",
+        "databaseId": 145611667152,
+        "name": "Core-only Release / Windows MSVC",
+        "startedAt": "2026-12-05T08:36:52Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691/job/145611667152"
+      },
+      {
+        "completedAt": "2026-12-05T08:38:28Z",
+        "conclusion": "success",
+        "databaseId": 145611667157,
+        "name": "Linux GCC / ContentJson external pack ASan + UBSan",
+        "startedAt": "2026-12-05T08:36:52Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691/job/145611667157"
+      },
+      {
+        "completedAt": "2026-12-05T08:42:50Z",
+        "conclusion": "success",
+        "databaseId": 145611667164,
+        "name": "Windows / MSVC",
+        "startedAt": "2026-12-05T08:36:52Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691/job/145611667164"
+      },
+      {
+        "completedAt": "2026-12-05T08:38:43Z",
+        "conclusion": "success",
+        "databaseId": 145611667166,
+        "name": "Core-only Release / Linux GCC",
+        "startedAt": "2026-12-05T08:36:52Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691/job/145611667166"
+      },
+      {
+        "completedAt": "2026-12-05T08:40:49Z",
+        "conclusion": "success",
+        "databaseId": 145611667234,
+        "name": "Linux / GCC",
+        "startedAt": "2026-12-05T08:36:52Z",
+        "status": "completed",
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691/job/145611667234"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/robdor80/CoreRPG/actions/runs/47500009691"
+  }
+]

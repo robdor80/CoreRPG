@@ -248,7 +248,7 @@ void HistoryPersistence::reduce(HistoryArchive& a,const Segment& s) {
 }
 
 HistoryStatus HistoryPersistence::validate_active(const HistoryArchive& a,const CampaignArchiveSnapshot& snapshot,HistoryLimits limits) {
-    if(snapshot.campaign.has_typed_profile() || snapshot.campaign.format_version==save_format_version_v4 ||
+    if(snapshot.timeline.agenda || snapshot.campaign.has_typed_profile() || snapshot.campaign.format_version==save_format_version_v4 ||
        snapshot.campaign.format_version==save_format_version_v5)
         return HistoryStatus::unsupported_version;
     if(!a.generation_ || a.directory_.empty() || zero(a.campaign_))return HistoryStatus::invalid_request;
@@ -306,7 +306,7 @@ HistoryStatus HistoryPersistence::commit(HistoryArchive& a,const WorldState& wor
 }
 
 HistoryStatus HistoryPersistence::migrate(const std::filesystem::path& path,HistoryCampaignId campaign,const WorldState& w,const RandomStreams& r,const Timeline& t,HistoryArchive& out,std::vector<HistoryCountRule> rules,HistoryLimits limits,HistoryFault fault) {
-    if(w.typed_profile_active()) return HistoryStatus::unsupported_version;
+    if(w.typed_profile_active() || t.extended()) return HistoryStatus::unsupported_version;
     try {
         require(!zero(campaign),HistoryStatus::invalid_request);auto snapshot=CampaignPersistence::capture(w,r,t);
         require(CampaignPersistence::validate(snapshot,limits.records)==CampaignArchiveStatus::success,HistoryStatus::invalid_projection);
@@ -320,7 +320,7 @@ HistoryStatus HistoryPersistence::migrate(const std::filesystem::path& path,Hist
 }
 
 HistoryStatus HistoryPersistence::consolidate(HistoryArchive& a,WorldState& w,RandomStreams& r,Timeline& t,std::span<const HistorySelection> ids,U frontier,const ContentCatalog* catalog,HistoryLimits limits,HistoryFault fault,const std::function<bool(const CampaignArchiveSnapshot&)>& validate_projection) {
-    if(w.typed_profile_active()) return HistoryStatus::unsupported_version;
+    if(w.typed_profile_active() || t.extended()) return HistoryStatus::unsupported_version;
     try {
         require(!ids.empty() && ids.size()<=limits.max_selected && frontier>=a.frontier_ && frontier<=t.now(),HistoryStatus::invalid_request);
         auto original=CampaignPersistence::capture(w,r,t);auto status=validate_active(a,original,limits);require(status==HistoryStatus::success,status);
@@ -346,29 +346,34 @@ HistoryStatus HistoryPersistence::consolidate(HistoryArchive& a,WorldState& w,Ra
         require(CampaignPersistence::restore(original,nw,nr,nt,limits.records,catalog)==CampaignArchiveStatus::success,HistoryStatus::invalid_projection);
         require(!validate_projection || validate_projection(original),HistoryStatus::invalid_projection);
         status=commit(a,w,original,&segment,limits,fault);if(status!=HistoryStatus::success)return status;
-        w=std::move(nw);r=std::move(nr);t.state_.records.swap(nt.state_.records);std::swap(t.state_.now,nt.state_.now);return HistoryStatus::success;
+        w=std::move(nw);r=std::move(nr);t.swap(nt);return HistoryStatus::success;
     }catch(const Invalid& e){return e.status;}
 }
 HistoryStatus HistoryPersistence::publish(HistoryArchive& a,const WorldState& w,const RandomStreams& r,const Timeline& t,HistoryLimits limits,HistoryFault fault) {
-    if(w.typed_profile_active()) return HistoryStatus::unsupported_version;
+    if(w.typed_profile_active() || t.extended()) return HistoryStatus::unsupported_version;
     auto snapshot=CampaignPersistence::capture(w,r,t);auto status=validate_active(a,snapshot,limits);if(status!=HistoryStatus::success)return status;
     return commit(a,w,snapshot,nullptr,limits,fault);
 }
 
 HistoryStatus HistoryPersistence::recover(const std::filesystem::path& path,HistoryArchive& out,WorldState& w,RandomStreams& r,Timeline& t,const ContentCatalog* catalog,HistoryLimits limits,HistoryFault fault) {
-    if(w.typed_profile_active()) return HistoryStatus::unsupported_version;
+    if(w.typed_profile_active() || t.extended()) return HistoryStatus::unsupported_version;
     try {
         inject(fault,HistoryFault::read);auto dir=std::filesystem::absolute(path);auto pointer=read_file(dir/"CURRENT",128);Decoder d{pointer};version(d,"CRPGROOT");auto generation=d.get();auto root=d.array<32>();d.done();
         auto bytes=read_file(object_path(dir,root),limits.max_manifest_bytes);require(hash(bytes)==root);HistoryArchive next;auto status=decode_manifest(bytes,next,limits);require(status==HistoryStatus::success,status);
         next.directory_=dir;next.root_=root;require(next.generation_==generation);auto computed=next;computed.counts_.clear();
         for(const auto& desc:next.segments_){Segment segment;status=read_segment(next,desc,segment,limits,fault);require(status==HistoryStatus::success,status);reduce(computed,segment);}
         require(computed.counts_==next.counts_);bytes=read_file(object_path(dir,next.checkpoint_),limits.records.max_bytes);require(bytes.size()==next.checkpoint_bytes_ && hash(bytes)==next.checkpoint_);
-        require(!wire_version(bytes,"CRPGTIME",2) && !wire_version(bytes,"CRPGTIME",3),
+        require(!wire_version(bytes,"CRPGTIME",2) && !wire_version(bytes,"CRPGTIME",3) &&
+                !wire_version(bytes,"CRPGTIME",4),
                 HistoryStatus::unsupported_version);
-        auto snapshot=CampaignPersistence::deserialize(bytes,limits.records);require(snapshot.status==CampaignArchiveStatus::success && snapshot.snapshot.has_value());
+        auto snapshot=CampaignPersistence::deserialize(bytes,limits.records);
+        if (snapshot.status==CampaignArchiveStatus::unsupported_version ||
+            snapshot.status==CampaignArchiveStatus::profile_incompatible)
+            return HistoryStatus::unsupported_version;
+        require(snapshot.status==CampaignArchiveStatus::success && snapshot.snapshot.has_value());
         require(snapshot.snapshot->campaign.last_entity_id==next.issued_ && snapshot.snapshot->campaign.revision==next.revision_ && snapshot.snapshot->timeline.now==next.now_);status=validate_active(next,*snapshot.snapshot,limits);require(status==HistoryStatus::success,status);
         WorldState nw;RandomStreams nr{0};Timeline nt;require(CampaignPersistence::restore(*snapshot.snapshot,nw,nr,nt,limits.records,catalog)==CampaignArchiveStatus::success,HistoryStatus::invalid_projection);
-        out=std::move(next);w=std::move(nw);r=std::move(nr);t.state_.records.swap(nt.state_.records);std::swap(t.state_.now,nt.state_.now);return HistoryStatus::success;
+        out=std::move(next);w=std::move(nw);r=std::move(nr);t.swap(nt);return HistoryStatus::success;
     }catch(const Invalid& e){return e.status;}catch(const std::filesystem::filesystem_error&){return HistoryStatus::io_error;}
 }
 

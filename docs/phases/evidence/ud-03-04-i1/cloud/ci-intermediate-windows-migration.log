@@ -1,0 +1,8 @@
+2026-12-04T22:14:56.5392847Z         Start 415: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+2026-12-04T22:14:56.5499950Z 415/639 Test #415: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy ....................................................................***Failed    0.01 sec
+2026-12-04T22:14:56.5501282Z Note: Google Test filter = TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+2026-12-04T22:14:56.5502681Z [ RUN      ] TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+2026-12-04T22:14:56.5503169Z unknown file: error: C++ exception with description "bad allocation" thrown in the test body.
+2026-12-04T22:14:56.5503686Z [  FAILED  ] TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy (2 ms)
+2026-12-04T22:14:56.5506141Z [  FAILED  ] TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+2026-12-04T22:15:04.7239079Z 	415 - TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy (Failed)

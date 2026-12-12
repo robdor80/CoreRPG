@@ -1,0 +1,7 @@
+enrolled,scenario,full_provider_calls,index_provider_calls,selected_anchors,validator_calls
+1000,ordinary,1000,2,2,2
+1000,shared-policy,4,0,1000,3
+10000,ordinary,10000,2,2,2
+10000,shared-policy,4,0,10000,3
+30000,ordinary,30000,2,2,2
+30000,shared-policy,4,0,30000,3

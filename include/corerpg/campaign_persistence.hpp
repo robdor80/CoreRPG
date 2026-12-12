@@ -28,6 +28,8 @@ struct DecodedCampaignArchive final {
 };
 class CampaignPersistence final {
 public:
+    /// Convert a detached snapshot explicitly. The source remains available for rollback.
+    [[nodiscard]] static DecodedCampaignArchive extended_copy(const CampaignArchiveSnapshot&, const AgendaConfig&);
     [[nodiscard]] static CampaignArchiveSnapshot capture(const WorldState&,const RandomStreams&,const Timeline&);
     [[nodiscard]] static CampaignArchiveStatus validate(const CampaignArchiveSnapshot&,PersistenceLimits = {});
     [[nodiscard]] static CampaignArchiveBytes serialize(const CampaignArchiveSnapshot&,PersistenceLimits = {});

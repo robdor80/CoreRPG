@@ -46,6 +46,10 @@ KnowledgeChange WorldState::learn_fact(EntityId observer, FactKey key) {
     }
     if (!detail::revision_available(revision_)) return KnowledgeChange::revision_exhausted;
     auto value = detail::current_fact(*this, key);
+    require_save_growth(SaveTable::knowledge, old ? 0 : 1,
+                        old ? old->definition_id().size() : 0, value.definition_id().size());
+    const auto previous_text = old ? old->definition_id().size() : 0;
+    const auto replacement_text = value.definition_id().size();
     const auto position = std::lower_bound(knowledge_.begin(), knowledge_.end(), std::pair{observer, key},
         [](const auto& record, const auto& id) { return detail::knowledge_key(record) < id; });
     static_assert(std::is_nothrow_move_constructible_v<KnowledgeRecord>);
@@ -53,6 +57,7 @@ KnowledgeChange WorldState::learn_fact(EntityId observer, FactKey key) {
     if (position != knowledge_.end() && detail::knowledge_key(*position) == std::pair{observer, key})
         position->fact = std::move(value);
     else knowledge_.insert(position, {observer, std::move(value)});
+    if (agenda_limits_) agenda_text_bytes_ = agenda_text_bytes_ - previous_text + replacement_text;
     ++revision_;
     return KnowledgeChange::applied;
 }
@@ -68,9 +73,12 @@ KnowledgeChange WorldState::revoke_fact(EntityId observer, FactKey key) noexcept
     if (!detail::revision_available(revision_)) return KnowledgeChange::revision_exhausted;
     std::erase_if(knowledge_, [&](const auto& record) {
         if (record.observer != observer) return false;
-        if (key.kind != FactKind::existence) return record.fact.key == key;
-        return record.fact.key.subject == key.subject || record.fact.reference == key.subject ||
-               record.fact.key.target == key.subject;
+        const bool remove = key.kind == FactKind::existence
+            ? record.fact.key.subject == key.subject || record.fact.reference == key.subject ||
+                record.fact.key.target == key.subject
+            : record.fact.key == key;
+        if (remove && agenda_limits_) agenda_text_bytes_ -= record.fact.definition_id().size();
+        return remove;
     });
     ++revision_;
     return KnowledgeChange::applied;
@@ -81,7 +89,11 @@ KnowledgeChange WorldState::revoke_knowledge(EntityId observer) noexcept {
     if (!contains(observer)) return KnowledgeChange::observer_not_found;
     if (knowledge_of(observer).empty()) return KnowledgeChange::no_change;
     if (!detail::revision_available(revision_)) return KnowledgeChange::revision_exhausted;
-    std::erase_if(knowledge_, [observer](const auto& record) { return record.observer == observer; });
+    std::erase_if(knowledge_, [&](const auto& record) {
+        if (record.observer != observer) return false;
+        if (agenda_limits_) agenda_text_bytes_ -= record.fact.definition_id().size();
+        return true;
+    });
     ++revision_;
     return KnowledgeChange::applied;
 }

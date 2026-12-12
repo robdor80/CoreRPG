@@ -1,0 +1,914 @@
+[
+  {
+    "variant": "anchor",
+    "pass": 1,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 190938006.0,
+      "p95": 281983364,
+      "p99": 404089591,
+      "max": 404089591
+    },
+    "thread_cpu_ns": {
+      "p50": 190622759.0,
+      "p95": 273079230,
+      "p99": 395141109,
+      "max": 395141109
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 351144.0,
+      "p95": 8904134,
+      "p99": 8948482,
+      "max": 8948482
+    },
+    "involuntary_context_switches": 212,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 2162,
+    "max_wall_batch": {
+      "sample": 12,
+      "wall_ns": 404089591,
+      "cpu_ns": 395141109,
+      "involuntary_switches": 50
+    }
+  },
+  {
+    "variant": "localized",
+    "pass": 1,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 115418345.5,
+      "p95": 170873387,
+      "p99": 180352047,
+      "max": 180352047
+    },
+    "thread_cpu_ns": {
+      "p50": 115237782.0,
+      "p95": 160996219,
+      "p99": 180362303,
+      "max": 180362303
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 266395.0,
+      "p95": 7777211,
+      "p99": 9877168,
+      "max": 9877168
+    },
+    "involuntary_context_switches": 121,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1270,
+    "max_wall_batch": {
+      "sample": 5,
+      "wall_ns": 180352047,
+      "cpu_ns": 180362303,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "indexed",
+    "pass": 1,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 333841.5,
+      "p95": 509471,
+      "p99": 563201,
+      "max": 563201
+    },
+    "thread_cpu_ns": {
+      "p50": 334248.0,
+      "p95": 510242,
+      "p99": 564497,
+      "max": 564497
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -456.0,
+      "p95": -342,
+      "p99": -332,
+      "max": -332
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 92,
+    "max_wall_batch": {
+      "sample": 4,
+      "wall_ns": 563201,
+      "cpu_ns": 564497,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "anchor-profile",
+    "pass": 1,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 186707287.5,
+      "p95": 246151510,
+      "p99": 260043158,
+      "max": 260043158
+    },
+    "thread_cpu_ns": {
+      "p50": 186478927.5,
+      "p95": 239667176,
+      "p99": 252477509,
+      "max": 252477509
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 151322.0,
+      "p95": 6484334,
+      "p99": 7565649,
+      "max": 7565649
+    },
+    "involuntary_context_switches": 140,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 2018,
+    "max_wall_batch": {
+      "sample": 21,
+      "wall_ns": 260043158,
+      "cpu_ns": 252477509,
+      "involuntary_switches": 43
+    }
+  },
+  {
+    "variant": "localized-profile",
+    "pass": 1,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 114767445.5,
+      "p95": 154218077,
+      "p99": 160527266,
+      "max": 160527266
+    },
+    "thread_cpu_ns": {
+      "p50": 114729274.5,
+      "p95": 149361920,
+      "p99": 150398082,
+      "max": 150398082
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 1495.0,
+      "p95": 10129184,
+      "p99": 17447583,
+      "max": 17447583
+    },
+    "involuntary_context_switches": 88,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1213,
+    "max_wall_batch": {
+      "sample": 27,
+      "wall_ns": 160527266,
+      "cpu_ns": 150398082,
+      "involuntary_switches": 26
+    }
+  },
+  {
+    "variant": "indexed-profile",
+    "pass": 1,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 349520.5,
+      "p95": 496037,
+      "p99": 605593,
+      "max": 605593
+    },
+    "thread_cpu_ns": {
+      "p50": 349982.5,
+      "p95": 497535,
+      "p99": 608803,
+      "max": 608803
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -481.0,
+      "p95": -319,
+      "p99": -306,
+      "max": -306
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 90,
+    "max_wall_batch": {
+      "sample": 7,
+      "wall_ns": 605593,
+      "cpu_ns": 608803,
+      "involuntary_switches": 1
+    }
+  },
+  {
+    "variant": "indexed-profile",
+    "pass": 2,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 351904.5,
+      "p95": 483765,
+      "p99": 568763,
+      "max": 568763
+    },
+    "thread_cpu_ns": {
+      "p50": 352323.5,
+      "p95": 485095,
+      "p99": 551554,
+      "max": 551554
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -409.0,
+      "p95": -303,
+      "p99": 17209,
+      "max": 17209
+    },
+    "involuntary_context_switches": 3,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 81,
+    "max_wall_batch": {
+      "sample": 28,
+      "wall_ns": 568763,
+      "cpu_ns": 551554,
+      "involuntary_switches": 1
+    }
+  },
+  {
+    "variant": "localized-profile",
+    "pass": 2,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 114258629.5,
+      "p95": 151088106,
+      "p99": 155638935,
+      "max": 155638935
+    },
+    "thread_cpu_ns": {
+      "p50": 114254999.0,
+      "p95": 144421672,
+      "p99": 150968833,
+      "max": 150968833
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 742.5,
+      "p95": 4670102,
+      "p99": 6666434,
+      "max": 6666434
+    },
+    "involuntary_context_switches": 79,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1185,
+    "max_wall_batch": {
+      "sample": 0,
+      "wall_ns": 155638935,
+      "cpu_ns": 150968833,
+      "involuntary_switches": 31
+    }
+  },
+  {
+    "variant": "anchor-profile",
+    "pass": 2,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 192156242.5,
+      "p95": 205060304,
+      "p99": 210231102,
+      "max": 210231102
+    },
+    "thread_cpu_ns": {
+      "p50": 192150376.0,
+      "p95": 205029346,
+      "p99": 206900105,
+      "max": 206900105
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 21064.0,
+      "p95": 3249601,
+      "p99": 3330997,
+      "max": 3330997
+    },
+    "involuntary_context_switches": 66,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1882,
+    "max_wall_batch": {
+      "sample": 28,
+      "wall_ns": 210231102,
+      "cpu_ns": 206900105,
+      "involuntary_switches": 4
+    }
+  },
+  {
+    "variant": "indexed",
+    "pass": 2,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 323511.5,
+      "p95": 631826,
+      "p99": 1192050,
+      "max": 1192050
+    },
+    "thread_cpu_ns": {
+      "p50": 323942.5,
+      "p95": 633149,
+      "p99": 1194255,
+      "max": 1194255
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -448.5,
+      "p95": -328,
+      "p99": -321,
+      "max": -321
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 104,
+    "max_wall_batch": {
+      "sample": 27,
+      "wall_ns": 1192050,
+      "cpu_ns": 1194255,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "localized",
+    "pass": 2,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 110788477.5,
+      "p95": 200781866,
+      "p99": 205833602,
+      "max": 205833602
+    },
+    "thread_cpu_ns": {
+      "p50": 110741668.5,
+      "p95": 200793136,
+      "p99": 205813199,
+      "max": 205813199
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -1959.5,
+      "p95": 2746570,
+      "p99": 5773071,
+      "max": 5773071
+    },
+    "involuntary_context_switches": 43,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1177,
+    "max_wall_batch": {
+      "sample": 21,
+      "wall_ns": 205833602,
+      "cpu_ns": 205813199,
+      "involuntary_switches": 1
+    }
+  },
+  {
+    "variant": "anchor",
+    "pass": 2,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 195901872.0,
+      "p95": 223826262,
+      "p99": 380499095,
+      "max": 380499095
+    },
+    "thread_cpu_ns": {
+      "p50": 195903940.0,
+      "p95": 222548216,
+      "p99": 380314751,
+      "max": 380314751
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 749.5,
+      "p95": 3389807,
+      "p99": 6916946,
+      "max": 6916946
+    },
+    "involuntary_context_switches": 46,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1923,
+    "max_wall_batch": {
+      "sample": 21,
+      "wall_ns": 380499095,
+      "cpu_ns": 380314751,
+      "involuntary_switches": 2
+    }
+  },
+  {
+    "variant": "anchor",
+    "pass": 3,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 190471554.5,
+      "p95": 206702199,
+      "p99": 212285077,
+      "max": 212285077
+    },
+    "thread_cpu_ns": {
+      "p50": 190114437.5,
+      "p95": 204103550,
+      "p99": 212128910,
+      "max": 212128910
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 6372.5,
+      "p95": 4240772,
+      "p99": 6352192,
+      "max": 6352192
+    },
+    "involuntary_context_switches": 55,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1868,
+    "max_wall_batch": {
+      "sample": 30,
+      "wall_ns": 212285077,
+      "cpu_ns": 212128910,
+      "involuntary_switches": 1
+    }
+  },
+  {
+    "variant": "localized",
+    "pass": 3,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 107746659.0,
+      "p95": 116354073,
+      "p99": 120563107,
+      "max": 120563107
+    },
+    "thread_cpu_ns": {
+      "p50": 107749901.0,
+      "p95": 115963081,
+      "p99": 116320758,
+      "max": 116320758
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -60.0,
+      "p95": 3189758,
+      "p99": 4242349,
+      "max": 4242349
+    },
+    "involuntary_context_switches": 36,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1081,
+    "max_wall_batch": {
+      "sample": 6,
+      "wall_ns": 120563107,
+      "cpu_ns": 116320758,
+      "involuntary_switches": 11
+    }
+  },
+  {
+    "variant": "indexed",
+    "pass": 3,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 319909.0,
+      "p95": 464952,
+      "p99": 489288,
+      "max": 489288
+    },
+    "thread_cpu_ns": {
+      "p50": 320373.5,
+      "p95": 466072,
+      "p99": 490380,
+      "max": 490380
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -432.5,
+      "p95": -334,
+      "p99": -333,
+      "max": -333
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 86,
+    "max_wall_batch": {
+      "sample": 17,
+      "wall_ns": 489288,
+      "cpu_ns": 490380,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "anchor-profile",
+    "pass": 3,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 189935975.0,
+      "p95": 220478732,
+      "p99": 240054268,
+      "max": 240054268
+    },
+    "thread_cpu_ns": {
+      "p50": 189930114.5,
+      "p95": 220482456,
+      "p99": 240056096,
+      "max": 240056096
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 5257.0,
+      "p95": 4974604,
+      "p99": 5147243,
+      "max": 5147243
+    },
+    "involuntary_context_switches": 68,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1871,
+    "max_wall_batch": {
+      "sample": 1,
+      "wall_ns": 240054268,
+      "cpu_ns": 240056096,
+      "involuntary_switches": 1
+    }
+  },
+  {
+    "variant": "localized-profile",
+    "pass": 3,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 112977140.5,
+      "p95": 129965088,
+      "p99": 135423932,
+      "max": 135423932
+    },
+    "thread_cpu_ns": {
+      "p50": 112948036.0,
+      "p95": 126405093,
+      "p99": 130482917,
+      "max": 130482917
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -6289.0,
+      "p95": 3559995,
+      "p99": 4941015,
+      "max": 4941015
+    },
+    "involuntary_context_switches": 44,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1134,
+    "max_wall_batch": {
+      "sample": 8,
+      "wall_ns": 135423932,
+      "cpu_ns": 130482917,
+      "involuntary_switches": 16
+    }
+  },
+  {
+    "variant": "indexed-profile",
+    "pass": 3,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 368051.5,
+      "p95": 493833,
+      "p99": 644024,
+      "max": 644024
+    },
+    "thread_cpu_ns": {
+      "p50": 368615.5,
+      "p95": 494585,
+      "p99": 645605,
+      "max": 645605
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -609.0,
+      "p95": -335,
+      "p99": -327,
+      "max": -327
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 88,
+    "max_wall_batch": {
+      "sample": 8,
+      "wall_ns": 644024,
+      "cpu_ns": 645605,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "indexed-profile",
+    "pass": 4,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 348914.0,
+      "p95": 1429458,
+      "p99": 1986335,
+      "max": 1986335
+    },
+    "thread_cpu_ns": {
+      "p50": 349452.0,
+      "p95": 1431823,
+      "p99": 1987840,
+      "max": 1987840
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -513.5,
+      "p95": -293,
+      "p99": -291,
+      "max": -291
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 99,
+    "max_wall_batch": {
+      "sample": 15,
+      "wall_ns": 1986335,
+      "cpu_ns": 1987840,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "localized-profile",
+    "pass": 4,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 113378752.5,
+      "p95": 127852287,
+      "p99": 132821865,
+      "max": 132821865
+    },
+    "thread_cpu_ns": {
+      "p50": 113353509.5,
+      "p95": 127838628,
+      "p99": 132829799,
+      "max": 132829799
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -3905.5,
+      "p95": 3127981,
+      "p99": 3228974,
+      "max": 3228974
+    },
+    "involuntary_context_switches": 48,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1193,
+    "max_wall_batch": {
+      "sample": 2,
+      "wall_ns": 132821865,
+      "cpu_ns": 132829799,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "anchor-profile",
+    "pass": 4,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 182668232.5,
+      "p95": 199658732,
+      "p99": 201645966,
+      "max": 201645966
+    },
+    "thread_cpu_ns": {
+      "p50": 182405164.0,
+      "p95": 194240122,
+      "p99": 199666124,
+      "max": 199666124
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 9253.5,
+      "p95": 3226066,
+      "p99": 8950354,
+      "max": 8950354
+    },
+    "involuntary_context_switches": 57,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1782,
+    "max_wall_batch": {
+      "sample": 15,
+      "wall_ns": 201645966,
+      "cpu_ns": 192695612,
+      "involuntary_switches": 12
+    }
+  },
+  {
+    "variant": "indexed",
+    "pass": 4,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 335178.0,
+      "p95": 450426,
+      "p99": 493591,
+      "max": 493591
+    },
+    "thread_cpu_ns": {
+      "p50": 335596.0,
+      "p95": 451142,
+      "p99": 494629,
+      "max": 494629
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -417.0,
+      "p95": -324,
+      "p99": -318,
+      "max": -318
+    },
+    "involuntary_context_switches": 1,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 87,
+    "max_wall_batch": {
+      "sample": 27,
+      "wall_ns": 493591,
+      "cpu_ns": 494629,
+      "involuntary_switches": 0
+    }
+  },
+  {
+    "variant": "localized",
+    "pass": 4,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 115774629.5,
+      "p95": 126071317,
+      "p99": 129523070,
+      "max": 129523070
+    },
+    "thread_cpu_ns": {
+      "p50": 115708649.5,
+      "p95": 126078461,
+      "p99": 129197142,
+      "max": 129197142
+    },
+    "wall_minus_cpu_ns": {
+      "p50": -856.0,
+      "p95": 455936,
+      "p99": 3035874,
+      "max": 3035874
+    },
+    "involuntary_context_switches": 22,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1147,
+    "max_wall_batch": {
+      "sample": 15,
+      "wall_ns": 129523070,
+      "cpu_ns": 129197142,
+      "involuntary_switches": 1
+    }
+  },
+  {
+    "variant": "anchor",
+    "pass": 4,
+    "batches": 32,
+    "wall_ns": {
+      "p50": 188408105.5,
+      "p95": 223555205,
+      "p99": 239359224,
+      "max": 239359224
+    },
+    "thread_cpu_ns": {
+      "p50": 188091751.5,
+      "p95": 219635278,
+      "p99": 239340178,
+      "max": 239340178
+    },
+    "wall_minus_cpu_ns": {
+      "p50": 464.5,
+      "p95": 2760725,
+      "p99": 3919927,
+      "max": 3919927
+    },
+    "involuntary_context_switches": 56,
+    "voluntary_context_switches": 0,
+    "minor_faults": 0,
+    "cpus": [
+      0
+    ],
+    "cgroup_periods_throttled": 0,
+    "cgroup_throttled_us": 0,
+    "cpu_interrupts": 1824,
+    "max_wall_batch": {
+      "sample": 1,
+      "wall_ns": 239359224,
+      "cpu_ns": 239340178,
+      "involuntary_switches": 1
+    }
+  }
+]

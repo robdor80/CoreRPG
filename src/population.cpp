@@ -23,6 +23,7 @@ PopulationChange WorldState::declare_population(EntityId group, std::uint64_t to
     if (!detail::revision_available(revision_)) {
         return PopulationChange::revision_exhausted;
     }
+    require_save_growth(SaveTable::populations, 1);
     static_assert(std::is_nothrow_move_constructible_v<PopulationRecord>);
     static_assert(std::is_nothrow_move_assignable_v<PopulationRecord>);
     populations_.insert(position, {group, total, total});
@@ -77,6 +78,7 @@ MaterializationResult WorldState::materialize_population(EntityId group, std::ui
         return {MaterializationStatus::revision_exhausted, {}, 0};
     }
 
+    require_save_growth(SaveTable::memberships, count);
     // This is the only potentially throwing publication prerequisite. A failed
     // reserve preserves all records; scalar-only appends below cannot allocate.
     static_assert(std::is_nothrow_move_constructible_v<PopulationMembership>);

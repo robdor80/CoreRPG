@@ -6,6 +6,7 @@
 #include <corerpg/procedural.hpp>
 
 #include <array>
+#include <vector>
 
 namespace corerpg {
 class WorldState;
@@ -14,7 +15,7 @@ class Timeline;
 
 namespace corerpg::typed {
 
-namespace detail { struct State; }
+namespace detail { struct State; struct SnapshotAnchor; struct PropertyEdits; }
 
 using CampaignId = std::array<std::uint8_t, 16>;
 
@@ -64,13 +65,13 @@ struct StateLimits final {
 };
 
 enum class StateStatus : std::uint8_t {
-    ok, profile_required, profile_conflict, ineligible_world, invalid_campaign,
-    missing_validator, limit_exceeded, invalid_entity, unregistered_entity, unknown_type,
-    invalid_lifecycle, noncanonical, invalid_property, missing_property, read_only,
-    arithmetic_overflow, conservation_violation, invalid_transaction, stale_revision,
-    revision_exhausted, domain_rejected, domain_exception, allocation_failure,
-    invalid_scope, invalid_structure, invalid_observation,
-    origin_conflict, incompatible_catalog,
+    ok = 0, profile_required = 1, profile_conflict = 2, ineligible_world = 3, invalid_campaign = 4,
+    missing_validator = 5, limit_exceeded = 6, invalid_entity = 7, unregistered_entity = 8,
+    unknown_type = 9, invalid_lifecycle = 10, noncanonical = 11, invalid_property = 12,
+    missing_property = 13, read_only = 14, arithmetic_overflow = 15, conservation_violation = 16,
+    invalid_transaction = 17, stale_revision = 18, revision_exhausted = 19, domain_rejected = 20,
+    domain_exception = 21, allocation_failure = 22, invalid_scope = 23, invalid_structure = 24,
+    invalid_observation = 25, origin_conflict = 26, incompatible_catalog = 27,
 };
 
 enum class ReadStatus : std::uint8_t {
@@ -113,14 +114,17 @@ private:
     friend struct detail::State;
     friend class TypedState;
     ValidationView(const detail::State* state, std::span<const EntityId> scope,
-                   const WorldState* world = nullptr) noexcept
-        : state_{state}, scope_{scope}, world_{world} {}
+                   const WorldState* world = nullptr, detail::SnapshotAnchor* anchor = nullptr,
+                   const detail::PropertyEdits* edits = nullptr) noexcept
+        : state_{state}, scope_{scope}, world_{world}, anchor_{anchor}, edits_{edits} {}
 
     [[nodiscard]] bool permits(EntityId id) const noexcept;
 
     const detail::State* state_;
     std::span<const EntityId> scope_;
     const WorldState* world_;
+    detail::SnapshotAnchor* anchor_;
+    const detail::PropertyEdits* edits_;
 };
 
 struct DomainValidation {
@@ -213,6 +217,22 @@ using CompositeValidator = bool (*)(const CompositeValidation&);
 // and its anchor-only view. Return the number of IDs written.
 using BootstrapDependencies = std::size_t (*)(EntityId, const ValidationView&, std::span<EntityId>);
 
+// Version 1 accepts a constant ID or a scalar reference/unsigned property of
+// the anchor. Rules are ordered by type. The engine owns and interns the rules
+// when binding a profile. Zero and absent properties contribute no dependency.
+struct DependencyRule final {
+    TypeId type;
+    std::variant<EntityId, PropertyId> source;
+    std::optional<Lifecycle> lifecycle{};
+    bool operator==(const DependencyRule&) const = default;
+};
+
+struct DependencyProjection final {
+    std::uint32_t contract_version{1};
+    std::vector<DependencyRule> rules;
+    bool use_reverse_index{};
+};
+
 enum class OriginKind : std::uint8_t { authored = 1, procedural = 2 };
 // Logical references borrow keys for the duration of the request. An EntityId
 // in this variant can only designate an enrolled legacy entity.
@@ -295,6 +315,7 @@ struct AdmissionLimits final {
 struct SaveBudget final {
     PersistenceLimits limits{};
     std::uint64_t reserved_streams{};
+    std::uint64_t reserved_agenda_bytes{}; // Extra over the historical CRPGTIME envelope.
     bool operator==(const SaveBudget&) const = default;
 };
 
@@ -308,6 +329,8 @@ struct Profile final {
     BootstrapDependencies bootstrap_dependencies{};
     SaveBudget save_budget{};
     std::optional<AdmissionProfile> admission{};
+    // Alternative to bootstrap_dependencies for composite profiles.
+    std::optional<DependencyProjection> dependency_projection{};
 };
 
 struct TransactionResult {

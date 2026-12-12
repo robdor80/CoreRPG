@@ -1,0 +1,14 @@
+2026-12-11T05:01:56.0768059Z         Start 420: TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory
+2026-12-11T05:01:56.1004713Z 420/652 Test #420: TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory ......................................................................***Failed    0.02 sec
+2026-12-11T05:01:56.1005471Z Running main() from D:\a\CoreRPG\CoreRPG\build\dev\_deps\googletest-src\googletest\src\gtest_main.cc
+2026-12-11T05:01:56.1006057Z Note: Google Test filter = TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory
+2026-12-11T05:01:56.1006477Z [==========] Running 1 test from 1 test suite.
+2026-12-11T05:01:56.1006844Z [----------] Global test environment set-up.
+2026-12-11T05:01:56.1007080Z [----------] 1 test from TimelineAllocation
+2026-12-11T05:01:56.1007445Z [ RUN      ] TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory
+2026-12-11T05:01:56.1007738Z
+2026-12-11T05:01:56.1008596Z         Start 421: TimelineAllocation.AdvanceFailureLeavesPendingActionAndRngUntouched
+2026-12-11T05:02:03.8931466Z The following tests FAILED:
+2026-12-11T05:02:03.8933795Z 	420 - TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory (Failed)
+2026-12-11T05:02:03.8942225Z Errors while running CTest
+2026-12-11T05:02:03.9989523Z ##[error]Process completed with exit code 1.

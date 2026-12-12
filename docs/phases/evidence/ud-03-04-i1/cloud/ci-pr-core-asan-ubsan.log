@@ -1,0 +1,32 @@
+2026-12-04T22:13:36.0330104Z         Start  12: AgendaI1.P01HeapMatchesIndependentSortedOracle
+2026-12-04T22:13:36.2200321Z         Start  13: AgendaI1.P02OrderedMultipleCausesAndExactRetry
+2026-12-04T22:13:36.3148952Z         Start  14: AgendaI1.P03Ledger4096
+2026-12-04T22:13:36.7036573Z         Start  15: AgendaI1.P03Ledger4097
+2026-12-04T22:13:37.1004467Z         Start  16: AgendaI1.P03Ledger10000
+2026-12-04T22:13:37.9513421Z         Start  17: AgendaI1.P04PartitionsContinuationAndMonotonicFrontier
+2026-12-04T22:13:38.0699961Z         Start  18: AgendaI1.P05TypedCompositeRevalidatesAuthorityReadsetAndRevision
+2026-12-04T22:13:38.1693302Z         Start  19: AgendaI1.P05ReentrantAgendaMutationAndSnapshotAreDenied
+2026-12-04T22:13:38.2656331Z         Start  20: AgendaI1.P05ExactReservationAndRuntimeGrowth
+2026-12-04T22:13:38.3620291Z         Start  21: AgendaI1.P05V5ReservationPreventsAdmissionAndPreservesPopulation
+2026-12-04T22:13:38.4683529Z         Start  22: AgendaI1.P05PendingAndCauseCountBounds
+2026-12-04T22:13:38.5661551Z         Start  23: AgendaI1.P06IndependentGoldenCorruptionAndHistory
+2026-12-04T22:13:38.6692086Z         Start  24: AgendaI1.P06MigrationPreservesHistoricalBytesAndDoesNotReplay
+2026-12-04T22:13:38.7631396Z         Start  25: AgendaI1Stress.P03Ledger100000
+2026-12-04T22:14:31.6515615Z         Start 413: TimelineAllocation.I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes
+2026-12-04T22:14:31.6909481Z 413/518 Test #413: TimelineAllocation.I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes ..............................   Passed    0.04 sec
+2026-12-04T22:14:31.6911388Z         Start 414: TimelineAllocation.I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan
+2026-12-04T22:14:31.7320663Z 414/518 Test #414: TimelineAllocation.I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan ...................................   Passed    0.04 sec
+2026-12-04T22:14:31.7322050Z         Start 415: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+2026-12-04T22:14:31.7785792Z 415/518 Test #415: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy ............................   Passed    0.05 sec
+2026-12-04T22:14:31.7787326Z         Start 416: TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation
+2026-12-04T22:14:31.8357293Z 416/518 Test #416: TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation ...................................   Passed    0.06 sec
+2026-12-04T22:14:38.4060164Z         Start 515: AgendaProcess.legacy.write
+2026-12-04T22:14:38.4527347Z 515/518 Test #515: AgendaProcess.legacy.write ..............................................................................   Passed    0.05 sec
+2026-12-04T22:14:38.4527866Z         Start 516: AgendaProcess.legacy.read
+2026-12-04T22:14:38.4999487Z 516/518 Test #516: AgendaProcess.legacy.read ...............................................................................   Passed    0.05 sec
+2026-12-04T22:14:38.5001085Z         Start 517: AgendaProcess.typed.write
+2026-12-04T22:14:38.5479133Z 517/518 Test #517: AgendaProcess.typed.write ...............................................................................   Passed    0.05 sec
+2026-12-04T22:14:38.5480969Z         Start 518: AgendaProcess.typed.read
+2026-12-04T22:14:38.5996201Z 518/518 Test #518: AgendaProcess.typed.read ................................................................................   Passed    0.05 sec
+2026-12-04T22:14:38.6010198Z 100% tests passed out of 518
+2026-12-04T22:14:38.6010669Z Total Test time (real) =  63.77 sec

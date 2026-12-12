@@ -1,0 +1,34 @@
+2026-12-04T22:16:40.7128368Z         Start  12: AgendaI1.P01HeapMatchesIndependentSortedOracle
+2026-12-04T22:16:40.7628354Z         Start  13: AgendaI1.P02OrderedMultipleCausesAndExactRetry
+2026-12-04T22:16:40.7773101Z         Start  14: AgendaI1.P03Ledger4096
+2026-12-04T22:16:40.8817057Z         Start  15: AgendaI1.P03Ledger4097
+2026-12-04T22:16:40.9859967Z         Start  16: AgendaI1.P03Ledger10000
+2026-12-04T22:16:41.2284664Z         Start  17: AgendaI1.P04PartitionsContinuationAndMonotonicFrontier
+2026-12-04T22:16:41.2502781Z         Start  18: AgendaI1.P05TypedCompositeRevalidatesAuthorityReadsetAndRevision
+2026-12-04T22:16:41.2666574Z         Start  19: AgendaI1.P05ReentrantAgendaMutationAndSnapshotAreDenied
+2026-12-04T22:16:41.2817429Z         Start  20: AgendaI1.P05ExactReservationAndRuntimeGrowth
+2026-12-04T22:16:41.2959262Z         Start  21: AgendaI1.P05V5ReservationPreventsAdmissionAndPreservesPopulation
+2026-12-04T22:16:41.3143779Z         Start  22: AgendaI1.P05PendingAndCauseCountBounds
+2026-12-04T22:16:41.3294458Z         Start  23: AgendaI1.P06IndependentGoldenCorruptionAndHistory
+2026-12-04T22:16:41.3456514Z         Start  24: AgendaI1.P06MigrationPreservesHistoricalBytesAndDoesNotReplay
+2026-12-04T22:16:41.3606161Z         Start  25: AgendaI1Stress.P03Ledger100000
+2026-12-04T22:16:55.2252473Z         Start 413: TimelineAllocation.I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes
+2026-12-04T22:16:55.2326233Z 413/639 Test #413: TimelineAllocation.I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes ......................................................................   Passed    0.01 sec
+2026-12-04T22:16:55.2329272Z         Start 414: TimelineAllocation.I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan
+2026-12-04T22:16:55.2401356Z 414/639 Test #414: TimelineAllocation.I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan ...........................................................................   Passed    0.01 sec
+2026-12-04T22:16:55.2404687Z         Start 415: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+2026-12-04T22:16:55.2491884Z 415/639 Test #415: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy ....................................................................   Passed    0.01 sec
+2026-12-04T22:16:55.2495099Z         Start 416: TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation
+2026-12-04T22:16:55.2725916Z 416/639 Test #416: TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation ...........................................................................   Passed    0.02 sec
+2026-12-04T22:16:59.2975271Z 551/639 Test #551: ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt .................................................................***Skipped   0.01 sec
+2026-12-04T22:17:03.1430283Z         Start 636: AgendaProcess.legacy.write
+2026-12-04T22:17:03.1535517Z 636/639 Test #636: AgendaProcess.legacy.write ......................................................................................................................   Passed    0.01 sec
+2026-12-04T22:17:03.1538171Z         Start 637: AgendaProcess.legacy.read
+2026-12-04T22:17:03.1610202Z 637/639 Test #637: AgendaProcess.legacy.read .......................................................................................................................   Passed    0.01 sec
+2026-12-04T22:17:03.1612910Z         Start 638: AgendaProcess.typed.write
+2026-12-04T22:17:03.1695531Z 638/639 Test #638: AgendaProcess.typed.write .......................................................................................................................   Passed    0.01 sec
+2026-12-04T22:17:03.1698842Z         Start 639: AgendaProcess.typed.read
+2026-12-04T22:17:03.1777464Z 639/639 Test #639: AgendaProcess.typed.read ........................................................................................................................   Passed    0.01 sec
+2026-12-04T22:17:03.1800406Z 100% tests passed out of 639
+2026-12-04T22:17:03.1801044Z Total Test time (real) =  22.98 sec
+2026-12-04T22:17:03.1803401Z 	551 - ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt (Skipped)

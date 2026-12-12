@@ -3,6 +3,7 @@
 #include <corerpg/entity_id.hpp>
 #include <corerpg/entity_structure.hpp>
 #include <corerpg/knowledge.hpp>
+#include <corerpg/persistence_limits.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -159,6 +160,13 @@ class WorldState final {
     friend class Inspector;
     friend class typed::TypedState;
     friend class CampaignPersistence;
+    friend class Timeline;
+    enum class SaveTable { links, definitions, relations, populations, memberships, knowledge };
+    void require_save_growth(SaveTable, std::uint64_t count, std::size_t old_text = 0,
+                             std::size_t new_text = 0) const;
+    std::optional<PersistenceLimits> agenda_limits_;
+    // Derived only for opted-in legacy worlds.
+    std::uint64_t agenda_text_bytes_{};
     /// Private validated staging path; may throw without touching an existing world.
     explicit WorldState(const CampaignSnapshot& snapshot, const ContentCatalog* catalog);
     void swap_state(WorldState& other) noexcept {
@@ -172,6 +180,8 @@ class WorldState final {
         knowledge_.swap(other.knowledge_);
         typed_state_.swap(other.typed_state_);
         std::swap(activation_blocked_, other.activation_blocked_);
+        agenda_limits_.swap(other.agenda_limits_);
+        std::swap(agenda_text_bytes_, other.agenda_text_bytes_);
     }
     EntityId::value_type last_entity_id_{0};
     revision_type revision_{0};

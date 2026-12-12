@@ -35,6 +35,9 @@ public:
 
 private:
     friend class Persistence;
+    friend class CampaignPersistence;
+    friend class Timeline;
+    std::uint64_t stream_limit_{UINT64_MAX};
     /// Private validated staging path; propagates sentinel/proxy allocation failures.
     explicit RandomStreams(const CampaignSnapshot& snapshot);
     seed_type master_seed_;

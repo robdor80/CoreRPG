@@ -28,9 +28,11 @@ DefinitionBindingChange WorldState::bind_definition(EntityId entity, const Conte
     if (!detail::revision_available(revision_)) {
         return DefinitionBindingChange::revision_exhausted;
     }
+    require_save_growth(SaveTable::definitions, 1, 0, definition.value().size());
     // Copy inside the immutable value, so allocation exceptions never modify inputs.
     const auto value = std::make_shared<const DefinitionId>(definition);
     definitions_.insert(position, {entity, value});
+    if (agenda_limits_) agenda_text_bytes_ += definition.value().size();
     ++revision_;
     return DefinitionBindingChange::applied;
 }
@@ -61,6 +63,7 @@ RelationChange WorldState::add_relation(EntityRelation relation) {
     if (!detail::revision_available(revision_)) {
         return RelationChange::revision_exhausted;
     }
+    require_save_growth(SaveTable::relations, 1);
     static_assert(std::is_nothrow_move_constructible_v<EntityRelation>);
     static_assert(std::is_nothrow_move_assignable_v<EntityRelation>);
     relations_.insert(position, relation);

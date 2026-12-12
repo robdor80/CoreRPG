@@ -145,20 +145,16 @@ void read_properties(Reader& read, State& state, std::size_t count) {
 
 } // namespace
 
+std::size_t encoded_property_size(const StoredValue& value) noexcept {
+    constexpr std::size_t key_width = 10;
+    if (const auto* scalar = std::get_if<ScalarValue>(&value)) return key_width + atom_size(*scalar);
+    const auto& collection = *std::get<std::shared_ptr<const Collection>>(value);
+    // The schema gives the whole collection a single scalar type and width.
+    return key_width + 3 + (collection.empty() ? 0 : collection.size() * atom_size(collection.front()));
+}
+
 std::size_t encoded_state_size(const State& state) noexcept {
-    std::size_t size = typed_header_size + state.descriptor->size() + entity_width * state.entities.size();
-    for (const auto& property : state.properties) {
-        size += 10;
-        if (const auto* scalar = std::get_if<ScalarValue>(&property.value)) {
-            size += atom_size(*scalar);
-        } else {
-            size += 3;
-            for (const auto& atom : *std::get<std::shared_ptr<const Collection>>(property.value)) {
-                size += atom_size(atom);
-            }
-        }
-    }
-    return size;
+    return typed_header_size + state.descriptor->size() + entity_width * state.entities.size() + state.property_bytes;
 }
 
 bool fits_save_budget(const State& state) noexcept {
@@ -247,7 +243,7 @@ DecodedState decode_state(std::span<const std::uint8_t> bytes, std::uint64_t iss
             previous = id;
         }
         read_properties(read, *state, property_count);
-        require(read.remaining() == 0, PersistenceStatus::invalid_size);
+        require(read.remaining() == 0 && encoded_state_size(*state) == bytes.size(), PersistenceStatus::invalid_size);
         require(validate_complete(*state, issued) == StateStatus::ok);
         return {PersistenceStatus::success, std::move(state)};
     } catch (const Invalid& error) {
@@ -260,6 +256,7 @@ bool same_profile(const State& state, const Profile& profile) {
         profile.validator_id == state.profile.validator_id &&
         profile.validator_version == state.profile.validator_version &&
         static_cast<bool>(profile.composite_validator) == static_cast<bool>(state.profile.composite_validator) &&
+        same_dependency_projection(state.profile, profile) &&
         same_admission(state.profile.admission, profile.admission) &&
         profile.schema.fingerprint() == state.profile.schema.fingerprint() &&
         (&state.profile.schema.schema() == &profile.schema.schema() ||

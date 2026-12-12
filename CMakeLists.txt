@@ -26,6 +26,8 @@ target_sources(
     CoreRPG
     PRIVATE
         src/timeline.cpp
+        src/agenda.cpp
+        src/agenda_persistence.cpp
         src/typed_schema.cpp
         src/typed_state.cpp
         src/composite_effects.cpp
@@ -84,6 +86,7 @@ target_sources(
             include/corerpg/pack_dependency.hpp
             include/corerpg/pack_id.hpp
             include/corerpg/procedural.hpp
+            include/corerpg/persistence_limits.hpp
             include/corerpg/persistence.hpp
             include/corerpg/random.hpp
             include/corerpg/random_streams.hpp

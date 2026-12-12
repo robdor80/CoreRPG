@@ -14,6 +14,24 @@ inline std::array<std::uint64_t,4> timed_operation(const ActionOperation& operat
         else return {5,op.stream_id,op.minimum,op.maximum};
     },operation);
 }
+inline bool read_timed_operation(ActionOperation& result, std::uint64_t tag,
+                                 std::uint64_t a, std::uint64_t b, std::uint64_t c) noexcept {
+    switch (tag) {
+    case 1:
+        if (c) return false;
+        result = PlaceEntityAction{EntityId{a}, EntityId{b}};
+        break;
+    case 2:
+        if (b || c) return false;
+        result = RemoveContainmentAction{EntityId{a}};
+        break;
+    case 3: result = AddRelationAction{{EntityId{a}, RelationKind{b}, EntityId{c}}}; break;
+    case 4: result = RemoveRelationAction{{EntityId{a}, RelationKind{b}, EntityId{c}}}; break;
+    case 5: result = StreamRollAction{a, b, c}; break;
+    default: return false;
+    }
+    return true;
+}
 inline bool timed_operation_valid(const ActionOperation& op, std::uint64_t last) noexcept {
     const auto v=timed_operation(op);
     const auto entity=[&](auto id) { return id>0 && id<=last; };

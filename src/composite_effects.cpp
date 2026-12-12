@@ -15,6 +15,7 @@ namespace {
 
 using detail::RecordKey;
 using detail::State;
+using detail::PropertyEdits;
 
 constexpr bool changed(StructuralChange change) noexcept {
     return change == StructuralChange::add || change == StructuralChange::remove;
@@ -79,6 +80,14 @@ struct Plan {
     }
 };
 
+bool can_stage_numeric(const State& state, const Plan& plan, const CompositeEffect& effect) noexcept {
+    if (std::holds_alternative<TransferProperty>(effect)) return true;
+    const auto* edit = std::get_if<EditEntity>(&effect);
+    if (!edit) return false;
+    const auto* adjust = std::get_if<AdjustProperty>(&edit->operation);
+    return adjust && detail::numeric_record(state.property({plan.resolve(edit->entity), adjust->id}));
+}
+
 StateStatus resolve_atom(const Plan& plan, const CompositeScalar& source, ScalarValue& atom) noexcept {
     if (const auto* local = std::get_if<LocalReference>(&source)) {
         const auto id = plan.resolve(local->entity);
@@ -113,8 +122,9 @@ StateStatus resolve_value(const Plan& plan, const CompositeValue& input, Apply a
 
 class Staging final {
 public:
-    Staging(WorldState& structure, State& typed_state, const Plan& plan)
-        : world_{structure}, state_{typed_state}, plan_{plan} {}
+    Staging(WorldState& structure, const State& typed_state, const Plan& plan,
+            State* candidate, PropertyEdits* edits)
+        : world_{structure}, state_{typed_state}, plan_{plan}, candidate_{candidate}, edits_{edits} {}
 
     StateStatus operator()(const CreateEntity& create) {
         const auto id = plan_.resolve(create.entity);
@@ -126,7 +136,7 @@ public:
             if (!spec) return StateStatus::invalid_property;
             if (!(previous < spec->id)) return StateStatus::noncanonical;
             const auto status = resolve_value(plan_, initial.value, [&](const auto& value) {
-                return detail::set_property(state_, id, *spec, value);
+                return detail::set_property(*candidate_, id, *spec, value);
             });
             if (status != StateStatus::ok) return status;
             previous = spec->id;
@@ -141,13 +151,14 @@ public:
     StateStatus operator()(const EditEntity& edit) {
         const auto id = plan_.resolve(edit.entity);
         if (const auto status = plan_.operand(id, world_, true); status != StateStatus::ok) return status;
+        if (const auto* adjust = std::get_if<AdjustProperty>(&edit.operation)) return apply_adjustment(id, *adjust);
         return std::visit([&](const auto& field) {
             if constexpr (std::same_as<std::decay_t<decltype(field)>, CompositeProperty>) {
                 return resolve_value(plan_, field.value, [&](const auto& value) {
-                    return detail::edit(state_, {id, SetProperty{field.id, value}});
+                    return detail::edit(*candidate_, {id, SetProperty{field.id, value}});
                 });
             } else {
-                return detail::edit(state_, {id, field});
+                return detail::edit(*candidate_, {id, field});
             }
         }, edit.operation);
     }
@@ -184,8 +195,8 @@ public:
         const auto target_type = state_.entity(target)->type;
         const PropertyKey debit{source_type, transfer.debit};
         const PropertyKey credit{target_type, transfer.credit};
-        const auto from = state_.read(source, debit.property);
-        const auto to = state_.read(target, credit.property);
+        const auto from = state_.read(source, debit.property, edits_);
+        const auto to = state_.read(target, credit.property, edits_);
         if (from.status == ReadStatus::unknown_property || to.status == ReadStatus::unknown_property)
             return StateStatus::invalid_property;
         if (!from.value || !to.value) return StateStatus::missing_property;
@@ -196,9 +207,9 @@ public:
             if (std::ranges::binary_search(rule.members, debit) != std::ranges::binary_search(rule.members, credit))
                 return StateStatus::conservation_violation;
         }
-        auto status = detail::edit(state_, {source, AdjustProperty{debit.property, transfer.magnitude, true}});
+        auto status = apply_adjustment(source, {debit.property, transfer.magnitude, true});
         if (status == StateStatus::ok)
-            status = detail::edit(state_, {target, AdjustProperty{credit.property, transfer.magnitude, false}});
+            status = apply_adjustment(target, {credit.property, transfer.magnitude, false});
         if (status == StateStatus::ok)
             transfers_[transfer_count_++] = {{source, debit.property}, source_type,
                                             {target, credit.property}, target_type, transfer.magnitude};
@@ -254,7 +265,7 @@ public:
                     } else {
                         old_sum.append(detail::conserved_amount(before, key));
                     }
-                    new_sum.append(detail::conserved_amount(state_, key));
+                    new_sum.append(detail::conserved_amount(state_, key, edits_));
                 }
                 if (!applies) continue;
                 for (const auto& transfer : std::span{transfers_}.first(transfer_count_)) {
@@ -272,14 +283,20 @@ public:
     }
 
 private:
+    StateStatus apply_adjustment(EntityId id, const AdjustProperty& adjust) {
+        return edits_ ? edits_->adjust(state_, id, adjust) : detail::edit(*candidate_, {id, adjust});
+    }
+
     StateStatus mutable_entity(EntityId id) const noexcept {
         if (const auto status = plan_.operand(id, world_, true); status != StateStatus::ok) return status;
         return detail::mutable_enrollment(state_, id);
     }
 
     WorldState& world_;
-    State& state_;
+    const State& state_;
     const Plan& plan_;
+    State* candidate_;
+    PropertyEdits* edits_;
     std::array<StagedTransfer, StateLimits::max_effects> transfers_;
     std::size_t transfer_count_{};
 };
@@ -351,45 +368,92 @@ CompositeResult TypedState::apply(WorldState& world, const CompositeTransaction&
     plan.scope = std::span{scope}.first(selected.size() + reads.size());
 
     try {
-        auto candidate = std::make_shared<State>(before);
-        for (std::size_t i = 0; i < result.creation_count; ++i) {
-            const auto* type = before.profile.schema.find_type(initial[i]->type);
-            candidate->entities.push_back({result.creations[i].entity, type->id, initial[i]->lifecycle});
-        }
-        // A detached scratch world reuses the legacy primitives. The live
-        // typed slot remains bound throughout staging and domain validation.
-        WorldState staged{world};
+        std::optional<PropertyEdits> replacements;
+        std::shared_ptr<State> candidate;
+        std::optional<WorldState> staged;
         WorldState::TypedSlot detached;
-        staged.typed_state_.swap(detached);
-        Staging effects{staged, *candidate, plan};
+        if (std::ranges::all_of(tx.effects, [&](const auto& effect) {
+                return can_stage_numeric(before, plan, effect);
+            })) {
+            replacements.emplace();
+        } else {
+            candidate = std::make_shared<State>(before);
+            for (std::size_t i = 0; i < result.creation_count; ++i) {
+                const auto* type = before.profile.schema.find_type(initial[i]->type);
+                candidate->entities.push_back({result.creations[i].entity, type->id, initial[i]->lifecycle});
+            }
+            // Only the general route needs a detached world for legacy primitives.
+            staged.emplace(world);
+            staged->typed_state_.swap(detached);
+        }
+        auto& after_world = staged ? *staged : world;
+        const auto& after = candidate ? *candidate : before;
+        auto* edits = replacements ? &*replacements : nullptr;
+        Staging effects{after_world, after, plan, candidate.get(), edits};
         for (const auto& effect : tx.effects) {
             const auto status = std::visit(effects, effect);
             if (status != StateStatus::ok) return reject(status);
         }
         if (!effects.conserved(before, std::span{initial}.first(result.creation_count)))
             return reject(StateStatus::conservation_violation);
-        if (staged.revision_ == revision) ++staged.revision_;
+        if (staged && staged->revision_ == revision) ++staged->revision_;
         if (structural) {
-            if (!prepare_save_budget(staged, *candidate, candidate->accounted_streams))
+            if (!prepare_save_budget(after_world, *candidate, candidate->accounted_streams))
                 return reject(StateStatus::limit_exceeded);
             const corerpg::detail::WorldValidationView view{
-                staged.entity_count(), staged.revision(), staged.containment_, staged.definitions_,
-                staged.relations_, staged.populations_, staged.population_memberships_, staged.knowledge_,
+                after_world.entity_count(), after_world.revision(), after_world.containment_, after_world.definitions_,
+                after_world.relations_, after_world.populations_, after_world.population_memberships_, after_world.knowledge_,
                 candidate->profile.admission ? save_format_version_v5 : save_format_version_v4};
             if (corerpg::detail::validate_world_structure(view) != PersistenceStatus::success)
                 return reject(StateStatus::invalid_structure);
         }
-        if (!structural && !detail::fits_save_budget(*candidate)) return reject(StateStatus::limit_exceeded);
-        auto status = candidate->domain_snapshot(ValidationPhase::candidate, staged, selected, plan.scope);
+        // Every replacement preserves its key, tag and encoded payload width.
+        if (!structural && !detail::fits_save_budget(after)) return reject(StateStatus::limit_exceeded);
+        const auto& projection = before.profile.dependency_projection;
+        const bool indexed = projection && projection->use_reverse_index;
+        const bool properties_only = indexed && !structural && result.creation_count == 0 &&
+            std::ranges::none_of(tx.effects, [](const auto& effect) {
+                const auto* edit = std::get_if<EditEntity>(&effect);
+                return edit && std::holds_alternative<TransitionLifecycle>(edit->operation);
+            });
+        const auto* index = properties_only ? before.reverse_dependencies.get() : nullptr;
+        auto status = after.domain_snapshot(ValidationPhase::candidate, after_world, selected, plan.scope, {}, edits,
+                                            index);
         if (status != StateStatus::ok) return reject(status);
-        status = candidate->domain_composite({
+        status = after.domain_composite({
             ValidationPhase::apply, &tx, {}, selected, reads, result.created(),
-            {&before, plan.scope, &world}, {candidate.get(), plan.scope, &staged}});
+            {&before, plan.scope, &world}, {&after, plan.scope, &after_world, nullptr, edits}});
         if (status != StateStatus::ok) return reject(status);
-        result.revision_after = staged.revision();
-        staged.typed_state_.swap(detached);
-        staged.typed_state_.publish(std::move(candidate));
-        world.swap_state(staged);
+        if (edits) {
+            // All State instances are constructed mutable. A snapshot or a
+            // world copy can retain a const owner, in which case detach before writing.
+            if (world.typed_state_.share().use_count() == 1) {
+                auto& state = const_cast<State&>(before);
+                if (indexed) state.update_dependency_index(before, selected, edits);
+                edits->publish(state);
+            } else {
+                candidate = std::make_shared<State>(before);
+                if (indexed) candidate->update_dependency_index(before, selected, edits);
+                edits->publish(*candidate);
+                world.typed_state_.publish(std::move(candidate));
+            }
+            result.revision_after = ++world.revision_;
+        } else {
+            if (properties_only) {
+                // The live world and the detached slot are the two internal
+                // owners. Once only they remain, the candidate can reuse the
+                // index without making a copy of its unaffected buckets.
+                if (world.typed_state_.share().use_count() == 2)
+                    const_cast<State&>(before).reverse_dependencies.reset();
+                candidate->update_dependency_index(before, selected, nullptr);
+            } else if (indexed) {
+                candidate->rebuild_dependency_index();
+            }
+            result.revision_after = staged->revision();
+            staged->typed_state_.swap(detached);
+            staged->typed_state_.publish(std::move(candidate));
+            world.swap_state(*staged);
+        }
         return result;
     } catch (const std::bad_alloc&) {
         return reject(StateStatus::allocation_failure);
