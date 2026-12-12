@@ -17,6 +17,7 @@ add_executable(
     corerpg_tests
     timeline_test.cpp
     agenda_test.cpp
+    agenda_i2_test.cpp
     typed_schema_test.cpp
     typed_state_test.cpp
     composite_effects_test.cpp
@@ -374,8 +375,8 @@ gtest_discover_tests(corerpg_procedural_allocation_tests)
 add_executable(corerpg_agenda_process agenda_process.cpp)
 target_link_libraries(corerpg_agenda_process PRIVATE CoreRPG::CoreRPG)
 target_compile_features(corerpg_agenda_process PRIVATE cxx_std_20)
-foreach(mode legacy typed)
-    set(checkpoint "${CMAKE_CURRENT_BINARY_DIR}/agenda-i1-${mode}.bin")
+foreach(mode legacy typed legacy-i2 typed-i2)
+    set(checkpoint "${CMAKE_CURRENT_BINARY_DIR}/agenda-${mode}.bin")
     add_test(NAME AgendaProcess.${mode}.write COMMAND corerpg_agenda_process write "${mode}" "${checkpoint}")
     set_tests_properties(AgendaProcess.${mode}.write PROPERTIES FIXTURES_SETUP agenda_${mode})
     add_test(NAME AgendaProcess.${mode}.read COMMAND corerpg_agenda_process read "${mode}" "${checkpoint}")

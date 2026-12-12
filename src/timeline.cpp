@@ -40,7 +40,7 @@ TimelineStatus Timeline::schedule(const WorldState& world,const TimedAction& act
 }
 TimelineResult Timeline::advance(WorldState& world,RandomStreams& random,std::uint64_t horizon,
                                   std::size_t limit) noexcept {
-    if (extended()) return advance_extended(world, random, horizon, limit);
+    if (extended()) return advance_extended(world, random, horizon, {limit, limit, limit}, nullptr);
     if (world.typed_profile_active()) return {TimelineStatus::profile_requires_transaction, 0, now(), false, {}};
     if (horizon<state_.now) return {TimelineStatus::backwards_time, 0, now(), false, {}};
     std::size_t processed=0;
@@ -76,8 +76,14 @@ TimelineResult Timeline::advance(WorldState& world,RandomStreams& random,std::ui
         ++processed;
     }
 }
+TimelineResult Timeline::advance(WorldState& world, RandomStreams& random, std::uint64_t horizon,
+                                 AgendaWorkBudget budget, AgendaAuthorization authorize) noexcept {
+    if (extended()) return advance_extended(world, random, horizon, budget, authorize);
+    return advance(world, random, horizon, std::min(budget.actions, budget.effects));
+}
+
 bool Timeline::validate(const TimelineSnapshot& snapshot,std::uint64_t last,std::uint64_t revision) noexcept {
-    if (snapshot.agenda || snapshot.records.size()>max_records) return false;
+    if (snapshot.agenda || snapshot.evolution || snapshot.records.size()>max_records) return false;
     const TimedRecord* last_completed=nullptr;
     for (std::size_t i=0;i<snapshot.records.size();++i) {
         const auto& r=snapshot.records[i]; const auto& a=r.action;
