@@ -323,6 +323,7 @@ private:
     [[nodiscard]] std::uint32_t& queue_position(AgendaKey) noexcept;
     void update_wake(std::uint32_t, std::optional<AgendaKey>) noexcept;
     void rebuild_temporal(const TimelineSnapshot&);
+    [[nodiscard]] std::size_t required_event_ordinals(std::uint64_t reserved_crossings) const noexcept;
     [[nodiscard]] TimelineStatus execute_crossing(WorldState&, AgendaKey);
     [[nodiscard]] TimelineStatus apply_temporal_change(const AgendaRequest&, const AgendaTemporalChange&);
     void swap_queue_entries(std::size_t, std::size_t) noexcept;

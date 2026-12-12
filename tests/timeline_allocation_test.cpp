@@ -663,3 +663,40 @@ TEST(TimelineAllocation, I3EnrollmentChangeCrossingAndRestorePreserveAtomicity) 
     EXPECT_EQ(time.temporal_frontier(row.identity), 7U);
     EXPECT_EQ(time.temporal_subscription_count(), 2U);
 }
+
+TEST(TimelineAllocation, I3CrossingsCannotExhaustTheOrdinalsReservedForFollowingEffects) {
+    using namespace agenda_fixture;
+    WorldState world;
+    RandomStreams rng{42};
+    Timeline time;
+    const auto actor = world.create_entity();
+    const auto target = world.create_entity();
+    ASSERT_TRUE(enable(world, rng, time));
+    ASSERT_TRUE(enable_temporal(world, rng, time));
+    const auto row = temporal_row(actor, 1, 0, 10, 0, 100, {1, 2, 3, 4});
+    ASSERT_EQ(time.enroll_temporal(world, row, allow_enrollment), TimelineStatus::completed);
+    const auto place = legacy(1, 2, actor, PlaceEntityAction{actor, target});
+    ASSERT_EQ(time.schedule(world, place), TimelineStatus::completed);
+    EXPECT_EQ(time.advance(world, rng, 2, AgendaWorkBudget{4, 0, 4}, allow).processed, 4U);
+    const auto partial = save(world, rng, time);
+    ASSERT_EQ(partial.status, CampaignArchiveStatus::success);
+    ASSERT_EQ(CampaignPersistence::load(partial.bytes, world, rng, time), CampaignArchiveStatus::success);
+    // Consolidation plus ordinal publication have been reserved. The world
+    // effect may fail while staging, and no allocation can occur after it.
+    bool completed{};
+    for (std::size_t fault = 0; fault < 256; ++fault) {
+        ASSERT_EQ(CampaignPersistence::load(partial.bytes, world, rng, time), CampaignArchiveStatus::success);
+        TimelineResult result;
+        { AllocationFailure fail{fault}; result = time.advance(world, rng, 2, AgendaWorkBudget{}, allow); }
+        if (result.status == TimelineStatus::completed) {
+            EXPECT_EQ(result.processed, 1U);
+            EXPECT_EQ(world.container_of(actor).container, target);
+            EXPECT_EQ(time.find(1)->receipt.state, TimedState::accepted);
+            completed = true;
+            break;
+        }
+        ASSERT_EQ(result.status, TimelineStatus::allocation_failure) << fault;
+        EXPECT_EQ(save(world, rng, time).bytes, partial.bytes);
+    }
+    EXPECT_TRUE(completed);
+}

@@ -477,6 +477,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
         }
         last_id_ = pending_.size() + terminal_.size();
+        rebuild_temporal(snapshot);
         if (state_.evolution) {
             delivery_epoch_ = std::make_shared<const int>(0);
             const auto register_retry = [&](const auto& entry) {
@@ -494,7 +495,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
             const auto inherited = static_cast<std::size_t>(state_.evolution->inherited_terminals);
             if (inherited) inherited_frontier_ = ordered[inherited - 1];
             // Account for every pending receipt before permitting any effects after restore.
-            event_ids_.reserve(ordered.size() - inherited + pending_.size());
+            event_ids_.reserve(ordered.size() - inherited + required_event_ordinals(reserved_crossings_));
             for (const auto& key : std::span{ordered}.subspan(inherited)) {
                 event_ids_.push_back(key.id);
                 const auto& record = terminal_.find(key.id)->second;
@@ -510,7 +511,6 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
             }
         }
     }
-    rebuild_temporal(snapshot);
     heap_positions_.resize(extended() ? last_id_ : state_.records.size(), no_position);
     for (std::size_t i = 0; i < queue_.size(); ++i)
         queue_position(queue_[i]) = static_cast<std::uint32_t>(i);
@@ -562,7 +562,7 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
         // Construct a detached node. Vector failure leaves live indexes untouched.
         decltype(pending_) staging{std::less<std::uint64_t>{}};
         staging.try_emplace(id, request, AgendaReceipt{});
-        const auto ordinals = event_ids_.size() + queue_.size() + 1;
+        const auto ordinals = required_event_ordinals(reserved_crossings_) + 1;
         if (evolved && ordinals > event_ids_.capacity()) {
             // Reserve the terminal's ordinal at admission, outside the advancing path.
             const auto maximum = state_.agenda->entry_bytes /
@@ -613,7 +613,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         return TimelineResult{status, processed, now(), true, continuation, effects, events};
     };
     // A standard container copy can drop spare capacity. Repair it before any action.
-    const auto ordinals = event_ids_.size() + queue_.size();
+    const auto ordinals = required_event_ordinals(reserved_crossings_);
     if (evolved && ordinals > event_ids_.capacity() && budget.actions && budget.events &&
         !queue_.empty() && queue_.front().due <= horizon) {
         try {

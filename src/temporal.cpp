@@ -198,6 +198,11 @@ void reserve_more(auto& sequence, std::size_t size) {
 }
 } // namespace
 
+std::size_t Timeline::required_event_ordinals(std::uint64_t reserved_crossings) const noexcept {
+    return event_ids_.size() + pending_.size() +
+        static_cast<std::size_t>(reserved_crossings / detail::crossing_charge);
+}
+
 void Timeline::update_wake(std::uint32_t slot, std::optional<AgendaKey> key) noexcept {
     const auto position = wake_positions_[slot];
     if (!key) {
@@ -256,6 +261,7 @@ TimelineStatus Timeline::enroll_temporal(const WorldState& world, const Temporal
         reserve_more(state_.anchors, slot + 1ULL);
         reserve_more(wake_positions_, slot + 1ULL);
         if (future.key) reserve_more(queue_, queue_.size() + 1);
+        reserve_more(event_ids_, required_event_ordinals(reserved_crossings_ + reserve));
         decltype(subscriptions_) added{std::less<Subscription>{}};
         if (row.rule.enabled)
             for (const auto key : row.dependencies)
@@ -307,7 +313,6 @@ TimelineStatus Timeline::execute_crossing(WorldState& world, AgendaKey key) {
         row.rule.thresholds[next.threshold], detail::project(anchor, key.due), rising);
     if (anchor.cause) occurrence.causes.push_back({anchor.cause, CauseKind::association});
     reserve_more(heap_positions_, heap_positions_.size() + 1);
-    reserve_more(event_ids_, event_ids_.size() + 1);
     const auto charge = detail::request_size(occurrence) + detail::agenda_receipt_size(true);
     const auto revision = world.revision();
     const auto id = occurrence.key.id;
@@ -372,6 +377,7 @@ TimelineStatus Timeline::apply_temporal_change(const AgendaRequest& request, con
     if (pending > state_.agenda->max_pending || reserved > state_.agenda->entry_bytes - charged_bytes_)
         return TimelineStatus::limit_exceeded;
     reserve_more(queue_, pending + 1);
+    reserve_more(event_ids_, required_event_ordinals(reserved));
     decltype(subscriptions_) added{std::less<Subscription>{}};
     if (change.replace_dependencies) {
         const auto slot = updates.front().slot;
