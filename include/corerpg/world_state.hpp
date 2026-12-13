@@ -14,6 +14,7 @@
 
 namespace corerpg {
 
+namespace psych {class Campaign; namespace detail {struct Root;}}
 namespace typed { class TypedState; namespace detail { struct State; } }
 struct CampaignSnapshot;
 class ContentCatalog;
@@ -160,6 +161,8 @@ class WorldState final {
     friend class Inspector;
     friend class typed::TypedState;
     friend class CampaignPersistence;
+    friend class psych::Campaign;
+    friend struct psych::detail::Root;
     friend class Timeline;
     enum class SaveTable { links, definitions, relations, populations, memberships, knowledge };
     void require_save_growth(SaveTable, std::uint64_t count, std::size_t old_text = 0,

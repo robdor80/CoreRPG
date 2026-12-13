@@ -345,6 +345,8 @@ public:
                                         std::uint64_t revision) noexcept;
 private:
     friend class CampaignPersistence;
+    friend class psych::Campaign;
+    friend struct psych::detail::Root;
     friend class HistoryPersistence;
     [[nodiscard]] bool bound_to(const WorldState&) const noexcept;
     void prepare_queue_entry(AgendaKey);

@@ -6,6 +6,7 @@
 #include <set>
 #include <vector>
 
+namespace corerpg::psych::detail {struct Block;}
 namespace corerpg::typed::detail {
 
 struct OriginRegistry;
@@ -50,6 +51,7 @@ struct State final {
     std::vector<PropertyRecord> properties = std::vector<PropertyRecord>(0);
     std::size_t collection_items{};
     std::shared_ptr<const OriginRegistry> origins;
+    std::shared_ptr<const psych::detail::Block> psychology;
     // Derived runtime accounting, never serialized or compared as wire state.
     std::size_t property_bytes{};
     std::uint64_t save_base_bytes{};
