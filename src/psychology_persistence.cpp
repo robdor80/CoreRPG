@@ -1,0 +1,286 @@
+#include "agenda_internal.hpp"
+#include "persistence_internal.hpp"
+#include "psychology_internal.hpp"
+#include <corerpg/history.hpp>
+#include <stdexcept>
+
+namespace corerpg::psych {
+using namespace detail;
+using Status = CampaignArchiveStatus;
+namespace {
+constexpr std::size_t header = 224;
+U get(View data, std::size_t at, unsigned width = 8) {
+    require(at <= data.size() && width <= data.size() - at);
+    U n = 0;
+    for (unsigned i = 0; i < width; ++i)
+        n |= U(data[at + i]) << (8 * i);
+    return n;
+}
+void append(Bytes &into, View data) { into.insert(into.end(), data.begin(), data.end()); }
+void seal(Bytes &bytes) { put(bytes, corerpg::detail::save_checksum(bytes), 4); }
+void check(View data) {
+    require(data.size() >= 4);
+    if (get(data, data.size() - 4, 4) != corerpg::detail::save_checksum(data.first(data.size() - 4)))
+        throw Status::checksum_mismatch;
+}
+// Only the section framing changes. Keep the existing decoders authoritative
+// for the structural records, typed core, origins and v7 agenda.
+Bytes frame(View original, View core, unsigned version) {
+    Bytes out(0);
+    const auto prior = get(original, 24);
+    require(original.size() >= header + 4 && prior <= original.size() - header - 4);
+    out.reserve(original.size() - prior + core.size());
+    append(out, original.first(8));
+    put(out, version, 4);
+    append(out, original.subspan(12, 12));
+    put(out, core.size(), 8);
+    append(out, original.subspan(32, header - 32));
+    append(out, core);
+    append(out, original.subspan(header + prior, original.size() - header - prior - 4));
+    seal(out);
+    return out;
+}
+Bytes transcode(View source, View &block, bool writing) {
+    require(source.size() >= header + 4);
+    auto n = get(source, 24);
+    require(n >= 108 && n <= source.size() - header - 4);
+    auto save = source.subspan(header, n);
+    const auto version = get(save, 8, 4);
+    if (writing)
+        require(version == 4 || version == 5);
+    else {
+        if (version != 6 || get(source, 8, 4) != 8)
+            throw Status::unsupported_version;
+        check(source);
+        check(save);
+    }
+    const U start = version == 4 ? 104 : 112;
+    const auto typed = get(save, 96);
+    const auto origins = version == 4 ? 0 : get(save, 104);
+    require(n >= start + 4 && typed <= typed::detail::max_typed_bytes &&
+            origins <= typed::AdmissionLimits::max_section_bytes && origins <= n - start - 4 &&
+            typed <= n - start - 4 - origins);
+    const auto pos = n - 4 - origins - typed;
+    const auto core = writing ? typed : get(save, pos);
+    if (!writing) {
+        require(typed >= 48 && core <= typed - 48);
+        block = save.subspan(pos + 8 + core, typed - 8 - core);
+    }
+    Bytes result(0);
+    result.reserve(n + (writing ? block.size() + 16 : 0));
+    append(result, save.first(8));
+    put(result, writing ? 6 : origins ? 5 : 4, 4);
+    append(result, save.subspan(12, 84));
+    put(result, writing ? core + 8 + block.size() : core, 8);
+    if (writing || origins)
+        put(result, origins, 8);
+    append(result, save.subspan(start, pos - start));
+    if (writing)
+        put(result, core, 8);
+    append(result, save.subspan(pos + (writing ? 0 : 8), core));
+    if (writing)
+        append(result, block);
+    append(result, save.subspan(n - 4 - origins, origins));
+    seal(result);
+    return frame(source, result, writing ? 8 : 7);
+}
+Status load(Root &r, View v7, const typed::Profile &profile, PersistenceLimits limits,
+            const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    if (get(v7, 8, 4) != 7)
+        return Status::unsupported_version;
+    if (publication)
+        return CampaignPersistence::load_typed(v7, r.world, r.rng, r.timeline, profile, *publication, limits);
+    return CampaignPersistence::load_typed(v7, r.world, r.rng, r.timeline, profile, limits, catalog);
+}
+void check_request(const Block &b, const AgendaRequest &r) {
+    require(!r.lifecycle || !r.lifecycle->expires_at || r.key.due < *r.lifecycle->expires_at);
+    for (auto id : audience(r)) {
+        auto selection = b.policy->select(r, id);
+        require(selection.has_value());
+        (void)b.profile(*selection);
+    }
+}
+} // namespace
+std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data) {
+    require(lineage != Lineage{});
+    auto b = std::make_shared<Block>();
+    b->descriptor = std::make_shared<Bytes>(describe(p, state().profile));
+    b->policy = std::make_shared<Policy>(p);
+    b->bytes = 40 + b->descriptor->size();
+    b->lineage = lineage;
+    if (data.empty()) {
+        b->activation = timeline.last_agenda_id();
+        if (!b->fits(state()))
+            throw Status::limit_exceeded;
+        return b;
+    }
+    require(data.size() >= b->bytes && get(data, 0, 4) == 1 && get(data, 4, 4) == b->descriptor->size());
+    if (!std::ranges::equal(data.subspan(16, 16), lineage) ||
+        !std::ranges::equal(data.subspan(40, b->descriptor->size()), *b->descriptor))
+        throw Status::profile_incompatible;
+    b->activation = get(data, 32);
+    auto owners = get(data, 8, 4);
+    auto total = get(data, 12, 4);
+    require(b->activation <= timeline.last_agenda_id() && owners <= state().entities.size() &&
+            total <= max_pairs && 22 * owners + 25 * total <= data.size() - b->bytes);
+    // Verify receipt order once, then locate pairs by binary search over the
+    // fixed-width tail. Never allocate using counts from the variable rows.
+    auto tail = data.last(total * 25);
+    auto pair_at = [&](U i) { return Pair{get(tail, i * 25), EntityId{get(tail, i * 25 + 8)}}; };
+    for (U i = 1; i < total; ++i)
+        require(pair_at(i - 1) < pair_at(i));
+    auto receipt = [&](Pair k) -> std::optional<Receipt> {
+        U lo = 0, hi = total;
+        while (lo < hi) {
+            const auto mid = lo + (hi - lo) / 2;
+            if (pair_at(mid) < k)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        if (lo == total || pair_at(lo) != k)
+            return {};
+        return Receipt{get(tail, lo * 25 + 16), static_cast<Outcome>(tail[lo * 25 + 24])};
+    };
+    U after = 0;
+    for (U i = 0; i < timeline.event_ids_.size(); ++i) {
+        const auto id = timeline.event_ids_[i];
+        const auto &event = *timeline.find(id);
+        const auto &r = event.request;
+        require(event.receipt.revision_before >= after);
+        after = event.receipt.revision_after;
+        if (!b->selected(r))
+            continue;
+        check_request(*b, r);
+        U j = 0;
+        for (auto owner : audience(r)) {
+            const auto where = AgendaPropagationCursor{i, j++};
+            const Pair k{id, owner};
+            auto result = receipt(k);
+            if (where < cursor())
+                require(result.has_value());
+            if (where >= cursor()) {
+                require(i + 1 == timeline.event_ids_.size() && r.key.due == timeline.now());
+                if (where > cursor())
+                    require(!result);
+            }
+            b->reserve(owner);
+            if (!result)
+                continue;
+            require(result->revision_before == after);
+            Decision decision{Outcome::denied};
+            if (result->outcome == Outcome::denied) {
+                require(event.receipt.state == TimedState::accepted);
+            } else {
+                decision = decide(*b, event, owner, true);
+                require(decision.outcome == result->outcome);
+            }
+            if (decision.row) {
+                require(after < world.revision());
+                ++after;
+            }
+            b->record(k, *result, decision.row);
+            require(b->bytes <= data.size() && b->owners <= owners);
+        }
+        if (i >= cursor().event && !audience(r).empty())
+            require(after == world.revision());
+    }
+    require(b->pairs == total && b->owners == owners && b->bytes == data.size());
+    for (const auto &[id, record] : timeline.pending_) {
+        if (!b->selected(record.request))
+            continue;
+        check_request(*b, record.request);
+        for (auto recipient : audience(record.request)) {
+            b->reserve(recipient);
+            if (!b->fits(state()))
+                throw Status::limit_exceeded;
+        }
+    }
+    if (!b->fits(state()))
+        throw Status::limit_exceeded;
+    // Replay is a stricter row parser: the only acceptable encoding is the
+    // canonical image of the independently reconstructed states and receipts.
+    require(std::ranges::equal(data, b->encode()));
+    return b;
+}
+Snapshot Campaign::capture() const {
+    if (!root)
+        throw std::logic_error("Campaign is closed");
+    Snapshot result;
+    auto core = std::make_shared<CampaignArchiveSnapshot>(
+        CampaignPersistence::capture(root->world, root->rng, root->timeline));
+    // Detach the legacy flat numeric tables once at capture. Later edits
+    // retain the indexed, uniquely owned transfer path even with a live save.
+    auto state = std::make_shared<State>(root->state());
+    result.block = std::move(state->psychology);
+    core->campaign.typed_ = std::move(state);
+    result.core = std::move(core);
+    return result;
+}
+Bytes Snapshot::serialize() const {
+    if (!core || !block)
+        return Bytes(0);
+    const auto archive = CampaignPersistence::serialize(*core);
+    if (archive.status != Status::success)
+        return Bytes(0);
+    const auto bytes = block->encode();
+    View data = bytes;
+    return transcode(archive.bytes, data, true);
+}
+Status Campaign::restore(View v8, const typed::Profile &profile, const Policy &p, Lineage lineage,
+                         PersistenceLimits limits, const typed::AdmissionCatalog *publication,
+                         const ContentCatalog *catalog) {
+    try {
+        if (v8.size() > std::min(limits.max_bytes, PersistenceLimits{}.max_bytes))
+            return Status::limit_exceeded;
+        View data;
+        auto candidate = std::make_unique<Root>();
+        {
+            auto v7 = transcode(v8, data, false);
+            auto status = load(*candidate, v7, profile, limits, publication, catalog);
+            if (status != Status::success)
+                return status;
+        }
+        auto block = candidate->rebuild(p, lineage, data);
+        attach(*candidate, std::move(block));
+        root.swap(candidate);
+        return Status::success;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+Status Campaign::migrate(View v7, const typed::Profile &profile, const Policy &p, Lineage lineage,
+                         Migration &report, PersistenceLimits limits,
+                         const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    try {
+        if (v7.size() > std::min(limits.max_bytes, PersistenceLimits{}.max_bytes))
+            return Status::limit_exceeded;
+        Campaign copy;
+        copy.root = std::make_unique<Root>();
+        const auto status = load(*copy.root, v7, profile, limits, publication, catalog);
+        if (status != Status::success)
+            return status;
+        auto block = copy.root->rebuild(p, lineage, {});
+        attach(*copy.root, block);
+        auto v8 = copy.capture().serialize();
+        View embedded;
+        require(!v8.empty() && std::ranges::equal(transcode(v8, embedded, false), v7));
+        const Migration candidate{v7.size(), v8.size(), block->activation, HistoryPersistence::hash(v7),
+                                  HistoryPersistence::hash(v8)};
+        const auto result = restore(v8, profile, p, lineage, limits, publication, catalog);
+        if (result == Status::success)
+            report = candidate;
+        return result;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+} // namespace corerpg::psych

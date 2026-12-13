@@ -29,6 +29,7 @@ target_sources(
         src/agenda.cpp
         src/psychology.cpp
         src/psychology_campaign.cpp
+        src/psychology_persistence.cpp
         src/commitment.cpp
         src/temporal.cpp
         src/agenda_persistence.cpp
