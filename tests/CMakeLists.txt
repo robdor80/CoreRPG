@@ -394,3 +394,9 @@ add_executable(corerpg_commitment_benchmark ../benchmarks/dynamic-universe/agend
 target_link_libraries(corerpg_commitment_benchmark PRIVATE CoreRPG::CoreRPG)
 target_include_directories(corerpg_commitment_benchmark PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(corerpg_commitment_benchmark PRIVATE cxx_std_20)
+
+add_executable(corerpg_psychology_tests psychology_test.cpp)
+target_link_libraries(corerpg_psychology_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
+target_compile_features(corerpg_psychology_tests PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_psychology_tests PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+gtest_discover_tests(corerpg_psychology_tests TEST_PREFIX "Psychology.")

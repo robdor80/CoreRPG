@@ -37,7 +37,7 @@ def descriptor():
     d = sha256(b'market').digest() + k('test.pack:policy') + pack('<I', 1)
     d += sha256(b'harvest').digest() + pack('<HQQH', 2, 1, 2, 1)
     d += k('test.pack:grower') + pack('<I', 1) + k('person') + pack('<H', 11)
-    for i, storage in enumerate([2, 1, 1, 1, 1, 2, 2, 3, 3, 4, 1], 1):
+    for i, storage in enumerate([2, 1, 1, 1, 1, 2, 2, 3, 3, 4, 3], 1):
         d += k(f'test.pack:d{i:02}') + bytes([min(10, i), storage]) + k('test.pack:points')
         d += pack('<BhhBQ', i % 4, -1000, 1000, i == 1, 7 if i == 10 else 0)
     return d + pack('<H', 3) + k('test.pack:fruit') + k('test.pack:grain') + k('test.pack:herbs')

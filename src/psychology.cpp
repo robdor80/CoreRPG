@@ -95,7 +95,7 @@ Bytes describe(const Policy &p, const typed::Profile &core) {
 }
 const AgendaTransfer *transfer(const AgendaRequest &r) noexcept {
     if (const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload))
-        return step->effect();
+        return step->operation.operation == CommitmentOperation::checkpoint ? step->effect() : nullptr;
     return std::get_if<AgendaTransfer>(&r.payload);
 }
 std::span<const EntityId> audience(const AgendaRequest &r) noexcept {

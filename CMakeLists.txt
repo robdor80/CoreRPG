@@ -73,6 +73,7 @@ target_sources(
             include/corerpg/typed_state.hpp
             include/corerpg/history.hpp
             include/corerpg/campaign_persistence.hpp
+            include/corerpg/psychology.hpp
             include/corerpg/action.hpp
             include/corerpg/content_compatibility.hpp
             include/corerpg/content_catalog.hpp
