@@ -161,13 +161,14 @@ template <U N> void social_policy(Policy &p) {
 }
 int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
-    const bool physical = argc == 3 && std::string_view(argv[2]) == "body";
+    const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
+    const bool physical = pressure30 || (argc == 3 && std::string_view(argv[2]) == "body");
     const bool integrated = physical || (argc == 3 && std::string_view(argv[2]) == "social");
     const bool episodic = integrated || deep || (argc == 3 && std::string_view(argv[2]) == "memory");
     if (argc != 2 && !episodic)
         return 1;
     auto n = std::stoull(argv[1]);
-    if (deep && n != 10000)
+    if ((deep && n != 10000) || (pressure30 && n != 30000))
         return 1;
     const auto initial = live();
     auto s = schema(true);
@@ -252,11 +253,11 @@ int main(int argc, char **argv) {
             return 1;
     }
     namespace pf = physiology_fixture;
-    const U active = physical ? std::min<U>(n, n == 30000 ? 5500 : n) : 0;
+    const U active = physical ? (n == 30000 && !pressure30 ? 5500 : n) : 0;
     if (physical) {
         p.authorize = pf::permit;
         auto &rules = p.body_rules.emplace(pf::rules());
-        if (n == 30000) {
+        if (n == 30000 && !pressure30) {
             rules.manifest.push_back(30);
             rules.enroll = [](const AgendaRequest &a, EntityId id) noexcept -> body::Key {
                 return transfer(a)->action_kind == 1 && id <= resident(5500);
@@ -407,6 +408,21 @@ int main(int argc, char **argv) {
                 auto r = order(i, 3);
                 for (U j = i + 1; j <= n && j < i + 32; ++j)
                     r.lifecycle->recipients.push_back(resident(j));
+                if (pressure30) {
+                    if (const auto why = c.pressure(r)) {
+                        check(why->quota == Quota::typed_bytes &&
+                              why->used + why->reserved + why->requested > why->limit);
+                        const auto prior = save(c);
+                        archive = prior.size();
+                        measure("refused", round, r.lifecycle->recipients.size(),
+                                [&] { check(c.schedule(r) == limit_exceeded); });
+                        check(!prior.empty() && save(c) == prior);
+                        check(c.restore(prior, s, p, branch, {}, &trusted) == ok && save(c) == prior);
+                        std::cerr << "typed used " << why->used << " reserved " << why->reserved
+                                  << " requested " << why->requested << " limit " << why->limit << '\n';
+                        return 0;
+                    }
+                }
                 check(c.schedule(r) == completed);
                 measure("audience", round, 1 + r.lifecycle->recipients.size(), [&] { drain(1); });
             }

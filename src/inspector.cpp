@@ -54,6 +54,16 @@ std::optional<InspectedCauses> Inspector::valuation_cause(
             return InspectedCauses{e.event, e.event, block.policy->social_rules->version};
     return {};
 }
+std::optional<InspectedCauses> Inspector::physical_causes(
+    EntityId owner, std::uint8_t measure) const noexcept {
+    if (!world_.typed_state_ || !(*world_.typed_state_).psychology || !measure) return {};
+    const auto& block = *(*world_.typed_state_).psychology;
+    const auto* row = block.bodies.find(owner);
+    if (!row) return {};
+    const auto& rules = *block.policy->body_rules;
+    if (measure > rules.catalog[row->biology - 1].measures.size()) return {};
+    return InspectedCauses{row->enrolled, row->cells[measure - 1].cause, rules.version};
+}
 InspectionMetadata Inspector::metadata() const noexcept {
     return {world_.revision_, world_.last_entity_id_, world_.containment_.size(),
             world_.definitions_.size(), world_.relations_.size(), world_.populations_.size(),

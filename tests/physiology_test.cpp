@@ -2,6 +2,7 @@
 #include "../src/psychology_internal.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include "fixtures/social/domains.hpp"
+#include <corerpg/inspector.hpp>
 #include <gtest/gtest.h>
 namespace {
 using namespace domains;
@@ -358,6 +359,78 @@ TEST(P22, NoPrivateProjectionThroughProfessionalGrant) {
 }
 Bytes sample(const char* name) {
     return golden(name, "physiology");
+}
+TEST(P21, EffectLimitAndProfessionalInspection) {
+    auto p = field();
+    auto& topics = p.descriptor.profiles.front().topics;
+    topics.clear();
+    for (unsigned i = 1; i <= 64; ++i)
+        topics.push_back(dim(i));
+    p.propose = [](const Input& x, Proposal& q) noexcept {
+        if (!x.previous)
+            return propose(x, q);
+        const unsigned n = x.terminal.request.key.id == 2 ? 51 : 52;
+        for (std::uint16_t i = 1; i <= n; ++i)
+            q.interests[q.scores++] = {{i}, i};
+        return true;
+    };
+    static bool verified;
+    verified = false;
+    p.visible = [](const WorldState& world, EntityId principal, EntityId owner,
+                   Purpose purpose) noexcept {
+        Inspector inspector(world);
+        verified = inspector.physical_causes(owner, 1) == InspectedCauses{1, 2, 1} &&
+                   !inspector.physical_causes(owner, 0) && !inspector.physical_causes(owner, 5);
+        return principal == helper && purpose == Purpose::inspection;
+    };
+    Campaign w;
+    start(w, p);
+    ASSERT_EQ(w.schedule(order(2, 2)), completed);
+    ASSERT_EQ(w.advance(2).status, effect_limit);
+    auto e = w.pending().value();
+    auto before = save(w);
+    ASSERT_EQ(w.receive(e, w.revision(), false, 63).status, effect_limit);
+    EXPECT_EQ(save(w), before);
+    auto result = w.receive(e, w.revision());
+    ASSERT_EQ(result.receipt.value().outcome, Outcome::applied);
+    ASSERT_EQ(result.effects, 64u);
+    send(w, 3, 2);
+    ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+    EXPECT_EQ(value(w, pf::food), 62);
+    EXPECT_EQ(w.usage().episodes, 2u);
+    EXPECT_TRUE(w.inspect(helper, learner));
+    EXPECT_TRUE(verified);
+}
+TEST(P23, RootExactPlusMinusOne) {
+    auto source = CampaignPersistence::deserialize_typed(golden("source"), schema());
+    ASSERT_TRUE(source.snapshot);
+    for (int delta : {-1, 0, 1}) {
+        AgendaConfig cfg;
+        cfg.entry_bytes = 212;
+        cfg.reserved_streams = 2;
+        cfg.limits.max_bytes = sample("empty").size() + 212 + 32 + 4900 + delta;
+        Campaign w;
+        auto p = pf::pack();
+        ASSERT_EQ(w.create(source.snapshot->campaign, cfg, schema(), p, branch), ok);
+        auto before = save(w);
+        auto request = gift(1, 5);
+        auto pressure = w.pressure(request);
+        ASSERT_EQ(pressure.has_value(), delta < 0);
+        if (pressure) {
+            EXPECT_EQ(pressure->quota, Quota::archive_bytes);
+            EXPECT_EQ(pressure->requested, 4900u);
+            EXPECT_EQ(w.schedule(request), limit_exceeded);
+            EXPECT_EQ(save(w), before);
+        } else {
+            ASSERT_EQ(w.schedule(request), completed);
+            EXPECT_EQ(w.usage().reserved, 4900u);
+            ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+            EXPECT_EQ(w.usage().body_reserved, 178u);
+            EXPECT_EQ(w.advance(5).status, completed);
+            EXPECT_EQ(w.usage().reserved, 0u);
+            EXPECT_EQ(w.usage().bodies, 2u);
+        }
+    }
 }
 TEST(P23, IndependentVectorsAndUpgrade) {
     Campaign w;
