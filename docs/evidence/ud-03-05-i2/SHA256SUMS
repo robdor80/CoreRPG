@@ -23,3 +23,8 @@ be9a1845db4e42c1ab52b7d92fc26ad9ac891644638702fb527597ad43fa1647  tests/fixtures
 c9ba0aa4783ba7a65e07680ac77b582492351185476078c7703eeeaedaa11bc3  tests/fixtures/memory/rich.hex
 9df82fd334c6e9941f9dcf86a340d5cf39618010e87ffaef24e3a86d17ba3291  tests/fixtures/memory/sha256.txt
 982be13fdf08eff2ac4b2d9acf2f0be15bbef1cc67eefccb37c9a94481221622  tests/fixtures/memory/upgrade.hex
+06bb8847b97cbb0b0f1bb5d48db75da06f7e66a94b5363d22920354e443128cd  docs/evidence/ud-03-05-i2/g2-c01/10000-deep.csv
+1201b5c731a77ab891d9c8a607f4f8ee7422686b4cfc67487992f22c403e2754  docs/evidence/ud-03-05-i2/g2-c01/capacity.csv
+219ef69f10aad17d9895133b2d9d9073bb2c0c0c88092049e18872c5742c0c03  docs/evidence/ud-03-05-i2/g2-c01/core-specific.log
+3ee6c149d4a1a40de9a1c7055e8d0221c71e72f11aaf2963322b22befb228fac  docs/evidence/ud-03-05-i2/g2-c01/environment.txt
+ec096650e8c1796fdac5e5166100a2a58bc7fecb96543022e52616aaf72585d5  docs/evidence/ud-03-05-i2/g2-c01/summary.csv
