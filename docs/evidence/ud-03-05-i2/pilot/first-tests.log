@@ -1,0 +1,34 @@
+Internal ctest changing into directory: /tmp/core
+Test project /tmp/core
+      Start 35: Memory.P07.DistributionAndPartialAudience
+ 1/14 Test #35: Memory.P07.DistributionAndPartialAudience ....................   Passed    0.02 sec
+      Start 36: Memory.P08.CircularReportsAndSeparateWitness
+ 2/14 Test #36: Memory.P08.CircularReportsAndSeparateWitness .................   Passed    0.01 sec
+      Start 37: Memory.P09.PartialRetractionAndScientificDisagreement
+ 3/14 Test #37: Memory.P09.PartialRetractionAndScientificDisagreement ........   Passed    0.05 sec
+      Start 38: Memory.P10.DecayPartitionsAndPureRecall
+ 4/14 Test #38: Memory.P10.DecayPartitionsAndPureRecall ......................   Passed    0.01 sec
+      Start 39: Memory.P10.ReinforcementConsolidationAndExpiry
+ 5/14 Test #39: Memory.P10.ReinforcementConsolidationAndExpiry ...............   Passed    0.01 sec
+      Start 40: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+ 6/14 Test #40: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange ...   Passed    0.01 sec
+      Start 41: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage
+ 7/14 Test #41: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage ...........   Passed    0.01 sec
+      Start 42: Memory.P12.IndependentWireAndLegacyUpgrade
+ 8/14 Test #42: Memory.P12.IndependentWireAndLegacyUpgrade ...................   Passed    0.05 sec
+      Start 43: Memory.P12.CorruptEpisodeWithRecomputedChecksums
+ 9/14 Test #43: Memory.P12.CorruptEpisodeWithRecomputedChecksums .............   Passed    0.20 sec
+      Start 44: Memory.P12.DeepHistoryReservationAndContinuation
+10/14 Test #44: Memory.P12.DeepHistoryReservationAndContinuation .............   Passed    0.03 sec
+      Start 45: Memory.P12.InvalidSupportRollsBackPersonality
+11/14 Test #45: Memory.P12.InvalidSupportRollsBackPersonality ................   Passed    0.01 sec
+      Start 96: Memory.P12.Process_write
+12/14 Test #96: Memory.P12.Process_write .....................................   Passed    0.01 sec
+      Start 97: Memory.P12.Process_read
+13/14 Test #97: Memory.P12.Process_read ......................................   Passed    0.01 sec
+      Start 98: Memory.P12.Allocation
+14/14 Test #98: Memory.P12.Allocation ........................................   Passed    0.12 sec
+
+100% tests passed, 0 tests failed out of 14
+
+Total Test time (real) =   0.67 sec

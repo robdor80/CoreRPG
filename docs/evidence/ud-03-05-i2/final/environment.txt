@@ -1,0 +1,6 @@
+9a2e1efbdb549cd0232335c606219c897cc76c39
+Linux x86_64
+model name	: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+200000 100000
+8589934592
+g++ (Debian 14.2.0-19) 14.2.0

@@ -256,3 +256,9 @@ No se han modificado los contratos UD-02 ni las certificaciones históricas. Las
 ## UD-03.05 · Ratificación de G0 y apertura de I1 · 2026-12-13
 
 [Dictamen de Dirección Técnica](https://github.com/robdor80/CoreRPG/pull/65#issuecomment-7670461904) sobre `09eec5b5bac4907ae218a6dbac1b38de8f87dedc`. G0 PASS en arquitectura y viabilidad experimental V01–V05, con C01-A–E. PR #65 integrada en `af688c540d3b92259501162597dc8f1fb64af8aa`, [CI posterior](https://github.com/robdor80/CoreRPG/actions/runs/49097751684) 6/6. [Candidato I1](../phases/ud-03-05-i1.md) en [PR #66](https://github.com/robdor80/CoreRPG/pull/66). P01–P06 ejecutadas en Cloud, con [series y registros](../evidence/ud-03-05-i1/). G1 pendiente de auditoría y ratificación. Sin extensión de certificación física ni apertura de I2.
+
+## UD-03.05 · Ratificación de G1 y ejecución de I2 · 2026-12-13
+
+[Dictamen vinculante G1](https://github.com/robdor80/CoreRPG/pull/66#issuecomment-7675543672) sobre `046fc84e4aa78b612268318bcb4da024f58d1278`. P01–P06 PASS funcional en Core/headless Cloud. [PR #66](https://github.com/robdor80/CoreRPG/pull/66) integrada en `2a4684828c0d7e169ddfc699085d95bf3140ffd9` con [CI posfusión](https://github.com/robdor80/CoreRPG/actions/runs/49131537145) 6/6. Se conservan B, C01-A–E, los límites conjuntos y la distinción entre medida Cloud y C07 físico. Permanecen como riesgos la retención del prefijo y las reservas.
+
+[PR #67](https://github.com/robdor80/CoreRPG/pull/67) en borrador. [Contrato I2](../phases/ud-03-05-i2-contrato.md), [matriz P07–P12 e informe](../phases/ud-03-05-i2.md) y [transferencia](ud-roadmap-id-transfer.md). El SHA candidato figura en la cabecera de la PR. G2 pendiente del dictamen de Dirección Técnica. I3 continúa cerrado.
