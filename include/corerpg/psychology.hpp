@@ -227,6 +227,11 @@ class Campaign final {
                                                 const ContentCatalog * = nullptr);
     [[nodiscard]] std::optional<memory::Results> recall(EntityId principal, EntityId owner,
         const memory::Search & = {}, const memory::Continuation * = nullptr, std::size_t limit = 64) const;
+    // Look up one exact claim in one authorized compartment at the stable campaign tick.
+    // Missing and denied claims have the same empty result.
+    [[nodiscard]] std::optional<memory::PropositionStatus> proposition(
+        EntityId principal, EntityId owner, const memory::Claim &,
+        memory::Access = memory::Access::personal, memory::Use = memory::Use::owner) const;
     [[nodiscard]] Snapshot capture() const;
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;

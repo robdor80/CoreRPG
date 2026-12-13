@@ -59,6 +59,12 @@ struct Belief {
     Grade confidence{};
     bool operator==(const Belief &) const = default;
 };
+enum class ClaimValidity { future, current, expired };
+struct PropositionStatus {
+    Belief belief;
+    ClaimValidity validity{};
+    bool operator==(const PropositionStatus &) const = default;
+};
 struct Recollection {
     Claim claim;
     EntityId participant;

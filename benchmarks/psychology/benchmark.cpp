@@ -94,10 +94,13 @@ void operator delete(void *p) noexcept { std::free(p); }
 void operator delete(void *p, std::size_t) noexcept { std::free(p); }
 
 int main(int argc, char **argv) {
-    const bool episodic = argc == 3 && std::string_view(argv[2]) == "memory";
+    const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
+    const bool episodic = deep || (argc == 3 && std::string_view(argv[2]) == "memory");
     if (argc != 2 && !episodic)
         return 1;
     auto n = std::stoull(argv[1]);
+    if (deep && n != 10000)
+        return 1;
     const auto initial = live();
     auto s = schema(true);
     admission_fixture::Fixture f;
@@ -299,6 +302,38 @@ int main(int argc, char **argv) {
             }
             if (round == 7 || round == rounds)
                 growth(round);
+        }
+        if (deep) {
+            // Preserve the full G2 state and hold the same kind of snapshot as
+            // in the shallow series. Reserve each lot before timing its advance.
+            const auto prior = c.usage();
+            check(prior.owners == 10000 && prior.episodes == 82851 && prior.pending == 0);
+            const auto held = c.capture();
+            const auto image = held.serialize();
+            archive = image.size();
+            check(archive > 0);
+            measure("deep_start", 0, 0, [] {});
+            for (int sample = -4; sample < 40; ++sample) {
+                ++tick;
+                const auto before = c.usage();
+                measure("deep_reserve", sample, 32, [&] {
+                    for (U i = 0; i < 32; ++i) {
+                        auto r = order(1 + ((sample + 4) * 32 + i) % (n / 10), 2);
+                        check(c.schedule(r) == completed);
+                    }
+                });
+                check(c.usage().pending == 32 && c.usage().reserved == 32 * per_pair);
+                measure("advance_deep10", sample, 64, [&] { drain(32); });
+                const auto after = c.usage();
+                check(after.receipts == before.receipts + 32 && after.episodes == before.episodes + 32);
+                check(after.pending == 0 && after.reserved == 0 && !c.pending());
+            }
+            check(c.usage().owners == n && c.usage().episodes == prior.episodes + 44 * 32);
+            check(held.serialize() == image);
+            archive = save(c).size();
+            check(archive > 0);
+            measure("deep_end", 0, 0, [] {});
+            return 0;
         }
         if (n == 1000) {
             for (int j = 0; j < 68; ++j) {

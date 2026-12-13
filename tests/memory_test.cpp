@@ -157,15 +157,23 @@ TEST(P09, PartialRetractionAndScientificDisagreement) {
     };
     Campaign w;
     ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    const Claim hypothesis{42, 3, 1, Meaning::number, 9};
+    auto stance = [&](EntityId who) { return w.proposition(who, who, hypothesis).value().belief.stance; };
+    EXPECT_FALSE(w.proposition(a, a, hypothesis));
     deliver(w, 1, {a, b});
+    EXPECT_EQ(stance(a), Stance::possible);
     EXPECT_EQ(latest(w, a).current.stance, Stance::possible);
     deliver(w, 2, {a, b});
     EXPECT_EQ(latest(w, a).current.stance, Stance::believes);
+    EXPECT_EQ(stance(a), Stance::believes);
     deliver(w, 3, {a});
     EXPECT_EQ(latest(w, a).current.stance, Stance::doubts);
+    EXPECT_EQ(stance(a), Stance::doubts);
     deliver(w, 4, {a});
     EXPECT_EQ(latest(w, a).current.stance, Stance::rejects);
+    EXPECT_EQ(stance(a), Stance::rejects);
     EXPECT_EQ(latest(w, b).current.stance, Stance::believes);
+    EXPECT_EQ(stance(b), Stance::believes);
     deliver(w, 5, {a});
     EXPECT_EQ(latest(w, a).role, Role::inconclusive);
     deliver(w, 6, {a});
@@ -176,6 +184,7 @@ TEST(P09, PartialRetractionAndScientificDisagreement) {
     const auto history = w.recall(a, a).value().items;
     ASSERT_EQ(history.size(), 7U);
     EXPECT_EQ(history.front().current.stance, Stance::accredited);
+    EXPECT_EQ(stance(a), Stance::accredited);
     EXPECT_TRUE(history[5].withdrawn);
     EXPECT_EQ(history[5].then.stance, Stance::believes);
     // Compare the objective typed table with an independent run without memory.
@@ -640,5 +649,146 @@ TEST(P12, NoCrossVersionReinterpretation) {
                       CampaignArchiveStatus::unsupported_version);
         }
     }
+}
+TEST(P09, PropositionValidityAndUnresolvedAreDistinctFromIgnorance) {
+    auto p = documents();
+    p.memory_rules->observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+        auto &o = out.emplace();
+        const auto id = in.terminal.request.key.id;
+        o.claim = id == 1 ? Claim{90, 1, 1, Meaning::symbol, 4, 3, 7}
+                          : Claim{91, 1, 1, Meaning::unknown};
+        o.channel = id == 1 ? Channel::certified : Channel::observation;
+        o.role = id == 1 ? Role::support : Role::inconclusive;
+        o.source = a;
+        o.observed = in.terminal.request.key.due;
+        o.valid_until = 4;
+        o.kind = 1;
+        o.relevance = 2;
+        o.decay = 1;
+        o.confidence = 33;
+        return true;
+    };
+    Campaign w;
+    const Claim training{90, 1, 1, Meaning::symbol, 4, 3, 7};
+    const Claim reported_unknown{91, 1, 1, Meaning::unknown};
+    const PropositionStatus accredited{{Stance::accredited, 33}, ClaimValidity::current};
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    deliver(w, 1, {b});
+    EXPECT_EQ(w.proposition(b, b, training),
+              (PropositionStatus{accredited.belief, ClaimValidity::future}));
+    EXPECT_TRUE(w.recall(b, b));
+    EXPECT_FALSE(w.proposition(b, b, reported_unknown));
+    deliver(w, 2, {b});
+    EXPECT_EQ(w.proposition(b, b, reported_unknown),
+              (PropositionStatus{{Stance::unresolved, 0}, ClaimValidity::current}));
+    auto wrong_value = training;
+    wrong_value.value = 5;
+    EXPECT_FALSE(w.proposition(b, b, wrong_value));
+    ASSERT_EQ(w.advance(3).status, completed);
+    EXPECT_EQ(w.proposition(b, b, training), accredited);
+    ASSERT_EQ(w.advance(6).status, completed);
+    EXPECT_FALSE(w.recall(b, b));
+    EXPECT_EQ(w.proposition(b, b, training), accredited);
+    ASSERT_EQ(w.advance(7).status, completed);
+    EXPECT_EQ(w.proposition(b, b, training),
+              (PropositionStatus{accredited.belief, ClaimValidity::expired}));
+}
+
+TEST(P10, PropositionSurvivesAllEpisodesAndKeepsCampaignPure) {
+    Campaign w;
+    const auto p = remembered();
+    const Claim claim{90, 1, 1};
+    ASSERT_EQ(w.restore(image("rich"), schema(), p, branch), ok);
+    ASSERT_EQ(w.open_stream(577), completed);
+    const auto acquired = w.proposition(recipient, recipient, claim);
+    ASSERT_EQ(acquired, (PropositionStatus{{Stance::believes, 42}, ClaimValidity::current}));
+    ASSERT_TRUE(w.recall(recipient, recipient));
+    ASSERT_EQ(w.advance(56).status, completed);
+    const auto stable = save(w);
+    const auto revision = w.revision();
+    for (int repeat = 0; repeat < 20; ++repeat) {
+        EXPECT_FALSE(w.recall(recipient, recipient));
+        EXPECT_EQ(w.proposition(recipient, recipient, claim), acquired);
+        EXPECT_FALSE(w.pending());
+    }
+    EXPECT_EQ(w.now(), 56U);
+    EXPECT_EQ(w.revision(), revision);
+    EXPECT_EQ(w.usage().receipts, 4U);
+    EXPECT_EQ(w.usage().streams, 1U);
+    EXPECT_EQ(save(w), stable);
+    ASSERT_EQ(w.restore(stable, schema(), p, branch), ok);
+    EXPECT_FALSE(w.recall(recipient, recipient));
+    EXPECT_EQ(w.proposition(recipient, recipient, claim), acquired);
+    EXPECT_EQ(save(w), stable);
+}
+
+TEST(P11, PropositionGrantsHidePrivateSupportAndPartialFrontiers) {
+    auto p = documents();
+    p.memory_rules->partition = [](const AgendaRequest &r, EntityId) noexcept {
+        return r.key.id == 1 ? Access::shared : Access::restricted;
+    };
+    p.memory_rules->grant = [](const WorldState &, EntityId who, EntityId owner, Use, Access) noexcept {
+        return !revoked && (who == owner || who == a);
+    };
+    p.memory_rules->observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+        auto &o = out.emplace();
+        o.claim = {90, 1, 1};
+        o.channel = Channel::observation;
+        o.role = in.terminal.request.key.id == 1 ? Role::support : Role::oppose;
+        o.kind = 1;
+        o.relevance = 10;
+        o.confidence = in.terminal.request.key.id == 1 ? 12 : 99;
+        return true;
+    };
+    Campaign w;
+    const Claim claim{90, 1, 1};
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    deliver(w, 1, {b});
+    const auto shared = w.proposition(a, b, claim, Access::shared, Use::disclosure);
+    EXPECT_EQ(shared, (PropositionStatus{{Stance::believes, 12}, ClaimValidity::current}));
+    ASSERT_EQ(w.schedule(shipment(2, {b})), completed);
+    ASSERT_TRUE(w.advance(2, {1, 64, 64}).more);
+    const auto partial = save(w);
+    EXPECT_FALSE(w.proposition(a, b, claim, Access::shared, Use::disclosure));
+    EXPECT_EQ(save(w), partial);
+    ASSERT_EQ(w.advance(2).status, completed);
+    EXPECT_EQ(w.proposition(a, b, claim, Access::shared, Use::disclosure), shared);
+    EXPECT_EQ(w.proposition(b, b, claim, Access::restricted),
+              (PropositionStatus{{Stance::rejects, 99}, ClaimValidity::current}));
+    EXPECT_FALSE(w.proposition(a, b, claim, Access::restricted, Use::disclosure));
+    EXPECT_EQ(w.proposition(e, b, claim, Access::shared, Use::disclosure),
+              w.proposition(e, EntityId{999}, claim, Access::shared, Use::disclosure));
+    EXPECT_FALSE(w.proposition(a, b, Claim{91, 1, 1}, Access::shared, Use::disclosure));
+    revoked = true;
+    const auto denied = w.proposition(a, b, claim, Access::shared, Use::disclosure);
+    revoked = false;
+    EXPECT_FALSE(denied);
+    EXPECT_EQ(w.proposition(a, b, claim, Access::shared, Use::disclosure), shared);
+}
+TEST(P11, PropositionSearchIncludesOldestAtJournalCapacity) {
+    auto p = documents();
+    p.memory_rules->observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+        auto &o = out.emplace();
+        o.claim = {in.terminal.request.key.id, 1, 1};
+        o.channel = Channel::observation;
+        o.role = Role::support;
+        o.kind = 1;
+        o.relevance = 1;
+        o.decay = 1;
+        o.observed = in.terminal.request.key.due;
+        return true;
+    };
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    for (U id = 1; id <= 128; ++id)
+        deliver(w, id, {b});
+    deliver(w, 129, {c});
+    ASSERT_EQ(w.advance(130).status, completed);
+    EXPECT_FALSE(w.recall(b, b));
+    EXPECT_EQ(w.proposition(b, b, Claim{1, 1, 1}),
+              (PropositionStatus{{Stance::believes, 0}, ClaimValidity::current}));
+    EXPECT_FALSE(w.proposition(b, b, Claim{129, 1, 1}));
+    EXPECT_TRUE(w.proposition(c, c, Claim{129, 1, 1}));
+    EXPECT_EQ(w.usage().episodes, 129U);
 }
 } // namespace

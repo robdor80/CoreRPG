@@ -280,6 +280,30 @@ bool audience_allowed(Use use, Access access, bool self) {
     }
     return false;
 }
+const Journal *authorized_journal(const Root *root, EntityId principal, EntityId owner, Use use,
+                                  Access access) {
+    if (!root || !principal.is_valid() || !owner.is_valid() || root->partial() ||
+        !root->world.contains(principal) || !root->policy().memory_rules ||
+        !audience_allowed(use, access, principal == owner) ||
+        !root->policy().memory_rules->grant(root->world, principal, owner, use, access))
+        return nullptr;
+    return root->block().memories.find({owner, access});
+}
+
+ClaimValidity claim_validity(const Claim &claim, Tick now) noexcept {
+    if (now < claim.begin)
+        return ClaimValidity::future;
+    if (claim.end && now >= claim.end)
+        return ClaimValidity::expired;
+    return ClaimValidity::current;
+}
+
+const Episode *latest_for(const Journal &journal, const Claim &claim) noexcept {
+    const auto latest = std::find_if(journal.rbegin(), journal.rend(),
+                                     [&](const Episode &item) { return item.fact.claim == claim; });
+    return latest == journal.rend() ? nullptr : &*latest;
+}
+
 auto visible_digest(const std::vector<Recollection> &items) {
     Bytes out(0);
     for (const auto &v : items) {
@@ -309,28 +333,23 @@ auto visible_digest(const std::vector<Recollection> &items) {
 } // namespace
 std::optional<Results> Campaign::recall(EntityId principal, EntityId owner, const Search &q,
                                         const Continuation *token, std::size_t limit) const {
-    if (!root || !principal.is_valid() || !owner.is_valid() || root->partial() || !limit || limit > 64 ||
-        q.since > q.through || !root->world.contains(principal) || !root->policy().memory_rules ||
-        !audience_allowed(q.use, q.access, principal == owner) ||
-        !root->policy().memory_rules->grant(root->world, principal, owner, q.use, q.access))
+    if (!limit || limit > 64 || q.since > q.through)
         return {};
-    const auto *j = root->block().memories.find({owner, q.access});
+    const auto *j = authorized_journal(root.get(), principal, owner, q.use, q.access);
     if (!j)
         return {};
     std::vector<Recollection> visible;
     for (const auto &e : *j) {
         const auto &o = e.fact;
         const auto access = access_at(e, now());
-        const bool stale = (o.valid_until && now() >= o.valid_until) || now() < o.claim.begin ||
-                           (o.claim.end && now() >= o.claim.end);
+        const bool stale = (o.valid_until && now() >= o.valid_until) ||
+                           claim_validity(o.claim, now()) != ClaimValidity::current;
         if (!access || (q.claim && *q.claim != o.claim) || (q.kind && q.kind != o.kind) ||
             (q.participant.is_valid() && q.participant != o.participant) || e.learned < q.since ||
             e.learned > q.through || o.relevance < q.min_relevance || o.confidence < q.min_confidence ||
             (q.current_only && (stale || e.withdrawn)))
             continue;
-        // Belief is retained independently of episodic accessibility.
-        const auto latest = std::find_if(j->rbegin(), j->rend(),
-                                         [&](const Episode &item) { return item.fact.claim == o.claim; });
+        const auto *latest = latest_for(*j, o.claim);
         visible.push_back({o.claim, o.participant, o.occurred, o.observed, e.learned, o.valid_until, o.kind,
                            o.interpretation, o.channel, o.role, o.relevance, o.precision, access,
                            o.confidence, e.withdrawn, e.consolidated, stale, e.then, latest->then});
@@ -365,5 +384,15 @@ std::optional<Results> Campaign::recall(EntityId principal, EntityId owner, cons
     result.items.assign(visible.begin() + static_cast<std::ptrdiff_t>(start),
                         visible.begin() + static_cast<std::ptrdiff_t>(end));
     return result;
+}
+std::optional<PropositionStatus> Campaign::proposition(EntityId principal, EntityId owner,
+                                                       const Claim &claim, Access access, Use use) const {
+    const auto *journal = authorized_journal(root.get(), principal, owner, use, access);
+    if (!journal)
+        return {};
+    const auto *latest = latest_for(*journal, claim);
+    if (!latest)
+        return {};
+    return PropositionStatus{latest->then, claim_validity(claim, now())};
 }
 } // namespace corerpg::psych
