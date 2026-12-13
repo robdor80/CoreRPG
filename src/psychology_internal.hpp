@@ -16,7 +16,37 @@ inline void require(bool test) {
     if (!test)
         throw Invalid{};
 }
+using Shelf = std::pair<EntityId, memory::Access>;
+inline constexpr U episode_bytes = 111;
+inline constexpr unsigned depth = 128;
+struct Episode {
+    memory::Observation fact;
+    U event{}, learned{}, anchor{};
+    Pair root{};
+    memory::Belief then;
+    memory::Grade strength{};
+    bool withdrawn{}, consolidated{};
+    bool operator==(const Episode &) const = default;
+};
+using Journal = std::vector<Episode>;
+struct Memory {
+    U activation{};
+    unsigned count{}, pending{}, owners{}, beliefs{}, roots{};
+    Index<Shelf, std::shared_ptr<const Journal>> journals;
+    Index<Shelf, unsigned> reserved;
+    const Journal *find(Shelf) const noexcept;
+    unsigned waiting(Shelf) const noexcept;
+    bool reserve(Shelf);
+    void record(Shelf, std::shared_ptr<const Journal>);
+    std::shared_ptr<const Journal> prepare(Shelf, U, U, const memory::Observation &, const State &,
+                                           const memory::Rules &) const;
+    void encode(Bytes &) const;
+    bool same(const Memory &) const noexcept;
+};
 struct Block {
+    Memory memories;
+    Shelf shelf(const AgendaRequest &, EntityId) const noexcept;
+    U reserved_bytes() const noexcept { return reservation * pending + episode_bytes * memories.pending; }
     std::shared_ptr<const Policy> policy;
     std::shared_ptr<const Bytes> descriptor;
     Lineage lineage;
@@ -26,7 +56,7 @@ struct Block {
     Index<EntityId, unsigned> reserved;
     U bytes{};
     unsigned owners{}, pairs{}, pending{}, slots{};
-    U charge() const noexcept { return bytes + 8 + reservation * pending; }
+    U charge() const noexcept { return bytes + 8 + reserved_bytes(); }
     const Row *row(EntityId id) const noexcept {
         const auto *p = rows.get(id);
         return p ? p->get() : nullptr;
@@ -43,6 +73,8 @@ struct Decision {
     Outcome outcome;
     std::shared_ptr<const Row> row{};
     std::size_t edits{};
+    std::shared_ptr<const Journal> journal{};
+    bool changed() const noexcept { return row || journal; }
 };
 struct Root {
     WorldState world;
@@ -61,6 +93,7 @@ struct Root {
     bool matches(const Evidence &) const noexcept;
     bool live(const Evidence &) const noexcept;
     void ack() noexcept;
+    Decision personality(const Block &, const AgendaRecord &, EntityId, bool replay) const;
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay) const;
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);

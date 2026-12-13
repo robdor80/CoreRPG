@@ -91,6 +91,15 @@ Bytes describe(const Policy &p, const typed::Profile &core) {
         }
         require(out.size() <= 256 * 1024);
     }
+    if (p.memory_rules) {
+        const auto &m = *p.memory_rules;
+        require(m.version && m.partition && m.observe && m.grant && !m.manifest.empty() &&
+                m.corroboration && m.corroboration <= depth);
+        put(out, m.version, 4);
+        hash(m.manifest);
+        put(out, m.corroboration, 1);
+        require(out.size() <= 256 * 1024);
+    }
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
     // MSVC checked-vector moves can allocate a proxy inside noexcept.
     return Bytes(out.begin(), out.end());
@@ -174,7 +183,7 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate,
 }
 bool Block::same(const Block &other) const noexcept {
     if (lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
-        owners != other.owners || pairs != other.pairs)
+        owners != other.owners || pairs != other.pairs || !memories.same(other.memories))
         return false;
     bool equal = true;
     rows.each([&](EntityId id, const auto &r) {
@@ -190,7 +199,7 @@ bool Block::same(const Block &other) const noexcept {
 Bytes Block::encode() const {
     Bytes out(0);
     out.reserve(bytes);
-    put(out, 1, 2);
+    put(out, policy->memory_rules ? 2 : 1, 2);
     put(out, 0, 2);
     put(out, descriptor->size(), 4);
     put(out, owners, 4);
@@ -198,6 +207,10 @@ Bytes Block::encode() const {
     out.insert(out.end(), lineage.bytes.begin(), lineage.bytes.end());
     put(out, activation, 8);
     out.insert(out.end(), descriptor->begin(), descriptor->end());
+    if (policy->memory_rules) {
+        put(out, memories.activation, 8);
+        put(out, memories.count, 4);
+    }
     rows.each([&](EntityId id, const auto &r) {
         const auto &p = profile(r->profile);
         put(out, id.value(), 8);
@@ -223,6 +236,7 @@ Bytes Block::encode() const {
             put(out, i.event, 8);
         }
     });
+    memories.encode(out);
     receipts.each([&](Pair k, Receipt r) {
         put(out, k.first, 8);
         put(out, k.second.value(), 8);
@@ -237,7 +251,7 @@ Bytes Block::encode() const {
     return out;
 #endif
 }
-Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay) const {
+Decision Root::personality(const Block &b, const AgendaRecord &event, EntityId owner, bool replay) const {
     const auto &req = event.request;
     auto selection = b.policy->select(req, owner);
     require(selection && selection->valid());
