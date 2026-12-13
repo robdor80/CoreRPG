@@ -1,12 +1,15 @@
-#include "fixtures/psychology_fixture.hpp"
+#include "fixtures/memory_fixture.hpp"
 #include <iostream>
 using namespace personal_fixture;
 int main(int argc, char **argv) {
-    if (argc != 3)
+    if (argc != 3 && argc != 4)
         return 1;
     Campaign c;
     auto s = schema();
-    auto p = policy();
+    auto p = argc == 4 ? memory_fixture::remembered() : policy();
+    auto golden = [&](const char *name) {
+        return p.memory_rules ? memory_fixture::image(name) : personal_fixture::golden(name);
+    };
     if (std::string_view{argv[1]} == "write") {
         if (c.restore(golden("before"), s, p, branch) != CampaignArchiveStatus::success)
             return 2;

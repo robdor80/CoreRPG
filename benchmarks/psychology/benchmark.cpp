@@ -1,5 +1,5 @@
 #include "../../src/psychology_internal.hpp"
-#include "../../tests/fixtures/psychology_fixture.hpp"
+#include "../../tests/fixtures/memory_fixture.hpp"
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -94,7 +94,8 @@ void operator delete(void *p) noexcept { std::free(p); }
 void operator delete(void *p, std::size_t) noexcept { std::free(p); }
 
 int main(int argc, char **argv) {
-    if (argc != 2)
+    const bool episodic = argc == 3 && std::string_view(argv[2]) == "memory";
+    if (argc != 2 && !episodic)
         return 1;
     auto n = std::stoull(argv[1]);
     const auto initial = live();
@@ -117,6 +118,8 @@ int main(int argc, char **argv) {
         for (unsigned i = 0; i < 5; ++i)
             profile.topics.push_back("test.pack:plot" + std::to_string(i));
         p.propose = [](const Input &in, Proposal &q) noexcept {
+            if (transfer(in.terminal.request)->action_kind == 3)
+                return true;
             if (!propose(in, q))
                 return false;
             if (q.enrollment && in.recipient.value() % 2 == 0) {
@@ -128,12 +131,55 @@ int main(int argc, char **argv) {
             return true;
         };
     }
+    if (episodic) {
+        using namespace psych::memory;
+        if (n != 1000)
+            p.propose = [](const Input &in, Proposal &q) noexcept {
+                return transfer(in.terminal.request)->action_kind == 3 || propose(in, q);
+            };
+        p.memory_rules = memory_fixture::remembered().memory_rules;
+        p.memory_rules->manifest = {'B'};
+        p.descriptor.rules_manifest.push_back('B');
+        p.descriptor.kinds.push_back(3);
+        p.select = [](const AgendaRequest &r, EntityId id) noexcept -> std::optional<Selection> {
+            if (transfer(r)->action_kind == 3)
+                return Selection{{1}, false, true, 0};
+            return personal_fixture::select(r, id);
+        };
+        p.memory_rules->observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+            const auto &r = in.terminal.request;
+            auto &o = out.emplace();
+            o.kind = static_cast<std::uint16_t>(transfer(r)->action_kind);
+            o.claim = {90, 1, 1};
+            o.observed = r.key.due;
+            o.relevance = 50;
+            o.precision = 7;
+            o.confidence = 42;
+            o.channel = o.kind == 3 ? Channel::observation : Channel::participation;
+            o.source = donor;
+            o.role = Role::support;
+            if (o.kind == 3 && r.key.id % 4 == 0) {
+                o.channel = Channel::rumor;
+                o.reference = 1;
+                o.source = resident(1);
+            } else if (o.kind == 3 && r.key.id % 4 == 1) {
+                o.role = Role::oppose;
+            } else if (o.kind == 2) {
+                o.claim.predicate = 2;
+            }
+            return true;
+        };
+    }
+    const U per_pair = episodic ? 2270 : 2159;
     Campaign c;
     Migration report;
     check(c.migrate(v7, s, p, branch, report, {}, &trusted) == ok);
     std::cout << "n,phase,sample,units,ns,cpu_ns,allocations,requested,retained,rss_kib,peak_kib,initial_kib,"
                  "owners,receipts,slots,pending,reserved,typed_core,origins,block,agenda_charge,root_charge,"
-                 "streams,archive\n";
+                 "streams,archive";
+    if (episodic)
+        std::cout << ",entities,profiled_with_memory,episodes,beliefs,independent_roots,memory_pending";
+    std::cout << '\n';
     U archive = v7.size();
     auto measure = [&](const char *phase, int sample, U units, auto fn) {
         const auto start = Clock::now();
@@ -150,7 +196,11 @@ int main(int argc, char **argv) {
                   << initial << ',' << u.owners << ',' << u.receipts << ',' << u.reserved_owners << ','
                   << u.pending << ',' << u.reserved << ',' << u.typed_core << ',' << u.origins << ','
                   << u.block << ',' << u.agenda_charge << ',' << u.root_charge << ',' << u.streams << ','
-                  << archive << '\n';
+                  << archive;
+        if (episodic)
+            std::cout << ',' << resident(n).value() + 32 << ',' << u.memory_owners << ',' << u.episodes
+                      << ',' << u.beliefs << ',' << u.roots << ',' << u.memory_pending;
+        std::cout << '\n';
     };
     U event = 0, tick = 0;
     auto order = [&](U i, U kind) {
@@ -182,7 +232,7 @@ int main(int argc, char **argv) {
             for (U j = 1; j <= size; ++j)
                 check(c.schedule(order(i + j, 1)) == completed);
         });
-        check(c.usage().reserved == 2159 * size);
+        check(c.usage().reserved == per_pair * size);
         measure("enroll", static_cast<int>(i / cohort) - 2, size, [&] { drain(size); });
     }
     check(c.usage().owners == n);
@@ -192,7 +242,10 @@ int main(int argc, char **argv) {
         measure("read", j, 64, [&] {
             for (U k = 1; k <= 64; ++k) {
                 auto who = resident(1 + (k * 97) % n);
-                check(c.query(who, who, Purpose::self).has_value());
+                if (episodic)
+                    check(c.recall(who, who).has_value());
+                else
+                    check(c.query(who, who, Purpose::self).has_value());
             }
         });
     }
@@ -203,7 +256,8 @@ int main(int argc, char **argv) {
         for (int j = -warmup; j < 40; ++j) {
             ++tick;
             for (U i = 0; i < 32; ++i)
-                check(c.schedule(order(1 + ((j + warmup) * 32 + i) % (n * percent / 100), 2)) == completed);
+                check(c.schedule(order(1 + ((j + warmup) * 32 + i) % (n * percent / 100)
+                          + (episodic && n == 1000 ? 100 * ((j + warmup) / 10) : 0), 2)) == completed);
             const auto prior = c.usage().receipts;
             measure(percent == 1 ? "advance1" : "advance10", j, 64, [&] { drain(32); });
             check(c.usage().receipts == prior + 32);
@@ -219,6 +273,53 @@ int main(int argc, char **argv) {
         measure("mutation_shared", j, 1,
                 [&] { check(c.receive(pair, c.revision(), true).status == completed); });
         measure("ack", j, 1, [&] { check(c.receive(pair, 0).status == no_change); });
+    }
+    if (episodic) {
+        auto growth = [&](int sample) {
+            auto bytes = save(c);
+            check(!bytes.empty());
+            archive = bytes.size();
+            psych::detail::Root candidate;
+            auto data = candidate.decode(bytes, s, {}, &trusted, nullptr);
+            measure("growth_prefix", sample, c.usage().receipts,
+                    [&] { check(candidate.rebuild(p, branch, data)->memories.count == c.usage().episodes); });
+        };
+        growth(0);
+        const int rounds = n == 1000 ? 31 : n == 10000 ? 7 : 1;
+        // A shipment can also have a bounded audience of licensed observers.
+        // Fixed cohorts alternate reports and independent checks.
+        for (int round = 1; round <= rounds; ++round) {
+            for (U i = 1; i <= n; i += 32) {
+                ++tick;
+                auto r = order(i, 3);
+                for (U j = i + 1; j <= n && j < i + 32; ++j)
+                    r.lifecycle->recipients.push_back(resident(j));
+                check(c.schedule(r) == completed);
+                measure("audience", round, 1 + r.lifecycle->recipients.size(), [&] { drain(1); });
+            }
+            if (round == 7 || round == rounds)
+                growth(round);
+        }
+        if (n == 1000) {
+            for (int j = 0; j < 68; ++j) {
+                ++tick;
+                auto r = order(951, 3);
+                for (U i = 952; i <= 980; ++i)
+                    r.lifecycle->recipients.push_back(resident(i));
+                check(c.schedule(r) == completed);
+                measure("deep", j, 31, [&] { drain(1); });
+            }
+            growth(100);
+        }
+        for (int j = -2; j < 40; ++j) {
+            auto who = resident(n == 1000 ? 951 : 1);
+            measure("recall", j, 1, [&] { check(c.recall(who, who, {}, nullptr, 8).has_value()); });
+            psych::memory::Search q;
+            q.use = psych::memory::Use::disclosure;
+            q.access = psych::memory::Access::shared;
+            measure("hidden", j, 1, [&] { check(!c.recall(donor, who, q)); });
+            measure("missing", j, 1, [&] { check(!c.recall(donor, EntityId{UINT64_MAX}, q)); });
+        }
     }
     Bytes image;
     measure("save", 0, 1, [&] {
@@ -264,7 +365,7 @@ int main(int argc, char **argv) {
             check(status == completed);
         }
     });
-    check(c.usage().reserved == 2159 * c.usage().pending);
+    check(c.usage().reserved == per_pair * c.usage().pending);
     Bytes full;
     measure("save_full", 0, 1, [&] {
         full = save(c);
@@ -273,7 +374,7 @@ int main(int argc, char **argv) {
     --event; // retry the first unadmitted ID
     const auto rejected = order(1, 2);
     auto pressure = c.pressure(rejected);
-    check(pressure && pressure->quota == Quota::typed_bytes && pressure->requested == 2159 &&
+    check(pressure && pressure->quota == Quota::typed_bytes && pressure->requested == per_pair &&
           pressure->used + pressure->reserved + pressure->requested > pressure->limit);
     check(c.schedule(rejected) == limit_exceeded && save(c) == full);
     check(c.restore(full, s, p, branch, {}, &trusted) == ok && save(c) == full);
