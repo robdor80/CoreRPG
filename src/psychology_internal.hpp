@@ -58,6 +58,8 @@ struct Root {
     bool matches(const Evidence &) const noexcept;
     void ack() noexcept;
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay) const;
+    View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
+                const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);
 };
 Bytes describe(const Policy &, const typed::Profile &);

@@ -227,20 +227,23 @@ Bytes Snapshot::serialize() const {
     View data = bytes;
     return transcode(archive.bytes, data, true);
 }
+View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limits,
+                  const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    if (v8.size() > std::min(limits.max_bytes, PersistenceLimits{}.max_bytes))
+        throw Status::limit_exceeded;
+    View data;
+    auto v7 = transcode(v8, data, false);
+    auto status = load(*this, v7, profile, limits, publication, catalog);
+    if (status != Status::success)
+        throw status;
+    return data;
+}
 Status Campaign::restore(View v8, const typed::Profile &profile, const Policy &p, Lineage lineage,
                          PersistenceLimits limits, const typed::AdmissionCatalog *publication,
                          const ContentCatalog *catalog) {
     try {
-        if (v8.size() > std::min(limits.max_bytes, PersistenceLimits{}.max_bytes))
-            return Status::limit_exceeded;
-        View data;
         auto candidate = std::make_unique<Root>();
-        {
-            auto v7 = transcode(v8, data, false);
-            auto status = load(*candidate, v7, profile, limits, publication, catalog);
-            if (status != Status::success)
-                return status;
-        }
+        View data = candidate->decode(v8, profile, limits, publication, catalog);
         auto block = candidate->rebuild(p, lineage, data);
         attach(*candidate, std::move(block));
         root.swap(candidate);
