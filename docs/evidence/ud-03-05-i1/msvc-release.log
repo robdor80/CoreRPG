@@ -1,0 +1,13 @@
+https://github.com/robdor80/CoreRPG/actions/runs/49100889227/job/151038503206
+a54146e0c9b60298e5b5dfb5c21d0564075898f4
+Start 591: Psychology.P05.Allocation
+2026-12-13T11:04:21.6328569Z 591/591 Test #591: Psychology.P05.Allocation ...............................................................................Exit code 0xc0000409***Exception:   0.62 sec
+2026-12-13T11:04:21.6328968Z
+2026-12-13T11:04:21.6349688Z
+2026-12-13T11:04:21.6349875Z 99% tests passed, 1 tests failed out of 591
+2026-12-13T11:04:21.6350101Z
+2026-12-13T11:04:21.6350190Z Total Test time (real) =   8.68 sec
+2026-12-13T11:04:21.6350366Z
+2026-12-13T11:04:21.6350438Z The following tests FAILED:
+2026-12-13T11:04:21.6352195Z 	591 - Psychology.P05.Allocation (Exit code 0xc0000409)
+2026-12-13T11:04:21.6360328Z Errors while running CTest

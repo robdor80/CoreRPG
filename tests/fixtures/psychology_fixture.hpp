@@ -45,13 +45,13 @@ inline bool authorize(const WorldState &, const AgendaRequest &r, const AgendaRe
     return !t || (t->principal == 12 && t->authority == 7 && t->provenance == 15 && t->debit == "stock" &&
                   t->credit == "stock");
 }
-inline std::optional<ProfileId> select(const AgendaRequest &r, EntityId id) noexcept {
+inline std::optional<Selection> select(const AgendaRequest &r, EntityId id) noexcept {
     // Independent participants in a distribution of produce or a book loan.
     const auto *t = transfer(r);
     if (!t || (id != t->target && id != t->source) || t->principal != 12 || t->authority != 7 ||
         t->provenance != 15 || t->debit != "stock" || t->credit != "stock")
         return {};
-    return ProfileId{1};
+    return Selection{{1}, t->action_kind == 1, true};
 }
 inline bool propose(const Input &in, Proposal &q) noexcept {
     const auto *t = transfer(in.terminal.request);
@@ -79,6 +79,17 @@ inline bool propose(const Input &in, Proposal &q) noexcept {
         q.values[q.count++] = {{8}, 12};
         q.values[q.count++] = {{10}, 20};
         q.interests[q.scores++] = {{1}, -6};
+    }
+    return true;
+}
+inline bool loan(const Input &in, Proposal &q) noexcept {
+    if (transfer(in.terminal.request)->action_kind == 1) {
+        if (!propose(in, q))
+            return false;
+        q.interests[0].amount = 32;
+    } else {
+        q.values[q.count++] = {{7}, 4};
+        q.interests[q.scores++] = {{3}, 15};
     }
     return true;
 }
@@ -112,7 +123,7 @@ inline Policy policy(bool books = false) {
             authorize,
             select,
             [](const WorldState &, const AgendaRecord &, EntityId) noexcept { return Permission::allow; },
-            propose,
+            books ? loan : propose,
             [](const WorldState &, EntityId principal, EntityId owner, Purpose purpose) noexcept {
                 return purpose == Purpose::inspection ? principal == donor : principal == owner;
             }};

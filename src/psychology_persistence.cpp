@@ -38,7 +38,11 @@ Bytes frame(View original, View core, unsigned version) {
     append(out, core);
     append(out, original.subspan(header + prior, original.size() - header - prior - 4));
     seal(out);
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    return Bytes(out.begin(), out.end());
+#else
     return out;
+#endif
 }
 Bytes transcode(View source, View &block, bool writing) {
     require(source.size() >= header + 4);
@@ -96,15 +100,18 @@ void check_request(const Block &b, const AgendaRequest &r) {
     require(!r.lifecycle || !r.lifecycle->expires_at || r.key.due < *r.lifecycle->expires_at);
     for (auto id : audience(r)) {
         auto selection = b.policy->select(r, id);
-        require(selection.has_value());
-        (void)b.profile(*selection);
+        require(selection && selection->valid());
+        (void)b.profile(selection->profile);
     }
 }
 } // namespace
 std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data) {
     require(lineage != Lineage{});
     auto b = std::make_shared<Block>();
-    b->descriptor = std::make_shared<Bytes>(describe(p, state().profile));
+    auto descriptor = std::make_shared<Bytes>(0);
+    auto encoded = describe(p, state().profile);
+    descriptor->swap(encoded);
+    b->descriptor = descriptor;
     b->policy = std::make_shared<Policy>(p);
     b->bytes = 40 + b->descriptor->size();
     b->lineage = lineage;
@@ -115,7 +122,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         return b;
     }
     require(data.size() >= b->bytes && get(data, 0, 4) == 1 && get(data, 4, 4) == b->descriptor->size());
-    if (!std::ranges::equal(data.subspan(16, 16), lineage) ||
+    if (!std::ranges::equal(data.subspan(16, 16), lineage.bytes) ||
         !std::ranges::equal(data.subspan(40, b->descriptor->size()), *b->descriptor))
         throw Status::profile_incompatible;
     b->activation = get(data, 32);
@@ -164,7 +171,9 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
                 if (where > cursor())
                     require(!result);
             }
-            b->reserve(owner);
+            auto plan = p.select(r, owner);
+            require(plan && plan->valid());
+            b->reserve(owner, plan->permits_enrollment);
             if (!result)
                 continue;
             require(result->revision_before == after);
@@ -179,7 +188,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
                 require(after < world.revision());
                 ++after;
             }
-            b->record(k, *result, decision.row);
+            b->record(k, *result, decision.row, plan->permits_enrollment);
             require(b->bytes <= data.size() && b->owners <= owners);
         }
         if (i >= cursor().event && !audience(r).empty())
@@ -191,7 +200,9 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             continue;
         check_request(*b, record.request);
         for (auto recipient : audience(record.request)) {
-            b->reserve(recipient);
+            auto plan = p.select(record.request, recipient);
+            require(plan && plan->valid());
+            b->reserve(recipient, plan->permits_enrollment);
             if (!b->fits(state()))
                 throw Status::limit_exceeded;
         }
@@ -252,6 +263,41 @@ Status Campaign::restore(View v8, const typed::Profile &profile, const Policy &p
         return Status::core_rejected;
     } catch (Status status) {
         return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+Status Campaign::create(const CampaignSnapshot &core, const AgendaConfig &config,
+                        const typed::Profile &profile, const Policy &policy, Lineage lineage,
+                        const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    try {
+        CampaignArchiveSnapshot source;
+        source.campaign = core;
+        source.timeline.agenda = config;
+        source.timeline.evolution.emplace();
+        source.timeline.temporal_version = 1;
+        source.timeline.commitments = true;
+        const auto bytes = CampaignPersistence::serialize(source, profile.save_budget.limits);
+        if (bytes.status != Status::success)
+            return bytes.status;
+        Migration report;
+        return migrate(bytes.bytes, profile, policy, lineage, report, profile.save_budget.limits, publication,
+                       catalog);
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+Status Campaign::fork(Lineage lineage) {
+    if (!root || lineage == Lineage{} || root->block().lineage == lineage)
+        return Status::profile_incompatible;
+    try {
+        auto session = std::make_shared<const int>(0);
+        auto copy = std::make_shared<Block>(root->block());
+        copy->lineage = lineage;
+        attach(*root, copy);
+        root->session.swap(session);
+        root->timeline.delivery_epoch_ = root->session;
+        return Status::success;
     } catch (const std::bad_alloc &) {
         return Status::allocation_failure;
     }

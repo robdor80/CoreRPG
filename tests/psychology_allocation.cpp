@@ -1,10 +1,14 @@
 #include "fixtures/psychology_fixture.hpp"
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <iostream>
 #include <new>
 namespace {
 thread_local std::size_t remaining = SIZE_MAX;
 thread_local bool failed = false;
+const char *current_operation = "setup";
+std::size_t cut{};
 } // namespace
 void *operator new(std::size_t bytes) {
     if (remaining != SIZE_MAX && remaining-- == 0) {
@@ -34,6 +38,10 @@ void operator delete(void *p, const std::nothrow_t &) noexcept { std::free(p); }
 void operator delete[](void *p, const std::nothrow_t &) noexcept { std::free(p); }
 using namespace personal_fixture;
 int main() {
+    std::set_terminate([] {
+        std::fprintf(stderr, "terminate in %s at allocation %zu\n", current_operation, cut);
+        std::abort();
+    });
     const auto s = schema();
     const auto p = policy();
     const auto destination = golden("rich");
@@ -54,6 +62,8 @@ int main() {
             auto e = c.pending();
             bool accepted = false;
             failed = false;
+            current_operation = operation;
+            cut = i;
             remaining = i;
             try {
                 if (mode == "restore")
@@ -75,7 +85,7 @@ int main() {
             if (!failed) {
                 if (!accepted)
                     return 5;
-                std::cout << mode << " " << i << " allocation cuts\n";
+                std::cout << mode << " " << i << " allocation cuts" << std::endl;
                 break;
             }
         }

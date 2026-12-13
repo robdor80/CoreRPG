@@ -33,6 +33,11 @@ bool Root::matches(const Evidence &input) const noexcept {
            corerpg::detail::same_request(stored.request, input.terminal.request) &&
            stored.receipt == input.terminal.receipt;
 }
+bool Root::live(const Evidence &input) const noexcept {
+    const auto &d = input.credential;
+    return d && d->cursor == input.cursor && d->recipient == input.recipient &&
+           d->event == input.terminal.request.key.id && timeline.live_delivery(*d);
+}
 void Root::ack() noexcept {
     // Same cursor transition as Timeline::ack_propagation. All validation
     // including the credential and pair precedes non-allocating publication.
@@ -75,6 +80,67 @@ Usage Campaign::usage() const {
             b.slots,
             b.pending};
 }
+TimelineStatus Campaign::enroll_temporal(const TemporalEnrollment &row,
+                                         TemporalEnrollmentAuthorization auth) {
+    if (!root || root->partial())
+        return invalid_request;
+    return root->timeline.enroll_temporal(root->world, row, auth);
+}
+TimelineStatus Campaign::open_stream(U id) {
+    if (!root || root->partial())
+        return invalid_request;
+    if (root->rng.contains_stream(id))
+        return no_change;
+    try {
+        // All S positions, including unmaterialized ones, are charged at opt-in.
+        (void)root->rng.stream(id);
+        return completed;
+    } catch (const std::length_error &) {
+        return limit_exceeded;
+    } catch (const std::bad_alloc &) {
+        return allocation_failure;
+    }
+}
+std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
+    if (!root || root->timeline.find(r.key.id) ||
+        !corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true))
+        return {};
+    const auto &t = root->timeline;
+    const auto &cfg = *t.state_.agenda;
+    const auto &b = root->block();
+    const auto u = usage();
+    if (t.queue_.size() >= cfg.max_pending)
+        return Pressure{Quota::pending_entries, t.queue_.size(), 0, 1, cfg.max_pending};
+    const auto cost = corerpg::detail::request_size(r) + corerpg::detail::agenda_receipt_size(true);
+    if (u.agenda_charge + cost > cfg.entry_bytes)
+        return Pressure{Quota::agenda_bytes, t.charged_bytes_, t.reserved_crossings_, cost, cfg.entry_bytes};
+    if (!b.selected(r))
+        return {};
+    U extra = 0;
+    for (auto id : audience(r)) {
+        const auto plan = root->policy().select(r, id);
+        if (!plan || !plan->valid())
+            return {};
+        if (plan->permits_enrollment && !b.row(id) && !b.reserved.get(id))
+            ++extra;
+    }
+    if (u.owners + u.reserved_owners + extra > 65536)
+        return Pressure{Quota::owners, u.owners, u.reserved_owners, extra, 65536};
+    const auto pairs = audience(r).size();
+    if (u.receipts + u.pending + pairs > max_pairs)
+        return Pressure{Quota::receipts, u.receipts, u.pending, pairs, max_pairs};
+    const auto requested = reservation * pairs;
+    const auto used = u.typed_core + 8 + u.block;
+    if (used + u.reserved + requested > typed::detail::max_typed_bytes)
+        return Pressure{Quota::typed_bytes, used, u.reserved, requested, typed::detail::max_typed_bytes};
+    if (u.root_charge + requested > cfg.limits.max_bytes) {
+        const auto reserved =
+            u.reserved + cfg.entry_bytes - t.charged_bytes_ + 16 * (cfg.reserved_streams - u.streams);
+        return Pressure{Quota::archive_bytes, u.root_charge - reserved, reserved, requested,
+                        cfg.limits.max_bytes};
+    }
+    return {};
+}
 TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     if (!root || root->blocked())
         return invalid_request;
@@ -92,9 +158,10 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
         auto staged = std::make_shared<Block>(root->block());
         for (auto id : audience(r)) {
             const auto profile = root->policy().select(r, id);
-            if (!profile || !profile->ordinal || profile->ordinal > root->policy().descriptor.profiles.size())
+            if (!profile || !profile->valid() || !profile->profile.ordinal ||
+                profile->profile.ordinal > root->policy().descriptor.profiles.size())
                 return authorization_required;
-            staged->reserve(id);
+            staged->reserve(id, profile->permits_enrollment);
         }
         if (!staged->fits(root->state()))
             return limit_exceeded;
@@ -125,10 +192,15 @@ std::optional<Evidence> Campaign::pending() const {
     auto a = audience(record->request);
     if (c.recipient >= a.size())
         return {};
-    return Evidence{root->state().profile.campaign, root->block().lineage, *record, a[c.recipient], c};
+    return Evidence{root->state().profile.campaign,
+                    root->block().lineage,
+                    *record,
+                    a[c.recipient],
+                    c,
+                    root->timeline.poll_propagation(1).delivery};
 }
 TimelineStatus Campaign::acknowledge(const Evidence &e) {
-    if (!root || !root->matches(e) || root->block().selected(e.terminal.request))
+    if (!root || !root->matches(e) || !root->live(e) || root->block().selected(e.terminal.request))
         return invalid_request;
     if (e.cursor < root->cursor())
         return no_change;
@@ -152,7 +224,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
             root->ack();
         return {no_change, *prior, ack ? 1U : 0U};
     }
-    if (e.cursor != root->cursor() || !root->blocked() || expected != revision() ||
+    if (!root->live(e) || e.cursor != root->cursor() || !root->blocked() || expected != revision() ||
         e.terminal.request.key.due != now())
         return {invalid_request};
     try {
@@ -164,7 +236,9 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
             return {capacity_failure};
         Receipt receipt{expected, decision.outcome};
         auto staged = std::make_shared<Block>(b);
-        staged->record(key, receipt, decision.row);
+        auto plan = b.policy->select(e.terminal.request, e.recipient);
+        require(plan && plan->valid());
+        staged->record(key, receipt, decision.row, plan->permits_enrollment);
         if (!staged->fits(root->state()))
             return {capacity_failure};
         attach(*root, std::move(staged));
@@ -185,6 +259,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         out.status = invalid_request;
         return out;
     }
+    budget.effects = std::min<std::size_t>(64, budget.effects);
     auto &t = root->timeline;
     auto finish = [&](TimelineStatus status) {
         out.reached_tick = now();
@@ -200,8 +275,9 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         // Nonempty historical deliveries require an explicit consumer ACK.
         if (const auto *event = root->current(); event && audience(event->request).empty()) {
             if (out.processed == budget.actions) {
-                if (root->blocked())
-                    return finish(action_limit);
+                auto paused = finish(action_limit);
+                paused.more = true;
+                return paused;
             } else {
                 out.processed += t.poll_propagation(1).examined;
                 continue;

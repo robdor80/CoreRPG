@@ -1,6 +1,10 @@
+#include "../src/persistence_internal.hpp"
+#include "../src/psychology_internal.hpp"
 #include "fixtures/agenda_i4_fixture.hpp"
 #include "fixtures/psychology_fixture.hpp"
 #include <gtest/gtest.h>
+#include <map>
+#include <set>
 namespace {
 using namespace personal_fixture;
 using enum TimelineStatus;
@@ -53,12 +57,7 @@ TEST(P01, Origins) {
     ASSERT_EQ(c.migrate(golden("source_origins"), s, policy(), branch, report, {}, &publication), ok);
     EXPECT_EQ(save(c), golden("origins"));
 }
-} // namespace
 
-#include "../src/persistence_internal.hpp"
-#include <map>
-#include <set>
-namespace {
 TEST(P01, IndependentOrdersAndReadmission) {
     auto s = schema(true);
     admission_fixture::Fixture f;
@@ -202,7 +201,7 @@ TEST(P02, DescriptorsAndArithmetic) {
         ASSERT_TRUE(row);
         EXPECT_EQ(row->values[0].base, 0);
         EXPECT_EQ(row->interests.size(), 2U);
-        EXPECT_EQ(row->interests[0].value, -8);
+        EXPECT_EQ(row->interests[0].value, books ? 32 : -8);
         EXPECT_EQ(row->interests[1].value, 0);
         EXPECT_NE(c.restore(save(c), s, policy(!books), branch), ok);
         auto changed = p;
@@ -252,7 +251,7 @@ TEST(P03, ConflictRetryAndRevocation) {
         Evidence bad = e;
         switch (i) {
         case 0:
-            bad.lineage[0]++;
+            bad.lineage.bytes[0]++;
             break;
         case 1:
             bad.campaign[0]++;
@@ -279,6 +278,9 @@ TEST(P03, ConflictRetryAndRevocation) {
         EXPECT_EQ(c.receive(bad, c.revision()).status, key_conflict);
     }
     EXPECT_EQ(save(c), golden("before"));
+    ASSERT_EQ(c.restore(golden("before"), s, p, branch), ok);
+    EXPECT_EQ(c.receive(e, c.revision(), true).status, invalid_request);
+    e = *c.pending();
     ASSERT_EQ(c.receive(e, c.revision(), true).status, completed);
     p.receive = [](const WorldState &, const AgendaRecord &, EntityId) noexcept { return Permission::deny; };
     ASSERT_EQ(c.restore(save(c), s, p, branch), ok);
@@ -451,6 +453,28 @@ TEST(P06, Adversarial) {
         checksum(b);
         EXPECT_NE(c.restore(b, s, p, branch), ok) << pos;
     }
+    for (auto cause : {0ULL, 1ULL, 3ULL, UINT64_MAX - 0ULL}) {
+        auto b = rich;
+        replace(b, row + 22 + 7, cause); // acquired delta must identify the second terminal
+        checksum(b);
+        EXPECT_NE(c.restore(b, s, p, branch), ok) << cause;
+    }
+    for (auto length : {0ULL, 1ULL, UINT64_MAX - 0ULL}) {
+        for (auto at : std::array<std::size_t, 3>{24, 320, start - 8}) {
+            auto b = rich;
+            replace(b, at, length);
+            checksum(b, at != 24);
+            EXPECT_NE(c.restore(b, s, p, branch), ok);
+        }
+    }
+    auto forged = rich;
+    replace(forged, 96, 0); // E below the charge for two terminals
+    checksum(forged);
+    EXPECT_NE(c.restore(forged, s, p, branch), ok);
+    forged = rich;
+    forged[224 + n - 1] ^= 1;
+    checksum(forged, false);
+    EXPECT_EQ(c.restore(forged, s, p, branch), CampaignArchiveStatus::checksum_mismatch);
     for (auto name : {"before", "ack", "deferred", "enrolled"}) {
         auto b = golden(name);
         replace(b, 200, std::string_view{name} == "before" ? 1 : 0);
@@ -472,5 +496,261 @@ TEST(P06, Adversarial) {
     EXPECT_FALSE(CampaignPersistence::deserialize_typed(rich, s).snapshot);
     EXPECT_NE(Persistence::deserialize_typed(std::span{rich}.subspan(224, n), s).status,
               PersistenceStatus::success);
+}
+
+TEST(P05, ExactQuotaAndSharedReservation) {
+    auto s = schema();
+    auto p = policy();
+    auto v7 = CampaignPersistence::deserialize_typed(golden("source"), s);
+    ASSERT_TRUE(v7.snapshot);
+    auto &seed = v7.snapshot->campaign;
+    Campaign c;
+    ASSERT_EQ(c.create(seed, {}, s, p, branch), ok);
+    EXPECT_EQ(save(c), golden("empty"));
+    const auto request = gift(1, 5);
+    ASSERT_EQ(c.schedule(request), completed);
+    const auto used = c.usage();
+    EXPECT_EQ(used.reserved, 4318U);
+    EXPECT_EQ(used.agenda_charge, 212U);
+    EXPECT_EQ(used.reserved_owners, 2U);
+    ASSERT_EQ(c.schedule(gift(2, 7)), completed);
+    EXPECT_EQ(c.usage().reserved_owners, 2U);
+    EXPECT_EQ(c.usage().pending, 4U);
+    for (int delta : {-1, 0, 1}) {
+        AgendaConfig cfg;
+        cfg.entry_bytes = used.agenda_charge + delta;
+        cfg.reserved_streams = 2;
+        ASSERT_EQ(c.create(seed, cfg, s, p, branch), ok);
+        auto before = save(c);
+        auto pressure = c.pressure(request);
+        ASSERT_EQ(pressure.has_value(), delta < 0);
+        if (pressure) {
+            EXPECT_EQ(pressure->quota, Quota::agenda_bytes);
+            EXPECT_EQ(pressure->requested, used.agenda_charge);
+        }
+        EXPECT_EQ(c.schedule(request), delta < 0 ? limit_exceeded : completed);
+        if (delta < 0)
+            EXPECT_EQ(save(c), before);
+        cfg.entry_bytes = used.agenda_charge;
+        cfg.limits.max_bytes = golden("empty").size() + cfg.entry_bytes + 32 + 4318 + delta;
+        ASSERT_EQ(c.create(seed, cfg, s, p, branch), ok);
+        EXPECT_EQ(c.open_stream(1), completed);
+        EXPECT_EQ(c.open_stream(2), completed);
+        before = save(c);
+        EXPECT_EQ(c.open_stream(3), limit_exceeded);
+        EXPECT_EQ(c.open_stream(1), no_change);
+        EXPECT_EQ(save(c), before);
+        pressure = c.pressure(request);
+        ASSERT_EQ(pressure.has_value(), delta < 0);
+        if (pressure) {
+            EXPECT_EQ(pressure->quota, Quota::archive_bytes);
+            EXPECT_EQ(pressure->requested, 4318U);
+            EXPECT_EQ(pressure->used + pressure->reserved + pressure->requested, pressure->limit + 1);
+        }
+        EXPECT_EQ(c.schedule(request), delta < 0 ? limit_exceeded : completed);
+        if (delta < 0)
+            EXPECT_EQ(save(c), before);
+        else {
+            EXPECT_EQ(c.usage().root_charge, cfg.limits.max_bytes - delta);
+            EXPECT_EQ(c.restore(save(c), s, p, branch), ok);
+            EXPECT_EQ(c.advance(5).status, completed);
+        }
+        cfg.entry_bytes = 136 + delta;
+        cfg.limits = PersistenceLimits{};
+        ASSERT_EQ(c.create(seed, cfg, s, p, branch), ok);
+        before = save(c);
+        EXPECT_EQ(c.enroll_temporal(agenda_fixture::temporal_row(donor, 2, 0, 1, 0, 20, {}),
+                                    agenda_fixture::allow_enrollment),
+                  delta < 0 ? limit_exceeded : completed);
+        if (delta < 0)
+            EXPECT_EQ(save(c), before);
+    }
+}
+TEST(P02, SeparateCounterAndSectionLimits) {
+    using Block = psych::detail::Block;
+    typed::detail::State state(schema());
+    state.save_base_bytes = 1000;
+    state.descriptor = typed::detail::canonical_descriptor(state.profile.schema);
+    for (int delta : {-1, 0, 1}) {
+        Block b{};
+        b.bytes = typed::detail::max_typed_bytes - typed::detail::encoded_state_size(state) - 8 + delta;
+        EXPECT_EQ(b.fits(state), delta <= 0);
+        b.bytes = 512;
+        b.owners = 65536 + delta;
+        EXPECT_EQ(b.fits(state), delta <= 0);
+        b.owners = 1;
+        b.pairs = 262144 + delta;
+        b.bytes += 25 * b.pairs;
+        EXPECT_EQ(b.fits(state), delta <= 0);
+        b.pairs = 0;
+        b.bytes = 512;
+        auto origins = std::make_shared<typed::detail::OriginRegistry>();
+        origins->section_bytes = typed::AdmissionLimits::max_section_bytes + delta;
+        state.origins = origins;
+        EXPECT_EQ(typed::detail::fits_save_budget(state), delta <= 0);
+    }
+}
+TEST(P05, SixtyFourEffectsAndRejectedCoupling) {
+    Campaign c;
+    auto s = schema();
+    auto p = policy();
+    auto &topics = p.descriptor.profiles.front().topics;
+    topics.clear();
+    for (unsigned i = 1; i <= 64; ++i)
+        topics.push_back(dim(i));
+    p.propose = [](const Input &in, Proposal &q) noexcept {
+        if (!in.previous)
+            return propose(in, q);
+        for (std::uint16_t i = 1; i <= 62; ++i)
+            q.interests[q.scores++] = {{i}, i};
+        return true;
+    };
+    p.select = [](const AgendaRequest &r, EntityId) noexcept -> std::optional<Selection> {
+        return Selection{{1}, true, r.key.due != 2, r.key.due == 3 ? 63U : 62U};
+    };
+    Migration report;
+    ASSERT_EQ(c.migrate(golden("source"), s, p, branch, report), ok);
+    auto stable = save(c);
+    EXPECT_EQ(c.schedule(gift(1, 2)), authorization_required);
+    EXPECT_EQ(c.schedule(gift(1, 3)), authorization_required);
+    EXPECT_EQ(stable, save(c));
+    ASSERT_EQ(c.schedule(gift(1, 5)), completed);
+    ASSERT_EQ(c.schedule(gift(2, 6, 2, recipient, false)), completed);
+    auto r = c.advance(6);
+    ASSERT_EQ(r.status, effect_limit);
+    ASSERT_TRUE(r.more && c.pending());
+    auto e = *c.pending();
+    stable = save(c);
+    EXPECT_EQ(c.receive(e, c.revision(), false, 63).status, effect_limit);
+    EXPECT_EQ(stable, save(c));
+    auto result = c.receive(e, c.revision(), false, 64);
+    ASSERT_EQ(result.status, completed);
+    EXPECT_EQ(result.effects, 64U);
+    ASSERT_EQ(c.restore(save(c), s, p, branch), ok);
+    auto row = c.inspect(donor, recipient);
+    ASSERT_TRUE(row);
+    EXPECT_EQ(row->interests.size(), 62U);
+    auto a = c.query(recipient, recipient, Purpose::self);
+    ASSERT_TRUE(a && a->next);
+    EXPECT_EQ(a->fields.size(), 64U);
+    auto rest = c.query(recipient, recipient, Purpose::self, &*a->next);
+    ASSERT_TRUE(rest);
+    EXPECT_EQ(rest->fields.size(), 7U);
+}
+TEST(P03, CheckpointAndBranch) {
+    Campaign c;
+    auto s = schema();
+    auto p = policy();
+    ASSERT_EQ(c.restore(golden("empty"), s, p, branch), ok);
+    using Op = CommitmentOperation;
+    using agenda_fixture::commitment_request;
+    ASSERT_EQ(
+        c.schedule(commitment_request(
+            1, 0, donor, {.operation = Op::propose, .participant = donor, .window = {1, 20}, .cursor = 1})),
+        completed);
+    ASSERT_EQ(c.schedule(commitment_request(2, 20, donor, {.operation = Op::expire, .commitment = 1})),
+              completed);
+    ASSERT_EQ(c.schedule(commitment_request(3, 0, donor, {.operation = Op::accept, .commitment = 1})),
+              completed);
+    ASSERT_EQ(c.schedule(commitment_request(4, 0, donor, {.operation = Op::schedule, .commitment = 1}, {3})),
+              completed);
+    ASSERT_EQ(c.schedule(commitment_request(5, 1, donor, {.operation = Op::start, .commitment = 1}, {4})),
+              completed);
+    auto delivery =
+        commitment_request(6, 5, donor, {.operation = Op::checkpoint, .commitment = 1, .generation = 1}, {5});
+    std::get<AgendaCommitmentStep>(delivery.payload).set_effect(std::get<AgendaTransfer>(gift(6, 5).payload));
+    delivery.lifecycle.emplace().recipients = {recipient};
+    ASSERT_EQ(c.schedule(delivery), completed);
+    ASSERT_EQ(c.advance(4).status, completed);
+    ASSERT_TRUE(c.advance(8, {1, 64, 64}).more);
+    ASSERT_TRUE(c.pending());
+    auto previous = *c.pending();
+    EXPECT_EQ(previous.terminal.receipt.state, TimedState::accepted);
+    ASSERT_EQ(c.fork(Lineage{10}), ok);
+    EXPECT_EQ(c.receive(previous, c.revision()).status, key_conflict);
+    auto image = save(c);
+    EXPECT_NE(c.restore(image, s, p, branch), ok);
+    ASSERT_EQ(c.restore(image, s, p, Lineage{10}), ok);
+    ASSERT_EQ(c.advance(8).status, completed);
+    EXPECT_TRUE(c.query(recipient, recipient, Purpose::self));
+}
+TEST(P03, ControlBeforeOriginAndTechnicalFailure) {
+    Campaign c;
+    auto s = schema();
+    auto p = policy();
+    ASSERT_EQ(c.restore(golden("queued"), s, p, branch), ok);
+    auto revoke = agenda_fixture::control(2, 5, donor, AgendaControlKind::revoke, 1);
+    ASSERT_EQ(c.schedule(revoke), completed);
+    ASSERT_TRUE(c.advance(9, {3, 64, 64}).more);
+    auto e = c.pending();
+    ASSERT_TRUE(e);
+    EXPECT_EQ(e->terminal.receipt.state, TimedState::cancelled);
+    auto r = c.receive(*e, c.revision());
+    ASSERT_TRUE(r.receipt);
+    EXPECT_EQ(r.receipt->outcome, Outcome::unsuccessful);
+    ASSERT_EQ(c.advance(9).status, completed);
+    EXPECT_EQ(c.usage().owners, 0U);
+    EXPECT_EQ(c.restore(save(c), s, p, branch), ok);
+    p.receive = [](const WorldState &, const AgendaRecord &, EntityId) noexcept {
+        return Permission::unavailable;
+    };
+    ASSERT_EQ(c.restore(golden("before"), s, p, branch), ok);
+    EXPECT_EQ(c.advance(100).status, authorization_required);
+    EXPECT_EQ(save(c), golden("before"));
+}
+} // namespace
+namespace {
+TEST(P04, EmptyAudienceAndNonMonotonicExecution) {
+    Bytes expected;
+    for (auto budget : {1U, 7U, 64U}) {
+        Campaign c;
+        auto p = policy();
+        auto s = schema();
+        ASSERT_EQ(c.restore(golden("empty"), s, p, branch), ok);
+        ASSERT_EQ(c.schedule(gift(1, 7, 2)), completed);
+        ASSERT_EQ(c.schedule(gift(2, 5, 1)), completed);
+        auto last = gift(3, 8, 3);
+        last.lifecycle.reset();
+        ASSERT_EQ(c.schedule(last), completed);
+        unsigned steps = 0;
+        while (c.advance(9, {budget, 64, 64}).more) {
+            ASSERT_LT(++steps, 15U);
+            ASSERT_EQ(c.restore(save(c), s, p, branch), ok);
+        }
+        EXPECT_EQ(c.now(), 9U);
+        auto row = c.inspect(donor, recipient);
+        ASSERT_TRUE(row);
+        EXPECT_EQ(row->enrolled, 2U);
+        EXPECT_EQ(row->values[0].event, 1U);
+        if (expected.empty())
+            expected = save(c);
+        EXPECT_EQ(expected, save(c));
+    }
+}
+TEST(P02, IndependentProfilesInOneRoot) {
+    auto p = policy();
+    p.descriptor.profiles.push_back(policy(true).descriptor.profiles.front());
+    p.select = [](const AgendaRequest &, EntityId id) noexcept -> std::optional<Selection> {
+        return Selection{id == donor ? ProfileId{1} : ProfileId{2}, true, true};
+    };
+    p.propose = [](const Input &in, Proposal &q) noexcept {
+        return in.recipient == donor ? propose(in, q) : loan(in, q);
+    };
+    Campaign c;
+    Migration report;
+    ASSERT_EQ(c.migrate(golden("source"), schema(), p, branch, report), ok);
+    ASSERT_EQ(c.schedule(gift(1, 5)), completed);
+    ASSERT_EQ(c.schedule(gift(2, 6, 2)), completed);
+    ASSERT_EQ(c.advance(6).status, completed);
+    ASSERT_EQ(c.restore(save(c), schema(), p, branch), ok);
+    auto grower = c.inspect(donor, donor);
+    auto reader = c.inspect(donor, recipient);
+    ASSERT_TRUE(grower && reader);
+    EXPECT_NE(grower->profile, reader->profile);
+    EXPECT_EQ(grower->interests.size(), 2U);
+    EXPECT_EQ(reader->interests.size(), 3U);
+    EXPECT_EQ(reader->values[6].delta, 4);
+    EXPECT_EQ(grower->values[6].delta, 0);
+    EXPECT_EQ(reader->values[4].effective(), 5);
 }
 } // namespace

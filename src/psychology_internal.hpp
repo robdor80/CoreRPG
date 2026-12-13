@@ -33,9 +33,10 @@ struct Block {
     }
     const Profile &profile(ProfileId id) const;
     bool selected(const AgendaRequest &) const noexcept;
-    void reserve(EntityId);
-    void record(Pair, Receipt, std::shared_ptr<const Row>);
+    void reserve(EntityId, bool);
+    void record(Pair, Receipt, std::shared_ptr<const Row>, bool);
     bool fits(const State &) const noexcept;
+    bool same(const Block &) const noexcept;
     Bytes encode() const;
 };
 struct Decision {
@@ -45,7 +46,9 @@ struct Decision {
 };
 struct Root {
     WorldState world;
-    RandomStreams rng{0};
+    RandomStreams rng;
+    // Use throwing container constructors even when the candidate starts empty.
+    Root() : world(WorldState::FreshCandidate{}), rng(CampaignSnapshot{}) {}
     Timeline timeline;
     std::shared_ptr<const int> session = std::make_shared<int>(0);
     const State &state() const noexcept { return *world.typed_state_; }
@@ -56,6 +59,7 @@ struct Root {
     bool blocked() const noexcept;
     bool partial() const noexcept;
     bool matches(const Evidence &) const noexcept;
+    bool live(const Evidence &) const noexcept;
     void ack() noexcept;
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay) const;
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,

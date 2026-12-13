@@ -9,6 +9,7 @@
 namespace corerpg {
 
 struct CampaignSnapshot;
+namespace psych::detail {struct Root;}
 
 /// Explicit owner of independent deterministic RNG streams for one simulation context.
 /// The caller assigns stable numeric stream IDs; neither creation order nor other
@@ -37,6 +38,7 @@ private:
     friend class Persistence;
     friend class CampaignPersistence;
     friend class Timeline;
+    friend struct psych::detail::Root;
     std::uint64_t stream_limit_{UINT64_MAX};
     /// Private validated staging path; propagates sentinel/proxy allocation failures.
     explicit RandomStreams(const CampaignSnapshot& snapshot);

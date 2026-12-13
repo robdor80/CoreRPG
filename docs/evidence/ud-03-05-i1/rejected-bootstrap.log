@@ -1,0 +1,453 @@
+Test project /tmp/i1
+      Start 530: Psychology.P06.PythonWire
+ 1/20 Test #530: Psychology.P06.PythonWire ...............................***Failed    0.03 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P06.PythonWire
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P06
+[ RUN      ] P06.PythonWire
+/workspace/CoreRPG/tests/psychology_test.cpp:14: Failure
+Expected equality of these values:
+  c.migrate(golden("source"), s, p, branch, report)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P06.PythonWire (0 ms)
+[----------] 1 test from P06 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P06.PythonWire
+
+ 1 FAILED TEST
+
+      Start 531: Psychology.P06.Adversarial
+ 2/20 Test #531: Psychology.P06.Adversarial ..............................***Failed    0.01 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P06.Adversarial
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P06
+[ RUN      ] P06.Adversarial
+/workspace/CoreRPG/tests/psychology_test.cpp:431: Failure
+Expected equality of these values:
+  c.restore(original, s, p, branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P06.Adversarial (0 ms)
+[----------] 1 test from P06 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P06.Adversarial
+
+ 1 FAILED TEST
+
+      Start 532: Psychology.P01.Origins
+ 3/20 Test #532: Psychology.P01.Origins ..................................***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P01.Origins
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P01
+[ RUN      ] P01.Origins
+/workspace/CoreRPG/tests/psychology_test.cpp:53: Failure
+Expected equality of these values:
+  c.migrate(golden("source_origins"), s, policy(), branch, report, {}, &publication)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P01.Origins (0 ms)
+[----------] 1 test from P01 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P01.Origins
+
+ 1 FAILED TEST
+
+      Start 533: Psychology.P01.IndependentOrdersAndReadmission
+ 4/20 Test #533: Psychology.P01.IndependentOrdersAndReadmission ..........***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P01.IndependentOrdersAndReadmission
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P01
+[ RUN      ] P01.IndependentOrdersAndReadmission
+/workspace/CoreRPG/tests/psychology_test.cpp:72: Failure
+Expected equality of these values:
+  c.restore(golden("origins"), s, p, branch, {}, &trusted)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P01.IndependentOrdersAndReadmission (0 ms)
+[----------] 1 test from P01 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P01.IndependentOrdersAndReadmission
+
+ 1 FAILED TEST
+
+      Start 534: Psychology.P01.Lifecycle
+ 5/20 Test #534: Psychology.P01.Lifecycle ................................***Failed    0.01 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P01.Lifecycle
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P01
+[ RUN      ] P01.Lifecycle
+/workspace/CoreRPG/tests/psychology_test.cpp:129: Failure
+Expected equality of these values:
+  c.restore(golden("enrolled"), schema(), policy(), branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P01.Lifecycle (0 ms)
+[----------] 1 test from P01 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P01.Lifecycle
+
+ 1 FAILED TEST
+
+      Start 535: Psychology.P02.DescriptorsAndArithmetic
+ 6/20 Test #535: Psychology.P02.DescriptorsAndArithmetic .................***Failed    0.01 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P02.DescriptorsAndArithmetic
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P02
+[ RUN      ] P02.DescriptorsAndArithmetic
+/workspace/CoreRPG/tests/psychology_test.cpp:198: Failure
+Expected equality of these values:
+  c.migrate(golden("source"), s, p, branch, report)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P02.DescriptorsAndArithmetic (0 ms)
+[----------] 1 test from P02 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P02.DescriptorsAndArithmetic
+
+ 1 FAILED TEST
+
+      Start 536: Psychology.P02.LimitsAndSaturation
+ 7/20 Test #536: Psychology.P02.LimitsAndSaturation ......................***Failed    0.01 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P02.LimitsAndSaturation
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P02
+[ RUN      ] P02.LimitsAndSaturation
+/workspace/CoreRPG/tests/psychology_test.cpp:225: Failure
+Expected equality of these values:
+  c.migrate(golden("source"), schema(), p, branch, report)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P02.LimitsAndSaturation (0 ms)
+[----------] 1 test from P02 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P02.LimitsAndSaturation
+
+ 1 FAILED TEST
+
+      Start 537: Psychology.P02.SeparateCounterAndSectionLimits
+ 8/20 Test #537: Psychology.P02.SeparateCounterAndSectionLimits ..........   Passed    0.00 sec
+      Start 538: Psychology.P03.ConflictRetryAndRevocation
+ 9/20 Test #538: Psychology.P03.ConflictRetryAndRevocation ...............***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P03.ConflictRetryAndRevocation
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P03
+[ RUN      ] P03.ConflictRetryAndRevocation
+/workspace/CoreRPG/tests/psychology_test.cpp:247: Failure
+Expected equality of these values:
+  c.restore(golden("before"), s, p, branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P03.ConflictRetryAndRevocation (0 ms)
+[----------] 1 test from P03 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P03.ConflictRetryAndRevocation
+
+ 1 FAILED TEST
+
+      Start 539: Psychology.P03.RejectedCauseAndNullChange
+10/20 Test #539: Psychology.P03.RejectedCauseAndNullChange ...............***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P03.RejectedCauseAndNullChange
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P03
+[ RUN      ] P03.RejectedCauseAndNullChange
+/workspace/CoreRPG/tests/psychology_test.cpp:303: Failure
+Expected equality of these values:
+  c.migrate(golden("source"), schema(), p, branch, report)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P03.RejectedCauseAndNullChange (0 ms)
+[----------] 1 test from P03 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P03.RejectedCauseAndNullChange
+
+ 1 FAILED TEST
+
+      Start 540: Psychology.P03.CheckpointAndBranch
+11/20 Test #540: Psychology.P03.CheckpointAndBranch ......................***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P03.CheckpointAndBranch
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P03
+[ RUN      ] P03.CheckpointAndBranch
+/workspace/CoreRPG/tests/psychology_test.cpp:610: Failure
+Expected equality of these values:
+  c.restore(golden("empty"), s, p, branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P03.CheckpointAndBranch (0 ms)
+[----------] 1 test from P03 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P03.CheckpointAndBranch
+
+ 1 FAILED TEST
+
+      Start 541: Psychology.P03.ControlBeforeOriginAndTechnicalFailure
+12/20 Test #541: Psychology.P03.ControlBeforeOriginAndTechnicalFailure ...***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P03.ControlBeforeOriginAndTechnicalFailure
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P03
+[ RUN      ] P03.ControlBeforeOriginAndTechnicalFailure
+/workspace/CoreRPG/tests/psychology_test.cpp:647: Failure
+Expected equality of these values:
+  c.restore(golden("queued"), s, p, branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P03.ControlBeforeOriginAndTechnicalFailure (0 ms)
+[----------] 1 test from P03 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P03.ControlBeforeOriginAndTechnicalFailure
+
+ 1 FAILED TEST
+
+      Start 542: Psychology.P04.DiscreteOracle
+13/20 Test #542: Psychology.P04.DiscreteOracle ...........................***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P04.DiscreteOracle
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P04
+[ RUN      ] P04.DiscreteOracle
+/workspace/CoreRPG/tests/psychology_test.cpp:333: Failure
+Expected equality of these values:
+  c.restore(golden("empty"), s, p, branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P04.DiscreteOracle (0 ms)
+[----------] 1 test from P04 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P04.DiscreteOracle
+
+ 1 FAILED TEST
+
+      Start 543: Psychology.P04.OverflowPreservesRow
+14/20 Test #543: Psychology.P04.OverflowPreservesRow .....................***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P04.OverflowPreservesRow
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P04
+[ RUN      ] P04.OverflowPreservesRow
+/workspace/CoreRPG/tests/psychology_test.cpp:380: Failure
+Expected equality of these values:
+  c.restore(golden("enrolled"), schema(), policy(), branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P04.OverflowPreservesRow (0 ms)
+[----------] 1 test from P04 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P04.OverflowPreservesRow
+
+ 1 FAILED TEST
+
+      Start 544: Psychology.P05.IsolationAndFrontier
+15/20 Test #544: Psychology.P05.IsolationAndFrontier .....................***Failed    0.03 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P05.IsolationAndFrontier
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P05
+[ RUN      ] P05.IsolationAndFrontier
+/workspace/CoreRPG/tests/psychology_test.cpp:394: Failure
+Expected equality of these values:
+  c.restore(golden(name), schema(), policy(), branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P05.IsolationAndFrontier (0 ms)
+[----------] 1 test from P05 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P05.IsolationAndFrontier
+
+ 1 FAILED TEST
+
+      Start 545: Psychology.P05.ExactQuotaAndSharedReservation
+16/20 Test #545: Psychology.P05.ExactQuotaAndSharedReservation ...........***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P05.ExactQuotaAndSharedReservation
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P05
+[ RUN      ] P05.ExactQuotaAndSharedReservation
+/workspace/CoreRPG/tests/psychology_test.cpp:487: Failure
+Expected equality of these values:
+  c.create(seed, {}, s, p, branch)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P05.ExactQuotaAndSharedReservation (0 ms)
+[----------] 1 test from P05 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P05.ExactQuotaAndSharedReservation
+
+ 1 FAILED TEST
+
+      Start 546: Psychology.P05.SixtyFourEffectsAndRejectedCoupling
+17/20 Test #546: Psychology.P05.SixtyFourEffectsAndRejectedCoupling ......***Failed    0.00 sec
+Running main() from /tmp/i1/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = P05.SixtyFourEffectsAndRejectedCoupling
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from P05
+[ RUN      ] P05.SixtyFourEffectsAndRejectedCoupling
+/workspace/CoreRPG/tests/psychology_test.cpp:578: Failure
+Expected equality of these values:
+  c.migrate(golden("source"), s, p, branch, report)
+    Which is: 1-byte object <08>
+  ok
+    Which is: 1-byte object <00>
+
+[  FAILED  ] P05.SixtyFourEffectsAndRejectedCoupling (0 ms)
+[----------] 1 test from P05 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (0 ms total)
+[  PASSED  ] 0 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] P05.SixtyFourEffectsAndRejectedCoupling
+
+ 1 FAILED TEST
+
+      Start 594: Psychology.P06.Process_write
+18/20 Test #594: Psychology.P06.Process_write ............................***Failed    0.00 sec
+
+      Start 595: Psychology.P06.Process_read
+Failed test dependencies: Psychology.P06.Process_write
+19/20 Test #595: Psychology.P06.Process_read .............................***Not Run   0.00 sec
+      Start 596: Psychology.P05.Allocation
+20/20 Test #596: Psychology.P05.Allocation ...............................***Failed    0.00 sec
+
+
+5% tests passed, 19 tests failed out of 20
+
+Total Test time (real) =   0.16 sec
+
+The following tests FAILED:
+	530 - Psychology.P06.PythonWire (Failed)
+	531 - Psychology.P06.Adversarial (Failed)
+	532 - Psychology.P01.Origins (Failed)
+	533 - Psychology.P01.IndependentOrdersAndReadmission (Failed)
+	534 - Psychology.P01.Lifecycle (Failed)
+	535 - Psychology.P02.DescriptorsAndArithmetic (Failed)
+	536 - Psychology.P02.LimitsAndSaturation (Failed)
+	538 - Psychology.P03.ConflictRetryAndRevocation (Failed)
+	539 - Psychology.P03.RejectedCauseAndNullChange (Failed)
+	540 - Psychology.P03.CheckpointAndBranch (Failed)
+	541 - Psychology.P03.ControlBeforeOriginAndTechnicalFailure (Failed)
+	542 - Psychology.P04.DiscreteOracle (Failed)
+	543 - Psychology.P04.OverflowPreservesRow (Failed)
+	544 - Psychology.P05.IsolationAndFrontier (Failed)
+	545 - Psychology.P05.ExactQuotaAndSharedReservation (Failed)
+	546 - Psychology.P05.SixtyFourEffectsAndRejectedCoupling (Failed)
+	594 - Psychology.P06.Process_write (Failed)
+	595 - Psychology.P06.Process_read (Not Run)
+	596 - Psychology.P05.Allocation (Failed)

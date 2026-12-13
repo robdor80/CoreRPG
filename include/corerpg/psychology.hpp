@@ -5,7 +5,10 @@
 
 namespace corerpg::psych {
 using Bytes = std::vector<std::uint8_t>;
-using Lineage = std::array<std::uint8_t, 16>;
+struct Lineage {
+    std::array<std::uint8_t, 16> bytes{};
+    bool operator==(const Lineage &) const = default;
+};
 enum class Family : std::uint8_t {
     trait = 1,
     temperament,
@@ -105,12 +108,19 @@ struct Proposal {
     std::size_t count{}, scores{};
 };
 enum class Permission { allow, deny, unavailable };
+struct Selection {
+    ProfileId profile;
+    bool permits_enrollment{};
+    bool independent{};
+    std::size_t max_edits{62};
+    bool valid() const noexcept { return independent && max_edits <= 62; }
+};
 struct Policy {
     Descriptor descriptor;
     AgendaAuthorization authorize{};
     // Empty selection rejects unrecognized, simultaneous or coupled effects.
     // Called against immutable inputs also when verifying the archive.
-    std::optional<ProfileId> (*select)(const AgendaRequest &, EntityId) noexcept {};
+    std::optional<Selection> (*select)(const AgendaRequest &, EntityId) noexcept {};
     Permission (*receive)(const WorldState &, const AgendaRecord &, EntityId) noexcept {};
     // False means technical failure, never an omission.
     bool (*propose)(const Input &, Proposal &) noexcept {};
@@ -127,6 +137,7 @@ struct Evidence {
     AgendaRecord terminal;
     EntityId recipient;
     AgendaPropagationCursor cursor;
+    std::optional<AgendaDelivery> credential;
 };
 struct Result {
     TimelineStatus status;
@@ -136,6 +147,11 @@ struct Result {
 struct Usage {
     std::uint64_t typed_core{}, origins{}, block{}, reserved{}, root_charge{}, agenda_charge{}, streams{};
     std::uint32_t owners{}, receipts{}, reserved_owners{}, pending{};
+};
+enum class Quota { pending_entries, agenda_bytes, owners, receipts, typed_bytes, archive_bytes };
+struct Pressure {
+    Quota quota;
+    std::uint64_t used, reserved, requested, limit;
 };
 struct Visible {
     std::variant<DimensionId, TopicId> field;
@@ -186,6 +202,13 @@ class Campaign final {
     ~Campaign();
     Campaign(const Campaign &) = delete;
     Campaign &operator=(const Campaign &) = delete;
+    // A fresh typed campaign starts at tick zero with empty agenda and no activation history.
+    [[nodiscard]] CampaignArchiveStatus create(const CampaignSnapshot &, const AgendaConfig &,
+                                               const typed::Profile &, const Policy &, Lineage,
+                                               const typed::AdmissionCatalog * = nullptr,
+                                               const ContentCatalog * = nullptr);
+    // Rotate a restored copy before branching. The host supplies a fresh lineage.
+    [[nodiscard]] CampaignArchiveStatus fork(Lineage);
     [[nodiscard]] CampaignArchiveStatus migrate(std::span<const std::uint8_t> v7, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
                                                 const typed::AdmissionCatalog * = nullptr,
@@ -198,9 +221,14 @@ class Campaign final {
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;
     [[nodiscard]] std::uint64_t now() const;
+    [[nodiscard]] TimelineStatus enroll_temporal(const TemporalEnrollment &, TemporalEnrollmentAuthorization);
+    [[nodiscard]] TimelineStatus open_stream(std::uint64_t id);
+    // Trusted diagnostics for a new, otherwise admissible request. No reservations are acquired.
+    [[nodiscard]] std::optional<Pressure> pressure(const AgendaRequest &) const;
     [[nodiscard]] TimelineStatus schedule(const AgendaRequest &);
     [[nodiscard]] TimelineResult advance(std::uint64_t horizon, AgendaWorkBudget = {});
     [[nodiscard]] std::optional<Evidence> pending() const;
+    // Privileged dispatcher only. Evidence is not a public grant or an observation receipt.
     [[nodiscard]] Result receive(const Evidence &, std::uint64_t expected_revision, bool defer_ack = false,
                                  std::size_t effects = 64);
     // Historical or unrelated deliveries retain the .04 consumer protocol.

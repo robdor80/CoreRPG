@@ -95,7 +95,6 @@ private:
     friend class Inspector;
     friend class CampaignPersistence;
     friend class psych::Campaign;
-    friend struct psych::detail::Root;
     std::shared_ptr<const typed::detail::State> typed_;
 };
 
@@ -182,8 +181,6 @@ class Persistence final {
                                                 const ContentCatalog* catalog = nullptr);
 private:
     friend class CampaignPersistence;
-    friend class psych::Campaign;
-    friend struct psych::detail::Root;
     template<bool typed_save>
     static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*);
     static PersistenceStatus restore_checked(const CampaignSnapshot&, WorldState&, RandomStreams&,

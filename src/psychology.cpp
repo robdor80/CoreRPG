@@ -91,7 +91,12 @@ Bytes describe(const Policy &p, const typed::Profile &core) {
         }
         require(out.size() <= 256 * 1024);
     }
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    // MSVC checked-vector moves can allocate a proxy inside noexcept.
+    return Bytes(out.begin(), out.end());
+#else
     return out;
+#endif
 }
 const AgendaTransfer *transfer(const AgendaRequest &r) noexcept {
     if (const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload))
@@ -112,9 +117,9 @@ const Profile &Block::profile(ProfileId id) const {
     require(id.ordinal && id.ordinal <= policy->descriptor.profiles.size());
     return policy->descriptor.profiles[id.ordinal - 1];
 }
-void Block::reserve(EntityId id) {
+void Block::reserve(EntityId id, bool enrollment) {
     ++pending;
-    if (!row(id)) {
+    if (enrollment && !row(id)) {
         auto n = reserved.get(id);
         if (!n)
             ++slots;
@@ -141,12 +146,12 @@ U width(const Profile &p, const Row &row) {
     return size;
 }
 } // namespace
-void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate) {
+void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate, bool enrollment) {
     const auto owner = k.second;
     const auto *old = row(owner);
     require(!receipts.get(k) && pending);
     --pending;
-    if (!old) {
+    if (!old && enrollment) {
         const auto *n = reserved.get(owner);
         require(n && *n);
         if (candidate || *n == 1) {
@@ -167,6 +172,21 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate)
     ++pairs;
     bytes += 25;
 }
+bool Block::same(const Block &other) const noexcept {
+    if (lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
+        owners != other.owners || pairs != other.pairs)
+        return false;
+    bool equal = true;
+    rows.each([&](EntityId id, const auto &r) {
+        const auto *v = other.row(id);
+        equal = equal && v && *v == *r;
+    });
+    receipts.each([&](Pair k, Receipt r) {
+        const auto *v = other.receipts.get(k);
+        equal = equal && v && *v == r;
+    });
+    return equal;
+}
 Bytes Block::encode() const {
     Bytes out(0);
     out.reserve(bytes);
@@ -175,7 +195,7 @@ Bytes Block::encode() const {
     put(out, descriptor->size(), 4);
     put(out, owners, 4);
     put(out, pairs, 4);
-    out.insert(out.end(), lineage.begin(), lineage.end());
+    out.insert(out.end(), lineage.bytes.begin(), lineage.bytes.end());
     put(out, activation, 8);
     out.insert(out.end(), descriptor->begin(), descriptor->end());
     rows.each([&](EntityId id, const auto &r) {
@@ -210,13 +230,19 @@ Bytes Block::encode() const {
         put(out, static_cast<U>(r.outcome), 1);
     });
     require(out.size() == bytes);
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    // MSVC checked-vector moves can allocate a proxy inside noexcept.
+    return Bytes(out.begin(), out.end());
+#else
     return out;
+#endif
 }
 Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay) const {
     const auto &req = event.request;
-    auto id = b.policy->select(req, owner);
-    require(id.has_value());
-    const auto &p = b.profile(*id);
+    auto selection = b.policy->select(req, owner);
+    require(selection && selection->valid());
+    const auto id = selection->profile;
+    const auto &p = b.profile(id);
     if (event.receipt.state != TimedState::accepted)
         return {Outcome::unsuccessful};
     require(AgendaEvent{event}.transaction() == req.key.id &&
@@ -239,16 +265,17 @@ Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner,
                                origin ? origin->recipe->version() : 0, rng.master_seed()},
                               proposal));
     const auto &q = proposal;
-    require(q.count <= 64 && q.scores <= 64 && (q.enrollment || q.count + q.scores <= 62));
+    require(q.count <= 64 && q.scores <= 64 &&
+            (q.enrollment ? selection->permits_enrollment : q.count + q.scores <= selection->max_edits));
     const auto edits = q.enrollment ? 1 : q.count + q.scores;
     if (!edits)
         return {Outcome::unchanged};
     const Decision reject{Outcome::rejected, {}, edits};
-    if (q.enrollment ? old != nullptr : (!old || old->profile != *id))
+    if (q.enrollment ? old != nullptr : (!old || old->profile != id))
         return reject;
     auto row = old ? std::make_shared<Row>(*old) : std::make_shared<Row>();
     if (!old) {
-        row->profile = *id;
+        row->profile = id;
         row->enrolled = req.key.id;
         row->values.reserve(q.count);
         row->interests.reserve(q.scores);
