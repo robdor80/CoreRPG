@@ -754,3 +754,134 @@ TEST(P02, IndependentProfilesInOneRoot) {
     EXPECT_EQ(reader->values[4].effective(), 5);
 }
 } // namespace
+
+namespace {
+TEST(P04, ThirdPartyAndRevocationDoNotLeakThroughPaging) {
+    auto p = policy();
+    p.visible = [](const WorldState &world, EntityId principal, EntityId owner, Purpose purpose) noexcept {
+        return purpose == Purpose::self ? principal == owner
+                                        : principal == donor && world.revision() == recipient.value() + 4;
+    };
+    Campaign c;
+    ASSERT_EQ(c.restore(golden("enrolled"), schema(), p, branch), ok);
+    auto self = c.query(donor, donor, Purpose::self, nullptr, 1);
+    auto audit = c.query(donor, recipient, Purpose::inspection, nullptr, 1);
+    ASSERT_TRUE(self && self->next && audit && audit->next);
+    for (unsigned round = 0; round < 2; ++round) {
+        const auto snapshot = save(c);
+        for (unsigned j = 0; j < 20; ++j) {
+            for (auto hidden : {donor, recipient, EntityId{9}, EntityId{UINT64_MAX}}) {
+                EXPECT_FALSE(c.query(EntityId{3}, hidden, Purpose::self));
+                EXPECT_FALSE(c.query(EntityId{3}, hidden, Purpose::inspection, &*audit->next));
+                EXPECT_FALSE(c.inspect(EntityId{3}, hidden));
+            }
+            auto again = c.query(donor, donor, Purpose::self, nullptr, 1);
+            ASSERT_TRUE(again);
+            EXPECT_EQ(again->next, self->next);
+            EXPECT_EQ(again->fields, self->fields);
+        }
+        EXPECT_EQ(save(c), snapshot);
+        if (!round) {
+            ASSERT_EQ(c.schedule(gift(2, 6, 2, recipient, false)), completed);
+            ASSERT_EQ(c.advance(6).status, completed);
+            EXPECT_FALSE(c.query(donor, recipient, Purpose::inspection, &*audit->next));
+            EXPECT_FALSE(c.inspect(donor, recipient));
+            EXPECT_TRUE(c.query(donor, donor, Purpose::self, &*self->next));
+        }
+    }
+}
+
+TEST(P02, DeltaCancellationAndAtomicRejection) {
+    auto p = policy();
+    p.propose = [](const Input &in, Proposal &q) noexcept {
+        const auto id = in.terminal.request.key.id;
+        if (id <= 2)
+            return propose(in, q);
+        q.values[q.count++] = {{1}, id == 3 ? INT64_MAX : -3};
+        if (id == 4)
+            q.values[q.count++] = {{2}, 42}; // immutable
+        if (id == 5)
+            q.interests[q.scores++] = {{4}, 0}; // undeclared topic
+        if (id == 6)
+            q.values[q.count++] = {{1}, -3}; // duplicate
+        return true;
+    };
+    Campaign c;
+    Migration report;
+    ASSERT_EQ(c.migrate(golden("source"), schema(), p, branch, report), ok);
+    for (U id = 1; id <= 7; ++id) {
+        auto prior = c.inspect(donor, recipient);
+        ASSERT_EQ(c.schedule(gift(id, id + 4, id == 1 ? 1 : 2, recipient, false)), completed);
+        ASSERT_TRUE(c.advance(id + 4, {1, 64, 64}).more);
+        const auto revision = c.revision();
+        auto result = c.receive(*c.pending(), revision);
+        ASSERT_TRUE(result.receipt);
+        const bool rejected = id >= 3 && id <= 6;
+        EXPECT_EQ(result.receipt->outcome, rejected ? Outcome::rejected : Outcome::applied);
+        EXPECT_EQ(c.revision(), revision + !rejected);
+        ASSERT_EQ(c.restore(save(c), schema(), p, branch), ok);
+        if (rejected)
+            EXPECT_EQ(c.inspect(donor, recipient), prior);
+    }
+    auto row = c.inspect(donor, recipient);
+    ASSERT_TRUE(row);
+    EXPECT_EQ(row->values[0].base, 0);
+    EXPECT_EQ(row->values[0].delta, 0);
+    EXPECT_EQ(row->values[0].event, 7U);
+}
+
+TEST(P05, RetainedDirectorySharesUntouchedOwners) {
+    psych::detail::Block block;
+    auto p = policy();
+    block.policy = std::make_shared<Policy>(p);
+    block.descriptor = std::make_shared<Bytes>(psych::detail::describe(p, schema()));
+    block.bytes = 40 + block.descriptor->size();
+    constexpr U count = 1000;
+    for (U i = 1; i <= count; ++i) {
+        EntityId id{i * 1000000007};
+        block.reserve(id, true);
+        auto row = std::make_shared<Row>();
+        row->profile = {1};
+        row->enrolled = i;
+        block.record({i, id}, {i, Outcome::applied}, row, true);
+    }
+    auto old = block;
+    ASSERT_TRUE(old.same(block));
+    EntityId who{57 * 1000000007ULL};
+    block.reserve(who, false);
+    auto row = std::make_shared<Row>(*block.row(who));
+    row->interests.push_back({{1}, 17, count + 1});
+    block.record({count + 1, who}, {count + 1, Outcome::applied}, row, false);
+    EXPECT_FALSE(old.same(block));
+    unsigned shared = 0;
+    old.rows.each([&](EntityId id, const auto &prior) {
+        shared += block.row(id) == prior.get();
+        EXPECT_TRUE(prior->interests.empty());
+    });
+    EXPECT_EQ(shared, count - 1);
+    EXPECT_EQ(block.bytes, old.bytes + 25 + 12);
+    EXPECT_EQ(old.encode().size(), old.bytes);
+    EXPECT_EQ(block.encode().size(), block.bytes);
+}
+
+TEST(P06, FailedRestorePreservesLiveDelivery) {
+    Campaign c;
+    auto s = schema();
+    auto p = policy();
+    ASSERT_EQ(c.restore(golden("before"), s, p, branch), ok);
+    auto delivery = *c.pending();
+    auto image = golden("rich");
+    const auto n = read(image, 24);
+    auto offset = 224 + n - 4 - 25 * 4;
+    // A plausible first receipt, followed by a duplicate instead of the second pair.
+    std::copy_n(image.begin() + offset, 16, image.begin() + offset + 25);
+    checksum(image);
+    EXPECT_NE(c.restore(image, s, p, branch), ok);
+    EXPECT_EQ(save(c), golden("before"));
+    ASSERT_EQ(c.receive(delivery, c.revision()).status, completed);
+    EXPECT_EQ(save(c), golden("ack"));
+    std::get<AgendaTransfer>(delivery.terminal.request.payload).authority++;
+    EXPECT_EQ(c.receive(delivery, 0).status, key_conflict);
+    EXPECT_EQ(save(c), golden("ack"));
+}
+} // namespace

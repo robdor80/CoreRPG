@@ -1,0 +1,57 @@
+Test project /tmp/san
+      Start 12: Psychology.P06.PythonWire
+ 1/26 Test #12: Psychology.P06.PythonWire ......................................   Passed    0.08 sec
+      Start 13: Psychology.P06.Adversarial
+ 2/26 Test #13: Psychology.P06.Adversarial .....................................   Passed    0.17 sec
+      Start 14: Psychology.P06.FailedRestorePreservesLiveDelivery
+ 3/26 Test #14: Psychology.P06.FailedRestorePreservesLiveDelivery ..............   Passed    0.04 sec
+      Start 15: Psychology.P01.Origins
+ 4/26 Test #15: Psychology.P01.Origins .........................................   Passed    0.03 sec
+      Start 16: Psychology.P01.IndependentOrdersAndReadmission
+ 5/26 Test #16: Psychology.P01.IndependentOrdersAndReadmission .................   Passed    0.29 sec
+      Start 17: Psychology.P01.Lifecycle
+ 6/26 Test #17: Psychology.P01.Lifecycle .......................................   Passed    0.03 sec
+      Start 18: Psychology.P02.DescriptorsAndArithmetic
+ 7/26 Test #18: Psychology.P02.DescriptorsAndArithmetic ........................   Passed    0.05 sec
+      Start 19: Psychology.P02.LimitsAndSaturation
+ 8/26 Test #19: Psychology.P02.LimitsAndSaturation .............................   Passed    0.08 sec
+      Start 20: Psychology.P02.SeparateCounterAndSectionLimits
+ 9/26 Test #20: Psychology.P02.SeparateCounterAndSectionLimits .................   Passed    0.02 sec
+      Start 21: Psychology.P02.IndependentProfilesInOneRoot
+10/26 Test #21: Psychology.P02.IndependentProfilesInOneRoot ....................   Passed    0.03 sec
+      Start 22: Psychology.P02.DeltaCancellationAndAtomicRejection
+11/26 Test #22: Psychology.P02.DeltaCancellationAndAtomicRejection .............   Passed    0.05 sec
+      Start 23: Psychology.P03.ConflictRetryAndRevocation
+12/26 Test #23: Psychology.P03.ConflictRetryAndRevocation ......................   Passed    0.04 sec
+      Start 24: Psychology.P03.RejectedCauseAndNullChange
+13/26 Test #24: Psychology.P03.RejectedCauseAndNullChange ......................   Passed    0.03 sec
+      Start 25: Psychology.P03.CheckpointAndBranch
+14/26 Test #25: Psychology.P03.CheckpointAndBranch .............................   Passed    0.03 sec
+      Start 26: Psychology.P03.ControlBeforeOriginAndTechnicalFailure
+15/26 Test #26: Psychology.P03.ControlBeforeOriginAndTechnicalFailure ..........   Passed    0.03 sec
+      Start 27: Psychology.P04.DiscreteOracle
+16/26 Test #27: Psychology.P04.DiscreteOracle ..................................   Passed    0.21 sec
+      Start 28: Psychology.P04.OverflowPreservesRow
+17/26 Test #28: Psychology.P04.OverflowPreservesRow ............................   Passed    0.03 sec
+      Start 29: Psychology.P04.EmptyAudienceAndNonMonotonicExecution
+18/26 Test #29: Psychology.P04.EmptyAudienceAndNonMonotonicExecution ...........   Passed    0.05 sec
+      Start 30: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+19/26 Test #30: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging ...   Passed    0.03 sec
+      Start 31: Psychology.P05.IsolationAndFrontier
+20/26 Test #31: Psychology.P05.IsolationAndFrontier ............................   Passed    0.05 sec
+      Start 32: Psychology.P05.ExactQuotaAndSharedReservation
+21/26 Test #32: Psychology.P05.ExactQuotaAndSharedReservation ..................   Passed    0.07 sec
+      Start 33: Psychology.P05.SixtyFourEffectsAndRejectedCoupling
+22/26 Test #33: Psychology.P05.SixtyFourEffectsAndRejectedCoupling .............   Passed    0.04 sec
+      Start 34: Psychology.P05.RetainedDirectorySharesUntouchedOwners
+23/26 Test #34: Psychology.P05.RetainedDirectorySharesUntouchedOwners ..........   Passed    0.09 sec
+      Start 82: Psychology.P06.Process_write
+24/26 Test #82: Psychology.P06.Process_write ...................................   Passed    0.03 sec
+      Start 83: Psychology.P06.Process_read
+25/26 Test #83: Psychology.P06.Process_read ....................................   Passed    0.03 sec
+      Start 84: Psychology.P05.Allocation
+26/26 Test #84: Psychology.P05.Allocation ......................................   Passed    0.55 sec
+
+100% tests passed out of 26
+
+Total Test time (real) =   2.20 sec
