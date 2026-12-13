@@ -622,4 +622,23 @@ TEST(P12, UnresolvedSourceKeepsPendingCredentialAndReserve) {
     EXPECT_EQ(w.usage().receipts, 0U);
     EXPECT_EQ(save(w), before);
 }
+TEST(P12, NoCrossVersionReinterpretation) {
+    auto rich = image("rich");
+    const auto n = read(rich, 24);
+    EXPECT_FALSE(CampaignPersistence::deserialize_typed(rich, schema()).snapshot);
+    EXPECT_FALSE(Persistence::deserialize_typed(std::span{rich}.subspan(224, n), schema()).snapshot);
+    CampaignArchiveSnapshot forbidden;
+    forbidden.campaign.format_version = 7;
+    EXPECT_EQ(HistoryPersistence::validate_active({}, forbidden), HistoryStatus::unsupported_version);
+    Campaign w;
+    for (auto offset : {8, 232}) {
+        for (auto delta : {-1, 1}) {
+            auto bad = rich;
+            bad[offset] = static_cast<std::uint8_t>(bad[offset] + delta);
+            checksum(bad);
+            EXPECT_EQ(w.restore(bad, schema(), remembered(), branch),
+                      CampaignArchiveStatus::unsupported_version);
+        }
+    }
+}
 } // namespace

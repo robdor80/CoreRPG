@@ -1,3 +1,4 @@
+#include "memory_wire.hpp"
 #include "agenda_internal.hpp"
 #include "persistence_internal.hpp"
 #include "psychology_internal.hpp"
@@ -45,7 +46,7 @@ Bytes frame(View original, View core, unsigned version) {
 #endif
 }
 Bytes transcode(View source, View &block, bool writing) {
-    const bool memory = writing ? get(block, 0, 4) == 2 : get(source, 8, 4) == 9;
+    const bool episodic = writing ? get(block, 0, 4) == 2 : get(source, 8, 4) == memory::time_version;
     require(source.size() >= header + 4);
     auto n = get(source, 24);
     require(n >= 108 && n <= source.size() - header - 4);
@@ -54,7 +55,7 @@ Bytes transcode(View source, View &block, bool writing) {
     if (writing)
         require(version == 4 || version == 5);
     else {
-        if (version != (memory ? 7U : 6U) || get(source, 8, 4) != (memory ? 9U : 8U))
+        if (version != (episodic ? memory::save_version : 6U) || get(source, 8, 4) != (episodic ? memory::time_version : 8U))
             throw Status::unsupported_version;
         check(source);
         check(save);
@@ -70,12 +71,12 @@ Bytes transcode(View source, View &block, bool writing) {
     if (!writing) {
         require(typed >= 48 && core <= typed - 48);
         block = save.subspan(pos + 8 + core, typed - 8 - core);
-        require(get(block, 0, 4) == (memory ? 2U : 1U));
+        require(get(block, 0, 4) == (episodic ? 2U : 1U));
     }
     Bytes result(0);
     result.reserve(n + (writing ? block.size() + 16 : 0));
     append(result, save.first(8));
-    put(result, writing ? (memory ? 7 : 6) : origins ? 5 : 4, 4);
+    put(result, writing ? (episodic ? memory::save_version : 6) : origins ? 5 : 4, 4);
     append(result, save.subspan(12, 84));
     put(result, writing ? core + 8 + block.size() : core, 8);
     if (writing || origins)
@@ -88,7 +89,7 @@ Bytes transcode(View source, View &block, bool writing) {
         append(result, block);
     append(result, save.subspan(n - 4 - origins, origins));
     seal(result);
-    return frame(source, result, writing ? (memory ? 9 : 8) : 7);
+    return frame(source, result, writing ? (episodic ? memory::time_version : 8) : 7);
 }
 Status load(Root &r, View v7, const typed::Profile &profile, PersistenceLimits limits,
             const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {

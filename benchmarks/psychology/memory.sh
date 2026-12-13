@@ -8,3 +8,4 @@ for n in 1000 10000 30000; do
     "$binary" "$n" memory > "$out/$n.csv"
 done
 python3 benchmarks/psychology/summarize.py "$out"/{1000,10000,30000}.csv > "$out/summary.csv"
+python3 benchmarks/psychology/check_memory.py "$out" > "$out/capacity.csv"
