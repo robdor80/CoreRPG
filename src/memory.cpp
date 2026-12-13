@@ -251,8 +251,9 @@ Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner,
     if (decision.edits >= 62)
         return {Outcome::rejected, {}, decision.edits};
     ++decision.edits;
-    decision.journal = b.memories.prepare(s, key.id, key.due, *proposal, state(), rules, replay);
-    if (!decision.journal)
+    decision.journal = b.memories.prepare(s, key.id, key.due, *proposal, state(), rules,
+                                           replay && (!b.policy->social_rules || key.id<=b.society.activation));
+    if (!decision.journal || !b.prepare_social(decision,event.request,owner))
         return {Outcome::rejected, {}, decision.edits};
     decision.outcome = Outcome::applied;
     return decision;
@@ -261,8 +262,7 @@ Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner,
 } // namespace corerpg::psych
 
 namespace corerpg::psych {
-namespace {
-using namespace detail;
+namespace detail {
 bool audience_allowed(Use use, Access access, bool self) {
     if (access < Access::personal || access > Access::restricted)
         return false;
@@ -280,6 +280,9 @@ bool audience_allowed(Use use, Access access, bool self) {
     }
     return false;
 }
+} // namespace detail
+namespace {
+using namespace detail;
 const Journal *authorized_journal(const Root *root, EntityId principal, EntityId owner, Use use,
                                   Access access) {
     if (!root || !principal.is_valid() || !owner.is_valid() || root->partial() ||

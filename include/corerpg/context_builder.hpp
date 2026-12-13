@@ -1,6 +1,7 @@
 #pragma once
 
 #include <corerpg/visibility.hpp>
+#include <corerpg/social.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -68,6 +69,9 @@ struct ContextResult final {
 /// Truncation returns a valid prefix with an explicit reason, never silent success.
 class ContextBuilder final {
   public:
+    /// Social v1 consumes only detached, non-diagnostic pages. The output tail is cleared.
+    [[nodiscard]] static ContextResult build_social(const psych::social::ObserverView& view,
+        std::span<psych::social::Item> output, ContextLimits limits = {}) noexcept;
     [[nodiscard]] static ContextResult build(const ObserverView& view,
                                              const ContextRequest& request,
                                              std::span<VisibleFact> output,

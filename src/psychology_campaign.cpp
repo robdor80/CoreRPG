@@ -79,7 +79,8 @@ Usage Campaign::usage() const {
             b.pairs,
             b.slots,
             b.pending, b.memories.count, b.memories.owners, b.memories.beliefs,
-            b.memories.roots, b.memories.pending};
+            b.memories.roots, b.memories.pending, b.society.edges, b.society.goals,
+            b.society.active, b.society.destinations, b.society.reserved_bytes};
 }
 TimelineStatus Campaign::enroll_temporal(const TemporalEnrollment &row,
                                          TemporalEnrollmentAuthorization auth) {
@@ -117,7 +118,8 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
         return Pressure{Quota::agenda_bytes, t.charged_bytes_, t.reserved_crossings_, cost, cfg.entry_bytes};
     if (!b.selected(r))
         return {};
-    U extra = 0, episodic = 0;
+    U extra = 0, episodic = 0, social_bytes = 0;
+    unsigned goals=0;
     for (auto id : audience(r)) {
         const auto plan = root->policy().select(r, id);
         if (!plan || !plan->valid())
@@ -131,6 +133,10 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
                 return Pressure{Quota::episodes, used, waiting, 1, depth};
             ++episodic;
         }
+        const auto social_plan=b.plan(r,id);
+        if(auto q=b.society.pressure(id,social_plan,goals)) return q;
+        social_bytes+=growth(social_plan);
+        goals+=social_plan.create;
         if (plan->permits_enrollment && !b.row(id) && !b.reserved.get(id))
             ++extra;
     }
@@ -139,7 +145,7 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
     const auto pairs = audience(r).size();
     if (u.receipts + u.pending + pairs > max_pairs)
         return Pressure{Quota::receipts, u.receipts, u.pending, pairs, max_pairs};
-    const auto requested = reservation * pairs + episode_bytes * episodic;
+    const auto requested = reservation * pairs + episode_bytes * episodic + social_bytes;
     const auto used = u.typed_core + 8 + u.block;
     if (used + u.reserved + requested > typed::detail::max_typed_bytes)
         return Pressure{Quota::typed_bytes, used, u.reserved, requested, typed::detail::max_typed_bytes};
@@ -171,7 +177,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
             if (!profile || !profile->valid() || !profile->profile.ordinal ||
                 profile->profile.ordinal > root->policy().descriptor.profiles.size())
                 return authorization_required;
-            if (!staged->memories.reserve(staged->shelf(r, id)))
+            if (!staged->memories.reserve(staged->shelf(r, id)) ||
+                !staged->society.reserve(id,staged->plan(r,id)))
                 return limit_exceeded;
             staged->reserve(id, profile->permits_enrollment);
         }
@@ -251,9 +258,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         auto plan = b.policy->select(e.terminal.request, e.recipient);
         require(plan && plan->valid());
         staged->record(key, receipt, decision.row, plan->permits_enrollment);
-        staged->memories.record(b.shelf(e.terminal.request, e.recipient), decision.journal);
-        if (decision.journal)
-            staged->bytes += episode_bytes;
+        staged->finish(e.terminal.request,e.recipient,decision);
         if (!staged->fits(root->state()))
             return {capacity_failure};
         attach(*root, std::move(staged));
