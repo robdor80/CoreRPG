@@ -201,7 +201,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
                 require(after < world.revision());
                 ++after;
             }
-            b->record(k, *result, decision.row, plan->permits_enrollment);
+            b->record(k, *result, decision.row, plan->permits_enrollment, true);
             b->memories.record(shelf, decision.journal);
             if (decision.journal)
                 b->bytes += episode_bytes;
@@ -211,6 +211,11 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             require(after == world.revision());
     }
     require(b->pairs == total && b->owners == owners && b->bytes == data.size());
+    // Every required pair has matched a unique receipt and the verified
+    // cardinalities agree. Build the immutable tree once, without path copies.
+    b->receipts.assign_sorted(total, [&](U i) {
+        return std::pair{pair_at(i), Receipt{get(tail, i * 25 + 16), static_cast<Outcome>(tail[i * 25 + 24])}};
+    });
     for (const auto &[id, record] : timeline.pending_) {
         if (!b->selected(record.request))
             continue;

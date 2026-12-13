@@ -56,6 +56,13 @@ template <class K, class V> class Index {
             next = next->left.get();
         return join(next->key, next->value, p->left, replace(p->right, next->key, nullptr));
     }
+    static Link balanced(std::size_t lo, std::size_t hi, const auto &read) {
+        if (lo == hi)
+            return {};
+        const auto mid = lo + (hi - lo) / 2;
+        const auto [key, value] = read(mid);
+        return make(key, value, balanced(lo, mid, read), balanced(mid + 1, hi, read));
+    }
     static void walk(const Link &p, auto &f) {
         if (!p)
             return;
@@ -74,6 +81,8 @@ template <class K, class V> class Index {
         }
         return nullptr;
     }
+    // Caller has verified strict key order and bounded the count.
+    void assign_sorted(std::size_t count, const auto &read) { root = balanced(0, count, read); }
     void put(K k, const V &v) { root = replace(root, k, &v); }
     void erase(K k) { root = replace(root, k, nullptr); }
     void each(auto f) const { walk(root, f); }

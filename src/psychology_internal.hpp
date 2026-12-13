@@ -39,7 +39,7 @@ struct Memory {
     bool reserve(Shelf);
     void record(Shelf, std::shared_ptr<const Journal>);
     std::shared_ptr<const Journal> prepare(Shelf, U, U, const memory::Observation &, const State &,
-                                           const memory::Rules &) const;
+                                           const memory::Rules &, bool replay) const;
     void encode(Bytes &) const;
     bool same(const Memory &) const noexcept;
 };
@@ -64,7 +64,7 @@ struct Block {
     const Profile &profile(ProfileId id) const;
     bool selected(const AgendaRequest &) const noexcept;
     void reserve(EntityId, bool);
-    void record(Pair, Receipt, std::shared_ptr<const Row>, bool);
+    void record(Pair, Receipt, std::shared_ptr<const Row>, bool, bool replay = false);
     bool fits(const State &) const noexcept;
     bool same(const Block &) const noexcept;
     Bytes encode() const;

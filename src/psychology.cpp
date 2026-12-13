@@ -155,7 +155,7 @@ U width(const Profile &p, const Row &row) {
     return size;
 }
 } // namespace
-void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate, bool enrollment) {
+void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate, bool enrollment, bool replay) {
     const auto owner = k.second;
     const auto *old = row(owner);
     require(!receipts.get(k) && pending);
@@ -177,7 +177,8 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate,
         bytes += width(profile(candidate->profile), *candidate);
         rows.put(owner, candidate);
     }
-    receipts.put(k, result);
+    if (!replay)
+        receipts.put(k, result);
     ++pairs;
     bytes += 25;
 }

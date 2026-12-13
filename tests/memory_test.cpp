@@ -1,3 +1,4 @@
+#include "fixtures/memory/biography.hpp"
 #include "../src/persistence_internal.hpp"
 #include "../src/psychology_internal.hpp"
 #include "fixtures/memory_fixture.hpp"
@@ -487,5 +488,138 @@ TEST(P12, InvalidSupportRollsBackPersonality) {
     EXPECT_EQ(w.revision(), prior);
     EXPECT_EQ(w.usage().owners, 0U);
     EXPECT_EQ(w.usage().episodes, 0U);
+}
+TEST(P07, HistoricalContractAndPresentCorrection) {
+    using namespace biography;
+    static_assert(valid(facts, views));
+    auto duplicate = facts;
+    duplicate[2].history_key = 11;
+    EXPECT_FALSE(valid(duplicate, views));
+    auto invalid = views;
+    invalid[1].lived_year = 200;
+    EXPECT_FALSE(valid(facts, invalid));
+    EXPECT_EQ(views[1].key, views[2].key);
+    EXPECT_NE(views[1].interpretation, views[2].interpretation);
+    EXPECT_TRUE(views[4].private_record);
+    auto p = documents();
+    // Two current deliveries contain a statement about the old award and
+    // its correction. No historical event is executed or simulated here.
+    p.memory_rules->observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+        auto &o = out.emplace();
+        o.claim = {14, 2, 1, Meaning::symbol, 1};
+        o.observed = in.terminal.request.key.due;
+        o.kind = 4;
+        o.relevance = 10;
+        o.channel = o.observed == 1 ? Channel::rumor : Channel::certified;
+        o.role = o.observed == 1 ? Role::support : Role::oppose;
+        o.source = b;
+        return true;
+    };
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    EXPECT_EQ(w.now(), 0U);
+    EXPECT_FALSE(w.recall(a, a));
+    deliver(w, 1, {a});
+    EXPECT_EQ(latest(w, a).current.stance, Stance::possible);
+    EXPECT_FALSE(latest(w, a).occurred);
+    auto bytes = save(w);
+    ASSERT_EQ(w.restore(bytes, schema(), p, branch), ok);
+    deliver(w, 2, {a});
+    EXPECT_EQ(w.now(), 2U);
+    EXPECT_EQ(latest(w, a).current.stance, Stance::rejects);
+    EXPECT_FALSE(w.recall(b, b));
+}
+TEST(P08, EqualTicksAndReverseEmissionAcrossRestore) {
+    auto p = documents();
+    Campaign world;
+    ASSERT_EQ(world.create(initial(), {}, schema(), p, branch), ok);
+    ASSERT_EQ(world.schedule(shipment(1, {b}, 3)), completed);
+    ASSERT_EQ(world.schedule(shipment(2, {b}, 2)), completed);
+    ASSERT_EQ(world.schedule(shipment(3, {b}, 2)), completed);
+    ASSERT_TRUE(world.advance(3, {1, 64, 64}).more);
+    auto delivery = world.pending().value();
+    EXPECT_EQ(delivery.terminal.request.key.id, 2U);
+    auto bytes = save(world);
+    ASSERT_EQ(world.restore(bytes, schema(), p, branch), ok);
+    EXPECT_EQ(world.receive(delivery, world.revision()).status, invalid_request);
+    EXPECT_FALSE(world.recall(b, b));
+    ASSERT_EQ(world.advance(3).status, completed);
+    auto saved = save(world);
+    ASSERT_EQ(world.restore(saved, schema(), p, branch), ok);
+    EXPECT_EQ(save(world), saved);
+    EXPECT_EQ(world.usage().episodes, 3U);
+    EXPECT_EQ(latest(world, b).learned, 3U);
+}
+TEST(P07, RevokeOrFailBeforeAcquisition) {
+    auto p = documents();
+    p.receive = [](const WorldState &, const AgendaRecord &, EntityId who) noexcept {
+        return who == c ? Permission::deny : Permission::allow;
+    };
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    deliver(w, 1, {b, c});
+    EXPECT_FALSE(w.recall(c, c));
+    auto overdrawn = shipment(2, {b, c});
+    std::get<AgendaTransfer>(overdrawn.payload).magnitude = 1001;
+    ASSERT_EQ(w.schedule(overdrawn), completed);
+    ASSERT_EQ(w.advance(2).status, completed);
+    EXPECT_EQ(w.usage().episodes, 1U);
+    EXPECT_EQ(w.usage().receipts, 4U);
+    EXPECT_EQ(w.usage().reserved, 0U);
+    auto empty = shipment(3, {});
+    empty.lifecycle->expires_at = 4;
+    ASSERT_EQ(w.schedule(empty), completed);
+    ASSERT_TRUE(w.advance(3, {1, 64, 64}).more);
+    ASSERT_EQ(w.advance(3).status, completed);
+    auto bytes = save(w);
+    ASSERT_EQ(w.restore(bytes, schema(), p, branch), ok);
+    EXPECT_EQ(w.usage().episodes, 1U);
+}
+TEST(P08, InaccessibleParentCannotBeForwarded) {
+    auto p = documents();
+    p.memory_rules->observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+        auto &o = out.emplace();
+        o.claim = {90, 1, 1};
+        o.kind = 1;
+        o.observed = in.terminal.request.key.due;
+        o.role = Role::support;
+        o.relevance = 1;
+        o.decay = 1;
+        o.channel = o.observed == 1 ? Channel::observation : Channel::testimony;
+        o.reference = o.observed == 1 ? 0 : 1;
+        o.source = a;
+        return true;
+    };
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    deliver(w, 1, {a});
+    deliver(w, 2, {b});
+    EXPECT_EQ(w.usage().episodes, 1U);
+    EXPECT_FALSE(w.recall(b, b));
+    auto bytes = save(w);
+    ASSERT_EQ(w.restore(bytes, schema(), p, branch), ok);
+    EXPECT_EQ(save(w), bytes);
+}
+TEST(P12, UnresolvedSourceKeepsPendingCredentialAndReserve) {
+    auto p = documents();
+    p.memory_rules->observe = [](const Input &, std::optional<Observation> &out) noexcept {
+        auto &o = out.emplace();
+        o.claim = {90, 1, 1};
+        o.kind = 1;
+        o.role = Role::support;
+        o.channel = Channel::certified;
+        o.source = EntityId{6};
+        return true;
+    };
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    ASSERT_EQ(w.schedule(shipment(1, {a})), completed);
+    ASSERT_TRUE(w.advance(1, {1, 64, 64}).more);
+    auto before = save(w);
+    auto delivery = w.pending().value();
+    EXPECT_EQ(w.receive(delivery, w.revision()).status, authorization_required);
+    EXPECT_EQ(w.usage().reserved, 2270U);
+    EXPECT_EQ(w.usage().receipts, 0U);
+    EXPECT_EQ(save(w), before);
 }
 } // namespace

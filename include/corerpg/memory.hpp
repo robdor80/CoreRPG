@@ -91,6 +91,7 @@ class Continuation {
     Search search;
     std::size_t offset{};
     std::array<Grade, 32> digest{};
+
   public:
     bool operator==(const Continuation &) const = default;
 };

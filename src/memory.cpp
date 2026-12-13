@@ -48,13 +48,13 @@ void Memory::record(Shelf s, std::shared_ptr<const Journal> next) {
             first &= !find({s.first, static_cast<Access>(i)});
         owners += first;
     }
-    if (!previous || std::ranges::none_of(*previous, [&](const Episode &e) {
-            return e.fact.claim == last.fact.claim;
-        }))
+    if (std::ranges::none_of(std::span{*next}.first(next->size() - 1),
+                             [&](const Episode &e) { return e.fact.claim == last.fact.claim; }))
         ++beliefs;
     roots += last.root == Pair{last.event, s.first};
     ++count;
-    journals.put(s, next);
+    if (previous != next.get())
+        journals.put(s, next);
 }
 namespace {
 const Episode *lookup(const Journal *j, U event) {
@@ -112,25 +112,37 @@ Grade access_at(const Episode &e, Tick now) {
 } // namespace
 
 std::shared_ptr<const Journal> Memory::prepare(Shelf s, U id, Tick tick, const Observation &o,
-                                               const State &state, const Rules &rules) const {
+                                               const State &state, const Rules &rules, bool replay) const {
     const auto &c = o.claim;
     if (!o.kind || !c.subject || !c.predicate || !c.scope || (c.end && c.begin >= c.end) ||
         c.meaning < Meaning::number || c.meaning > Meaning::unknown ||
         (c.meaning >= Meaning::absent && c.value) || o.observed > tick ||
         (o.occurred && *o.occurred > o.observed) || (o.valid_until && o.valid_until <= o.observed) ||
-        o.channel < Channel::participation || o.channel > Channel::certified ||
-        o.role < Role::support || o.role > Role::consolidate ||
-        (o.participant.is_valid() && !state.entity(o.participant)) ||
-        (o.source.is_valid() && !state.entity(o.source)) ||
-        (o.channel == Channel::reasoning && o.role != Role::tentative) ||
+        o.channel < Channel::participation || o.channel > Channel::certified || o.role < Role::support ||
+        o.role > Role::consolidate || (o.channel == Channel::reasoning && o.role != Role::tentative) ||
         (c.meaning == Meaning::unknown && evidence(o.role)))
         return {};
+    // A reference to a not-yet-admitted person is a broken registry
+    // dependency. Never record a rejection that could replay as success
+    // after that ID was issued.
+    require((!o.participant.is_valid() || state.entity(o.participant)) &&
+            (!o.source.is_valid() || state.entity(o.source)));
     Episode entry{o, id, tick, tick, {}, {}, o.relevance};
     const auto *old = find(s);
-    auto next = std::make_shared<Journal>(0);
-    next->reserve((old ? old->size() : 0) + 1);
-    if (old)
-        next->insert(next->end(), old->begin(), old->end());
+    // Only the fresh, unpublished replay tree can append in place. Its
+    // journals were allocated mutable here and have never been captured.
+    // Live receipts always copy one bounded journal, even if uniquely held.
+    std::shared_ptr<Journal> next;
+    if (replay && old) {
+        const auto &slot = *journals.get(s);
+        require(slot.use_count() == 1);
+        next = std::const_pointer_cast<Journal>(slot);
+    } else {
+        next = std::make_shared<Journal>(0);
+        next->reserve((old ? old->size() : 0) + 1);
+        if (old)
+            next->insert(next->end(), old->begin(), old->end());
+    }
     if (o.role >= Role::retract) {
         auto target = std::ranges::find(*next, o.reference, &Episode::event);
         if (target == next->end() || target->fact.claim != c || target->withdrawn ||
@@ -150,8 +162,8 @@ std::shared_ptr<const Journal> Memory::prepare(Shelf s, U id, Tick tick, const O
         if (o.reference) {
             const auto *parent = lookup(find({o.source, s.second}), o.reference);
             if (!parent || parent->event == id || parent->learned > o.observed || parent->withdrawn ||
-                parent->fact.claim != c || parent->fact.role != o.role ||
-                (o.occurred && o.occurred != parent->fact.occurred))
+                parent->anchor > o.observed || !access_at(*parent, o.observed) || parent->fact.claim != c ||
+                parent->fact.role != o.role || (o.occurred && o.occurred != parent->fact.occurred))
                 return {};
             entry.root = parent->root;
             for (const auto &e : *next)
@@ -224,20 +236,22 @@ void Memory::encode(Bytes &out) const {
 Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay) const {
     auto decision = personality(b, event, owner, replay);
     const auto s = b.shelf(event.request, owner);
-    if (s.second == Access{} || (decision.outcome != Outcome::applied && decision.outcome != Outcome::unchanged))
+    if (s.second == Access{} ||
+        (decision.outcome != Outcome::applied && decision.outcome != Outcome::unchanged))
         return decision;
     auto *origin = state().origins ? state().origins->find(owner) : nullptr;
     const auto &rules = *b.policy->memory_rules;
     std::optional<Observation> proposal;
     require(rules.observe({event, owner, b.row(owner), origin ? &origin->key : nullptr,
-                           origin ? origin->recipe->version() : 0, rng.master_seed()}, proposal));
+                           origin ? origin->recipe->version() : 0, rng.master_seed()},
+                          proposal));
     if (!proposal)
         return decision;
     const auto &key = event.request.key;
     if (decision.edits >= 62)
         return {Outcome::rejected, {}, decision.edits};
     ++decision.edits;
-    decision.journal = b.memories.prepare(s, key.id, key.due, *proposal, state(), rules);
+    decision.journal = b.memories.prepare(s, key.id, key.due, *proposal, state(), rules, replay);
     if (!decision.journal)
         return {Outcome::rejected, {}, decision.edits};
     decision.outcome = Outcome::applied;
@@ -253,11 +267,16 @@ bool audience_allowed(Use use, Access access, bool self) {
     if (access < Access::personal || access > Access::restricted)
         return false;
     switch (use) {
-    case Use::owner: return self;
-    case Use::disclosure: return access == Access::shared;
-    case Use::professional: return access == Access::professional;
-    case Use::history: return access == Access::historical;
-    case Use::inspection: return true;
+    case Use::owner:
+        return self;
+    case Use::disclosure:
+        return access == Access::shared;
+    case Use::professional:
+        return access == Access::professional;
+    case Use::history:
+        return access == Access::historical;
+    case Use::inspection:
+        return true;
     }
     return false;
 }
@@ -290,8 +309,8 @@ auto visible_digest(const std::vector<Recollection> &items) {
 } // namespace
 std::optional<Results> Campaign::recall(EntityId principal, EntityId owner, const Search &q,
                                         const Continuation *token, std::size_t limit) const {
-    if (!root || !principal.is_valid() || !owner.is_valid() || root->partial() ||
-        !limit || limit > 64 || q.since > q.through || !root->policy().memory_rules ||
+    if (!root || !principal.is_valid() || !owner.is_valid() || root->partial() || !limit || limit > 64 ||
+        q.since > q.through || !root->world.contains(principal) || !root->policy().memory_rules ||
         !audience_allowed(q.use, q.access, principal == owner) ||
         !root->policy().memory_rules->grant(root->world, principal, owner, q.use, q.access))
         return {};
@@ -305,23 +324,23 @@ std::optional<Results> Campaign::recall(EntityId principal, EntityId owner, cons
         const bool stale = (o.valid_until && now() >= o.valid_until) || now() < o.claim.begin ||
                            (o.claim.end && now() >= o.claim.end);
         if (!access || (q.claim && *q.claim != o.claim) || (q.kind && q.kind != o.kind) ||
-            (q.participant.is_valid() && q.participant != o.participant) ||
-            e.learned < q.since || e.learned > q.through || o.relevance < q.min_relevance ||
-            o.confidence < q.min_confidence || (q.current_only && (stale || e.withdrawn)))
+            (q.participant.is_valid() && q.participant != o.participant) || e.learned < q.since ||
+            e.learned > q.through || o.relevance < q.min_relevance || o.confidence < q.min_confidence ||
+            (q.current_only && (stale || e.withdrawn)))
             continue;
         // Belief is retained independently of episodic accessibility.
-        const auto latest = std::find_if(j->rbegin(), j->rend(), [&](const Episode &item) {
-            return item.fact.claim == o.claim;
-        });
-        visible.push_back({o.claim, o.participant, o.occurred, o.observed, e.learned, o.valid_until,
-                           o.kind, o.interpretation, o.channel, o.role, o.relevance, o.precision,
-                           access, o.confidence, e.withdrawn, e.consolidated, stale, e.then, latest->then});
+        const auto latest = std::find_if(j->rbegin(), j->rend(),
+                                         [&](const Episode &item) { return item.fact.claim == o.claim; });
+        visible.push_back({o.claim, o.participant, o.occurred, o.observed, e.learned, o.valid_until, o.kind,
+                           o.interpretation, o.channel, o.role, o.relevance, o.precision, access,
+                           o.confidence, e.withdrawn, e.consolidated, stale, e.then, latest->then});
     }
     if (visible.empty())
         return {};
     // Equal visible ranks retain the order of acquisition inside this grant.
     std::stable_sort(visible.begin(), visible.end(), [](const auto &a, const auto &b) {
-        return std::tie(a.relevance, a.learned, a.confidence) > std::tie(b.relevance, b.learned, b.confidence);
+        return std::tie(a.relevance, a.learned, a.confidence) >
+               std::tie(b.relevance, b.learned, b.confidence);
     });
     const auto start = token ? token->offset : 0;
     if (start >= visible.size())
