@@ -1,0 +1,37 @@
+{
+  "base": "d5afc00b08b017586fb808176ed8645231e941fe",
+  "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpu_max": "200000 100000",
+  "memory_max": "8589934592",
+  "affinity": [
+    0,
+    1,
+    2
+  ],
+  "python": "3.12.14",
+  "flags": "-O3 -DNDEBUG -std=c++20 -Wall -Wextra -Wpedantic",
+  "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+  "timestamp": "2026-12-13T01:20:44+00:00",
+  "cmake": "cmake version 3.31.6",
+  "seed": 3505,
+  "source_sha256": {
+    "bench.cpp": "b39e6afe8ca0d17cd2cb9eb210aa37d5aff6a5e96cec4537e0cadb78c8f9b8fa",
+    "compact.hpp": "032a5e4915763a25836ed19e2ecbbd4fd8d66e1ad98b02a35f9492f03507e5c6",
+    "run.py": "120f5016aebf0c56a12d0fa08d4d1f54235d5da789fdeec3ae5f58db02ae0f6e",
+    "metrics.hpp": "59830ccdc481c2d29236f9d60496aa916b5252ad952877c60c3d5fd109330a70",
+    "lab.hpp": "64dd268eee77bc6debc658ceff8262be12258f1497149522e1eac35c4255a315",
+    "oracle.cpp": "aec360ea1a943a5bd056560fb7e6614e77aff7e006ca49043e783d8f689bb17b",
+    "CMakeLists.txt": "4203e404c6ed0b6a5a3ad8ea9de47a4185f4c0e3973de675c020eb13a395c817",
+    "compact.cpp": "f0a2012c8bded9a6cac4fb37a1e6317cfa12cec2e2500081dadb007433f9541e",
+    "metrics.cpp": "6b472775a98af93f8c6571a433202af5575a8109b94e67bc31a7c9a40f632c90",
+    "typed.cpp": "908938232abf79cbb7484e71cfaad3d9c923180dcf6ede5721241ed0e82233d8"
+  },
+  "binary_sha256": "3a33329353068455690404da5b63e0b588cf3f17b91c20a7df81dc4656fe0ac4",
+  "checks": [
+    "oracle runs=24 events_per_run=243 trace=141019107958379318",
+    "B restore allocation cuts=262 and first replace allocation",
+    "64/65 effects A+B and distinct read dependencies A checked",
+    "size/align Hot=40/8 Cold=80/8 Interest=4/2 Edge=32/8 Episode=32/8 Stage=512 ScalarValue=40 InitialProperty=64"
+  ]
+}

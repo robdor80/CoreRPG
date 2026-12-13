@@ -141,9 +141,9 @@ void active(Store& s, const Input& input, std::string_view backend, int samples)
     const auto before = verify(s, input);
     Id sink{};
     for (auto phase : {"local_1pct"sv, "scatter_10pct"sv, "scatter64"sv}) {
-        if (backend == "scan" && phase != "scatter64") continue;
         const auto count = phase == "scatter64" ? 64 : total / (phase == "local_1pct" ? 100 : 10);
         if (phase == "scatter_10pct") std::ranges::sort(enabled, {}, [](Id id) { return mix(seed + id); });
+        if (backend == "scan" && phase != "scatter64") continue;
         std::vector<Id> ids(count);
         for (int i = -8; i < samples; ++i) {
             const std::size_t pos = ((i + 8) / 2 * count) % total;
@@ -151,6 +151,12 @@ void active(Store& s, const Input& input, std::string_view backend, int samples)
             if (phase == "scatter64") {
                 measure("read64", i, count, [&] {
                     for (auto id : ids) sink += static_cast<std::uint16_t>(s.peek(id));
+                });
+                measure("read_rows64", i, count, [&] {
+                    for (auto id : ids) {
+                        auto r = s.read(id);
+                        sink += r.edges.size() + r.episodes.size() + r.interests[0].key;
+                    }
                 });
                 if (b) {
                     Compact::Stage stage;
@@ -190,6 +196,10 @@ void edits(Store& s, const Input& input, bool retained, int samples) {
     std::array<Id,64> ids;
     std::iota(ids.begin(), ids.end(), Id{1});
     for (int i = -2; i < samples; ++i) {
+        measure("adjust_one", i, 1, [&] {
+            check(s.adjust(std::span{ids}.first(1), 1), "adjust one");
+        });
+        check(s.adjust(std::span{ids}.first(1), -1), "undo");
         measure("add_edge", i, 1, [&] { check(s.replace_edges(1, e), "add edge"); });
         check(s.read(1).edges == e, "inserted edge lost");
         measure("remove_edge", i, 1, [&] { check(s.replace_edges(1, row.edges), "remove edge"); });
@@ -334,7 +344,7 @@ void run(std::string_view backend, Id n, std::string_view name, unsigned e, unsi
     const bool is_b = backend == "B";
     check(n == 1000 || n == 10000 || n == 30000, "scale");
     check((is_b || backend == "A" || backend == "scan") && e <= 30 && m <= 100, "scenario");
-    std::puts("phase,sample,units,ns,cpu_ns,calls,requested,live_before,live_after,peak_live,hwm_kib,arena,free");
+    std::puts("phase,sample,units,ns,cpu_ns,calls,requested,live_before,live_after,peak_live,hwm_kib,arena,free,rss_kib");
     measure("baseline", 0, 0, [] {});
     Input input;
     measure("fixture", 0, n, [&] { input = fixture(n, name, e, m); });
@@ -367,16 +377,22 @@ void run(std::string_view backend, Id n, std::string_view name, unsigned e, unsi
     }
     if (b) check(b->size() == f.bytes(), "width drift");
     std::cerr << "accepted " << verify(*store, input) << '\n';
+    if (name == "idle") {
+        // Zero work: pure capture with no requested mutations.
+        const auto initial = store->save();
+        check(store->save() == initial, "idle drift");
+        return io(*store, input, path, 4);
+    }
     if (name == "limitA") return at_limit(*store, input);
     if (name == "age") {
         check(b != nullptr, "growth backend");
         growth(*b, input);
     } else if (f.profiles) {
-        active(*store, input, backend, backend == "scan" ? 32 : 512);
+        active(*store, input, backend, 512);
         if (name == "base" || name == "medium" || name == "rich")
             edits(*store, input, !b, 32);
     }
-    io(*store, input, path, n == 10000 && (name == "base" || name == "rich") ? 8 : 4);
+    io(*store, input, path, n == 10000 && (name == "base" || name == "rich") ? 32 : 4);
 }
 }
 }

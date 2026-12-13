@@ -25,6 +25,7 @@ def matrix():
     for backend in ('A', 'B'):
         yield backend, 1000, 'edges', 12, 0
         yield backend, 1000, 'memory', 0, 32
+        yield backend, 10000, 'idle', 0, 0
         yield backend, 10000, 'memory', 0, 1
         yield backend, 30000, 'base', 0, 0
         yield backend, 30000, 'medium', 4, 8
@@ -76,7 +77,7 @@ def main(exe, out):
                 if other.stderr.split()[-2:] != ['cross', digest]:
                     raise RuntimeError(f'{label} cross-process mismatch')
                 if case != 'age':
-                    key = (n, 'base' if case == 'sweep' else case)
+                    key = (n, 'base' if case in ('sweep', 'idle') else case)
                     if seen.setdefault(key, digest) != digest:
                         raise RuntimeError(f'{label} inequivalent final state')
                 record.update(sha256=sha(file), bytes=file.stat().st_size, cross=digest)

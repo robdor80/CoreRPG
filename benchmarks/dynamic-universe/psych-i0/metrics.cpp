@@ -5,7 +5,8 @@
 #include <ctime>
 #include <malloc.h>
 #include <new>
-#include <sys/resource.h>
+#include <cstring>
+#include <fcntl.h>
 #include <unistd.h>
 
 // Linux/glibc, one process, one thread. In-band counters without a per-block
@@ -63,12 +64,23 @@ std::int64_t cpu_ns() {
 }
 void emit(std::string_view phase, int sample, std::size_t units, std::int64_t ns,
           std::int64_t cpu, Counters a, Counters b) {
-    rusage usage{};
-    if (getrusage(RUSAGE_SELF, &usage)) std::abort();
+    // ru_maxrss may include the launcher before exec. Read the current
+    // process image instead, outside both clocks. No heap allocation.
+    char buf[8192];
+    int fd = open("/proc/self/status", O_RDONLY);
+    if (fd < 0) std::abort();
+    auto size = read(fd, buf, sizeof(buf) - 1);
+    if (size <= 0 || close(fd)) std::abort();
+    buf[size] = 0;
+    auto value = [&](const char* key) {
+        auto pos = std::strstr(buf, key);
+        if (!pos) std::abort();
+        return std::strtol(pos + std::strlen(key), nullptr, 10);
+    };
     const auto mem = mallinfo2();
-    std::printf("%.*s,%d,%zu,%ld,%ld,%zu,%zu,%zu,%zu,%zu,%ld,%zu,%zu\n",
+    std::printf("%.*s,%d,%zu,%ld,%ld,%zu,%zu,%zu,%zu,%zu,%ld,%zu,%zu,%ld\n",
         int(phase.size()), phase.data(), sample, units, long(ns), long(cpu), b.calls - a.calls,
         b.requested - a.requested, a.live_usable, b.live_usable, b.peak_usable,
-        usage.ru_maxrss, mem.arena + mem.hblkhd, mem.fordblks);
+        value("VmHWM:"), mem.arena + mem.hblkhd, mem.fordblks, value("VmRSS:"));
 }
 }
