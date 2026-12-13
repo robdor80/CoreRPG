@@ -53,7 +53,7 @@ Medir candidatos inspeccionados y dependientes invalidados además de operacione
 | C07, UDA09–10 | En .07, conservación al cambiar nivel, ciclo de vida, escala y límites. En I0 se examinan solo las cargas autorizadas. |
 | C08, UDA01 y UDA11–14 | Mantener compatibilidad histórica y rechazo seguro en cada incremento. Interrupción de publicación, plataformas y consumidores conservan sus puertas .08 y UD-04. |
 
-**Punto que debe resolver Dirección antes del cierre .05.** UD-02 §10 exige que un recuerdo influya en una decisión. El plan D10 reserva la ejecución autónoma para .06. Se propone demostrar en G5 .05, mediante una política pura de prueba y dos alternativas admisibles, que retirar únicamente el recuerdo autorizado cambia la elección y retirar un dato oculto la deja igual. C05 exige asimismo objetivos activos con prioridad y estado. En G0 conviene precisar su representación o referencia persistente y validar la proyección sin adelantar la selección y ejecución de .06. Si esa interpretación resulta insuficiente, elevar el alcance y mantener la puerta pendiente. No dar por satisfecho UDA08 con el selector de prueba.
+**Cumplimiento de C05 y §10.** G0-C01 concreta el registro plural de objetivos en I3/G3 y la prueba contrafactual con vista autorizada en I3, con verificación en G5. La selección autónoma y UDA08 completo quedan en .06. [Resolución C01-C](ud-03-05-i0-g0-c01.md#c01-c--objetivos-y-memoria)
 
 ## 4. Lectura de C07
 
