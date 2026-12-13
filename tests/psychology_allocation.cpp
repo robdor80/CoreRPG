@@ -1,4 +1,4 @@
-#include "fixtures/social_fixture.hpp"
+#include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -44,8 +44,11 @@ int main(int argc, char **argv) {
     });
     const auto s = schema();
     const bool social_mode = argc == 2 && std::string_view(argv[1]) == "social";
-    const auto p = social_mode ? social_fixture::wire() : argc == 2 ? memory_fixture::remembered() : policy();
+    const bool body_mode = argc == 2 && std::string_view(argv[1]) == "body";
+    const auto p = body_mode ? physiology_fixture::pack() : social_mode ? social_fixture::wire() : argc == 2 ? memory_fixture::remembered() : policy();
     auto golden = [&](const char *name) {
+        if (body_mode)
+            return personal_fixture::golden(name, "physiology");
         if (social_mode)
             return social_fixture::vector(name);
         return p.memory_rules ? memory_fixture::image(name) : personal_fixture::golden(name);
@@ -54,7 +57,7 @@ int main(int argc, char **argv) {
     const auto request = gift(1, 5);
     for (auto operation : {"reserve", "receive", "defer", "restore", "capture", "edit", "page", "ack"}) {
         std::string_view mode = operation;
-        if (!social_mode && (mode == "page" || mode == "ack"))
+        if (!body_mode && !social_mode && (mode == "page" || mode == "ack"))
             continue;
         const auto initial = golden(mode == "reserve"                     ? "empty"
                                     : mode == "ack"                       ? "deferred"
@@ -78,7 +81,8 @@ int main(int argc, char **argv) {
             remaining = i;
             try {
                 if (mode == "page")
-                    accepted = c.social_view(donor, donor).has_value();
+                    accepted = body_mode ? c.condition(donor, donor, physiology_fixture::food).has_value()
+                                         : c.social_view(donor, donor).has_value();
                 else if (mode == "ack")
                     accepted = c.receive(*e, 0).status == TimelineStatus::no_change;
                 else if (mode == "restore")
