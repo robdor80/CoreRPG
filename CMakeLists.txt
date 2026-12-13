@@ -27,6 +27,7 @@ target_sources(
     PRIVATE
         src/timeline.cpp
         src/agenda.cpp
+        src/psychology.cpp
         src/commitment.cpp
         src/temporal.cpp
         src/agenda_persistence.cpp
