@@ -29,7 +29,7 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.02-I3 | Certificada PC; fusionada y cerrada | PR #35 integrada, [PR #25](https://github.com/robdor80/CoreRPG/pull/25) fusionada, [#27 cerrada](https://github.com/robdor80/CoreRPG/issues/27), B01–B05 aceptadas, CI 12/12 previa y 6/6 posfusión; HOST #241, Nimroel #96 |
 | UD-03.03 | **CERTIFICADA PC/headless Y CERRADA** (2026-12-04); P01–P20 PASS, I4 fusionada, [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
 | UD-03.04 | **CERRADA** Core PC/headless perfil indexado; G1–G5 y P01–P24 ratificados, barrido FAIL C07 latencia; CI posfusión [6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/49006048761) | [Acta G5](../phases/ud-03-04-g5-closure-pc.md), [PR #63](https://github.com/robdor80/CoreRPG/pull/63); .05 tras cierre |
-| UD-03.05 | **ABIERTA — I0 documental**, G0 viabilidad pendiente | [Plan y puerta I0](../phases/ud-03-05-i0-plan-and-viability.md); I1–I4 según mapa; sin código funcional |
+| UD-03.05 | **ABIERTA — I0 documental**, G0 pendiente de ratificación | [Plan I0](../phases/ud-03-05-i0-plan-and-viability.md), [G0-C01](../phases/ud-03-05-i0-g0-c01.md). I1–I4 según mapa |
 | UD-03.06 | Pendiente | Actividades e iniciativa; depende de .03–.05 |
 | UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
 | UD-03.08 | Pendiente | Validación integrada; depende de todos los anteriores |

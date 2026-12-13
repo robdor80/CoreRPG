@@ -4,6 +4,8 @@
 
 ## Hoja de ruta integrada
 
+La propuesta G0-C01 asigna a .05 I3/G3 el registro plural de objetivos personales y el contrafactual de memoria, ambos verificados en G5. La selección autónoma permanece en .06. Retención de recibos y causas, consolidación e historia tipada se revisan en .07 I2 y la persistencia segmentada en .07 I4. [Cierre para ratificación G0](../phases/ud-03-05-i0-g0-c01.md)
+
 | Fase / incremento candidato | Alcance que debe revisarse en su puerta | I+D de referencia |
 |---|---|---|
 | UD-03.03 I4 | Certificación de admisión, origen y estado adquirido, tres perfiles multiproyecto, capacidad, déficit, procedencia y compatibilidad. Mantener diseño #49. | INV01/04/05/06/07/08 |
