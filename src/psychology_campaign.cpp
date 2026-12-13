@@ -1,0 +1,308 @@
+#include "agenda_internal.hpp"
+#include "psychology_internal.hpp"
+#include <corerpg/history.hpp>
+#include <stdexcept>
+
+namespace corerpg::psych {
+using namespace detail;
+using enum TimelineStatus;
+namespace detail {
+const AgendaRecord *Root::current() const noexcept {
+    const auto c = cursor();
+    return c.event < timeline.event_ids_.size() ? timeline.find(timeline.event_ids_[c.event]) : nullptr;
+}
+bool Root::blocked() const noexcept {
+    const auto &ids = timeline.event_ids_;
+    if (cursor().event == ids.size())
+        return false;
+    const auto &r = timeline.find(ids.back())->request;
+    return block().selected(r) && !audience(r).empty();
+}
+bool Root::partial() const noexcept {
+    return blocked() || (!timeline.queue_.empty() && timeline.queue_.front().due == timeline.now());
+}
+bool Root::matches(const Evidence &input) const noexcept {
+    const auto c = input.cursor;
+    if (input.campaign != state().profile.campaign || input.lineage != block().lineage ||
+        c.event >= timeline.event_ids_.size() ||
+        timeline.event_ids_[c.event] != input.terminal.request.key.id)
+        return false;
+    const auto &stored = *timeline.find(timeline.event_ids_[c.event]);
+    const auto targets = audience(stored.request);
+    return c.recipient < targets.size() && targets[c.recipient] == input.recipient &&
+           corerpg::detail::same_request(stored.request, input.terminal.request) &&
+           stored.receipt == input.terminal.receipt;
+}
+void Root::ack() noexcept {
+    // Same cursor transition as Timeline::ack_propagation. All validation
+    // including the credential and pair precedes non-allocating publication.
+    const auto n = audience(current()->request).size();
+    auto &c = timeline.state_.evolution->propagation;
+    if (++c.recipient == n)
+        c = {c.event + 1, 0};
+}
+} // namespace detail
+Campaign::Campaign() = default;
+Campaign::~Campaign() = default;
+void Campaign::attach(Root &r, std::shared_ptr<const Block> b) {
+    auto &slot = r.world.typed_state_;
+    if (slot.share().use_count() == 1) {
+        const_cast<State &>(*slot).psychology = std::move(b);
+    } else {
+        auto state = std::make_shared<State>(*slot);
+        state->psychology = std::move(b);
+        slot.publish(std::move(state));
+    }
+}
+U Campaign::revision() const { return root ? root->world.revision() : 0; }
+U Campaign::now() const { return root ? root->timeline.now() : 0; }
+Usage Campaign::usage() const {
+    if (!root)
+        return {};
+    const auto &s = root->state();
+    const auto &b = root->block();
+    const auto t = typed::detail::encoded_state_size(s);
+    const auto o = typed::detail::procedural_size(s);
+    return {t,
+            o,
+            b.bytes,
+            b.pending * reservation,
+            s.save_base_bytes + (!s.profile.admission ? 8 : 0) + t + o + b.charge(),
+            root->timeline.charged_bytes_ + root->timeline.reserved_crossings_,
+            root->rng.stream_count(),
+            b.owners,
+            b.pairs,
+            b.slots,
+            b.pending};
+}
+TimelineStatus Campaign::schedule(const AgendaRequest &r) {
+    if (!root || root->blocked())
+        return invalid_request;
+    auto &t = root->timeline;
+    if (t.find(r.key.id) || !root->block().selected(r))
+        return t.schedule(root->world, r);
+    if (!corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true) ||
+        transfer(r)->campaign != root->state().profile.campaign ||
+        (r.lifecycle && r.lifecycle->expires_at && r.key.due >= *r.lifecycle->expires_at))
+        return invalid_request;
+    const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload);
+    if (!root->policy().authorize(root->world, r, step ? t.find(step->operation.commitment) : nullptr))
+        return authorization_required;
+    try {
+        auto staged = std::make_shared<Block>(root->block());
+        for (auto id : audience(r)) {
+            const auto profile = root->policy().select(r, id);
+            if (!profile || !profile->ordinal || profile->ordinal > root->policy().descriptor.profiles.size())
+                return authorization_required;
+            staged->reserve(id);
+        }
+        if (!staged->fits(root->state()))
+            return limit_exceeded;
+        // A trusted validator may have retained a copy. Detach before the
+        // agenda can publish. No further callbacks occur inside schedule.
+        auto &slot = root->world.typed_state_;
+        std::shared_ptr<State> detached;
+        if (slot.share().use_count() > 1)
+            detached = std::make_shared<State>(*slot);
+        auto status = t.schedule(root->world, r);
+        if (status == completed) {
+            if (detached)
+                slot.publish(std::move(detached));
+            const_cast<State &>(*slot).psychology = std::move(staged);
+        }
+        return status;
+    } catch (const std::bad_alloc &) {
+        return allocation_failure;
+    }
+}
+std::optional<Evidence> Campaign::pending() const {
+    if (!root)
+        return {};
+    const auto *record = root->current();
+    if (!record)
+        return {};
+    auto c = root->cursor();
+    auto a = audience(record->request);
+    if (c.recipient >= a.size())
+        return {};
+    return Evidence{root->state().profile.campaign, root->block().lineage, *record, a[c.recipient], c};
+}
+TimelineStatus Campaign::acknowledge(const Evidence &e) {
+    if (!root || !root->matches(e) || root->block().selected(e.terminal.request))
+        return invalid_request;
+    if (e.cursor < root->cursor())
+        return no_change;
+    if (e.cursor != root->cursor())
+        return invalid_request;
+    root->ack();
+    return completed;
+}
+Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t budget) {
+    if (!root || !root->matches(e) || !root->block().selected(e.terminal.request))
+        return {key_conflict};
+    const auto &b = root->block();
+    Pair key{e.terminal.request.key.id, e.recipient};
+    if (const auto *prior = b.receipts.get(key)) {
+        if (e.cursor > root->cursor())
+            return {invalid_request};
+        const bool ack = e.cursor == root->cursor() && !defer;
+        if (ack && !budget)
+            return {effect_limit};
+        if (ack)
+            root->ack();
+        return {no_change, *prior, ack ? 1U : 0U};
+    }
+    if (e.cursor != root->cursor() || !root->blocked() || expected != revision() ||
+        e.terminal.request.key.due != now())
+        return {invalid_request};
+    try {
+        const auto decision = root->decide(b, *root->current(), e.recipient, false);
+        const auto cost = decision.edits + 1 + (!defer ? 1 : 0);
+        if (budget < cost)
+            return {effect_limit};
+        if (decision.row && revision() == UINT64_MAX)
+            return {capacity_failure};
+        Receipt receipt{expected, decision.outcome};
+        auto staged = std::make_shared<Block>(b);
+        staged->record(key, receipt, decision.row);
+        if (!staged->fits(root->state()))
+            return {capacity_failure};
+        attach(*root, std::move(staged));
+        if (decision.row)
+            ++root->world.revision_;
+        if (!defer)
+            root->ack();
+        return {completed, receipt, cost};
+    } catch (const Invalid &) {
+        return {authorization_required};
+    } catch (const std::bad_alloc &) {
+        return {allocation_failure};
+    }
+}
+TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
+    TimelineResult out{};
+    if (!root) {
+        out.status = invalid_request;
+        return out;
+    }
+    auto &t = root->timeline;
+    auto finish = [&](TimelineStatus status) {
+        out.reached_tick = now();
+        out.status = status;
+        out.continuation = t.continuation();
+        out.more = root->blocked() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
+        return out;
+    };
+    if (horizon < now())
+        return finish(backwards_time);
+    while (true) {
+        // Empty audiences are traversed with the existing bounded .04 poll.
+        // Nonempty historical deliveries require an explicit consumer ACK.
+        if (const auto *event = root->current(); event && audience(event->request).empty()) {
+            if (out.processed == budget.actions) {
+                if (root->blocked())
+                    return finish(action_limit);
+            } else {
+                out.processed += t.poll_propagation(1).examined;
+                continue;
+            }
+        }
+        if (root->blocked()) {
+            if (out.processed == budget.actions)
+                return finish(action_limit);
+            if (!root->block().selected(root->current()->request))
+                return finish(authorization_required);
+            try {
+                const auto delivery = pending();
+                if (!delivery)
+                    return finish(invalid_request);
+                auto result = receive(*delivery, revision(), false, budget.effects - out.effects);
+                ++out.processed;
+                if (!result.receipt)
+                    return finish(result.status);
+                out.effects += result.effects;
+            } catch (const std::bad_alloc &) {
+                return finish(allocation_failure);
+            }
+            continue;
+        }
+        // Stop at the next actual key, even if it is the last in the heap.
+        const U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
+        auto result = t.advance(root->world, root->rng, until,
+                                {std::min<std::size_t>(1, budget.actions - out.processed),
+                                 budget.effects - out.effects, budget.events - out.events},
+                                root->policy().authorize);
+        out.processed += result.processed;
+        out.effects += result.effects;
+        out.events += result.events;
+        if (!result.processed || (result.status != completed && result.status != action_limit))
+            return finish(result.status);
+    }
+}
+typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
+                                       const typed::AdmissionCatalog &catalog) {
+    if (!root || root->partial())
+        return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
+    return typed::TypedState::admit(root->world, request, catalog);
+}
+typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
+    if (!root || root->partial())
+        return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
+    return typed::TypedState::apply(root->world, tx);
+}
+std::optional<Row> Campaign::inspect(EntityId principal, EntityId owner) const {
+    if (!root || !principal.is_valid() || root->partial() ||
+        !root->policy().visible(root->world, principal, owner, Purpose::inspection))
+        return {};
+    if (const auto *row = root->block().row(owner))
+        return *row;
+    return {};
+}
+std::optional<Page> Campaign::query(EntityId principal, EntityId owner, Purpose purpose, const Token *token,
+                                    std::size_t limit) const {
+    if (!root || !principal.is_valid() || !limit || limit > 64 ||
+        (purpose != Purpose::inspection && (purpose != Purpose::self || owner != principal)) ||
+        root->partial() || !root->policy().visible(root->world, principal, owner, purpose))
+        return {};
+    const auto *row = root->block().row(owner);
+    if (!row)
+        return {};
+    std::array<Visible, 128> fields{};
+    std::size_t count = 0;
+    for (const auto &v : row->values)
+        if (!v.until || now() < v.until)
+            fields[count++] = {v.id, static_cast<std::int16_t>(v.effective())};
+    for (const auto &i : row->interests)
+        fields[count++] = {i.id, i.value};
+    const auto start = token ? token->offset : 0;
+    if (start > count)
+        return {};
+    const auto end = std::min(count, start + limit);
+    Page page{row->profile,
+              {fields.begin() + static_cast<std::ptrdiff_t>(start),
+               fields.begin() + static_cast<std::ptrdiff_t>(end)},
+              {}};
+    if (token || end < count) {
+        Bytes visible(0);
+        put(visible, row->profile.ordinal, 2);
+        for (const auto &f : std::span{fields}.first(count)) {
+            put(visible, f.field.index(), 1);
+            put(visible, std::visit([](auto id) { return id.ordinal; }, f.field), 2);
+            put(visible, static_cast<U>(f.value), 2);
+        }
+        Token next;
+        next.session = root->session;
+        next.owner = owner;
+        next.principal = principal;
+        next.purpose = purpose;
+        next.offset = start;
+        next.digest = HistoryPersistence::hash(visible);
+        if (token && *token != next)
+            return {};
+        next.offset = end;
+        if (end < count)
+            page.next = next;
+    }
+    return page;
+}
+} // namespace corerpg::psych

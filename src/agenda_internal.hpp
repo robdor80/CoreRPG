@@ -3,6 +3,7 @@
 #include <corerpg/timeline.hpp>
 
 namespace corerpg::detail {
+bool same_request(const AgendaRequest&, const AgendaRequest&) noexcept;
 
 inline constexpr std::size_t agenda_header = 192;
 inline constexpr std::size_t agenda_overhead = agenda_header + 4;
