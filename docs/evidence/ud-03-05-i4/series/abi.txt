@@ -1,0 +1,9 @@
+Body 104
+Cell 16
+Bodies 40
+Block 304
+Decision 80
+corerpg::TemporalAnchor 152
+corerpg::psych::body::Capacity 24
+corerpg::psych::body::Effects 128
+BodyPtr 16

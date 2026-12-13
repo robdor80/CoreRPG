@@ -27,7 +27,7 @@ for path in raw:
             assert row["owners"] == row["profiled_with_memory"]
             assert row["edges"] == row["destinations"]
             assert row["objectives"] == row["active_states"]
-            assert row["reserved"] == row["pending"]*2270 + row["social_reserved"]
+            assert row["reserved"] == row["pending"]*2270 + row["social_reserved"] + row.get("body_reserved", 0)
             assert row["pending"] == row["memory_pending"]
             row["typed"] = row["typed_core"] + row["block"] + 8
             row["margin"] = section - row["typed"] - row["reserved"]

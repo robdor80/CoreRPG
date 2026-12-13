@@ -220,10 +220,19 @@ TEST(P20, CancelPendingRateAndRejectUnauthorizedChange) {
     EXPECT_EQ(w.advance(11).events, 4u);
     EXPECT_EQ(value(w, pf::fatigue), 30);
 }
+// Inspect the saved typed stock independently of the B4 effect and the callback.
+U stock_at(const Bytes& bytes, EntityId owner) {
+    corerpg::psych::detail::Root copy;
+    copy.decode(bytes, schema(), {}, nullptr, nullptr);
+    auto v = typed::TypedState::property(copy.world, owner, stock);
+    return std::get<typed::UnsignedValue>(std::get<typed::ScalarValue>(v.value.value()))
+        .amount.value();
+}
 TEST(P21, MealRequiresExecutionAndOneReceipt) {
     Campaign w;
     auto p = field();
     start(w, p);
+    const auto inventory = save(w);
     auto fail = order(2, 2);
     std::get<AgendaTransfer>(fail.payload).expected_revision = 0;
     ASSERT_EQ(w.schedule(fail), completed);
@@ -231,6 +240,8 @@ TEST(P21, MealRequiresExecutionAndOneReceipt) {
     auto prior = w.pending().value();
     EXPECT_EQ(w.receive(prior, w.revision()).receipt.value().outcome, Outcome::unsuccessful);
     EXPECT_EQ(value(w, pf::food), 101);
+    EXPECT_EQ(stock_at(save(w), helper), stock_at(inventory, helper));
+    EXPECT_EQ(stock_at(save(w), learner), stock_at(inventory, learner));
     auto meal = order(3, 2);
     ASSERT_EQ(w.schedule(meal), completed);
     EXPECT_EQ(w.usage().body_reserved, 0u);
@@ -239,6 +250,8 @@ TEST(P21, MealRequiresExecutionAndOneReceipt) {
     EXPECT_EQ(w.revision(), rev + 1);
     auto pair = w.pending().value();
     auto before = save(w);
+    EXPECT_EQ(stock_at(before, helper) + 1, stock_at(inventory, helper));
+    EXPECT_EQ(stock_at(before, learner), stock_at(inventory, learner) + 1);
     EXPECT_EQ(w.receive(pair, w.revision(), false, 1).status, effect_limit);
     EXPECT_EQ(save(w), before);
     EXPECT_FALSE(w.condition(learner, learner, pf::food));
@@ -249,6 +262,8 @@ TEST(P21, MealRequiresExecutionAndOneReceipt) {
     EXPECT_EQ(value(w, pf::food), 62);
     EXPECT_EQ(w.receive(pair, 0).status, no_change);
     EXPECT_EQ(value(w, pf::food), 62);
+    EXPECT_EQ(stock_at(save(w), helper), stock_at(before, helper));
+    EXPECT_EQ(stock_at(save(w), learner), stock_at(before, learner));
 }
 TEST(P21, LateFailureDiscardsAllFourFamilies) {
     auto p = field();
@@ -305,6 +320,31 @@ TEST(P21, InterruptedRecoveryAndPersistentCause) {
     EXPECT_EQ(w.condition(helper, learner, pf::lasting, bio::Use::inspection)->cause, 2u);
     EXPECT_FALSE(w.condition(learner, learner, pf::lasting)->cause);
     EXPECT_EQ(w.capacity(learner, learner, pf::manual)->score, 528);
+}
+TEST(P22, SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery) {
+    auto p = field();
+    p.receive = [](const WorldState&, const AgendaRecord& e, EntityId) noexcept {
+        return e.request.key.id == 3 ? Permission::deny : Permission::allow;
+    };
+    Campaign a, b;
+    start(a, p);
+    start(b, p);
+    send(a, 2, 33);
+    send(b, 2, 32);
+    EXPECT_NE(value(a, pf::lasting), value(b, pf::lasting));
+    auto visible = [](const Campaign& w) {
+        return w.capacity(reporter, learner, pf::attention, bio::Use::professional);
+    };
+    EXPECT_EQ(visible(a), visible(b));
+    ASSERT_EQ(b.schedule(order(3, 33)), completed);
+    ASSERT_TRUE(b.advance(3, {1, 64, 64}).more);
+    auto pair = b.pending().value();
+    EXPECT_EQ(b.receive(pair, b.revision()).receipt.value().outcome, Outcome::denied);
+    ASSERT_EQ(b.restore(save(b), schema(), p, branch), ok);
+    EXPECT_EQ(b.receive(pair, 0).status, no_change);
+    EXPECT_EQ(value(b, pf::lasting), 0);
+    EXPECT_EQ(b.usage().episodes, 1u);
+    EXPECT_EQ(b.usage().reserved, 0u);
 }
 TEST(P22, PureFunctionalCounterfactual) {
     auto p = field();
