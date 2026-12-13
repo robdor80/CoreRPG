@@ -122,7 +122,7 @@ class Continuation {
 };
 class ObserverView {
     friend class psych::Campaign;
-    std::vector<Item> data;
+    std::vector<Item> data = std::vector<Item>(0);
     std::optional<Continuation> more;
     bool diagnostic{};
 

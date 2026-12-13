@@ -2,6 +2,7 @@
 #include <corerpg/content_catalog.hpp>
 
 #include "world_validation_internal.hpp"
+#include "psychology_internal.hpp"
 #include "procedural_origin_internal.hpp"
 
 #include <algorithm>
@@ -34,6 +35,25 @@ InspectionPage<T> page(std::span<const T> records, std::uint64_t revision,
 }
 } // namespace
 
+std::optional<InspectedCauses> Inspector::objective_causes(EntityId owner, std::uint64_t id) const noexcept {
+    if (!world_.typed_state_ || !(*world_.typed_state_).psychology || !id) return {};
+    const auto& block = *(*world_.typed_state_).psychology;
+    const auto* p = block.society.find(owner);
+    if (!p || id > p->goals.size()) return {};
+    const auto& row = p->goals[id - 1];
+    return InspectedCauses{row.first, row.last, block.policy->social_rules->version};
+}
+std::optional<InspectedCauses> Inspector::valuation_cause(
+    EntityId owner, EntityId target, std::uint16_t axis) const noexcept {
+    if (!world_.typed_state_ || !(*world_.typed_state_).psychology) return {};
+    const auto& block = *(*world_.typed_state_).psychology;
+    const auto* p = block.society.find(owner);
+    if (!p) return {};
+    for (const auto& e : p->edges)
+        if (e.target == target && e.axis == axis)
+            return InspectedCauses{e.event, e.event, block.policy->social_rules->version};
+    return {};
+}
 InspectionMetadata Inspector::metadata() const noexcept {
     return {world_.revision_, world_.last_entity_id_, world_.containment_.size(),
             world_.definitions_.size(), world_.relations_.size(), world_.populations_.size(),

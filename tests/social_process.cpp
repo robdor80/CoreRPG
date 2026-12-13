@@ -1,0 +1,110 @@
+#include "fixtures/social/domains.hpp"
+#include <iostream>
+
+namespace {
+using namespace domains;
+struct Controls {
+    EntityId owner;
+    U tick, seed;
+    ProfileId profile;
+    std::vector<Visible> fields;
+    std::vector<so::Aim> goals;
+    std::vector<so::Item> contacts;
+    Access access{Access::shared};
+    Use use{Use::owner};
+    std::array<EntityId, 2> options{learner, helper};
+    std::array<bool, 2> eligible{true, true};
+    unsigned context{1};
+    bool operator==(const Controls &) const = default;
+};
+struct Decision {
+    char choice;
+    int a, b;
+    std::optional<std::pair<EntityId, U>> reason;
+    bool operator==(const Decision &) const = default;
+};
+// G5 fixture. No campaign, raw image, Inspector or test case selector in scope.
+Decision choose(const Controls &fixed, std::span<const Recollection> evidence) {
+    Decision result{'A', 0, 0, {}};
+    for (const auto &e : evidence) {
+        if (!e.withdrawn && !e.stale && e.kind == 30 && e.participant == fixed.options[1] &&
+            e.channel == Channel::participation && e.claim == Claim{90, 30, 1, Meaning::number, 1}) {
+            ++result.b;
+            result.reason = std::pair{e.participant, e.learned};
+            break;
+        }
+    }
+    if (fixed.eligible[1] && (!fixed.eligible[0] || result.b > result.a))
+        result.choice = 'B';
+    return result;
+}
+} // namespace
+int main(int argc, char **argv) {
+    if (argc != 3)
+        return 1;
+    const bool write = std::string_view(argv[1]) == "write";
+    std::optional<Controls> baseline;
+    const Decision a{'A', 0, 0, {}}, b{'B', 0, 1, std::pair{helper, U{2}}};
+    for (unsigned k : {32U, 30U, 31U}) {
+        Campaign w;
+        const auto path = std::string(argv[2]) + std::to_string(k);
+        if (write) {
+            if (w.create(initial(), {}, schema(), domain(), branch) != ok)
+                return 2;
+            send(w, 1, 1);
+            send(w, 2, k);
+            const auto bytes = save(w);
+            std::ofstream out(path, std::ios::binary);
+            out.write(reinterpret_cast<const char *>(bytes.data()),
+                      static_cast<std::streamsize>(bytes.size()));
+            out.close();
+            if (!out)
+                return 3;
+        } else {
+            std::ifstream in(path, std::ios::binary);
+            Bytes bytes{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+            if (w.restore(bytes, schema(), domain(), branch) != ok || save(w) != bytes)
+                return 4;
+        }
+        const auto before = save(w);
+        auto profile = w.query(learner, learner, Purpose::self).value();
+        auto view = w.social_view(learner, learner).value();
+        std::array<so::Item, 8> buffer;
+        auto emitted = ContextBuilder::build_social(view, buffer);
+        Controls controls{learner,
+                          w.now(),
+                          42,
+                          profile.profile,
+                          profile.fields,
+                          aims(w),
+                          {buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(emitted.emitted)}};
+        if (!baseline)
+            baseline = controls;
+        if (controls != *baseline || controls.goals.size() != 1 || controls.goals.front().priority != 10 ||
+            controls.contacts.size() != 1 || controls.tick != 2 || emitted.status != ContextStatus::complete)
+            return 5;
+        Search search;
+        search.access = controls.access;
+        search.use = controls.use;
+        search.kind = 30;
+        search.current_only = true;
+        const auto learned = w.recall(controls.owner, controls.owner, search).value_or(Results{});
+        const auto decision = choose(controls, learned.items);
+        if (decision != (k == 30 ? b : a) || choose(controls, {}) != a)
+            return 6;
+        if (w.recall(stranger, learner, search) || w.social_view(stranger, learner) ||
+            w.query(stranger, learner, Purpose::self))
+            return 7;
+        search.access = Access::restricted;
+        auto secret = w.recall(learner, learner, search);
+        if ((k == 31) != secret.has_value() || (secret && choose(controls, secret->items) != b))
+            return 8;
+        if (save(w) != before || w.pending())
+            return 9;
+        std::cout << k << " " << decision.choice << " scores " << decision.a << " " << decision.b;
+        if (decision.reason)
+            std::cout << " visible participant " << decision.reason->first.value() << " learned "
+                      << decision.reason->second;
+        std::cout << '\n';
+    }
+}

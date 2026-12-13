@@ -124,7 +124,12 @@ std::optional<social::ObserverView> Campaign::social_view(EntityId principal, En
     }
     const auto part = std::span{items}.subspan(start, end - start);
     page.data.assign(part.begin(), part.end());
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    // Checked-vector moves may allocate a proxy inside noexcept.
+    return std::optional<social::ObserverView>(page);
+#else
     return page;
+#endif
 }
 } // namespace corerpg::psych
 
