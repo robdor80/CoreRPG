@@ -52,6 +52,11 @@ struct InspectionMetadata final {
     std::size_t containment_links{}, definitions{}, relations{}, populations{}, memberships{}, knowledge{};
     bool operator==(const InspectionMetadata&) const = default;
 };
+struct InspectedCauses final {
+    std::uint64_t first_event{}, last_event{};
+    std::uint32_t policy_version{};
+    bool operator==(const InspectedCauses&) const = default;
+};
 struct InspectedEntity final {
     EntityId id;
     ContainmentResult containment;
@@ -115,6 +120,12 @@ class Inspector final {
     [[nodiscard]] InspectionPage<PopulationMembership> memberships(InspectionRequest request = {}) const noexcept;
     [[nodiscard]] InspectionPage<KnowledgeRecord> knowledge(
         EntityId observer, InspectionRequest request = {}) const noexcept;
+
+    /// Private receipt keys, never part of a player or NPC page.
+    [[nodiscard]] std::optional<InspectedCauses> objective_causes(
+        EntityId owner, std::uint64_t objective) const noexcept;
+    [[nodiscard]] std::optional<InspectedCauses> valuation_cause(
+        EntityId owner, EntityId target, std::uint16_t axis) const noexcept;
 
     /// Live structural validation without capture/serialization, bounded sparse scratch.
     [[nodiscard]] InspectionDiagnostic diagnose(InspectionDiagnosticLimits limits = {}) const noexcept;

@@ -1,4 +1,4 @@
-#include "fixtures/memory_fixture.hpp"
+#include "fixtures/social_fixture.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -37,21 +37,29 @@ void operator delete[](void *p, std::size_t) noexcept { std::free(p); }
 void operator delete(void *p, const std::nothrow_t &) noexcept { std::free(p); }
 void operator delete[](void *p, const std::nothrow_t &) noexcept { std::free(p); }
 using namespace personal_fixture;
-int main(int argc, char **) {
+int main(int argc, char **argv) {
     std::set_terminate([] {
         std::fprintf(stderr, "terminate in %s at allocation %zu\n", current_operation, cut);
         std::abort();
     });
     const auto s = schema();
-    const auto p = argc == 2 ? memory_fixture::remembered() : policy();
+    const bool social_mode = argc == 2 && std::string_view(argv[1]) == "social";
+    const auto p = social_mode ? social_fixture::wire() : argc == 2 ? memory_fixture::remembered() : policy();
     auto golden = [&](const char *name) {
+        if (social_mode)
+            return social_fixture::vector(name);
         return p.memory_rules ? memory_fixture::image(name) : personal_fixture::golden(name);
     };
     const auto destination = golden("rich");
     const auto request = gift(1, 5);
-    for (auto operation : {"reserve", "receive", "defer", "restore", "capture", "edit"}) {
+    for (auto operation : {"reserve", "receive", "defer", "restore", "capture", "edit", "page", "ack"}) {
         std::string_view mode = operation;
-        const auto initial = golden(mode == "reserve" ? "empty" : mode == "restore" ? "enrolled" : "before");
+        if (!social_mode && (mode == "page" || mode == "ack"))
+            continue;
+        const auto initial = golden(mode == "reserve"                     ? "empty"
+                                    : mode == "ack"                       ? "deferred"
+                                    : mode == "restore" || mode == "page" ? "enrolled"
+                                                                          : "before");
         for (std::size_t i = 0;; ++i) {
             Campaign c;
             if (c.restore(initial, s, p, branch) != CampaignArchiveStatus::success)
@@ -69,7 +77,11 @@ int main(int argc, char **) {
             cut = i;
             remaining = i;
             try {
-                if (mode == "restore")
+                if (mode == "page")
+                    accepted = c.social_view(donor, donor).has_value();
+                else if (mode == "ack")
+                    accepted = c.receive(*e, 0).status == TimelineStatus::no_change;
+                else if (mode == "restore")
                     accepted = c.restore(destination, s, p, branch) == CampaignArchiveStatus::success;
                 else if (mode == "capture")
                     accepted = c.capture().serialize() == prior;

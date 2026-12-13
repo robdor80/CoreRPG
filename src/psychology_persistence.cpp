@@ -46,7 +46,10 @@ Bytes frame(View original, View core, unsigned version) {
 #endif
 }
 Bytes transcode(View source, View &block, bool writing) {
-    const bool episodic = writing ? get(block, 0, 4) == 2 : get(source, 8, 4) == memory::time_version;
+    const auto schema = writing ? get(block, 0, 4) : get(source, 8, 4) - 7;
+    if (schema < 1 || schema > 3)
+        throw Status::unsupported_version;
+    const auto save_version = schema + 5, time_version = schema + 7;
     require(source.size() >= header + 4);
     auto n = get(source, 24);
     require(n >= 108 && n <= source.size() - header - 4);
@@ -55,7 +58,7 @@ Bytes transcode(View source, View &block, bool writing) {
     if (writing)
         require(version == 4 || version == 5);
     else {
-        if (version != (episodic ? memory::save_version : 6U) || get(source, 8, 4) != (episodic ? memory::time_version : 8U))
+        if (version != save_version || get(source, 8, 4) != time_version)
             throw Status::unsupported_version;
         check(source);
         check(save);
@@ -71,12 +74,12 @@ Bytes transcode(View source, View &block, bool writing) {
     if (!writing) {
         require(typed >= 48 && core <= typed - 48);
         block = save.subspan(pos + 8 + core, typed - 8 - core);
-        require(get(block, 0, 4) == (episodic ? 2U : 1U));
+        require(get(block, 0, 4) == schema);
     }
     Bytes result(0);
     result.reserve(n + (writing ? block.size() + 16 : 0));
     append(result, save.first(8));
-    put(result, writing ? (episodic ? memory::save_version : 6) : origins ? 5 : 4, 4);
+    put(result, writing ? save_version : origins ? 5 : 4, 4);
     append(result, save.subspan(12, 84));
     put(result, writing ? core + 8 + block.size() : core, 8);
     if (writing || origins)
@@ -89,7 +92,7 @@ Bytes transcode(View source, View &block, bool writing) {
         append(result, block);
     append(result, save.subspan(n - 4 - origins, origins));
     seal(result);
-    return frame(source, result, writing ? (episodic ? memory::time_version : 8) : 7);
+    return frame(source, result, writing ? static_cast<unsigned>(time_version) : 7);
 }
 Status load(Root &r, View v7, const typed::Profile &profile, PersistenceLimits limits,
             const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
@@ -116,32 +119,48 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     descriptor->swap(encoded);
     b->descriptor = descriptor;
     b->policy = std::make_shared<Policy>(p);
-    b->bytes = 40 + b->descriptor->size() + (p.memory_rules ? 12 : 0);
+    b->bytes = 40 + b->descriptor->size() + (p.memory_rules ? 12 : 0) + (p.social_rules ? 16 : 0);
     b->lineage = lineage;
     if (data.empty()) {
         b->activation = timeline.last_agenda_id();
         if (p.memory_rules)
             b->memories.activation = b->activation;
+        if (p.social_rules)
+            b->society.activation = b->activation;
         if (!b->fits(state()))
             throw Status::limit_exceeded;
         return b;
     }
-    require(data.size() >= b->bytes && get(data, 0, 4) == (p.memory_rules ? 2U : 1U) && get(data, 4, 4) == b->descriptor->size());
+    require(data.size() >= b->bytes &&
+            get(data, 0, 4) == (p.social_rules   ? 3U
+                                : p.memory_rules ? 2U
+                                                 : 1U) &&
+            get(data, 4, 4) == b->descriptor->size());
     if (!std::ranges::equal(data.subspan(16, 16), lineage.bytes) ||
         !std::ranges::equal(data.subspan(40, b->descriptor->size()), *b->descriptor))
         throw Status::profile_incompatible;
     b->activation = get(data, 32);
-    U episodes = 0;
+    U episodes = 0, edges = 0, goals = 0;
+    const U meta = 40 + b->descriptor->size();
     if (p.memory_rules) {
-        b->memories.activation = get(data, b->bytes - 12);
+        b->memories.activation = get(data, meta);
         require(b->memories.activation >= b->activation && b->memories.activation <= timeline.last_agenda_id());
-        episodes = get(data, b->bytes - 4, 4);
+        episodes = get(data, meta + 8, 4);
+    }
+    if (p.social_rules) {
+        b->society.activation = get(data, meta + 12);
+        require(b->society.activation >= b->memories.activation &&
+                b->society.activation <= timeline.last_agenda_id());
+        edges = get(data, meta + 20, 4);
+        goals = get(data, meta + 24, 4);
+        require(goals <= 65536 && goals <= episodes && edges <= 12 * episodes);
     }
     auto owners = get(data, 8, 4);
     auto total = get(data, 12, 4);
     require(b->activation <= timeline.last_agenda_id() && owners <= state().entities.size() &&
             total <= max_pairs && episodes <= total &&
-            22 * owners + 25 * total + episodes * episode_bytes <= data.size() - b->bytes);
+            22 * owners + 25 * total + episodes * episode_bytes + 28 * edges + 54 * goals <=
+                data.size() - b->bytes);
     // Verify receipt order once, then locate pairs by binary search over the
     // fixed-width tail. Never allocate using counts from the variable rows.
     auto tail = data.last(total * 25);
@@ -186,7 +205,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             auto plan = p.select(r, owner);
             require(plan && plan->valid());
             const auto shelf = b->shelf(r, owner);
-            require(b->memories.reserve(shelf));
+            require(b->memories.reserve(shelf) && b->society.reserve(owner, b->plan(r, owner)));
             b->reserve(owner, plan->permits_enrollment);
             if (!result)
                 continue;
@@ -195,7 +214,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             if (result->outcome == Outcome::denied) {
                 require(event.receipt.state == TimedState::accepted);
             } else {
-                decision = decide(*b, event, owner, true);
+                decision = decide(*b, event, owner, true, result->outcome == Outcome::applied);
                 require(decision.outcome == result->outcome);
             }
             if (decision.changed()) {
@@ -203,9 +222,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
                 ++after;
             }
             b->record(k, *result, decision.row, plan->permits_enrollment, true);
-            b->memories.record(shelf, decision.journal);
-            if (decision.journal)
-                b->bytes += episode_bytes;
+            b->finish(r, owner, decision, true);
+            require(b->society.edges <= edges && b->society.goals <= goals);
             require(b->bytes <= data.size() && b->owners <= owners && b->memories.count <= episodes);
         }
         if (i >= cursor().event && !audience(r).empty())
@@ -225,6 +243,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             auto plan = p.select(record.request, recipient);
             require(plan && plan->valid());
             require(b->memories.reserve(b->shelf(record.request, recipient)));
+            require(b->society.reserve(recipient, b->plan(record.request, recipient)));
             b->reserve(recipient, plan->permits_enrollment);
             if (!b->fits(state()))
                 throw Status::limit_exceeded;
@@ -297,7 +316,10 @@ Status Campaign::upgrade(View v8, const typed::Profile &profile, const Policy &p
         return Status::profile_incompatible;
     try {
         Policy old = p;
-        old.memory_rules.reset();
+        if (p.social_rules)
+            old.social_rules.reset();
+        else
+            old.memory_rules.reset();
         Campaign copy;
         const auto status = copy.restore(v8, profile, old, lineage, limits, publication, catalog);
         if (status != Status::success)
@@ -307,15 +329,19 @@ Status Campaign::upgrade(View v8, const typed::Profile &profile, const Policy &p
         auto descriptor = std::make_shared<Bytes>(0);
         auto encoded = describe(p, profile);
         descriptor->swap(encoded);
-        b->bytes += 12 + descriptor->size() - b->descriptor->size();
+        b->bytes += (p.social_rules ? 16 : 12) + descriptor->size() - b->descriptor->size();
         b->descriptor = descriptor;
-        b->memories.activation = copy.root->timeline.last_agenda_id();
+        const auto activation = copy.root->timeline.last_agenda_id();
+        if (p.social_rules)
+            b->society.activation = activation;
+        else
+            b->memories.activation = activation;
         if (!b->fits(copy.root->state()))
             return Status::limit_exceeded;
         attach(*copy.root, b);
         auto image = copy.capture().serialize();
-        const Migration candidate{v8.size(), image.size(), b->memories.activation,
-                                  HistoryPersistence::hash(v8), HistoryPersistence::hash(image)};
+        const Migration candidate{v8.size(), image.size(), activation, HistoryPersistence::hash(v8),
+                                  HistoryPersistence::hash(image)};
         const auto result = restore(image, profile, p, lineage, limits, publication, catalog);
         if (result == Status::success)
             report = candidate;

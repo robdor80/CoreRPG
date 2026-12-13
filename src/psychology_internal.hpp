@@ -43,10 +43,53 @@ struct Memory {
     void encode(Bytes &) const;
     bool same(const Memory &) const noexcept;
 };
+struct Edge {
+    EntityId target;
+    social::Key axis{};
+    std::int16_t value{}; // INT16_MIN = explicitly unknown
+    U event{}, tick{};
+    bool operator==(const Edge &) const = default;
+};
+struct Objective {
+    social::Goal goal;
+    U id{}, begin{}, first{}, last{};
+    bool operator==(const Objective &) const = default;
+};
+struct Portfolio {
+    std::vector<Edge> edges = std::vector<Edge>(0);
+    std::vector<Objective> goals = std::vector<Objective>(0);
+    unsigned active{}, destinations{};
+    bool operator==(const Portfolio &) const = default;
+};
+using PortfolioPtr = std::shared_ptr<const Portfolio>;
+struct Slots {
+    unsigned edges{}, goals{}, active{};
+};
+struct Society {
+    U activation{}, reserved_bytes{};
+    unsigned edges{}, goals{}, active{}, pending_goals{}, destinations{};
+    Index<EntityId, PortfolioPtr> people;
+    Index<EntityId, Slots> reserved;
+    const Portfolio *find(EntityId owner) const noexcept;
+    std::optional<Pressure> pressure(EntityId, social::Plan, unsigned extra = 0) const noexcept;
+    bool reserve(EntityId, social::Plan);
+    U record(EntityId, social::Plan, PortfolioPtr, bool);
+    void encode(Bytes &) const;
+    bool same(const Society &) const;
+};
+U growth(social::Plan) noexcept;
+bool audience_allowed(memory::Use, memory::Access, bool);
+struct Decision;
 struct Block {
+    Society society;
+    social::Plan plan(const AgendaRequest &, EntityId) const noexcept;
+    bool prepare_social(Decision &, const AgendaRequest &, EntityId) const;
+    void finish(const AgendaRequest &, EntityId, const Decision &, bool replay = false);
     Memory memories;
     Shelf shelf(const AgendaRequest &, EntityId) const noexcept;
-    U reserved_bytes() const noexcept { return reservation * pending + episode_bytes * memories.pending; }
+    U reserved_bytes() const noexcept {
+        return society.reserved_bytes + reservation * pending + episode_bytes * memories.pending;
+    }
     std::shared_ptr<const Policy> policy;
     std::shared_ptr<const Bytes> descriptor;
     Lineage lineage;
@@ -74,7 +117,8 @@ struct Decision {
     std::shared_ptr<const Row> row{};
     std::size_t edits{};
     std::shared_ptr<const Journal> journal{};
-    bool changed() const noexcept { return row || journal; }
+    PortfolioPtr portfolio{};
+    bool changed() const noexcept { return row || journal || portfolio; }
 };
 struct Root {
     WorldState world;
@@ -94,7 +138,8 @@ struct Root {
     bool live(const Evidence &) const noexcept;
     void ack() noexcept;
     Decision personality(const Block &, const AgendaRecord &, EntityId, bool replay) const;
-    Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay) const;
+    Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay,
+                    bool must_apply = false) const;
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);
