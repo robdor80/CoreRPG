@@ -135,6 +135,7 @@ std::optional<std::size_t> Persistence::encoded_size(const CampaignSnapshot& sna
                                                      PersistenceLimits limits) noexcept {
     auto base = detail::encoded_save_size(snapshot, limits);
     if (!base || !snapshot.typed_) return base;
+    if (snapshot.typed_->psychology) return std::nullopt;
     const auto typed_size = typed::detail::encoded_state_size(*snapshot.typed_);
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
@@ -157,6 +158,7 @@ PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
         snapshot.format_version != save_format_version_v5) {
         return PersistenceStatus::unsupported_version;
     }
+    if (snapshot.typed_ && snapshot.typed_->psychology) return PersistenceStatus::profile_incompatible;
     if (snapshot.format_version >= save_format_version_v4 && !snapshot.has_typed_profile())
         return PersistenceStatus::unsupported_version;
     if (snapshot.typed_ && snapshot.format_version !=

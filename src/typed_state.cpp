@@ -1,3 +1,4 @@
+#include "psychology_internal.hpp"
 #include <corerpg/typed_state.hpp>
 #include <corerpg/content_catalog.hpp>
 #include <corerpg/timeline.hpp>
@@ -652,7 +653,9 @@ bool State::same_wire_state(const State& other) const noexcept {
         profile.validator_id == other.profile.validator_id &&
         profile.validator_version == other.profile.validator_version &&
         *descriptor == *other.descriptor && entities == other.entities && properties == other.properties &&
-        same_origins(*this, other);
+        same_origins(*this, other) &&
+        (psychology == other.psychology ||
+         (psychology && other.psychology && psychology->same(*other.psychology)));
 }
 
 StateStatus set_property(State& state, EntityId id, const PropertySpec& spec, const ValueView& value) {

@@ -298,6 +298,7 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
 } // namespace
 
 namespace detail {
+bool same_request(const AgendaRequest& a, const AgendaRequest& b) noexcept { return equal(a,b); }
 std::uint64_t request_size(const AgendaRequest& request) noexcept {
     auto bytes = request_header + 9 * request.causes.size();
     if (const auto* payload = std::get_if<AgendaTransfer>(&request.payload))

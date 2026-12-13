@@ -1,0 +1,245 @@
+#pragma once
+#include <corerpg/campaign_persistence.hpp>
+#include <corerpg/procedural.hpp>
+#include <string>
+
+namespace corerpg::psych {
+using Bytes = std::vector<std::uint8_t>;
+struct Lineage {
+    std::array<std::uint8_t, 16> bytes{};
+    bool operator==(const Lineage &) const = default;
+};
+enum class Family : std::uint8_t {
+    trait = 1,
+    temperament,
+    value,
+    principle,
+    aptitude,
+    motivation,
+    preference,
+    need,
+    dynamic_state,
+    affect
+};
+enum class Storage : std::uint8_t { fixed = 1, acquired, current, interval };
+enum class Outcome : std::uint8_t { applied = 1, unchanged, denied, unsuccessful, rejected };
+enum class Purpose : std::uint8_t { self = 1, inspection };
+struct Dimension {
+    std::string key;
+    Family family;
+    Storage storage;
+    std::string unit;
+    std::uint8_t scale;
+    std::int16_t minimum, maximum;
+    bool saturate{};
+    std::uint64_t duration{};
+};
+struct Profile {
+    std::string key;
+    std::uint32_t version;
+    std::string eligible_type;
+    std::vector<Dimension> dimensions;
+    std::vector<std::string> topics;
+};
+struct Descriptor {
+    // Canonical artifacts supplied by the trusted pack registry.
+    Bytes catalog_manifest;
+    std::string rules_key;
+    std::uint32_t rules_version;
+    Bytes rules_manifest;
+    std::vector<std::uint64_t> kinds;
+    std::vector<Profile> profiles;
+};
+
+struct ProfileId {
+    std::uint16_t ordinal{};
+    bool operator==(const ProfileId &) const = default;
+};
+struct DimensionId {
+    std::uint16_t ordinal{};
+    auto operator<=>(const DimensionId &) const = default;
+};
+struct TopicId {
+    std::uint16_t ordinal{};
+    auto operator<=>(const TopicId &) const = default;
+};
+struct Value {
+    DimensionId id;
+    std::int16_t base{}, delta{};
+    std::uint64_t event{}, until{};
+    int effective() const noexcept { return base + delta; }
+    bool operator==(const Value &) const = default;
+};
+struct Interest {
+    TopicId id;
+    std::int16_t value{};
+    std::uint64_t event{};
+    bool operator==(const Interest &) const = default;
+};
+struct Row {
+    ProfileId profile;
+    std::uint64_t enrolled{};
+    std::vector<Value> values = std::vector<Value>(0);
+    std::vector<Interest> interests = std::vector<Interest>(0);
+    bool operator==(const Row &) const = default;
+};
+struct Input {
+    const AgendaRecord &terminal;
+    EntityId recipient;
+    const Row *previous;
+    const ProceduralKey *origin;
+    std::uint32_t recipe_version;
+    std::uint64_t seed;
+    // Derived independently per purpose. No access to live streams.
+    std::optional<std::uint64_t> derive(std::string_view purpose) const noexcept;
+};
+struct Proposal {
+    bool enrollment{};
+    struct Edit {
+        DimensionId id;
+        std::int64_t amount;
+    };
+    struct Score {
+        TopicId id;
+        std::int64_t amount;
+    };
+    std::array<Edit, 64> values{};
+    std::array<Score, 64> interests{};
+    std::size_t count{}, scores{};
+};
+enum class Permission { allow, deny, unavailable };
+struct Selection {
+    ProfileId profile;
+    bool permits_enrollment{};
+    bool independent{};
+    std::size_t max_edits{62};
+    bool valid() const noexcept { return independent && max_edits <= 62; }
+};
+struct Policy {
+    Descriptor descriptor;
+    AgendaAuthorization authorize{};
+    // Empty selection rejects unrecognized, simultaneous or coupled effects.
+    // Called against immutable inputs also when verifying the archive.
+    std::optional<Selection> (*select)(const AgendaRequest &, EntityId) noexcept {};
+    Permission (*receive)(const WorldState &, const AgendaRecord &, EntityId) noexcept {};
+    // False means technical failure, never an omission.
+    bool (*propose)(const Input &, Proposal &) noexcept {};
+    bool (*visible)(const WorldState &, EntityId principal, EntityId owner, Purpose) noexcept {};
+};
+struct Receipt {
+    std::uint64_t revision_before;
+    Outcome outcome;
+    bool operator==(const Receipt &) const = default;
+};
+struct Evidence {
+    typed::CampaignId campaign;
+    Lineage lineage;
+    AgendaRecord terminal;
+    EntityId recipient;
+    AgendaPropagationCursor cursor;
+    std::optional<AgendaDelivery> credential;
+};
+struct Result {
+    TimelineStatus status;
+    std::optional<Receipt> receipt{};
+    std::size_t effects{};
+};
+struct Usage {
+    std::uint64_t typed_core{}, origins{}, block{}, reserved{}, root_charge{}, agenda_charge{}, streams{};
+    std::uint32_t owners{}, receipts{}, reserved_owners{}, pending{};
+};
+enum class Quota { pending_entries, agenda_bytes, owners, receipts, typed_bytes, archive_bytes };
+struct Pressure {
+    Quota quota;
+    std::uint64_t used, reserved, requested, limit;
+};
+struct Visible {
+    std::variant<DimensionId, TopicId> field;
+    std::int16_t value;
+    bool operator==(const Visible &) const = default;
+};
+class Token {
+    friend class Campaign;
+    std::shared_ptr<const int> session;
+    EntityId principal, owner;
+    Purpose purpose{};
+    std::size_t offset{};
+    ProceduralFingerprint digest{};
+
+  public:
+    bool operator==(const Token &) const = default;
+};
+struct Page {
+    ProfileId profile;
+    std::vector<Visible> fields;
+    std::optional<Token> next;
+};
+namespace detail {
+struct Block;
+struct Root;
+} // namespace detail
+class Snapshot {
+    friend class Campaign;
+    std::shared_ptr<const CampaignArchiveSnapshot> core;
+    std::shared_ptr<const detail::Block> block;
+
+  public:
+    [[nodiscard]] Bytes serialize() const;
+};
+struct Migration {
+    std::uint64_t source_size{}, target_size{}, activation_id{};
+    ProceduralFingerprint source{}, target{};
+};
+// Trusted single writer. Deliberately offers no mutable aliases to the three
+// live destinations. The host authenticates the principal before any query.
+class Campaign final {
+    std::unique_ptr<detail::Root> root;
+    static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
+    friend struct detail::Root;
+
+  public:
+    Campaign();
+    ~Campaign();
+    Campaign(const Campaign &) = delete;
+    Campaign &operator=(const Campaign &) = delete;
+    // A fresh typed campaign starts at tick zero with empty agenda and no activation history.
+    [[nodiscard]] CampaignArchiveStatus create(const CampaignSnapshot &, const AgendaConfig &,
+                                               const typed::Profile &, const Policy &, Lineage,
+                                               const typed::AdmissionCatalog * = nullptr,
+                                               const ContentCatalog * = nullptr);
+    // Rotate a restored copy before branching. The host supplies a fresh lineage.
+    [[nodiscard]] CampaignArchiveStatus fork(Lineage);
+    [[nodiscard]] CampaignArchiveStatus migrate(std::span<const std::uint8_t> v7, const typed::Profile &,
+                                                const Policy &, Lineage, Migration &, PersistenceLimits = {},
+                                                const typed::AdmissionCatalog * = nullptr,
+                                                const ContentCatalog * = nullptr);
+    [[nodiscard]] CampaignArchiveStatus restore(std::span<const std::uint8_t> v8, const typed::Profile &,
+                                                const Policy &, Lineage, PersistenceLimits = {},
+                                                const typed::AdmissionCatalog * = nullptr,
+                                                const ContentCatalog * = nullptr);
+    [[nodiscard]] Snapshot capture() const;
+    [[nodiscard]] Usage usage() const;
+    [[nodiscard]] std::uint64_t revision() const;
+    [[nodiscard]] std::uint64_t now() const;
+    [[nodiscard]] TimelineStatus enroll_temporal(const TemporalEnrollment &, TemporalEnrollmentAuthorization);
+    [[nodiscard]] TimelineStatus open_stream(std::uint64_t id);
+    // Trusted diagnostics for a new, otherwise admissible request. No reservations are acquired.
+    [[nodiscard]] std::optional<Pressure> pressure(const AgendaRequest &) const;
+    [[nodiscard]] TimelineStatus schedule(const AgendaRequest &);
+    [[nodiscard]] TimelineResult advance(std::uint64_t horizon, AgendaWorkBudget = {});
+    [[nodiscard]] std::optional<Evidence> pending() const;
+    // Privileged dispatcher only. Evidence is not a public grant or an observation receipt.
+    [[nodiscard]] Result receive(const Evidence &, std::uint64_t expected_revision, bool defer_ack = false,
+                                 std::size_t effects = 64);
+    // Historical or unrelated deliveries retain the .04 consumer protocol.
+    [[nodiscard]] TimelineStatus acknowledge(const Evidence &);
+    [[nodiscard]] typed::AdmissionResult admit(const typed::AdmissionRequest &,
+                                               const typed::AdmissionCatalog &);
+    [[nodiscard]] typed::CompositeResult apply(const typed::CompositeTransaction &);
+    [[nodiscard]] std::optional<Page> query(EntityId principal, EntityId owner, Purpose,
+                                            const Token * = nullptr, std::size_t limit = 64) const;
+    [[nodiscard]] std::optional<Row> inspect(EntityId principal, EntityId owner) const;
+};
+[[nodiscard]] std::optional<std::int64_t> scaled(std::int64_t value, std::int64_t factor,
+                                                 std::int64_t divisor) noexcept;
+} // namespace corerpg::psych

@@ -1,0 +1,6 @@
+c320843b2bba14e867de5ed5b8a12bf227cc3fab
+Linux x86_64
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+200000 100000
+8589934592
+g++ (Debian 14.2.0-19) 14.2.0

@@ -21,6 +21,7 @@ inline constexpr std::uint32_t save_format_version_v2 = 2;
 inline constexpr std::uint32_t save_format_version_v3 = 3;
 inline constexpr std::uint32_t save_format_version_v4 = 4;
 inline constexpr std::uint32_t save_format_version_v5 = 5;
+inline constexpr std::uint32_t save_format_version_v6 = 6; // Private to TIME v8.
 
 /// Owned canonical text, resolved to a strong DefinitionId against the supplied catalog at load.
 struct DefinitionBindingSnapshot final {
@@ -93,6 +94,7 @@ private:
     friend class WorldState;
     friend class Inspector;
     friend class CampaignPersistence;
+    friend class psych::Campaign;
     std::shared_ptr<const typed::detail::State> typed_;
 };
 

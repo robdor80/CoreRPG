@@ -1,0 +1,335 @@
+#include "persistence_internal.hpp"
+#include "psychology_internal.hpp"
+#include <corerpg/definition_id.hpp>
+#include <corerpg/history.hpp>
+
+namespace corerpg::psych {
+std::optional<std::uint64_t> Input::derive(std::string_view purpose) const noexcept {
+    if (!origin)
+        return {};
+    const auto derived = SeedPolicy::derive_v1(seed, *origin, recipe_version, purpose);
+    if (!derived)
+        return {};
+    return derived->seed();
+}
+std::optional<std::int64_t> scaled(std::int64_t value, std::int64_t factor, std::int64_t divisor) noexcept {
+    if (divisor <= 0)
+        return {};
+    if (factor > 0 && (value > INT64_MAX / factor || value < INT64_MIN / factor))
+        return {};
+    if (factor < 0 &&
+        (value < INT64_MAX / factor || (factor == -1 ? value == INT64_MIN : value > INT64_MIN / factor)))
+        return {};
+    return value * factor / divisor;
+}
+namespace detail {
+void put(Bytes &out, U value, unsigned width) { corerpg::detail::append_integer(out, value, width); }
+Bytes describe(const Policy &p, const typed::Profile &core) {
+    const auto &d = p.descriptor;
+    require(p.authorize && p.select && p.receive && p.propose && p.visible && !d.catalog_manifest.empty() &&
+            !d.rules_manifest.empty() && d.rules_version && !d.kinds.empty() && d.kinds.size() <= 64 &&
+            !d.profiles.empty() && d.profiles.size() <= 64);
+    Bytes out(0);
+    auto hash = [&](View artifact) {
+        const auto digest = HistoryPersistence::hash(artifact);
+        out.insert(out.end(), digest.begin(), digest.end());
+    };
+    auto key = [&](const std::string &k, bool type = false) {
+        require(!k.empty() && k.size() <= 64 &&
+                (type ? core.schema.find_type(typed::TypeId{k}) != nullptr : DefinitionId::is_valid_text(k)));
+        put(out, k.size(), 1);
+        out.insert(out.end(), k.begin(), k.end());
+    };
+    hash(d.catalog_manifest);
+    key(d.rules_key);
+    put(out, d.rules_version, 4);
+    hash(d.rules_manifest);
+    put(out, d.kinds.size(), 2);
+    U last = 0;
+    for (auto k : d.kinds) {
+        require(k > last);
+        put(out, k, 8);
+        last = k;
+    }
+    put(out, d.profiles.size(), 2);
+    std::string_view prior;
+    for (const auto &profile : d.profiles) {
+        require(profile.key > prior && profile.version && profile.dimensions.size() <= 64 &&
+                profile.topics.size() <= 64);
+        prior = profile.key;
+        key(profile.key);
+        put(out, profile.version, 4);
+        key(profile.eligible_type, true);
+        put(out, profile.dimensions.size(), 2);
+        std::string_view previous;
+        for (const auto &a : profile.dimensions) {
+            require(a.key > previous && a.minimum >= -1000 && a.maximum <= 1000 && a.minimum <= a.maximum &&
+                    a.scale <= 3);
+            previous = a.key;
+            require(a.family >= Family::trait && a.family <= Family::affect &&
+                    (a.family <= Family::preference
+                         ? (a.storage == Storage::fixed || a.storage == Storage::acquired)
+                         : (a.storage == Storage::current ||
+                            (a.storage == Storage::interval && a.family == Family::affect))) &&
+                    (a.storage == Storage::interval) == (a.duration > 0));
+            key(a.key);
+            put(out, static_cast<U>(a.family), 1);
+            put(out, static_cast<U>(a.storage), 1);
+            key(a.unit);
+            put(out, a.scale, 1);
+            put(out, static_cast<U>(a.minimum), 2);
+            put(out, static_cast<U>(a.maximum), 2);
+            put(out, a.saturate, 1);
+            put(out, a.duration, 8);
+        }
+        put(out, profile.topics.size(), 2);
+        previous = {};
+        for (const auto &topic : profile.topics) {
+            require(topic > previous);
+            key(topic);
+            previous = topic;
+        }
+        require(out.size() <= 256 * 1024);
+    }
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    // MSVC checked-vector moves can allocate a proxy inside noexcept.
+    return Bytes(out.begin(), out.end());
+#else
+    return out;
+#endif
+}
+const AgendaTransfer *transfer(const AgendaRequest &r) noexcept {
+    if (const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload))
+        return step->operation.operation == CommitmentOperation::checkpoint ? step->effect() : nullptr;
+    return std::get_if<AgendaTransfer>(&r.payload);
+}
+std::span<const EntityId> audience(const AgendaRequest &r) noexcept {
+    if (r.lifecycle)
+        return r.lifecycle->recipients;
+    return {};
+}
+bool Block::selected(const AgendaRequest &r) const noexcept {
+    const auto *effect = transfer(r);
+    return effect && r.key.id > activation &&
+           std::ranges::binary_search(policy->descriptor.kinds, effect->action_kind);
+}
+const Profile &Block::profile(ProfileId id) const {
+    require(id.ordinal && id.ordinal <= policy->descriptor.profiles.size());
+    return policy->descriptor.profiles[id.ordinal - 1];
+}
+void Block::reserve(EntityId id, bool enrollment) {
+    ++pending;
+    if (enrollment && !row(id)) {
+        auto n = reserved.get(id);
+        if (!n)
+            ++slots;
+        reserved.put(id, n ? *n + 1 : 1);
+    }
+}
+bool Block::fits(const State &s) const noexcept {
+    const auto t = typed::detail::encoded_state_size(s) + charge();
+    return owners + slots <= 65536 && pairs + pending <= max_pairs && t <= typed::detail::max_typed_bytes &&
+           s.save_base_bytes + (!s.profile.admission ? 8 : 0) + t + typed::detail::procedural_size(s) <=
+               s.profile.save_budget.limits.max_bytes;
+}
+namespace {
+unsigned tag(const Dimension &d, const Value &v) {
+    if (d.storage == Storage::acquired && !v.event)
+        return 1;
+    return static_cast<unsigned>(d.storage);
+}
+U width(const Profile &p, const Row &row) {
+    constexpr unsigned widths[] = {0, 5, 15, 13, 21};
+    U size = 22 + 12 * row.interests.size();
+    for (const auto &v : row.values)
+        size += widths[tag(p.dimensions[v.id.ordinal - 1], v)];
+    return size;
+}
+} // namespace
+void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate, bool enrollment) {
+    const auto owner = k.second;
+    const auto *old = row(owner);
+    require(!receipts.get(k) && pending);
+    --pending;
+    if (!old && enrollment) {
+        const auto *n = reserved.get(owner);
+        require(n && *n);
+        if (candidate || *n == 1) {
+            reserved.erase(owner);
+            --slots;
+        } else
+            reserved.put(owner, *n - 1);
+    }
+    if (candidate) {
+        if (!old)
+            ++owners;
+        else
+            bytes -= width(profile(old->profile), *old);
+        bytes += width(profile(candidate->profile), *candidate);
+        rows.put(owner, candidate);
+    }
+    receipts.put(k, result);
+    ++pairs;
+    bytes += 25;
+}
+bool Block::same(const Block &other) const noexcept {
+    if (lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
+        owners != other.owners || pairs != other.pairs)
+        return false;
+    bool equal = true;
+    rows.each([&](EntityId id, const auto &r) {
+        const auto *v = other.row(id);
+        equal = equal && v && *v == *r;
+    });
+    receipts.each([&](Pair k, Receipt r) {
+        const auto *v = other.receipts.get(k);
+        equal = equal && v && *v == r;
+    });
+    return equal;
+}
+Bytes Block::encode() const {
+    Bytes out(0);
+    out.reserve(bytes);
+    put(out, 1, 2);
+    put(out, 0, 2);
+    put(out, descriptor->size(), 4);
+    put(out, owners, 4);
+    put(out, pairs, 4);
+    out.insert(out.end(), lineage.bytes.begin(), lineage.bytes.end());
+    put(out, activation, 8);
+    out.insert(out.end(), descriptor->begin(), descriptor->end());
+    rows.each([&](EntityId id, const auto &r) {
+        const auto &p = profile(r->profile);
+        put(out, id.value(), 8);
+        put(out, r->enrolled, 8);
+        put(out, r->profile.ordinal, 2);
+        put(out, r->values.size(), 2);
+        put(out, r->interests.size(), 2);
+        for (const auto &v : r->values) {
+            auto kind = tag(p.dimensions[v.id.ordinal - 1], v);
+            put(out, v.id.ordinal, 2);
+            put(out, kind, 1);
+            put(out, static_cast<U>(v.base), 2);
+            if (kind == 2)
+                put(out, static_cast<U>(v.delta), 2);
+            if (kind != 1)
+                put(out, v.event, 8);
+            if (kind == 4)
+                put(out, v.until, 8);
+        }
+        for (const auto &i : r->interests) {
+            put(out, i.id.ordinal, 2);
+            put(out, static_cast<U>(i.value), 2);
+            put(out, i.event, 8);
+        }
+    });
+    receipts.each([&](Pair k, Receipt r) {
+        put(out, k.first, 8);
+        put(out, k.second.value(), 8);
+        put(out, r.revision_before, 8);
+        put(out, static_cast<U>(r.outcome), 1);
+    });
+    require(out.size() == bytes);
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    // MSVC checked-vector moves can allocate a proxy inside noexcept.
+    return Bytes(out.begin(), out.end());
+#else
+    return out;
+#endif
+}
+Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay) const {
+    const auto &req = event.request;
+    auto selection = b.policy->select(req, owner);
+    require(selection && selection->valid());
+    const auto id = selection->profile;
+    const auto &p = b.profile(id);
+    if (event.receipt.state != TimedState::accepted)
+        return {Outcome::unsuccessful};
+    require(AgendaEvent{event}.transaction() == req.key.id &&
+            event.receipt.revision_after > event.receipt.revision_before);
+    const auto *entity = state().entity(owner);
+    if (!entity || entity->type.value() != p.eligible_type)
+        return {Outcome::denied};
+    if (!replay) {
+        if (entity->lifecycle != typed::Lifecycle::active)
+            return {Outcome::denied};
+        auto permission = b.policy->receive(world, event, owner);
+        require(permission == Permission::allow || permission == Permission::deny);
+        if (permission == Permission::deny)
+            return {Outcome::denied};
+    }
+    const auto *old = b.row(owner);
+    const auto *origin = state().origins ? state().origins->find(owner) : nullptr;
+    Proposal proposal{};
+    require(b.policy->propose({event, owner, old, origin ? &origin->key : nullptr,
+                               origin ? origin->recipe->version() : 0, rng.master_seed()},
+                              proposal));
+    const auto &q = proposal;
+    require(q.count <= 64 && q.scores <= 64 &&
+            (q.enrollment ? selection->permits_enrollment : q.count + q.scores <= selection->max_edits));
+    const auto edits = q.enrollment ? 1 : q.count + q.scores;
+    if (!edits)
+        return {Outcome::unchanged};
+    const Decision reject{Outcome::rejected, {}, edits};
+    if (q.enrollment ? old != nullptr : (!old || old->profile != id))
+        return reject;
+    auto row = old ? std::make_shared<Row>(*old) : std::make_shared<Row>();
+    if (!old) {
+        row->profile = id;
+        row->enrolled = req.key.id;
+        row->values.reserve(q.count);
+        row->interests.reserve(q.scores);
+    }
+    const auto cause = q.enrollment ? 0 : req.key.id;
+    DimensionId last{};
+    for (auto e : std::span{q.values}.first(q.count)) {
+        if (e.id <= last || e.id.ordinal > p.dimensions.size())
+            return reject;
+        last = e.id;
+        const auto &d = p.dimensions[e.id.ordinal - 1];
+        if (q.enrollment ? d.storage == Storage::interval : d.storage == Storage::fixed)
+            return reject;
+        auto &table = row->values;
+        auto it = std::ranges::lower_bound(table, e.id, {}, &Value::id);
+        const bool present = it != table.end() && it->id == e.id;
+        auto amount = e.amount;
+        const bool adjust = !q.enrollment && d.storage == Storage::acquired;
+        if (adjust) {
+            if (!present)
+                return reject;
+            const auto prior = it->effective();
+            if ((prior > 0 && amount > INT64_MAX - prior) || (prior < 0 && amount < INT64_MIN - prior))
+                return reject;
+            amount += prior;
+        }
+        if (!d.saturate && (amount < d.minimum || amount > d.maximum))
+            return reject;
+        if (d.duration > UINT64_MAX - req.key.due)
+            return reject;
+        auto value = static_cast<std::int16_t>(std::clamp<std::int64_t>(amount, d.minimum, d.maximum));
+        if (!present)
+            it = table.insert(it, Value{e.id});
+        if (adjust)
+            it->delta = static_cast<std::int16_t>(value - it->base);
+        else
+            it->base = value;
+        it->event = cause;
+        it->until = d.duration ? req.key.due + d.duration : 0;
+    }
+    TopicId prior{};
+    for (auto i : std::span{q.interests}.first(q.scores)) {
+        if (i.id <= prior || i.id.ordinal > p.topics.size() || i.amount < -1000 || i.amount > 1000)
+            return reject;
+        prior = i.id;
+        auto &table = row->interests;
+        auto it = std::ranges::lower_bound(table, i.id, {}, &Interest::id);
+        Interest item{i.id, static_cast<std::int16_t>(i.amount), cause};
+        if (it != table.end() && it->id == i.id)
+            *it = item;
+        else
+            table.insert(it, item);
+    }
+    return {Outcome::applied, row, edits};
+}
+} // namespace detail
+} // namespace corerpg::psych

@@ -218,7 +218,8 @@ HistoryStatus HistoryPersistence::read_segment(const HistoryArchive& a,const His
         for(U i=0;i<count;++i){HistorySelection id{EntityId{d.get()},d.get(),d.get()};require(id.entity.is_valid() && (s.ids.empty() || s.ids.back().entity<id.entity) && s.begin<=id.begin && id.begin<id.end && id.end<=s.end);s.ids.push_back(id);}
         require(ranges_of(s.ids)==desc.ids);auto n=d.get();const auto facts=d.bytes(n);
         require(!wire_version(facts,"CRPGSAVE",save_format_version_v4) &&
-                !wire_version(facts,"CRPGSAVE",save_format_version_v5),HistoryStatus::unsupported_version);
+                !wire_version(facts,"CRPGSAVE",save_format_version_v5) &&
+                !wire_version(facts,"CRPGSAVE",save_format_version_v6),HistoryStatus::unsupported_version);
         auto decoded=Persistence::deserialize(facts,limits.records);d.done();require(decoded.status==PersistenceStatus::success && decoded.snapshot.has_value());s.facts=std::move(*decoded.snapshot);
         require(s.facts.last_entity_id==desc.issued && s.facts.revision==desc.revision && !s.facts.master_seed && s.facts.streams.empty() && s.facts.populations.empty() && s.facts.population_memberships.empty());
         for(const auto& r:s.facts.definitions)require(selected(s.ids,r.entity));
@@ -249,7 +250,7 @@ void HistoryPersistence::reduce(HistoryArchive& a,const Segment& s) {
 
 HistoryStatus HistoryPersistence::validate_active(const HistoryArchive& a,const CampaignArchiveSnapshot& snapshot,HistoryLimits limits) {
     if(snapshot.timeline.agenda || snapshot.campaign.has_typed_profile() || snapshot.campaign.format_version==save_format_version_v4 ||
-       snapshot.campaign.format_version==save_format_version_v5)
+       snapshot.campaign.format_version==save_format_version_v5 || snapshot.campaign.format_version==save_format_version_v6)
         return HistoryStatus::unsupported_version;
     if(!a.generation_ || a.directory_.empty() || zero(a.campaign_))return HistoryStatus::invalid_request;
     const auto& c=snapshot.campaign;
@@ -365,7 +366,8 @@ HistoryStatus HistoryPersistence::recover(const std::filesystem::path& path,Hist
         require(computed.counts_==next.counts_);bytes=read_file(object_path(dir,next.checkpoint_),limits.records.max_bytes);require(bytes.size()==next.checkpoint_bytes_ && hash(bytes)==next.checkpoint_);
         require(!wire_version(bytes,"CRPGTIME",2) && !wire_version(bytes,"CRPGTIME",3) &&
                 !wire_version(bytes,"CRPGTIME",4) && !wire_version(bytes,"CRPGTIME",5) &&
-                !wire_version(bytes,"CRPGTIME",6) && !wire_version(bytes,"CRPGTIME",7),
+                !wire_version(bytes,"CRPGTIME",6) && !wire_version(bytes,"CRPGTIME",7) &&
+                !wire_version(bytes,"CRPGTIME",8),
                 HistoryStatus::unsupported_version);
         auto snapshot=CampaignPersistence::deserialize(bytes,limits.records);
         if (snapshot.status==CampaignArchiveStatus::unsupported_version ||

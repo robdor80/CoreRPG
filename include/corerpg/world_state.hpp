@@ -14,6 +14,7 @@
 
 namespace corerpg {
 
+namespace psych {class Campaign; namespace detail {struct Root;}}
 namespace typed { class TypedState; namespace detail { struct State; } }
 struct CampaignSnapshot;
 class ContentCatalog;
@@ -160,6 +161,8 @@ class WorldState final {
     friend class Inspector;
     friend class typed::TypedState;
     friend class CampaignPersistence;
+    friend class psych::Campaign;
+    friend struct psych::detail::Root;
     friend class Timeline;
     enum class SaveTable { links, definitions, relations, populations, memberships, knowledge };
     void require_save_growth(SaveTable, std::uint64_t count, std::size_t old_text = 0,
@@ -167,6 +170,13 @@ class WorldState final {
     std::optional<PersistenceLimits> agenda_limits_;
     // Derived only for opted-in legacy worlds.
     std::uint64_t agenda_text_bytes_{};
+    // A fresh detached destination, distinct from a legacy restore (which
+    // permanently fences typed activation). Count constructors can throw
+    // when the checked STL allocates container proxies.
+    struct FreshCandidate {};
+    explicit WorldState(FreshCandidate)
+        : containment_(0), definitions_(0), relations_(0), populations_(0),
+          population_memberships_(0), knowledge_(0) {}
     /// Private validated staging path; may throw without touching an existing world.
     explicit WorldState(const CampaignSnapshot& snapshot, const ContentCatalog* catalog);
     void swap_state(WorldState& other) noexcept {
