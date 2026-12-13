@@ -140,6 +140,8 @@ Bytes describe(const Policy &p, const typed::Profile &core) {
         }
         require(out.size() <= 256 * 1024);
     }
+    if (p.body_rules)
+        describe_body(out, p);
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
     // MSVC checked-vector moves can allocate a proxy inside noexcept.
     return Bytes(out.begin(), out.end());
@@ -225,7 +227,7 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate,
 bool Block::same(const Block &other) const noexcept {
     if (lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
         owners != other.owners || pairs != other.pairs || !memories.same(other.memories) ||
-        !society.same(other.society))
+        !society.same(other.society) || !bodies.same(other.bodies))
         return false;
     bool equal = true;
     rows.each([&](EntityId id, const auto &r) {
@@ -241,7 +243,7 @@ bool Block::same(const Block &other) const noexcept {
 Bytes Block::encode() const {
     Bytes out(0);
     out.reserve(bytes);
-    put(out, policy->social_rules ? 3 : policy->memory_rules ? 2 : 1, 2);
+    put(out, policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1, 2);
     put(out, 0, 2);
     put(out, descriptor->size(), 4);
     put(out, owners, 4);
@@ -257,6 +259,10 @@ Bytes Block::encode() const {
         put(out, society.activation, 8);
         put(out, society.edges, 4);
         put(out, society.goals, 4);
+    }
+    if (policy->body_rules) {
+        put(out, bodies.activation, 8);
+        put(out, bodies.owners, 4);
     }
     rows.each([&](EntityId id, const auto &r) {
         const auto &p = profile(r->profile);
@@ -285,6 +291,8 @@ Bytes Block::encode() const {
     });
     memories.encode(out);
     society.encode(out);
+    if (policy->body_rules)
+        encode_bodies(out);
     receipts.each([&](Pair k, Receipt r) {
         put(out, k.first, 8);
         put(out, k.second.value(), 8);

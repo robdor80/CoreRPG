@@ -79,8 +79,38 @@ struct Society {
 };
 U growth(social::Plan) noexcept;
 bool audience_allowed(memory::Use, memory::Access, bool);
+struct Cell {
+    std::int32_t value{}, rate{};
+    U cause{};
+    bool operator==(const Cell &) const = default;
+};
+struct Body {
+    U enrolled{}, tick{};
+    body::Key biology{};
+    std::array<Cell, body::width> cells{};
+    bool operator==(const Body &) const = default;
+};
+using BodyPtr = std::shared_ptr<const Body>;
+struct Bodies {
+    U activation{}, reserved{};
+    unsigned owners{}, measures{};
+    Index<EntityId, BodyPtr> rows;
+    const Body *find(EntityId owner) const noexcept {
+        const auto *v = rows.get(owner);
+        return v ? v->get() : nullptr;
+    }
+    bool same(const Bodies &) const noexcept;
+};
+void describe_body(Bytes &, const Policy &);
 struct Decision;
 struct Block {
+    Bodies bodies;
+    body::Key enrollment(const AgendaRequest &, EntityId) const noexcept;
+    U body_charge(const AgendaRequest &, EntityId) const;
+    void reserve_body(const AgendaRequest &, EntityId);
+    Decision physical(Decision, const AgendaRecord &, EntityId) const;
+    void finish_body(const AgendaRequest &, EntityId, const Decision &);
+    void encode_bodies(Bytes &) const;
     Society society;
     social::Plan plan(const AgendaRequest &, EntityId) const noexcept;
     bool prepare_social(Decision &, const AgendaRequest &, EntityId) const;
@@ -88,7 +118,7 @@ struct Block {
     Memory memories;
     Shelf shelf(const AgendaRequest &, EntityId) const noexcept;
     U reserved_bytes() const noexcept {
-        return society.reserved_bytes + reservation * pending + episode_bytes * memories.pending;
+        return bodies.reserved + society.reserved_bytes + reservation * pending + episode_bytes * memories.pending;
     }
     std::shared_ptr<const Policy> policy;
     std::shared_ptr<const Bytes> descriptor;
@@ -118,7 +148,8 @@ struct Decision {
     std::size_t edits{};
     std::shared_ptr<const Journal> journal{};
     PortfolioPtr portfolio{};
-    bool changed() const noexcept { return row || journal || portfolio; }
+    BodyPtr physical{};
+    bool changed() const noexcept { return physical || row || journal || portfolio; }
 };
 struct Root {
     WorldState world;
@@ -138,6 +169,7 @@ struct Root {
     bool live(const Evidence &) const noexcept;
     void ack() noexcept;
     Decision personality(const Block &, const AgendaRecord &, EntityId, bool replay) const;
+    Decision personal(const Block &, const AgendaRecord &, EntityId, bool, bool) const;
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay,
                     bool must_apply = false) const;
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,

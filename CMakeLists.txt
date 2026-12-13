@@ -29,6 +29,7 @@ target_sources(
         src/agenda.cpp
         src/psychology.cpp
         src/memory.cpp
+        src/physiology.cpp
         src/social.cpp
         src/social_view.cpp
         src/psychology_campaign.cpp
@@ -78,6 +79,7 @@ target_sources(
             include/corerpg/campaign_persistence.hpp
             include/corerpg/psychology.hpp
             include/corerpg/memory.hpp
+            include/corerpg/physiology.hpp
             include/corerpg/social.hpp
             include/corerpg/action.hpp
             include/corerpg/content_compatibility.hpp

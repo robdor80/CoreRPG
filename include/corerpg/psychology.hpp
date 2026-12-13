@@ -4,6 +4,7 @@
 #include <string>
 #include <corerpg/memory.hpp>
 #include <corerpg/social.hpp>
+#include <corerpg/physiology.hpp>
 
 namespace corerpg::psych {
 using Bytes = std::vector<std::uint8_t>;
@@ -129,6 +130,7 @@ struct Policy {
     bool (*visible)(const WorldState &, EntityId principal, EntityId owner, Purpose) noexcept {};
     std::optional<memory::Rules> memory_rules{};
     std::optional<social::Rules> social_rules{};
+    std::optional<body::Rules> body_rules{};
 };
 struct Receipt {
     std::uint64_t revision_before;
@@ -153,7 +155,9 @@ struct Usage {
     std::uint32_t owners{}, receipts{}, reserved_owners{}, pending{};
     std::uint32_t episodes{}, memory_owners{}, beliefs{}, roots{}, memory_pending{};
     std::uint32_t edges{}, objectives{}, active_states{}, destinations{};
-    std::uint64_t social_reserved{};
+    std::uint64_t social_reserved{}, body_reserved{};
+    std::uint32_t bodies{}, measures{};
+    std::uint64_t anchors{}, crossing_reserve{};
 };
 enum class Quota {
     pending_entries,
@@ -235,7 +239,7 @@ class Campaign final {
                                                 const Policy &, Lineage, PersistenceLimits = {},
                                                 const typed::AdmissionCatalog * = nullptr,
                                                 const ContentCatalog * = nullptr);
-    // Explicit copy migration. The existing policy must match the previous descriptor (8→9 or 9→10).
+    // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
                                                 const typed::AdmissionCatalog * = nullptr,
@@ -251,6 +255,10 @@ class Campaign final {
                                                                   const social::Search & = {},
                                                                   const social::Continuation * = nullptr,
                                                                   std::size_t limit = 64) const;
+    [[nodiscard]] std::optional<body::Capacity> capacity(EntityId principal, EntityId owner,
+        std::string_view task, body::Use = body::Use::self) const;
+    [[nodiscard]] std::optional<body::Reading> condition(EntityId principal, EntityId owner,
+        std::string_view measure, body::Use = body::Use::self) const;
     [[nodiscard]] Snapshot capture() const;
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;

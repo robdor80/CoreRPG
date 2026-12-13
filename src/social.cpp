@@ -242,6 +242,8 @@ bool Block::prepare_social(Decision &d, const AgendaRequest &r, EntityId owner) 
     return true;
 }
 void Block::finish(const AgendaRequest &r, EntityId owner, const Decision &d, bool replay) {
+    if (policy->body_rules)
+        finish_body(r, owner, d);
     memories.record(shelf(r, owner), d.journal);
     if (d.journal)
         bytes += episode_bytes;

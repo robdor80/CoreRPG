@@ -47,7 +47,7 @@ Bytes frame(View original, View core, unsigned version) {
 }
 Bytes transcode(View source, View &block, bool writing) {
     const auto schema = writing ? get(block, 0, 4) : get(source, 8, 4) - 7;
-    if (schema < 1 || schema > 3)
+    if (schema < 1 || schema > 4)
         throw Status::unsupported_version;
     const auto save_version = schema + 5, time_version = schema + 7;
     require(source.size() >= header + 4);
@@ -119,7 +119,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     descriptor->swap(encoded);
     b->descriptor = descriptor;
     b->policy = std::make_shared<Policy>(p);
-    b->bytes = 40 + b->descriptor->size() + (p.memory_rules ? 12 : 0) + (p.social_rules ? 16 : 0);
+    b->bytes = 40 + b->descriptor->size() + (p.memory_rules ? 12 : 0) + (p.social_rules ? 16 : 0) + (p.body_rules ? 12 : 0);
     b->lineage = lineage;
     if (data.empty()) {
         b->activation = timeline.last_agenda_id();
@@ -127,12 +127,14 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             b->memories.activation = b->activation;
         if (p.social_rules)
             b->society.activation = b->activation;
+        if (p.body_rules)
+            b->bodies.activation = b->activation;
         if (!b->fits(state()))
             throw Status::limit_exceeded;
         return b;
     }
     require(data.size() >= b->bytes &&
-            get(data, 0, 4) == (p.social_rules   ? 3U
+            get(data, 0, 4) == (p.body_rules ? 4U : p.social_rules   ? 3U
                                 : p.memory_rules ? 2U
                                                  : 1U) &&
             get(data, 4, 4) == b->descriptor->size());
@@ -155,11 +157,18 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         goals = get(data, meta + 24, 4);
         require(goals <= 65536 && goals <= episodes && edges <= 12 * episodes);
     }
+    U bodies = 0;
+    if (p.body_rules) {
+        b->bodies.activation = get(data, meta + 28);
+        require(b->bodies.activation >= b->society.activation &&
+                b->bodies.activation <= timeline.last_agenda_id());
+        bodies = get(data, meta + 36, 4);
+    }
     auto owners = get(data, 8, 4);
     auto total = get(data, 12, 4);
     require(b->activation <= timeline.last_agenda_id() && owners <= state().entities.size() &&
             total <= max_pairs && episodes <= total &&
-            22 * owners + 25 * total + episodes * episode_bytes + 28 * edges + 54 * goals <=
+            bodies <= owners && 25 * bodies + 22 * owners + 25 * total + episodes * episode_bytes + 28 * edges + 54 * goals <=
                 data.size() - b->bytes);
     // Verify receipt order once, then locate pairs by binary search over the
     // fixed-width tail. Never allocate using counts from the variable rows.
@@ -206,6 +215,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             require(plan && plan->valid());
             const auto shelf = b->shelf(r, owner);
             require(b->memories.reserve(shelf) && b->society.reserve(owner, b->plan(r, owner)));
+            if (p.body_rules)
+                b->reserve_body(r, owner);
             b->reserve(owner, plan->permits_enrollment);
             if (!result)
                 continue;
@@ -229,7 +240,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         if (i >= cursor().event && !audience(r).empty())
             require(after == world.revision());
     }
-    require(b->pairs == total && b->owners == owners && b->bytes == data.size());
+    require(b->bodies.owners == bodies && b->pairs == total && b->owners == owners && b->bytes == data.size());
     // Every required pair has matched a unique receipt and the verified
     // cardinalities agree. Build the immutable tree once, without path copies.
     b->receipts.assign_sorted(total, [&](U i) {
@@ -244,6 +255,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             require(plan && plan->valid());
             require(b->memories.reserve(b->shelf(record.request, recipient)));
             require(b->society.reserve(recipient, b->plan(record.request, recipient)));
+            if (p.body_rules)
+                b->reserve_body(record.request, recipient);
             b->reserve(recipient, plan->permits_enrollment);
             if (!b->fits(state()))
                 throw Status::limit_exceeded;
@@ -316,7 +329,9 @@ Status Campaign::upgrade(View v8, const typed::Profile &profile, const Policy &p
         return Status::profile_incompatible;
     try {
         Policy old = p;
-        if (p.social_rules)
+        if (p.body_rules)
+            old.body_rules.reset();
+        else if (p.social_rules)
             old.social_rules.reset();
         else
             old.memory_rules.reset();
@@ -329,10 +344,12 @@ Status Campaign::upgrade(View v8, const typed::Profile &profile, const Policy &p
         auto descriptor = std::make_shared<Bytes>(0);
         auto encoded = describe(p, profile);
         descriptor->swap(encoded);
-        b->bytes += (p.social_rules ? 16 : 12) + descriptor->size() - b->descriptor->size();
+        b->bytes += (p.body_rules ? 12 : p.social_rules ? 16 : 12) + descriptor->size() - b->descriptor->size();
         b->descriptor = descriptor;
         const auto activation = copy.root->timeline.last_agenda_id();
-        if (p.social_rules)
+        if (p.body_rules)
+            b->bodies.activation = activation;
+        else if (p.social_rules)
             b->society.activation = activation;
         else
             b->memories.activation = activation;

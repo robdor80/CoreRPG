@@ -233,7 +233,7 @@ void Memory::encode(Bytes &out) const {
         }
     });
 }
-Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay,
+Decision Root::personal(const Block &b, const AgendaRecord &event, EntityId owner, bool replay,
                       bool must_apply) const {
     auto decision = personality(b, event, owner, replay);
     const auto s = b.shelf(event.request, owner);
