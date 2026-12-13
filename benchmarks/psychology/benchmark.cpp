@@ -103,6 +103,31 @@ int main(int argc, char **argv) {
     auto trusted = f.trusted();
     const auto v7 = base(n, s, f);
     auto p = policy();
+    // At depth scale alternate sparse and rich owners. Ten origins, six
+    // current values and eight scores in the richer enrollment.
+    if (n == 1000) {
+        p.descriptor.rules_manifest.push_back('D');
+        p.descriptor.catalog_manifest.push_back('D');
+        auto &profile = p.descriptor.profiles.front();
+        for (unsigned i = 12; i <= 17; ++i) {
+            auto d = profile.dimensions[i <= 14 ? 4 : 8];
+            d.key = dim(i);
+            profile.dimensions.push_back(d);
+        }
+        for (unsigned i = 0; i < 5; ++i)
+            profile.topics.push_back("test.pack:plot" + std::to_string(i));
+        p.propose = [](const Input &in, Proposal &q) noexcept {
+            if (!propose(in, q))
+                return false;
+            if (q.enrollment && in.recipient.value() % 2 == 0) {
+                for (std::uint16_t i = 11; i <= 17; ++i)
+                    q.values[q.count++] = {{i}, i};
+                for (std::uint16_t i = 3; i <= 8; ++i)
+                    q.interests[q.scores++] = {{i}, -i};
+            }
+            return true;
+        };
+    }
     Campaign c;
     Migration report;
     check(c.migrate(v7, s, p, branch, report, {}, &trusted) == ok);
@@ -149,15 +174,16 @@ int main(int argc, char **argv) {
         check(terminal == expected && effects >= expected);
     };
     measure("empty", 0, 0, [&] { archive = save(c).size(); });
-    for (U i = 0; i < n; i += 64) {
+    const U cohort = n == 1000 ? 30 : 64;
+    for (U i = 0; i < n; i += cohort) {
         ++tick;
-        U size = std::min<U>(64, n - i);
-        measure("schedule", static_cast<int>(i / 64) - 2, size, [&] {
+        U size = std::min<U>(cohort, n - i);
+        measure("schedule", static_cast<int>(i / cohort) - 2, size, [&] {
             for (U j = 1; j <= size; ++j)
                 check(c.schedule(order(i + j, 1)) == completed);
         });
         check(c.usage().reserved == 2159 * size);
-        measure("enroll", static_cast<int>(i / 64) - 2, size, [&] { drain(size); });
+        measure("enroll", static_cast<int>(i / cohort) - 2, size, [&] { drain(size); });
     }
     check(c.usage().owners == n);
     for (int j = -4; j < 40; ++j) {
@@ -172,15 +198,17 @@ int main(int argc, char **argv) {
     }
     for (unsigned percent : {1U, 10U}) {
         auto retained_snapshot = c.capture();
-        for (int j = -4; j < 40; ++j) {
+        auto prior_image = retained_snapshot.serialize();
+        const int warmup = n == 30000 && percent == 10 ? 54 : 4;
+        for (int j = -warmup; j < 40; ++j) {
             ++tick;
             for (U i = 0; i < 32; ++i)
-                check(c.schedule(order(1 + ((j + 4) * 32 + i) % (n * percent / 100), 2)) == completed);
+                check(c.schedule(order(1 + ((j + warmup) * 32 + i) % (n * percent / 100), 2)) == completed);
             const auto prior = c.usage().receipts;
             measure(percent == 1 ? "advance1" : "advance10", j, 64, [&] { drain(32); });
             check(c.usage().receipts == prior + 32);
         }
-        check(!retained_snapshot.serialize().empty());
+        check(retained_snapshot.serialize() == prior_image);
     }
     for (int j = -3; j < 32; ++j) {
         ++tick;
@@ -198,7 +226,7 @@ int main(int argc, char **argv) {
         archive = image.size();
     });
     check(archive > 0);
-    for (int j = -1; j < (n == 10000 ? 30 : 3); ++j) {
+    for (int j = -1; j < 30; ++j) {
         Snapshot held;
         measure("capture", j, 1, [&] { held = c.capture(); });
         measure("serialize", j, 1, [&] { image = held.serialize(); });
@@ -208,15 +236,21 @@ int main(int argc, char **argv) {
             check(std::fwrite(image.data(), 1, image.size(), file) == image.size());
             check(!std::fflush(file) && !fsync(fileno(file)));
         });
+        Bytes loaded;
+        measure("readback", j, 1, [&] {
+            std::rewind(file);
+            loaded.resize(image.size());
+            check(std::fread(loaded.data(), 1, loaded.size(), file) == loaded.size());
+        });
         std::fclose(file);
         measure("restore", j, c.usage().receipts,
-                [&] { check(c.restore(image, s, p, branch, {}, &trusted) == ok); });
+                [&] { check(c.restore(loaded, s, p, branch, {}, &trusted) == ok); });
         check(save(c) == image);
     }
     {
         psych::detail::Root candidate;
         auto block = candidate.decode(image, s, {}, &trusted, nullptr);
-        for (int j = -1; j < (n == 10000 ? 30 : 3); ++j) {
+        for (int j = -1; j < 30; ++j) {
             measure("prefix", j, c.usage().receipts,
                     [&] { check(candidate.rebuild(p, branch, block)->owners == n); });
         }
@@ -236,6 +270,12 @@ int main(int argc, char **argv) {
         full = save(c);
         archive = full.size();
     });
+    --event; // retry the first unadmitted ID
+    const auto rejected = order(1, 2);
+    auto pressure = c.pressure(rejected);
+    check(pressure && pressure->quota == Quota::typed_bytes && pressure->requested == 2159 &&
+          pressure->used + pressure->reserved + pressure->requested > pressure->limit);
+    check(c.schedule(rejected) == limit_exceeded && save(c) == full);
     check(c.restore(full, s, p, branch, {}, &trusted) == ok && save(c) == full);
     WorldState w;
     RandomStreams rng{0};

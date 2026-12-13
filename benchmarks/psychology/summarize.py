@@ -14,6 +14,14 @@ for path in sys.argv[1:]:
             name = record.pop("phase")
             if int(record["sample"]) >= 0:
                 phases[name].append({k: int(v) for k, v in record.items()})
+    if "readback" in phases:
+        for combined, parts in (("persist", ("capture","serialize","fsync")), ("reload", ("readback","restore"))):
+            for batch in zip(*(phases[part] for part in parts), strict=True):
+                assert len({row["sample"] for row in batch}) == 1
+                item = dict(batch[-1], units=1)
+                for key in ("ns", "cpu_ns", "allocations", "requested"):
+                    item[key] = sum(row[key] for row in batch)
+                phases[combined].append(item)
     for phase, rows in phases.items():
         times = sorted(r["ns"] / 1000 for r in rows)
         size = len(times)
