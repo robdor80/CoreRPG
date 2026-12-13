@@ -233,7 +233,8 @@ void Memory::encode(Bytes &out) const {
         }
     });
 }
-Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay) const {
+Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner, bool replay,
+                      bool must_apply) const {
     auto decision = personality(b, event, owner, replay);
     const auto s = b.shelf(event.request, owner);
     if (s.second == Access{} ||
@@ -251,9 +252,12 @@ Decision Root::decide(const Block &b, const AgendaRecord &event, EntityId owner,
     if (decision.edits >= 62)
         return {Outcome::rejected, {}, decision.edits};
     ++decision.edits;
-    decision.journal = b.memories.prepare(s, key.id, key.due, *proposal, state(), rules,
-                                           replay && (!b.policy->social_rules || key.id<=b.society.activation));
-    if (!decision.journal || !b.prepare_social(decision,event.request,owner))
+    // A later rejection must leave the previous journal intact. On replay
+    // only an expected application can append in place, because disagreement
+    // then aborts the entire candidate in Root::rebuild.
+    decision.journal =
+        b.memories.prepare(s, key.id, key.due, *proposal, state(), rules, replay && must_apply);
+    if (!decision.journal || !b.prepare_social(decision, event.request, owner))
         return {Outcome::rejected, {}, decision.edits};
     decision.outcome = Outcome::applied;
     return decision;

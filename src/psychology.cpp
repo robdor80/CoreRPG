@@ -101,44 +101,44 @@ Bytes describe(const Policy &p, const typed::Profile &core) {
         require(out.size() <= 256 * 1024);
     }
     if (p.social_rules) {
-        const auto &s=*p.social_rules;
-        require(p.memory_rules && s.version && !s.manifest.empty() && s.reserve && s.evaluate &&
-                s.grant && s.recognizes && s.axes.size()<=256 && s.definitions.size()<=256);
-        put(out,s.version,4);
+        const auto &s = *p.social_rules;
+        require(p.memory_rules && s.version && !s.manifest.empty() && s.reserve && s.evaluate && s.grant &&
+                s.recognizes && s.axes.size() <= 256 && s.definitions.size() <= 256);
+        put(out, s.version, 4);
         hash(s.manifest);
-        auto access=[&](memory::Access a){
-            require(a>=memory::Access::personal && a<=memory::Access::restricted);
-            put(out,static_cast<U>(a),1);
+        auto access = [&](memory::Access a) {
+            require(a >= memory::Access::personal && a <= memory::Access::restricted);
+            put(out, static_cast<U>(a), 1);
         };
-        put(out,s.axes.size(),2);
-        std::pair<std::string_view,std::string_view> last_axis;
-        for(const auto &a:s.axes){
-            const decltype(last_axis) pair{a.dimension,a.context};
-            require(pair>last_axis && a.minimum>=-1000 && a.maximum<=1000 && a.minimum<=a.maximum &&
-                    a.scale<=3 && (!a.initial || (*a.initial>=a.minimum && *a.initial<=a.maximum)));
-            last_axis=pair;
+        put(out, s.axes.size(), 2);
+        std::pair<std::string_view, std::string_view> last_axis;
+        for (const auto &a : s.axes) {
+            const decltype(last_axis) pair{a.dimension, a.context};
+            require(pair > last_axis && a.minimum >= -1000 && a.maximum <= 1000 && a.minimum <= a.maximum &&
+                    a.scale <= 3 && (!a.initial || (*a.initial >= a.minimum && *a.initial <= a.maximum)));
+            last_axis = pair;
             key(a.dimension);
             key(a.context);
             key(a.unit);
             access(a.access);
-            put(out,static_cast<U>(a.minimum),2);
-            put(out,static_cast<U>(a.maximum),2);
-            put(out,a.scale,1);
-            put(out,a.saturate,1);
-            put(out,static_cast<U>(a.initial.value_or(INT16_MIN)),2);
-            put(out,a.duration,8);
-            require(out.size()<=256*1024);
+            put(out, static_cast<U>(a.minimum), 2);
+            put(out, static_cast<U>(a.maximum), 2);
+            put(out, a.scale, 1);
+            put(out, a.saturate, 1);
+            put(out, static_cast<U>(a.initial.value_or(INT16_MIN)), 2);
+            put(out, a.duration, 8);
+            require(out.size() <= 256 * 1024);
         }
-        put(out,s.definitions.size(),2);
-        prior={};
-        for(const auto &g:s.definitions){
-            require(g.key>prior && g.version);
-            prior=g.key;
+        put(out, s.definitions.size(), 2);
+        prior = {};
+        for (const auto &g : s.definitions) {
+            require(g.key > prior && g.version);
+            prior = g.key;
             key(g.key);
-            put(out,g.version,4);
+            put(out, g.version, 4);
             access(g.access);
         }
-        require(out.size()<=256*1024);
+        require(out.size() <= 256 * 1024);
     }
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
     // MSVC checked-vector moves can allocate a proxy inside noexcept.
@@ -224,7 +224,8 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate,
 }
 bool Block::same(const Block &other) const noexcept {
     if (lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
-        owners != other.owners || pairs != other.pairs || !memories.same(other.memories) || !society.same(other.society))
+        owners != other.owners || pairs != other.pairs || !memories.same(other.memories) ||
+        !society.same(other.society))
         return false;
     bool equal = true;
     rows.each([&](EntityId id, const auto &r) {
@@ -253,9 +254,9 @@ Bytes Block::encode() const {
         put(out, memories.count, 4);
     }
     if (policy->social_rules) {
-        put(out,society.activation,8);
-        put(out,society.edges,4);
-        put(out,society.goals,4);
+        put(out, society.activation, 8);
+        put(out, society.edges, 4);
+        put(out, society.goals, 4);
     }
     rows.each([&](EntityId id, const auto &r) {
         const auto &p = profile(r->profile);

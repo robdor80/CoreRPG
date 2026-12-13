@@ -16,6 +16,8 @@ for path in sys.argv[1:]:
                 phases[name].append({k: int(v) for k, v in record.items()})
     if "readback" in phases:
         for combined, parts in (("persist", ("capture","serialize","fsync")), ("reload", ("readback","restore"))):
+            if combined == "persist" and "write" in phases:
+                parts = (*parts, "write")
             for batch in zip(*(phases[part] for part in parts), strict=True):
                 assert len({row["sample"] for row in batch}) == 1
                 item = dict(batch[-1], units=1)

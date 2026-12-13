@@ -93,9 +93,74 @@ void *operator new(std::size_t n) {
 void operator delete(void *p) noexcept { std::free(p); }
 void operator delete(void *p, std::size_t) noexcept { std::free(p); }
 
+// A separate registry per scale. The observer cohorts are fixed by the signed
+// request sequence, not by mutable benchmark counters during prefix replay.
+template <U N> void social_policy(Policy &p) {
+    using namespace psych::social;
+    using namespace psych::memory;
+    auto &m = *p.memory_rules;
+    m.manifest = {'S', static_cast<unsigned char>(N / 1000)};
+    m.observe = [](const Input &in, std::optional<Observation> &out) noexcept {
+        const auto &r = in.terminal.request;
+        auto &o = out.emplace();
+        o.kind = static_cast<std::uint16_t>(transfer(r)->action_kind);
+        o.claim = {90, 1, 1};
+        o.observed = r.key.due;
+        o.relevance = 50;
+        o.precision = 7;
+        o.confidence = 42;
+        o.source = donor;
+        o.participant = donor;
+        o.channel = Channel::participation;
+        o.role = Role::support;
+        if (o.kind == 2)
+            o.claim.predicate = 2;
+        if (o.kind == 3) {
+            const auto round = (r.key.id - N - 2852) / ((N + 31) / 32) + 1;
+            const auto i = (in.recipient.value() - 1) / 101;
+            const U contacts = N == 1000 ? 11 : N == 30000 ? 1 : i % 10 == 0 ? 7 : i % 10 == 1 ? 1 : 3;
+            o.participant = resident(1 + (i - 1 + (round - 1) % contacts + 1) % N);
+            o.interpretation = static_cast<std::int16_t>(round);
+            o.channel = Channel::observation;
+            if (r.key.id % 4 == 0) {
+                o.channel = Channel::rumor;
+                o.reference = 1;
+                o.source = resident(1);
+            } else if (r.key.id % 4 == 1)
+                o.role = Role::oppose;
+            if (i % 10 == 0 && o.channel != Channel::rumor)
+                o.decay = 10;
+        }
+        return true;
+    };
+    auto &r = p.social_rules.emplace();
+    r.version = 1;
+    r.manifest = m.manifest;
+    r.axes = {{"test.pack:trust", "test.pack:work", "test.pack:points", Access::personal}};
+    r.definitions = {{"test.pack:learn", 1, Access::personal}, {"test.pack:trade", 1, Access::personal}};
+    r.reserve = [](const AgendaRequest &req, EntityId) noexcept {
+        const auto k = transfer(req)->action_kind;
+        return Plan{k == 2 ? 0U : 1U, 0,
+                    k == 1 || (N != 30000 && k == 3 && req.key.id <= N + 2851 + (N + 31) / 32)};
+    };
+    r.evaluate = [](const Experience &x, Effects &q) noexcept {
+        const auto &o = x.observation;
+        q.edits[q.count++] = {1, Operation::add, o.role == Role::oppose ? -1 : 1};
+        if (o.kind == 1)
+            q.objective = Change{0, {1, 2}};
+        if (N != 30000 && o.kind == 3 && o.interpretation == 1)
+            q.objective = Change{0, {2, 5}};
+        return true;
+    };
+    r.grant = [](const WorldState &, EntityId principal, EntityId owner, Use, Access) noexcept -> U {
+        return principal == owner;
+    };
+    r.recognizes = [](const WorldState &, EntityId, EntityId, Use, Access) noexcept { return true; };
+}
 int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
-    const bool episodic = deep || (argc == 3 && std::string_view(argv[2]) == "memory");
+    const bool integrated = argc == 3 && std::string_view(argv[2]) == "social";
+    const bool episodic = integrated || deep || (argc == 3 && std::string_view(argv[2]) == "memory");
     if (argc != 2 && !episodic)
         return 1;
     auto n = std::stoull(argv[1]);
@@ -173,6 +238,16 @@ int main(int argc, char **argv) {
             return true;
         };
     }
+    if (integrated) {
+        if (n == 1000)
+            social_policy<1000>(p);
+        else if (n == 10000)
+            social_policy<10000>(p);
+        else if (n == 30000)
+            social_policy<30000>(p);
+        else
+            return 1;
+    }
     const U per_pair = episodic ? 2270 : 2159;
     Campaign c;
     Migration report;
@@ -182,6 +257,8 @@ int main(int argc, char **argv) {
                  "streams,archive";
     if (episodic)
         std::cout << ",entities,profiled_with_memory,episodes,beliefs,independent_roots,memory_pending";
+    if (integrated)
+        std::cout << ",edges,destinations,objectives,active_states,social_reserved";
     std::cout << '\n';
     U archive = v7.size();
     auto measure = [&](const char *phase, int sample, U units, auto fn) {
@@ -203,6 +280,9 @@ int main(int argc, char **argv) {
         if (episodic)
             std::cout << ',' << resident(n).value() + 32 << ',' << u.memory_owners << ',' << u.episodes
                       << ',' << u.beliefs << ',' << u.roots << ',' << u.memory_pending;
+        if (integrated)
+            std::cout << ',' << u.edges << ',' << u.destinations << ',' << u.objectives << ','
+                      << u.active_states << ',' << u.social_reserved;
         std::cout << '\n';
     };
     U event = 0, tick = 0;
@@ -225,6 +305,7 @@ int main(int argc, char **argv) {
             check(result.processed && (result.status == action_limit || result.status == effect_limit));
         }
         check(terminal == expected && effects >= expected);
+        return effects;
     };
     measure("empty", 0, 0, [&] { archive = save(c).size(); });
     const U cohort = n == 1000 ? 30 : 64;
@@ -235,7 +316,7 @@ int main(int argc, char **argv) {
             for (U j = 1; j <= size; ++j)
                 check(c.schedule(order(i + j, 1)) == completed);
         });
-        check(c.usage().reserved == per_pair * size);
+        check(c.usage().reserved == (per_pair + (integrated ? 82 : 0)) * size);
         measure("enroll", static_cast<int>(i / cohort) - 2, size, [&] { drain(size); });
     }
     check(c.usage().owners == n);
@@ -255,7 +336,7 @@ int main(int argc, char **argv) {
     for (unsigned percent : {1U, 10U}) {
         auto retained_snapshot = c.capture();
         auto prior_image = retained_snapshot.serialize();
-        const int warmup = n == 30000 && percent == 10 ? 54 : 4;
+        const int warmup = !integrated && n == 30000 && percent == 10 ? 54 : 4;
         for (int j = -warmup; j < 40; ++j) {
             ++tick;
             for (U i = 0; i < 32; ++i)
@@ -303,6 +384,40 @@ int main(int argc, char **argv) {
             if (round == 7 || round == rounds)
                 growth(round);
         }
+        if (integrated) {
+            const auto prior = c.usage();
+            check(prior.edges >= n && prior.objectives >= n && prior.episodes == n * (rounds + 1) + 2851);
+            {
+                auto held = c.capture();
+                auto image = held.serialize();
+                archive = image.size();
+                check(archive > 0);
+                measure("social_start", 0, 0, [] {});
+                for (int sample = -4; sample < 40; ++sample) {
+                    ++tick;
+                    const auto before = c.usage();
+                    measure("social_reserve", sample, 32, [&] {
+                        for (U i = 0; i < 32; ++i) {
+                            auto r = order(1 + ((sample + 4) * 32 + i) % (n / 10), 2);
+                            check(c.schedule(r) == completed);
+                        }
+                    });
+                    check(c.usage().pending == 32 && c.usage().reserved == 32 * per_pair);
+                    measure("social_advance10", sample, 64, [&] { check(drain(32) == 32 * 9); });
+                    auto after = c.usage();
+                    check(after.receipts == before.receipts + 32 && after.episodes == before.episodes + 32 &&
+                          after.pending == 0 && after.reserved == 0 &&
+                          after.block == before.block + 32 * 136);
+                    const auto who = resident(1 + ((sample + 4) * 32) % (n / 10));
+                    measure("social_read", sample, 1, [&] { check(c.social_view(who, who).has_value()); });
+                    measure("social_hidden", sample, 1, [&] { check(!c.social_view(donor, who)); });
+                    measure("social_missing", sample, 1,
+                            [&] { check(!c.social_view(donor, EntityId{UINT64_MAX})); });
+                }
+                check(held.serialize() == image);
+            }
+            measure("social_end", 0, 0, [] {});
+        }
         if (deep) {
             // Preserve the full G2 state and hold the same kind of snapshot as
             // in the shallow series. Reserve each lot before timing its advance.
@@ -335,7 +450,7 @@ int main(int argc, char **argv) {
             measure("deep_end", 0, 0, [] {});
             return 0;
         }
-        if (n == 1000) {
+        if (!integrated && n == 1000) {
             for (int j = 0; j < 68; ++j) {
                 ++tick;
                 auto r = order(951, 3);
@@ -368,10 +483,18 @@ int main(int argc, char **argv) {
         measure("serialize", j, 1, [&] { image = held.serialize(); });
         auto file = std::tmpfile();
         check(file);
-        measure("fsync", j, 1, [&] {
-            check(std::fwrite(image.data(), 1, image.size(), file) == image.size());
-            check(!std::fflush(file) && !fsync(fileno(file)));
-        });
+        if (integrated)
+            measure("write", j, 1, [&] {
+                check(std::fwrite(image.data(), 1, image.size(), file) == image.size());
+                check(!std::fflush(file));
+            });
+        if (integrated)
+            measure("fsync", j, 1, [&] { check(!fsync(fileno(file))); });
+        else
+            measure("fsync", j, 1, [&] {
+                check(std::fwrite(image.data(), 1, image.size(), file) == image.size());
+                check(!std::fflush(file) && !fsync(fileno(file)));
+            });
         Bytes loaded;
         measure("readback", j, 1, [&] {
             std::rewind(file);
@@ -413,6 +536,8 @@ int main(int argc, char **argv) {
           pressure->used + pressure->reserved + pressure->requested > pressure->limit);
     check(c.schedule(rejected) == limit_exceeded && save(c) == full);
     check(c.restore(full, s, p, branch, {}, &trusted) == ok && save(c) == full);
+    if (integrated)
+        return 0;
     WorldState w;
     RandomStreams rng{0};
     Timeline t;

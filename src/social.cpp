@@ -133,7 +133,7 @@ bool Society::reserve(EntityId id, Plan p) {
     reserved_bytes += growth(p);
     return true;
 }
-U Society::record(EntityId id, Plan p, PortfolioPtr next) {
+U Society::record(EntityId id, Plan p, PortfolioPtr next, bool replay) {
     if (p != Plan{}) {
         auto *v = reserved.get(id);
         auto n = slots(p);
@@ -158,7 +158,15 @@ U Society::record(EntityId id, Plan p, PortfolioPtr next) {
     goals += created;
     active = active - (old ? old->active : 0) + next->active;
     destinations = destinations - (old ? old->destinations : 0) + next->destinations;
-    people.put(id, next);
+    // Only the fresh replay index owns these mutable allocations. A failed
+    // rebuild discards this entire tree before any snapshot can observe it.
+    if (replay && old) {
+        const auto &slot = *people.get(id);
+        require(slot.use_count() == 1);
+        *std::const_pointer_cast<Portfolio>(slot) = *next;
+    } else {
+        people.put(id, next);
+    }
     return bytes;
 }
 bool Block::prepare_social(Decision &d, const AgendaRequest &r, EntityId owner) const {
@@ -233,11 +241,11 @@ bool Block::prepare_social(Decision &d, const AgendaRequest &r, EntityId owner) 
     d.portfolio = next;
     return true;
 }
-void Block::finish(const AgendaRequest &r, EntityId owner, const Decision &d) {
+void Block::finish(const AgendaRequest &r, EntityId owner, const Decision &d, bool replay) {
     memories.record(shelf(r, owner), d.journal);
     if (d.journal)
         bytes += episode_bytes;
-    bytes += society.record(owner, plan(r, owner), d.portfolio);
+    bytes += society.record(owner, plan(r, owner), d.portfolio, replay);
 }
 bool Society::same(const Society &other) const {
     if (activation != other.activation || edges != other.edges || goals != other.goals)

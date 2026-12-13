@@ -155,7 +155,18 @@ struct Usage {
     std::uint32_t edges{}, objectives{}, active_states{}, destinations{};
     std::uint64_t social_reserved{};
 };
-enum class Quota { pending_entries, agenda_bytes, owners, receipts, typed_bytes, archive_bytes, episodes, edges, objectives, active_states };
+enum class Quota {
+    pending_entries,
+    agenda_bytes,
+    owners,
+    receipts,
+    typed_bytes,
+    archive_bytes,
+    episodes,
+    edges,
+    objectives,
+    active_states
+};
 struct Pressure {
     Quota quota;
     std::uint64_t used, reserved, requested, limit;
@@ -236,9 +247,10 @@ class Campaign final {
     [[nodiscard]] std::optional<memory::PropositionStatus> proposition(
         EntityId principal, EntityId owner, const memory::Claim &,
         memory::Access = memory::Access::personal, memory::Use = memory::Use::owner) const;
-    [[nodiscard]] std::optional<social::ObserverView> social_view(
-        EntityId principal, EntityId owner, const social::Search & = {},
-        const social::Continuation * = nullptr, std::size_t limit = 64) const;
+    [[nodiscard]] std::optional<social::ObserverView> social_view(EntityId principal, EntityId owner,
+                                                                  const social::Search & = {},
+                                                                  const social::Continuation * = nullptr,
+                                                                  std::size_t limit = 64) const;
     [[nodiscard]] Snapshot capture() const;
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;
