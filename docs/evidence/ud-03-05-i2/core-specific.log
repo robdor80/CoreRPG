@@ -1,0 +1,98 @@
+Internal ctest changing into directory: /tmp/core
+Test project /tmp/core
+      Start  12: Psychology.P06.PythonWire
+ 1/46 Test  #12: Psychology.P06.PythonWire ......................................   Passed    0.01 sec
+      Start  13: Psychology.P06.Adversarial
+ 2/46 Test  #13: Psychology.P06.Adversarial .....................................   Passed    0.06 sec
+      Start  14: Psychology.P06.FailedRestorePreservesLiveDelivery
+ 3/46 Test  #14: Psychology.P06.FailedRestorePreservesLiveDelivery ..............   Passed    0.01 sec
+      Start  15: Psychology.P01.Origins
+ 4/46 Test  #15: Psychology.P01.Origins .........................................   Passed    0.01 sec
+      Start  16: Psychology.P01.IndependentOrdersAndReadmission
+ 5/46 Test  #16: Psychology.P01.IndependentOrdersAndReadmission .................   Passed    0.02 sec
+      Start  17: Psychology.P01.Lifecycle
+ 6/46 Test  #17: Psychology.P01.Lifecycle .......................................   Passed    0.00 sec
+      Start  18: Psychology.P02.DescriptorsAndArithmetic
+ 7/46 Test  #18: Psychology.P02.DescriptorsAndArithmetic ........................   Passed    0.01 sec
+      Start  19: Psychology.P02.LimitsAndSaturation
+ 8/46 Test  #19: Psychology.P02.LimitsAndSaturation .............................   Passed    0.01 sec
+      Start  20: Psychology.P02.SeparateCounterAndSectionLimits
+ 9/46 Test  #20: Psychology.P02.SeparateCounterAndSectionLimits .................   Passed    0.00 sec
+      Start  21: Psychology.P02.IndependentProfilesInOneRoot
+10/46 Test  #21: Psychology.P02.IndependentProfilesInOneRoot ....................   Passed    0.00 sec
+      Start  22: Psychology.P02.DeltaCancellationAndAtomicRejection
+11/46 Test  #22: Psychology.P02.DeltaCancellationAndAtomicRejection .............   Passed    0.01 sec
+      Start  23: Psychology.P03.ConflictRetryAndRevocation
+12/46 Test  #23: Psychology.P03.ConflictRetryAndRevocation ......................   Passed    0.00 sec
+      Start  24: Psychology.P03.RejectedCauseAndNullChange
+13/46 Test  #24: Psychology.P03.RejectedCauseAndNullChange ......................   Passed    0.00 sec
+      Start  25: Psychology.P03.CheckpointAndBranch
+14/46 Test  #25: Psychology.P03.CheckpointAndBranch .............................   Passed    0.00 sec
+      Start  26: Psychology.P03.ControlBeforeOriginAndTechnicalFailure
+15/46 Test  #26: Psychology.P03.ControlBeforeOriginAndTechnicalFailure ..........   Passed    0.00 sec
+      Start  27: Psychology.P04.DiscreteOracle
+16/46 Test  #27: Psychology.P04.DiscreteOracle ..................................   Passed    0.01 sec
+      Start  28: Psychology.P04.OverflowPreservesRow
+17/46 Test  #28: Psychology.P04.OverflowPreservesRow ............................   Passed    0.01 sec
+      Start  29: Psychology.P04.EmptyAudienceAndNonMonotonicExecution
+18/46 Test  #29: Psychology.P04.EmptyAudienceAndNonMonotonicExecution ...........   Passed    0.01 sec
+      Start  30: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+19/46 Test  #30: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging ...   Passed    0.01 sec
+      Start  31: Psychology.P05.IsolationAndFrontier
+20/46 Test  #31: Psychology.P05.IsolationAndFrontier ............................   Passed    0.09 sec
+      Start  32: Psychology.P05.ExactQuotaAndSharedReservation
+21/46 Test  #32: Psychology.P05.ExactQuotaAndSharedReservation ..................   Passed    0.01 sec
+      Start  33: Psychology.P05.SixtyFourEffectsAndRejectedCoupling
+22/46 Test  #33: Psychology.P05.SixtyFourEffectsAndRejectedCoupling .............   Passed    0.01 sec
+      Start  34: Psychology.P05.RetainedDirectorySharesUntouchedOwners
+23/46 Test  #34: Psychology.P05.RetainedDirectorySharesUntouchedOwners ..........   Passed    0.01 sec
+      Start  35: Memory.P07.DistributionAndPartialAudience
+24/46 Test  #35: Memory.P07.DistributionAndPartialAudience ......................   Passed    0.01 sec
+      Start  36: Memory.P07.HistoricalContractAndPresentCorrection
+25/46 Test  #36: Memory.P07.HistoricalContractAndPresentCorrection ..............   Passed    0.01 sec
+      Start  37: Memory.P07.RevokeOrFailBeforeAcquisition
+26/46 Test  #37: Memory.P07.RevokeOrFailBeforeAcquisition .......................   Passed    0.02 sec
+      Start  38: Memory.P08.CircularReportsAndSeparateWitness
+27/46 Test  #38: Memory.P08.CircularReportsAndSeparateWitness ...................   Passed    0.01 sec
+      Start  39: Memory.P08.EqualTicksAndReverseEmissionAcrossRestore
+28/46 Test  #39: Memory.P08.EqualTicksAndReverseEmissionAcrossRestore ...........   Passed    0.01 sec
+      Start  40: Memory.P08.InaccessibleParentCannotBeForwarded
+29/46 Test  #40: Memory.P08.InaccessibleParentCannotBeForwarded .................   Passed    0.01 sec
+      Start  41: Memory.P09.PartialRetractionAndScientificDisagreement
+30/46 Test  #41: Memory.P09.PartialRetractionAndScientificDisagreement ..........   Passed    0.01 sec
+      Start  42: Memory.P10.DecayPartitionsAndPureRecall
+31/46 Test  #42: Memory.P10.DecayPartitionsAndPureRecall ........................   Passed    0.01 sec
+      Start  43: Memory.P10.ReinforcementConsolidationAndExpiry
+32/46 Test  #43: Memory.P10.ReinforcementConsolidationAndExpiry .................   Passed    0.01 sec
+      Start  44: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+33/46 Test  #44: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange .....   Passed    0.00 sec
+      Start  45: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage
+34/46 Test  #45: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage .............   Passed    0.01 sec
+      Start  46: Memory.P12.IndependentWireAndLegacyUpgrade
+35/46 Test  #46: Memory.P12.IndependentWireAndLegacyUpgrade .....................   Passed    0.01 sec
+      Start  47: Memory.P12.CorruptEpisodeWithRecomputedChecksums
+36/46 Test  #47: Memory.P12.CorruptEpisodeWithRecomputedChecksums ...............   Passed    0.07 sec
+      Start  48: Memory.P12.DeepHistoryReservationAndContinuation
+37/46 Test  #48: Memory.P12.DeepHistoryReservationAndContinuation ...............   Passed    0.01 sec
+      Start  49: Memory.P12.InvalidSupportRollsBackPersonality
+38/46 Test  #49: Memory.P12.InvalidSupportRollsBackPersonality ..................   Passed    0.00 sec
+      Start  50: Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve
+39/46 Test  #50: Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve ....   Passed    0.01 sec
+      Start  51: Memory.P12.NoCrossVersionReinterpretation
+40/46 Test  #51: Memory.P12.NoCrossVersionReinterpretation ......................   Passed    0.01 sec
+      Start  99: Psychology.P06.Process_write
+41/46 Test  #99: Psychology.P06.Process_write ...................................   Passed    0.01 sec
+      Start 100: Psychology.P06.Process_read
+42/46 Test #100: Psychology.P06.Process_read ....................................   Passed    0.00 sec
+      Start 101: Psychology.P05.Allocation
+43/46 Test #101: Psychology.P05.Allocation ......................................   Passed    0.02 sec
+      Start 102: Memory.P12.Process_write
+44/46 Test #102: Memory.P12.Process_write .......................................   Passed    0.00 sec
+      Start 103: Memory.P12.Process_read
+45/46 Test #103: Memory.P12.Process_read ........................................   Passed    0.01 sec
+      Start 104: Memory.P12.Allocation
+46/46 Test #104: Memory.P12.Allocation ..........................................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 46
+
+Total Test time (real) =   0.61 sec

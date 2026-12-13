@@ -142,8 +142,8 @@ inline AgendaRequest gift(U id, U tick, U kind = 1, EntityId target = recipient,
         r.causes.push_back({1, CauseKind::requires_success});
     return r;
 }
-inline Bytes golden(std::string name) {
-    std::string dir = std::string{CORERPG_SOURCE_DIR} + "/tests/fixtures/psychology/";
+inline Bytes golden(std::string name, std::string folder = "psychology") {
+    std::string dir = std::string{CORERPG_SOURCE_DIR} + "/tests/fixtures/" + folder + "/";
     std::ifstream input(dir + name + ".hex");
     Bytes out(0);
     std::string text;

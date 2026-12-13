@@ -1,0 +1,8 @@
+[100%] Linking CXX executable corerpg_psychology_tests
+/usr/bin/ld: CMakeFiles/corerpg_psychology_tests.dir/psychology_test.cpp.o: in function `(anonymous namespace)::P05_RetainedDirectorySharesUntouchedOwners_Test::TestBody()':
+psychology_test.cpp:(.text+0xb524): undefined reference to `corerpg::psych::detail::Block::record(std::pair<unsigned long, corerpg::EntityId>, corerpg::psych::Receipt, std::shared_ptr<corerpg::psych::Row const>, bool, bool)'
+/usr/bin/ld: psychology_test.cpp:(.text+0xbb12): undefined reference to `corerpg::psych::detail::Block::record(std::pair<unsigned long, corerpg::EntityId>, corerpg::psych::Receipt, std::shared_ptr<corerpg::psych::Row const>, bool, bool)'
+collect2: error: ld returned 1 exit status
+gmake[2]: *** [tests/CMakeFiles/corerpg_psychology_tests.dir/build.make:104: tests/corerpg_psychology_tests] Error 1
+gmake[1]: *** [CMakeFiles/Makefile2:2079: tests/CMakeFiles/corerpg_psychology_tests.dir/all] Error 2
+gmake: *** [Makefile:146: all] Error 2

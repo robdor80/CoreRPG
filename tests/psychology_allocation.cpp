@@ -1,4 +1,4 @@
-#include "fixtures/psychology_fixture.hpp"
+#include "fixtures/memory_fixture.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -37,13 +37,16 @@ void operator delete[](void *p, std::size_t) noexcept { std::free(p); }
 void operator delete(void *p, const std::nothrow_t &) noexcept { std::free(p); }
 void operator delete[](void *p, const std::nothrow_t &) noexcept { std::free(p); }
 using namespace personal_fixture;
-int main() {
+int main(int argc, char **) {
     std::set_terminate([] {
         std::fprintf(stderr, "terminate in %s at allocation %zu\n", current_operation, cut);
         std::abort();
     });
     const auto s = schema();
-    const auto p = policy();
+    const auto p = argc == 2 ? memory_fixture::remembered() : policy();
+    auto golden = [&](const char *name) {
+        return p.memory_rules ? memory_fixture::image(name) : personal_fixture::golden(name);
+    };
     const auto destination = golden("rich");
     const auto request = gift(1, 5);
     for (auto operation : {"reserve", "receive", "defer", "restore", "capture", "edit"}) {

@@ -2,6 +2,7 @@
 #include <corerpg/campaign_persistence.hpp>
 #include <corerpg/procedural.hpp>
 #include <string>
+#include <corerpg/memory.hpp>
 
 namespace corerpg::psych {
 using Bytes = std::vector<std::uint8_t>;
@@ -125,6 +126,7 @@ struct Policy {
     // False means technical failure, never an omission.
     bool (*propose)(const Input &, Proposal &) noexcept {};
     bool (*visible)(const WorldState &, EntityId principal, EntityId owner, Purpose) noexcept {};
+    std::optional<memory::Rules> memory_rules{};
 };
 struct Receipt {
     std::uint64_t revision_before;
@@ -147,8 +149,9 @@ struct Result {
 struct Usage {
     std::uint64_t typed_core{}, origins{}, block{}, reserved{}, root_charge{}, agenda_charge{}, streams{};
     std::uint32_t owners{}, receipts{}, reserved_owners{}, pending{};
+    std::uint32_t episodes{}, memory_owners{}, beliefs{}, roots{}, memory_pending{};
 };
-enum class Quota { pending_entries, agenda_bytes, owners, receipts, typed_bytes, archive_bytes };
+enum class Quota { pending_entries, agenda_bytes, owners, receipts, typed_bytes, archive_bytes, episodes };
 struct Pressure {
     Quota quota;
     std::uint64_t used, reserved, requested, limit;
@@ -217,6 +220,18 @@ class Campaign final {
                                                 const Policy &, Lineage, PersistenceLimits = {},
                                                 const typed::AdmissionCatalog * = nullptr,
                                                 const ContentCatalog * = nullptr);
+    // Explicit copy migration. The existing I1 policy must match the v8 descriptor.
+    [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
+                                                const Policy &, Lineage, Migration &, PersistenceLimits = {},
+                                                const typed::AdmissionCatalog * = nullptr,
+                                                const ContentCatalog * = nullptr);
+    [[nodiscard]] std::optional<memory::Results> recall(EntityId principal, EntityId owner,
+        const memory::Search & = {}, const memory::Continuation * = nullptr, std::size_t limit = 64) const;
+    // Look up one exact claim in one authorized compartment at the stable campaign tick.
+    // Missing and denied claims have the same empty result.
+    [[nodiscard]] std::optional<memory::PropositionStatus> proposition(
+        EntityId principal, EntityId owner, const memory::Claim &,
+        memory::Access = memory::Access::personal, memory::Use = memory::Use::owner) const;
     [[nodiscard]] Snapshot capture() const;
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;

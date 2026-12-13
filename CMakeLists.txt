@@ -28,6 +28,7 @@ target_sources(
         src/timeline.cpp
         src/agenda.cpp
         src/psychology.cpp
+        src/memory.cpp
         src/psychology_campaign.cpp
         src/psychology_persistence.cpp
         src/commitment.cpp
@@ -74,6 +75,7 @@ target_sources(
             include/corerpg/history.hpp
             include/corerpg/campaign_persistence.hpp
             include/corerpg/psychology.hpp
+            include/corerpg/memory.hpp
             include/corerpg/action.hpp
             include/corerpg/content_compatibility.hpp
             include/corerpg/content_catalog.hpp
