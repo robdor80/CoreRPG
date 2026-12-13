@@ -1,6 +1,8 @@
 #include "../../src/psychology_internal.hpp"
 #include "../../tests/fixtures/memory_fixture.hpp"
+#include "../../tests/fixtures/physiology/pack.hpp"
 #include <chrono>
+#include <source_location>
 #include <cstdio>
 #include <ctime>
 #include <iostream>
@@ -26,9 +28,9 @@ U live() {
     in >> pages >> resident;
     return resident * static_cast<U>(sysconf(_SC_PAGESIZE)) / 1024;
 }
-void check(bool b) {
+void check(bool b, std::source_location where = std::source_location::current()) {
     if (!b)
-        throw std::runtime_error("benchmark invariant");
+        throw std::runtime_error("benchmark invariant at " + std::to_string(where.line()));
 }
 constexpr auto ok = CampaignArchiveStatus::success;
 using enum TimelineStatus;
@@ -159,7 +161,8 @@ template <U N> void social_policy(Policy &p) {
 }
 int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
-    const bool integrated = argc == 3 && std::string_view(argv[2]) == "social";
+    const bool physical = argc == 3 && std::string_view(argv[2]) == "body";
+    const bool integrated = physical || (argc == 3 && std::string_view(argv[2]) == "social");
     const bool episodic = integrated || deep || (argc == 3 && std::string_view(argv[2]) == "memory");
     if (argc != 2 && !episodic)
         return 1;
@@ -248,6 +251,18 @@ int main(int argc, char **argv) {
         else
             return 1;
     }
+    namespace pf = physiology_fixture;
+    const U active = physical ? std::min<U>(n, n == 30000 ? 5500 : n) : 0;
+    if (physical) {
+        p.authorize = pf::permit;
+        auto &rules = p.body_rules.emplace(pf::rules());
+        if (n == 30000) {
+            rules.manifest.push_back(30);
+            rules.enroll = [](const AgendaRequest &a, EntityId id) noexcept -> body::Key {
+                return transfer(a)->action_kind == 1 && id <= resident(5500);
+            };
+        }
+    }
     const U per_pair = episodic ? 2270 : 2159;
     Campaign c;
     Migration report;
@@ -259,6 +274,8 @@ int main(int argc, char **argv) {
         std::cout << ",entities,profiled_with_memory,episodes,beliefs,independent_roots,memory_pending";
     if (integrated)
         std::cout << ",edges,destinations,objectives,active_states,social_reserved";
+    if (physical)
+        std::cout << ",bodies,measures,anchors,crossing_reserve,body_reserved";
     std::cout << '\n';
     U archive = v7.size();
     auto measure = [&](const char *phase, int sample, U units, auto fn) {
@@ -283,6 +300,9 @@ int main(int argc, char **argv) {
         if (integrated)
             std::cout << ',' << u.edges << ',' << u.destinations << ',' << u.objectives << ','
                       << u.active_states << ',' << u.social_reserved;
+        if (physical)
+            std::cout << ',' << u.bodies << ',' << u.measures << ',' << u.anchors << ','
+                      << u.crossing_reserve << ',' << u.body_reserved;
         std::cout << '\n';
     };
     U event = 0, tick = 0;
@@ -316,10 +336,19 @@ int main(int argc, char **argv) {
             for (U j = 1; j <= size; ++j)
                 check(c.schedule(order(i + j, 1)) == completed);
         });
-        check(c.usage().reserved == (per_pair + (integrated ? 82 : 0)) * size);
+        const auto additions = i < active ? std::min(size, active - i) : 0;
+        check(c.usage().reserved == (per_pair + (integrated ? 82 : 0)) * size + 89 * additions);
         measure("enroll", static_cast<int>(i / cohort) - 2, size, [&] { drain(size); });
     }
-    check(c.usage().owners == n);
+    check(c.usage().owners == n && c.usage().bodies == active);
+    if (physical)
+        measure("anchors", 0, active, [&] {
+            for (U i = 1; i <= active; ++i) {
+                auto a = pf::anchor(resident(i), 0, i <= 64 ? 81 : 82);
+                a.rule = {0, 0, 1, 1, true, 1, {1}};
+                check(c.enroll_temporal(a, pf::consent) == completed);
+            }
+        });
     for (int j = -4; j < 40; ++j) {
         ++tick;
         measure("idle", j, 1, [&] { drain(0); });
@@ -403,12 +432,17 @@ int main(int argc, char **argv) {
                         }
                     });
                     check(c.usage().pending == 32 && c.usage().reserved == 32 * per_pair);
-                    measure("social_advance10", sample, 64, [&] { check(drain(32) == 32 * 9); });
+                    measure("social_advance10", sample, 64, [&] { check(drain(32) == 32 * (physical ? 12 : 9)); });
                     auto after = c.usage();
                     check(after.receipts == before.receipts + 32 && after.episodes == before.episodes + 32 &&
                           after.pending == 0 && after.reserved == 0 &&
                           after.block == before.block + 32 * 136);
                     const auto who = resident(1 + ((sample + 4) * 32) % (n / 10));
+                    if (physical) {
+                        measure("capacity", sample, 1, [&] { check(c.capacity(who,who,pf::attention).has_value()); });
+                        measure("private", sample, 1, [&] { check(!c.capacity(donor,who,pf::attention)); });
+                        measure("absent", sample, 1, [&] { check(!c.capacity(donor,EntityId{UINT64_MAX},pf::attention)); });
+                    }
                     measure("social_read", sample, 1, [&] { check(c.social_view(who, who).has_value()); });
                     measure("social_hidden", sample, 1, [&] { check(!c.social_view(donor, who)); });
                     measure("social_missing", sample, 1,
@@ -417,6 +451,44 @@ int main(int argc, char **argv) {
                 check(held.serialize() == image);
             }
             measure("social_end", 0, 0, [] {});
+            if (physical) {
+                auto held = c.capture();
+                for (int j = -4; j < 40; ++j) {
+                    ++tick;
+                    measure("schedule_rate", j, 1, [&] {
+                        check(c.schedule(pf::effort(donor, ++event, tick, j % 2 ? -1 : 1, 81, 1)) == completed);
+                    });
+                    measure("change64", j, 1, [&] { check(drain(1) == 1); });
+                    check(c.usage().crossing_reserve == 64 * 106);
+                    ++tick;
+                    measure("cross64", j, 64, [&] {
+                        U count = 0;
+                        for (;;) {
+                            auto result = c.advance(tick);
+                            count += result.events;
+                            if (!result.more) {
+                                check(result.status == completed);
+                                break;
+                            }
+                            check(result.processed && result.status == action_limit);
+                        }
+                        check(count == 64);
+                    });
+                    event += 64;
+                    check(!c.usage().crossing_reserve);
+                    // Independent one-step control. Pure reads and terminal execution are timed apart.
+                    measure("scan", j, active, [&] {
+                        U sum = 0;
+                        for (U i = 1; i <= active; ++i) {
+                            auto id = resident(i);
+                            auto value = c.condition(id, id, pf::fatigue).value().value;
+                            check(value == (i <= 64 && !(j % 2)));
+                            sum += value;
+                        }
+                        check(sum == (j % 2 ? 0 : 64));
+                    });
+                }
+            }
         }
         if (deep) {
             // Preserve the full G2 state and hold the same kind of snapshot as
