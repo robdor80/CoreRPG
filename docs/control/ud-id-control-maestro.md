@@ -266,3 +266,9 @@ No se han modificado los contratos UD-02 ni las certificaciones históricas. Las
 ### UD-03.05 · G2-C01 · 2026-12-13
 
 Dirección Técnica emitió dictamen favorable sobre la implementación principal del candidato `131226c9668e65b1571935e2ee024097d87ac1e0` y dejó G2 pendiente del contraste focal. La subsanación en la PR #67 añade la consulta independiente de posturas y acredita avance Cloud a 10.000 perfilados con 82.851 episodios iniciales y 84.259 al final, sin elevar las cuotas. La propuesta y el SHA de cabecera se registran en el borrador para revisión de Dirección Técnica. [Dictamen](https://github.com/robdor80/CoreRPG/pull/67#issuecomment-7677154202) · [Matriz G2-C01](../phases/ud-03-05-i2.md#g2-c01--subsanación-focal)
+
+## UD-03.05 · Ratificación de G2 y candidato I3 · 2026-12-13
+
+[Dirección Técnica ratificó G2](https://github.com/robdor80/CoreRPG/pull/67#issuecomment-7678172820) sobre `31d3f4bf31e123ebf088b3700e1d3e557baf148b`. P07–P12 PASS en Core/headless Cloud y G2-C01 A/B cerradas. [PR #67](https://github.com/robdor80/CoreRPG/pull/67) integrada en `faebdd3dfbf6cdb5c2bcbac075163af982183ce9` con [CI posfusión 6/6](https://github.com/robdor80/CoreRPG/actions/runs/49149331879).
+
+[PR #68 en borrador](https://github.com/robdor80/CoreRPG/pull/68) desde esa base. [Contrato I3](../phases/ud-03-05-i3-contrato.md), [matriz y transferencia](../phases/ud-03-05-i3.md), [evidencia Cloud](../evidence/ud-03-05-i3/). G3 pendiente de auditoría y dictamen. I4 sigue cerrada. Se mantiene la repetición obligatoria de objetivos plurales y contrafactual en G5. Sin certificación física ni UDA08 completo.

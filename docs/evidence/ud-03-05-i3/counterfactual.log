@@ -1,0 +1,8 @@
+write
+32 A scores 0 0
+30 B scores 0 1 visible participant 1 learned 2
+31 A scores 0 0
+read
+32 A scores 0 0
+30 B scores 0 1 visible participant 1 learned 2
+31 A scores 0 0

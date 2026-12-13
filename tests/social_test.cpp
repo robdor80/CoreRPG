@@ -550,4 +550,74 @@ TEST(P18, SixtyFourCellsAndEightReferences) {
     EXPECT_EQ(page.items().size(), 64U);
     EXPECT_FALSE(page.next());
 }
+TEST(P18, SharedRootPlusMinusOneAndOrigins) {
+    admission_fixture::Fixture f;
+    auto trusted = f.trusted();
+    Campaign w;
+    auto p = wire();
+    ASSERT_EQ(w.restore(vector("origins"), schema(true), p, branch, {}, &trusted), ok);
+    EXPECT_EQ(save(w), vector("origins"));
+    auto old = CampaignPersistence::deserialize_typed(golden("source"), schema());
+    ASSERT_TRUE(old.snapshot);
+    auto r = gift(1, 5);
+    for (int delta : {-1, 0, 1}) {
+        AgendaConfig cfg;
+        cfg.entry_bytes = 212;
+        cfg.reserved_streams = 2;
+        cfg.limits.max_bytes = vector("empty").size() + 212 + 32 + 4722 + delta;
+        ASSERT_EQ(w.create(old.snapshot->campaign, cfg, schema(), p, branch), ok);
+        auto before = save(w);
+        auto pressure = w.pressure(r);
+        ASSERT_EQ(pressure.has_value(), delta < 0);
+        if (pressure) {
+            EXPECT_EQ(pressure->quota, Quota::archive_bytes);
+            EXPECT_EQ(pressure->requested, 4722U);
+            EXPECT_EQ(w.schedule(r), limit_exceeded);
+            EXPECT_EQ(save(w), before);
+        } else {
+            ASSERT_EQ(w.schedule(r), completed);
+            EXPECT_EQ(w.usage().root_charge, cfg.limits.max_bytes - delta);
+            EXPECT_EQ(w.usage().social_reserved, 182U);
+            ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+            ASSERT_EQ(w.advance(5).status, completed);
+            EXPECT_EQ(w.usage().social_reserved, 0U);
+            EXPECT_EQ(w.usage().objectives, 2U);
+        }
+    }
+}
+TEST(P18, MigrationCutoffAndLifecycle) {
+    auto old = domain();
+    old.social_rules.reset();
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), old, branch), ok);
+    send(w, 1, 1);
+    ASSERT_EQ(w.schedule(order(2, 2)), completed);
+    auto before = save(w);
+    Migration report;
+    ASSERT_EQ(w.upgrade(before, schema(), domain(), branch, report), ok);
+    EXPECT_EQ(report.activation_id, 2U);
+    EXPECT_EQ(w.advance(2).status, completed);
+    EXPECT_EQ(w.usage().edges, 0U);
+    send(w, 3, 2);
+    send(w, 4, 8);
+    auto expected = opinion(w, learner, 12);
+    auto goals = aims(w);
+    auto transition = [&](typed::Lifecycle target) {
+        const std::array<typed::EntityTarget, 2> scope{helper, learner};
+        const std::array<typed::CompositeEffect, 1> effects{
+            typed::EditEntity{learner, typed::TransitionLifecycle{target}}};
+        return w.apply({1, campaign, 42, 12, helper, 7, 15, w.revision(), 8, scope, {}, effects}).status;
+    };
+    ASSERT_EQ(transition(typed::Lifecycle::inactive), typed::StateStatus::ok);
+    send(w, 5, 2);
+    EXPECT_EQ(w.usage().episodes, 4U);
+    ASSERT_EQ(transition(typed::Lifecycle::active), typed::StateStatus::ok);
+    EXPECT_EQ(opinion(w, learner, 12), expected);
+    EXPECT_EQ(aims(w), goals);
+    ASSERT_EQ(transition(typed::Lifecycle::deceased), typed::StateStatus::ok);
+    send(w, 6, 2);
+    ASSERT_EQ(w.restore(save(w), schema(), domain(), branch), ok);
+    EXPECT_EQ(opinion(w, learner, 12), expected);
+    EXPECT_EQ(aims(w), goals);
+}
 } // namespace
