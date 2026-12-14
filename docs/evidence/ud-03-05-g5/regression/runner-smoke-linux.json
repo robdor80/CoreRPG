@@ -1,0 +1,32 @@
+{
+  "status": "complete",
+  "revision": {
+    "commit": "160ea8b7e5d5bf0e92de6f964baf790f8aeeea6b",
+    "tree": "970b6d2f80eede9ac3244e554838d39573698e04",
+    "engine_trees": {
+      "src": "2fc57c66d3c2a23f6daadaac87dba6a4496fbf81",
+      "include": "d74ed70f2083d8b16e2cc5fbb0dac3daaefdb30f"
+    }
+  },
+  "binary_sha256": "4d05d0a08cfaaa91991ced2cc7da1e4ccad14425674bd063719b1c21429f9f9d",
+  "logical_parity": [
+    {
+      "historical_csv": "docs/evidence/ud-03-05-i4/series/1000.csv",
+      "rows": 2187
+    },
+    {
+      "historical_csv": "docs/evidence/ud-03-05-i4/series/repeat/1000.csv",
+      "rows": 2187
+    }
+  ],
+  "archive_digests": {
+    "persisted": {
+      "sha256": "b2007369bd1ef550867c46c83e4305359a78973d77260bdddbc513a214672379",
+      "bytes": 7597351
+    },
+    "pressure": {
+      "sha256": "95289b6c7a0536f9d029b85db5cc89fa020fbfe68da574c75e3c900362f6571b",
+      "bytes": 8423239
+    }
+  }
+}

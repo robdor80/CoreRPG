@@ -4,14 +4,14 @@
 
 ## Preparación
 
-- Git, CMake 3.25+, Visual Studio 2022 o Build Tools con la carga de trabajo **Desarrollo para el escritorio con C++**, MSVC v143 x64, Windows SDK y Python 3.11+ disponible mediante `py -3`. Usar PowerShell nativo. La compilación Core-only de este ejecutor utiliza el árbol de CoreRPG y la STL del compilador.
+- Git, Visual Studio 2026 o Build Tools con **Desarrollo para el escritorio con C++**, MSVC x64, Windows SDK, CMake compatible con el generador `Visual Studio 18 2026` y Python 3.10+ disponible mediante `py -3`. Si está instalado Visual Studio 2022, usar `--generator 'Visual Studio 17 2022'` con CMake 3.25+. Usar PowerShell nativo. La compilación Core-only de este ejecutor utiliza el árbol de CoreRPG y la STL del compilador.
 - Usar un checkout limpio de la rama del borrador y un directorio de resultados nuevo, fuera del repositorio y en el SSD NVMe local. Conectar corriente, comprobar espacio disponible y dejar terminar compilaciones y otros bancos. Mantener la protección del sistema. Registrar la RAM disponible, plan de energía, estado térmico si se conoce, volumen del banco y carga residente relevante. El ejecutor recoge versión de Windows, CPU, RAM, discos, procesos principales, plan de energía, estado de alimentación, versiones CMake/Python y metadatos de MSVC y SDK.
 - Ejecutar primero el perfil headless. La coexistencia con UE5 corresponde a una prueba posterior y separada.
 
 Desde la raíz del checkout, en PowerShell:
 
 ```powershell
-$sha = 'e9fde3b61a1264a79dd8259a4b9d4cfd86c6420f'
+$sha = '160ea8b7e5d5bf0e92de6f964baf790f8aeeea6b'
 git fetch origin codex/ud-03-05-g5-certification
 if ($LASTEXITCODE) { throw 'Falló git fetch' }
 git switch --detach $sha

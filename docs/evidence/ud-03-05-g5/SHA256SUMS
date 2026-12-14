@@ -27,3 +27,4 @@ ce6e859d80415afece5498f311c0bad8459ab88691d5c7e5591f18f811576adb  ./cloud/summar
 4379218128f9d9e3efb7cc4cfc0a73290897364f20fb99e0f65376074990cb54  ./regression/linux-relink.log
 69580e4066c2f90cb97cb458217d5d69fd4a76889282f7de68911189d5251c35  ./regression/python-vectors.log
 47ad78367eab1ae4e54d7ecc394305190bec7da07ce24b6c9c2b50be760b911d  ./regression/release.log.gz
+5764c4ca655eef122d71882dd97fcf324b35896cdfa7d1ea3a5bee03c0f41dc8  ./regression/runner-smoke-linux.json
