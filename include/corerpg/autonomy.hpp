@@ -79,6 +79,30 @@ struct Rule {
     std::int16_t cost{};
 };
 
+// One real, interruptible stage. A missing counterparty means a purely
+// personal checkpoint. A transfer always involves the session initiator.
+struct Stage {
+    std::uint32_t duration{};
+    std::uint64_t kind{};
+    EntityId counterparty;
+    std::uint64_t amount{};
+    std::string debit, credit;
+    bool outbound{};
+    bool consume{}; // Debit the matching quantitative reservation.
+};
+
+enum class Contact : std::uint8_t { individual, invitation, request, conversation, cooperation };
+
+struct Procedure {
+    std::uint32_t action{};
+    std::uint64_t principal{}, authority{}, provenance{};
+    Contact contact{};
+    std::uint8_t participants{1}; // Upper bound. Shared methods require at least two.
+    EntityId origin, site, equipment;
+    std::uint32_t transit{}, retry{1};
+    std::vector<Stage> stages;
+};
+
 struct Rules {
     std::uint32_t version{};
     std::vector<std::uint8_t> manifest;
@@ -89,6 +113,10 @@ struct Rules {
     // Final writer check for the same action an explicit player request uses.
     // The ranker receives neither this callback nor the authoritative world.
     bool (*permit)(const WorldState &, EntityId, const Key &, std::uint64_t tick) noexcept {};
+    std::vector<Procedure> procedures;
+    EntityId (*initial_site)(EntityId) noexcept {}; // Immutable pack placement, covered by manifest.
+    // Private response from the participant's own projection, after ranking.
+    bool (*consent)(EntityId, EntityId initiator, Contact, const Candidate &) noexcept {};
 };
 
 struct OperationalView {

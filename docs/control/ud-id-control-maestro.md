@@ -1,6 +1,6 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
-Última actualización: 2026-12-04. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
+Última actualización: 2026-12-14. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
 
@@ -30,7 +30,7 @@ Base funcional certificada PC: `5b8d100dc188ab8a2aa8e248997d666cfe22aff9` (PR #2
 | UD-03.03 | **CERTIFICADA PC/headless Y CERRADA** (2026-12-04); P01–P20 PASS, I4 fusionada, [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/47295633942) | [Acta de certificación](../phases/ud-03-03-closure-pc.md), [#51](https://github.com/robdor80/CoreRPG/pull/51), main funcional 7da8e719; HOST #247 y Nimroel #97 fusionadas |
 | UD-03.04 | **CERRADA** Core PC/headless perfil indexado; G1–G5 y P01–P24 ratificados, barrido FAIL C07 latencia; CI posfusión [6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/49006048761) | [Acta G5](../phases/ud-03-04-g5-closure-pc.md), [PR #63](https://github.com/robdor80/CoreRPG/pull/63); .05 tras cierre |
 | UD-03.05 | **CERTIFICADA PC/headless Y CERRADA**; G0–G5 y P01–P24 ratificados, C07 físico PASS 10k integrado indexado | [Acta G5](../phases/ud-03-05-g5-closure-pc.md), [PR #70](https://github.com/robdor80/CoreRPG/pull/70), [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/49239302377); merge 128af3108bd3b6379ff1e6f008713bd1c8e6ef54 |
-| UD-03.06 | **G0 documental ratificada. I1 autorizado, candidato G1 en borrador.** | [Dictamen G0](https://github.com/robdor80/CoreRPG/pull/72#issuecomment-7693119339), [PR #73](https://github.com/robdor80/CoreRPG/pull/73), [expediente G1](../phases/ud-03-06-i1-g1.md) |
+| UD-03.06 | **G0 y G1 ratificadas. I2 P07–P12 en auditoría G2.** | [Dictamen G1](https://github.com/robdor80/CoreRPG/pull/73#issuecomment-7696541092), [PR #74](https://github.com/robdor80/CoreRPG/pull/74), [expediente G2](../phases/ud-03-06-i2-g2.md) |
 | UD-03.07 | Pendiente | Población, escala, historia tipada y persistencia segmentada/incremental; depende de .03–.06 |
 | UD-03.08 | Pendiente | Validación integrada; depende de todos los anteriores |
 | HOST UD-04 | Pendiente | Integración y migraciones autorizadas tras gates Core |
@@ -300,3 +300,7 @@ Propietario acepta prioridad funcional .06 y optimización .07. Techos técnicos
 ## UD-03.06 · I1 y expediente G1 · 2026-12-14
 
 G0 fue ratificada en [PR #72](https://github.com/robdor80/CoreRPG/pull/72#issuecomment-7693119339), integrada en `d0557ff30075670b7048fdc49bb47833c9e1a8bb`, con [CI posfusión 6/6](https://github.com/robdor80/CoreRPG/actions/runs/49250052293). Dirección Técnica autorizó P01–P06. El [contrato](../phases/ud-03-06-i1-contrato.md) y el [expediente](../phases/ud-03-06-i1-g1.md) recogen el preflight, la autonomía y las intenciones persistentes. Se conserva C07 y se registra D-06-STORE para UD-03.07. Dictamen G1 pendiente de Dirección Técnica en la [PR #73](https://github.com/robdor80/CoreRPG/pull/73).
+
+## UD-03.06 · I2 y expediente G2 · 2026-12-14
+
+G1 se integró en `b8d7daeea9da3869198c2eef5d122481b257dd3e`. Dirección Técnica autorizó P07–P12. La [PR #74](https://github.com/robdor80/CoreRPG/pull/74) presenta el [contrato](../phases/ud-03-06-i2-contrato.md), la [vertical UDA08 y el banco R3](../phases/ud-03-06-i2-g2.md). Se mantienen C07, D05 y D-06-STORE. G2 pendiente de ratificación. Corresponde a Dirección Técnica decidir sobre la integración. I3 sigue sin abrir y la certificación acumulada de UDA08 queda en G8.

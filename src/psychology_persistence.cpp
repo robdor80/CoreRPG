@@ -27,8 +27,10 @@ void check(View data) {
 // The section framing changes; the structural, typed, origins and agenda
 // codecs remain authoritative. Emit the inner frame in the destination
 // vector so publication needs only one large destination allocation.
-Bytes transcode(View source, View &block, bool writing) {
-    const auto schema = writing ? get(block, 0, 4) : get(source, 8, 4) - 7;
+Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *scratch = nullptr) {
+    const bool writing = output != nullptr;
+    const auto block_size = output ? output->bytes : 0;
+    const auto schema = output ? output->schema() : get(source, 8, 4) - 7;
     if (schema < 1 || schema > 5)
         throw Status::unsupported_version;
     const auto save_version = schema + 5, time_version = schema + 7;
@@ -57,9 +59,9 @@ Bytes transcode(View source, View &block, bool writing) {
     require(n >= start + 4 && origins <= n - start - 4 && typed <= n - start - 4 - origins);
     if (writing) {
         const auto framing = version == 4 ? 16U : 8U;
-        if (block.size() > ceiling.typed_bytes - typed || 8U > ceiling.typed_bytes - typed - block.size() ||
-            block.size() > ceiling.root_bytes - source.size() ||
-            framing > ceiling.root_bytes - source.size() - block.size())
+        if (block_size > ceiling.typed_bytes - typed || 8U > ceiling.typed_bytes - typed - block_size ||
+            block_size > ceiling.root_bytes - source.size() ||
+            framing > ceiling.root_bytes - source.size() - block_size)
             throw Status::limit_exceeded;
     }
     const auto pos = n - 4 - origins - typed;
@@ -69,11 +71,19 @@ Bytes transcode(View source, View &block, bool writing) {
         block = save.subspan(pos + 8 + core, typed - 8 - core);
         require(get(block, 0, 4) == schema);
     }
-    const auto new_size = writing ? n + 8 + block.size() + (version == 4 ? 8 : 0)
+    const auto new_size = writing ? n + 8 + block_size + (version == 4 ? 8 : 0)
                                   : n - (typed - core) - (origins ? 0 : 8);
     const auto outer_version = writing ? time_version : storage == ArchiveStorage::autonomy ? 12U : 7U;
     Bytes result(0);
-    result.reserve(source.size() - n + new_size);
+    const auto size = source.size() - n + new_size;
+    if (scratch) {
+        result.swap(*scratch);
+        result.clear();
+        // Keep bounded headroom between a pending and a drained save.
+        // Capacity never enters either checksum or the archive charge.
+        if (result.capacity() < size)
+            result.reserve(size + std::min<U>(size / 8, ceiling.root_bytes - size));
+    } else result.reserve(size);
     append(result, source.first(8));
     put(result, outer_version, 4);
     append(result, source.subspan(12, 12));
@@ -82,7 +92,7 @@ Bytes transcode(View source, View &block, bool writing) {
     append(result, save.first(8));
     put(result, writing ? save_version : origins ? 5 : 4, 4);
     append(result, save.subspan(12, 84));
-    put(result, writing ? core + 8 + block.size() : core, 8);
+    put(result, writing ? core + 8 + block_size : core, 8);
     if (writing || origins)
         put(result, origins, 8);
     append(result, save.subspan(start, pos - start));
@@ -90,7 +100,7 @@ Bytes transcode(View source, View &block, bool writing) {
         put(result, core, 8);
     append(result, save.subspan(pos + (writing ? 0 : 8), core));
     if (writing)
-        append(result, block);
+        output->append_to(result);
     append(result, save.subspan(n - 4 - origins, origins));
     put(result, corerpg::detail::save_checksum(View{result}.subspan(header)), 4);
     require(result.size() == header + new_size);
@@ -114,13 +124,16 @@ void check_request(const Block &b, const AgendaRequest &r) {
 } // namespace
 
 Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLimits limits,
-                       const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+                       const typed::AdmissionCatalog *publication, const ContentCatalog *catalog, Bytes *scratch) {
     const auto version = profile.save_budget.storage == ArchiveStorage::autonomy ? 12U : 7U;
     if (get(bytes, 8, 4) != version)
         return Status::unsupported_version;
     auto decoded = CampaignPersistence::decode(bytes, limits, &profile, true);
     if (decoded.status != Status::success)
         return decoded.status;
+    // The decoded snapshot owns all records. Release the temporary core frame
+    // before constructing the second timeline and its validation indexes.
+    if (scratch) Bytes(0).swap(*scratch);
     return CampaignPersistence::restore_checked(*decoded.snapshot, world, rng, timeline, limits,
         publication ? &publication->catalog : catalog, &profile, publication);
 }
@@ -214,6 +227,9 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             return {};
         return Receipt{get(tail, lo * 25 + 16), static_cast<Outcome>(tail[lo * 25 + 24])};
     };
+    // Check method bindings and complete bundles before passing a payload to
+    // any pack callback that assumes a particular kind of checkpoint.
+    rebuild_activities(*b);
     U after = 0;
     for (U i = 0; i < timeline.event_ids_.size(); ++i) {
         const auto id = timeline.event_ids_[i];
@@ -339,7 +355,10 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         throw Status::limit_exceeded;
     // Replay is a stricter row parser: the only acceptable encoding is the
     // canonical image of the independently reconstructed states and receipts.
-    require(std::ranges::equal(data, b->encode()));
+    for (const auto &[actor, slot] : occupations)
+        require(slot.proposal && b->row(actor));
+    Bytes scratch(0);
+    b->append_to(scratch, data);
     return b;
 }
 Snapshot Campaign::capture() const {
@@ -357,14 +376,21 @@ Snapshot Campaign::capture() const {
     return result;
 }
 Bytes Snapshot::serialize() const {
+    // Shared captures remain fully reusable and immutable.
+    return Snapshot(*this).serialize_once();
+}
+Bytes Snapshot::serialize_once(Bytes *scratch) && {
     if (!core || !block)
         return Bytes(0);
     const auto archive = CampaignPersistence::serialize_profiled(*core, core->timeline.agenda->limits);
     if (archive.status != Status::success)
         return Bytes(0);
-    const auto bytes = block->encode();
-    View data = bytes;
-    return transcode(archive.bytes, data, true);
+    // The core frame owns the complete campaign and agenda now. In a
+    // transient save this releases the flat terminal/pending vectors before
+    // reserving the final image. Other snapshot holders keep their copies.
+    core.reset();
+    View data;
+    return transcode(archive.bytes, data, block.get(), scratch);
 }
 View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limits,
                   const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
@@ -382,8 +408,8 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
          get(v8, 120) > profile.save_budget.limits.max_bytes || v8.size() > get(v8, 120)))
         throw Status::limit_exceeded;
     View data;
-    auto v7 = transcode(v8, data, false);
-    auto status = load_core(v7, profile, limits, publication, catalog);
+    auto v7 = transcode(v8, data);
+    auto status = load_core(v7, profile, limits, publication, catalog, &v7);
     if (status != Status::success)
         throw status;
     return data;
@@ -575,7 +601,7 @@ Status Campaign::migrate(View v7, const typed::Profile &profile, const Policy &p
         attach(*copy.root, block);
         auto v8 = copy.capture().serialize();
         View embedded;
-        require(!v8.empty() && std::ranges::equal(transcode(v8, embedded, false), v7));
+        require(!v8.empty() && std::ranges::equal(transcode(v8, embedded), v7));
         const Migration candidate{v7.size(), v8.size(), block->activation, HistoryPersistence::hash(v7),
                                   HistoryPersistence::hash(v8)};
         const auto result = restore(v8, profile, p, lineage, limits, publication, catalog);

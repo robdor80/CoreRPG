@@ -130,6 +130,7 @@ void detail::describe_autonomy(Bytes &out, const Policy &policy) {
             put(out, static_cast<U>(c.value), 4); put(out, c.begin, 8); put(out, c.end, 8);
         }
     }
+    describe_procedures(out, policy);
 }
 
 void detail::Block::set_intention(EntityId actor, std::optional<autonomy::Intention> record) {
@@ -156,7 +157,7 @@ autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32
     if (!policy.autonomy_rules || !row || !policy.visible(root->world, actor, actor, Purpose::self))
         return view;
     const auto facts = root->world.knowledge_of(actor);
-    const auto busy = root->timeline.commitments_.active_participants.contains(actor);
+    const auto busy = root->busy(actor);
     for (const auto &rule : policy.autonomy_rules->catalog) {
         if ((requested && requested != rule.action) || !recognized(facts, actor, rule.destination) ||
             !recognized(facts, actor, rule.resource))
@@ -255,13 +256,16 @@ bool effective(const Root &root, EntityId actor, const Rule &rule, const Key &ke
 std::optional<autonomy::Intention> Campaign::intention(EntityId principal, EntityId actor) const {
     if (!root || root->partial() || !actor.is_valid() || principal != actor || !root->policy().autonomy_rules)
         return {};
+    return current_intention(actor);
+}
+
+std::optional<autonomy::Intention> Campaign::current_intention(EntityId actor) const {
     const auto *current = root->block().intentions.get(actor);
     if (!current || now() >= current->expires)
         return {};
-    const auto view = decision_view(principal, actor);
-    if (!view) return {};
-    const auto candidate = std::ranges::find(view->options(), current->key, &Candidate::key);
-    if (candidate == view->options().end() || !candidate->gates.allow() ||
+    const auto view = project_decision(actor, current->key.action);
+    const auto candidate = std::ranges::find(view.options(), current->key, &Candidate::key);
+    if (candidate == view.options().end() || !candidate->gates.allow() ||
         now() < candidate->begin || now() >= candidate->end)
         return {};
     const auto *rule = rule_for(*root->policy().autonomy_rules, current->key.action);
@@ -288,8 +292,16 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
         if (candidate.gates.allow()) {
             if (candidate.begin > view.tick)
                 next = std::min(next, candidate.begin);
-            else
+            else {
                 candidate.gates.feasible = effective(*root, actor, *rule, candidate.key);
+                const auto p = std::ranges::find(rules.procedures, rule->action, &Procedure::action);
+                if (p != rules.procedures.end() && p->contact == Contact::individual &&
+                    (!candidate.gates.feasible || !routine_ready(actor, *p, candidate.end))) {
+                    candidate.gates.feasible = false;
+                    if (view.tick < candidate.end && p->retry < candidate.end - view.tick)
+                        next = std::min(next, view.tick + p->retry);
+                }
+            }
         }
     }
     const bool live = old && view.tick < old->expires;
@@ -305,6 +317,36 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
         const auto &c = *std::ranges::find(view.options(), choice.key, &Candidate::key);
         fresh = Intention{live && choice.retained ? old->id : id, choice.key, c.end, 0};
         next = std::min(next, c.end);
+    }
+    if (fresh && !rules.procedures.empty()) {
+        const auto p = std::ranges::find(rules.procedures, fresh->key.action, &Procedure::action);
+        // A linked opportunity is an invitation, never a requested action.
+        // Match the exact, still eligible proposal after the recipient ranked
+        // all options. On refusal neither actor is bound to the session.
+        if (p != rules.procedures.end() && p->contact != Contact::individual &&
+            trigger.trigger == DecisionTrigger::opportunity && !trigger.requested_action &&
+            event.request.causes.size() == 1) {
+            const auto source = event.request.causes.front().id;
+            const auto &prior = root->timeline.find(source)->request;
+            if (prior.actor != actor && std::holds_alternative<AgendaDecisionWake>(prior.payload)) {
+                const auto offer = current_intention(prior.actor);
+                if (offer && offer->id == source && offer->key.action == p->action) {
+                    const std::array members{std::min(actor, prior.actor), std::max(actor, prior.actor)};
+                    auto accepted = *fresh;
+                    accepted.id = id;
+                    const auto status = admit_session(root->timeline.last_agenda_id() + 1,
+                                                      prior.actor, members, *offer, &accepted);
+                    if (status != authorization_required) return status;
+                }
+            }
+        }
+        if (p != rules.procedures.end() && p->contact == Contact::individual) {
+            const auto status = admit_session(root->timeline.last_agenda_id() + 1, actor,
+                                              std::span{&actor, 1}, *fresh);
+            if (status != authorization_required) return status;
+            if (p->retry < fresh->expires - view.tick)
+                next = std::min(next, view.tick + p->retry);
+        }
     }
     // A prior live review already covers this exact frontier for the same intent.
     auto &timeline = root->timeline;

@@ -1,4 +1,4 @@
-#include "fixtures/autonomy_fixture.hpp"
+#include "fixtures/activity_fixture.hpp"
 #include "fixtures/social/domains.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <iostream>
@@ -42,6 +42,35 @@ Decision choose(const Controls &fixed, std::span<const Recollection> evidence) {
 }
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 4 && std::string_view(argv[3]) == "activity") {
+        namespace af = activity_fixture;
+        const auto p = af::workshop();
+        Campaign live;
+        af::prepare(live, p);
+        af::start(live);
+        if (live.advance(7).status != TimelineStatus::completed) return 51;
+        const auto before = save(live);
+        if (before.empty()) return 52;
+        if (std::string_view(argv[1]) == "write") {
+            std::ofstream out(argv[2], std::ios::binary);
+            out.write(reinterpret_cast<const char *>(before.data()), static_cast<std::streamsize>(before.size()));
+            out.close();
+            return out ? 0 : 53;
+        }
+        std::ifstream in(argv[2], std::ios::binary);
+        Bytes disk{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+        Campaign restored;
+        if (before != disk || restored.restore(disk, af::profile(), p, branch, af::config().limits) != ok)
+            return 54;
+        if (live.advance(12).status != TimelineStatus::completed) return 55;
+        for (unsigned i = 0; i < 80; ++i) {
+            auto result = restored.advance(12, {1 + i % 7, 64, 64});
+            if (!result.more) break;
+            if (result.status != TimelineStatus::action_limit) return 56;
+        }
+        const auto choice = restored.intention(learner, learner);
+        return choice && choice->key.action == 2 && save(live) == save(restored) ? 0 : 57;
+    }
     if (argc == 4 && std::string_view(argv[3]) == "autonomy") {
         const auto profile = autonomy_fixture::profile();
         const auto policy = autonomy_fixture::policy();

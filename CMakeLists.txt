@@ -27,6 +27,7 @@ target_sources(
     PRIVATE
         src/timeline.cpp
         src/agenda.cpp
+        src/activity.cpp
         src/autonomy.cpp
         src/autonomy_campaign.cpp
         src/psychology.cpp

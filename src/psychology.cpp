@@ -161,6 +161,11 @@ std::span<const EntityId> audience(const AgendaRequest &r) noexcept {
 }
 bool Block::selected(const AgendaRequest &r) const noexcept {
     const auto *effect = transfer(r);
+    if (!effect && expanded && r.key.id > activation && !audience(r).empty()) {
+        const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload);
+        return step && step->operation.operation == CommitmentOperation::checkpoint &&
+               method(*policy, step->operation.provenance);
+    }
     return effect && r.key.id > activation &&
            std::ranges::binary_search(policy->descriptor.kinds, effect->action_kind);
 }
@@ -252,10 +257,26 @@ bool Block::same(const Block &other) const noexcept {
     });
     return equal;
 }
-Bytes Block::encode() const {
-    Bytes out(0);
-    out.reserve(bytes);
-    put(out, expanded ? 5 : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1, 2);
+unsigned Block::schema() const noexcept {
+    return expanded ? 5 : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1;
+}
+
+// A snapshot writes directly into its outer frame. During replay compare
+// each table in order, reusing one scratch buffer for the next table.
+void Block::append_to(Bytes &out, View expected) const {
+    const auto offset = out.size();
+    const bool replay = !expected.empty();
+    if (replay) {
+        require(!offset && expected.size() == bytes);
+        out.reserve(std::max<U>(memories.count * episode_bytes, bytes / 4));
+    }
+    const auto verify = [&] {
+        if (!replay) return;
+        require(out.size() <= expected.size() && std::ranges::equal(out, expected.first(out.size())));
+        expected = expected.subspan(out.size());
+        out.clear();
+    };
+    put(out, schema(), 2);
     put(out, 0, 2);
     put(out, descriptor->size(), 4);
     put(out, owners, 4);
@@ -303,8 +324,11 @@ Bytes Block::encode() const {
             put(out, i.event, 8);
         }
     });
+    verify();
     memories.encode(out);
+    verify();
     society.encode(out);
+    verify();
     if (policy->body_rules)
         encode_bodies(out);
     intentions.each([&](EntityId actor, const autonomy::Intention &intention) {
@@ -320,7 +344,13 @@ Bytes Block::encode() const {
         put(out, r.revision_before, 8);
         put(out, static_cast<U>(r.outcome), 1);
     });
-    require(out.size() == bytes);
+    verify();
+    require(replay ? expected.empty() : out.size() - offset == bytes);
+}
+Bytes Block::encode() const {
+    Bytes out(0);
+    out.reserve(bytes);
+    append_to(out);
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
     // MSVC checked-vector moves can allocate a proxy inside noexcept.
     return Bytes(out.begin(), out.end());
@@ -337,7 +367,8 @@ Decision Root::personality(const Block &b, const AgendaRecord &event, EntityId o
     if (event.receipt.state != TimedState::accepted)
         return {Outcome::unsuccessful};
     require(AgendaEvent{event}.transaction() == req.key.id &&
-            event.receipt.revision_after > event.receipt.revision_before);
+            (event.receipt.revision_after > event.receipt.revision_before ||
+             (!transfer(req) && b.selected(req))));
     const auto *entity = state().entity(owner);
     if (!entity || entity->type.value() != p.eligible_type)
         return {Outcome::denied};

@@ -115,6 +115,7 @@ TimelineStatus Campaign::open_stream(U id) {
 }
 std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
     if (!root || root->timeline.find(r.key.id) ||
+        (root->block().selected(r) && !transfer(r)) ||
         !corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true))
         return {};
     const auto &t = root->timeline;
@@ -182,6 +183,14 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     auto &t = root->timeline;
     if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
         return invalid_request;
+    if (root->block().expanded) {
+        if (const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload)) {
+            const auto *parent = t.find(step->operation.commitment);
+            const auto *source = parent ? std::get_if<AgendaCommitmentStep>(&parent->request.payload) : nullptr;
+            if (method(root->policy(), step->operation.provenance) ||
+                (source && method(root->policy(), source->operation.provenance))) return invalid_request;
+        }
+    }
     if (t.find(r.key.id) || !root->block().selected(r))
         return t.schedule(root->world, r);
     if (!corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true) ||
@@ -287,7 +296,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         if (!staged->fits(root->state()))
             return {capacity_failure};
         const auto &rules = root->policy().autonomy_rules;
-        if (staged->expanded && rules && decision.changed() &&
+        if (staged->expanded && rules && decision.changed() && transfer(e.terminal.request) &&
             std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)) {
             auto &slot = root->world.typed_state_;
             std::shared_ptr<State> detached;
@@ -405,10 +414,31 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         }
         // Stop at the next actual key, even if it is the last in the heap.
         const U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
+        auto authorize = root->policy().authorize;
+        if (!t.queue_.empty() && t.queue_.front().due <= horizon && out.processed < budget.actions &&
+            t.queue_.front().priority != AgendaClass::temporal_crossing && !root->occupations.empty()) {
+            const auto &next = t.find(t.queue_.front().id)->request;
+            // Pure policy projection at the proposed key. Do not advance the
+            // watermark if the transaction or its work budget later fails.
+            const auto previous = t.state_.now;
+            t.state_.now = until;
+            try {
+                if (!stage_allowed(next))
+                    authorize = [](const WorldState &, const AgendaRequest &, const AgendaRecord *) noexcept {
+                        return false;
+                    };
+            } catch (const std::bad_alloc &) {
+                t.state_.now = previous;
+                return finish(allocation_failure);
+            }
+            t.state_.now = previous;
+        }
         auto result = t.advance(root->world, root->rng, until,
                                 {std::min<std::size_t>(1, budget.actions - out.processed),
                                  budget.effects - out.effects, budget.events - out.events},
-                                root->policy().authorize);
+                                authorize);
+        if (result.events && !root->occupations.empty())
+            index_activity(*t.find(t.event_ids_.back()));
         out.processed += result.processed;
         out.effects += result.effects;
         out.events += result.events;

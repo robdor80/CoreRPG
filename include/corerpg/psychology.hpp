@@ -209,6 +209,9 @@ class Snapshot {
 
   public:
     [[nodiscard]] Bytes serialize() const;
+    // Discard a one-shot capture once the validated agenda is encoded.
+    // Optional disposable storage is consumed, not a rollback image.
+    [[nodiscard]] Bytes serialize_once(Bytes *scratch = nullptr) &&;
 };
 struct Migration {
     std::uint64_t source_size{}, target_size{}, activation_id{};
@@ -218,6 +221,12 @@ struct Migration {
 // live destinations. The host authenticates the principal before any query.
 class Campaign final {
     std::unique_ptr<detail::Root> root;
+    std::optional<autonomy::Intention> current_intention(EntityId) const;
+    TimelineStatus admit_session(std::uint64_t, EntityId, std::span<const EntityId>,
+                                 const autonomy::Intention &, const autonomy::Intention *response = nullptr);
+    bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end) const;
+    bool stage_allowed(const AgendaRequest &) const;
+    void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
     friend struct detail::Root;
     [[nodiscard]] TimelineStatus resolve_decision(const AgendaRecord &);
@@ -287,6 +296,15 @@ class Campaign final {
     [[nodiscard]] std::uint64_t last_agenda_id() const noexcept;
     [[nodiscard]] std::optional<autonomy::OperationalView> decision_view(EntityId principal, EntityId actor) const;
     [[nodiscard]] std::optional<autonomy::Intention> intention(EntityId principal, EntityId actor) const;
+    // Privileged dispatcher. Sorted unique cohort includes the initiator.
+    // The request id is the contiguous agenda id of the parent proposal.
+    [[nodiscard]] TimelineStatus invite(std::uint64_t id, EntityId initiator, EntityId recipient);
+    [[nodiscard]] TimelineStatus undertake(std::uint64_t id, EntityId initiator,
+                                           std::span<const EntityId> cohort);
+    [[nodiscard]] TimelineStatus withdraw(std::uint64_t id, EntityId participant);
+    [[nodiscard]] std::optional<EntityId> location(EntityId principal, EntityId actor) const;
+    [[nodiscard]] std::optional<CommitmentProgress> activity(EntityId principal, EntityId actor) const;
+    [[nodiscard]] std::optional<ReservationCapacity> availability(EntityId resource) const;
     [[nodiscard]] TimelineResult advance(std::uint64_t horizon, AgendaWorkBudget = {});
     [[nodiscard]] std::optional<Evidence> pending() const;
     // Privileged dispatcher only. Evidence is not a public grant or an observation receipt.
