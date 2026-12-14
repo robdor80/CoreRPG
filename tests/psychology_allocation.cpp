@@ -40,12 +40,18 @@ using namespace personal_fixture;
 int main(int argc, char **argv) {
     std::set_terminate([] {
         std::fprintf(stderr, "terminate in %s at allocation %zu\n", current_operation, cut);
-        std::abort();
+        // Preserve the failing operation and fail the test without an interactive
+        // Debug CRT abort dialog on unattended Windows runners.
+        std::fflush(stderr);
+        std::_Exit(EXIT_FAILURE);
     });
     const auto s = schema();
     const bool social_mode = argc == 2 && std::string_view(argv[1]) == "social";
     const bool body_mode = argc == 2 && std::string_view(argv[1]) == "body";
-    const auto p = body_mode ? physiology_fixture::pack() : social_mode ? social_fixture::wire() : argc == 2 ? memory_fixture::remembered() : policy();
+    const auto p = body_mode     ? physiology_fixture::pack()
+                   : social_mode ? social_fixture::wire()
+                   : argc == 2   ? memory_fixture::remembered()
+                                 : policy();
     auto golden = [&](const char *name) {
         if (body_mode)
             return personal_fixture::golden(name, "physiology");
@@ -55,13 +61,16 @@ int main(int argc, char **argv) {
     };
     const auto destination = golden("rich");
     const auto request = gift(1, 5);
-    for (auto operation : {"reserve", "receive", "defer", "restore", "capture", "edit", "page", "ack"}) {
+    for (auto operation : {"reserve", "receive", "defer", "restore", "capture", "edit", "page", "temporal_page", "ack"}) {
         std::string_view mode = operation;
+        const bool temporal = mode == "temporal_page";
+        if (temporal && !body_mode)
+            continue;
         if (!body_mode && !social_mode && (mode == "page" || mode == "ack"))
             continue;
         const auto initial = golden(mode == "reserve"                     ? "empty"
                                     : mode == "ack"                       ? "deferred"
-                                    : mode == "restore" || mode == "page" ? "enrolled"
+                                    : mode == "restore" || mode == "page" || temporal ? "enrolled"
                                                                           : "before");
         for (std::size_t i = 0;; ++i) {
             Campaign c;
@@ -71,6 +80,9 @@ int main(int argc, char **argv) {
                 (c.advance(5).more || c.schedule(gift(2, 6, 2)) != TimelineStatus::completed ||
                  !c.advance(6, {1, 64, 64}).more))
                 return 2;
+            if (temporal && c.enroll_temporal(physiology_fixture::anchor(donor),
+                                              physiology_fixture::consent) != TimelineStatus::completed)
+                return 6;
             auto held = c.capture();
             const auto prior = held.serialize();
             auto e = c.pending();
@@ -80,9 +92,13 @@ int main(int argc, char **argv) {
             cut = i;
             remaining = i;
             try {
-                if (mode == "page")
-                    accepted = body_mode ? c.condition(donor, donor, physiology_fixture::food).has_value()
-                                         : c.social_view(donor, donor).has_value();
+                if (body_mode && (mode == "page" || temporal)) {
+                    const auto key = temporal ? physiology_fixture::fatigue : physiology_fixture::food;
+                    const auto view = c.condition(donor, donor, key);
+                    accepted = view && view->unit == physiology_fixture::unit && !view->cause &&
+                               view->value == (temporal ? 0 : 100);
+                } else if (mode == "page")
+                    accepted = c.social_view(donor, donor).has_value();
                 else if (mode == "ack")
                     accepted = c.receive(*e, 0).status == TimelineStatus::no_change;
                 else if (mode == "restore")

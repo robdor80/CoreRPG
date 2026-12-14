@@ -274,24 +274,25 @@ std::optional<body::Reading> Campaign::condition(EntityId principal, EntityId ow
         const auto v = root->timeline.temporal_value({owner, b.subsystem}, now());
         if (!v || !std::in_range<std::int32_t>(*v))
             return {};
-        body::Reading result{static_cast<std::int32_t>(*v), b.temporal_scale, b.temporal_unit,
-                             now()};
+        std::optional<body::Tick> cause;
         if (use == body::Use::inspection) {
             const auto& t = root->timeline;
             const auto& anchor = t.state_.anchors[t.temporal_slots_.at({owner, b.subsystem})];
             if (anchor.cause)
-                result.cause = anchor.cause;
+                cause = anchor.cause;
         }
-        return result;
+        // Construct the detached string directly in the return object. Moving it
+        // through a Reading temporary can allocate a checked MSVC proxy in noexcept.
+        return std::optional<body::Reading>{std::in_place, static_cast<std::int32_t>(*v),
+                                            b.temporal_scale, b.temporal_unit, now(), cause};
     }
     for (unsigned i = 0; i < b.measures.size(); ++i) {
         const auto& m = b.measures[i];
         if (key == m.key) {
             const auto& c = p->cells[i];
-            body::Reading result{detail::projected(c, m, p->tick, now()), m.scale, m.unit, now()};
-            if (use == body::Use::inspection)
-                result.cause = c.cause;
-            return result;
+            const auto cause = use == body::Use::inspection ? std::optional{c.cause} : std::nullopt;
+            return std::optional<body::Reading>{std::in_place, detail::projected(c, m, p->tick, now()),
+                                                m.scale, m.unit, now(), cause};
         }
     }
     return {};
