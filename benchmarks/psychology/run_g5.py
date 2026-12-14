@@ -3,7 +3,7 @@ import argparse
 import csv
 import ctypes
 from datetime import datetime, timezone
-from hashlib import file_digest
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -31,8 +31,11 @@ def require(condition, message):
 
 
 def sha(path):
+    digest = sha256()
     with path.open("rb") as source:
-        return file_digest(source, "sha256").hexdigest()
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def write_json(path, data):
@@ -94,9 +97,9 @@ def environment(out):
     return data
 
 
-def build_windows(run, tmp, out):
+def build_windows(run, tmp, out, generator):
     build = tmp / "build"
-    run(["cmake", "-S", CORE, "-B", build, "-G", "Visual Studio 17 2022", "-A", "x64",
+    run(["cmake", "-S", CORE, "-B", build, "-G", generator, "-A", "x64",
          "-DBUILD_TESTING=OFF", "-DCORERPG_BUILD_CONTENT_JSON=OFF",
          "-DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON"], out / "configure.log")
     for metadata in [build / "CMakeCache.txt", *build.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")]:
@@ -179,6 +182,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="new directory outside the checkout")
     parser.add_argument("--sha", required=True, help="full frozen Git SHA of the clean checkout")
     parser.add_argument("--binary", type=Path, help="already linked Release bank (Linux Cloud only)")
+    parser.add_argument("--generator", default="Visual Studio 18 2026",
+                        help="native Visual Studio CMake generator for Windows")
     parser.add_argument("--smoke", action="store_true", help="1k only, no physical evidence ZIP")
     parser.add_argument("--notes", default="", help="operator confirmation of disk, power, and load")
     args = parser.parse_args()
@@ -211,7 +216,7 @@ def main():
         }
         with tempfile.TemporaryDirectory(prefix="work-", dir=out) as work:
             tmp = Path(work)
-            bank = build_windows(run, tmp, out) if WINDOWS else args.binary.resolve(strict=True)
+            bank = build_windows(run, tmp, out, args.generator) if WINDOWS else args.binary.resolve(strict=True)
             result["binary_sha256"] = sha(bank)
             env = dict(os.environ, CORERPG_G5_PERSISTENCE=str(tmp / "campaign.bin"))
             run([sys.executable, "--version"], out / "python.log", env=env)

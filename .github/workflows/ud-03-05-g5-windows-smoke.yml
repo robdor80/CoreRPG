@@ -21,7 +21,7 @@ jobs:
         shell: pwsh
         run: >
           python benchmarks/psychology/run_g5.py --sha "$env:GITHUB_SHA"
-          --out "${{ runner.temp }}/ud-03-05-g5-smoke" --smoke
+          --out "${{ runner.temp }}/ud-03-05-g5-smoke" --generator "Visual Studio 17 2022" --smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:
