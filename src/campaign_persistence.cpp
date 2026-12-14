@@ -148,7 +148,7 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
         }
         return CampaignArchiveStatus::success;
     }
-    if (s.timeline.commitments || s.timeline.evolution || s.timeline.temporal_version || !s.timeline.anchors.empty() || !s.timeline.pending.empty() || !s.timeline.terminal.empty() || s.timeline.frontier || s.timeline.continuation)
+    if (s.timeline.organizations || s.timeline.commitments || s.timeline.evolution || s.timeline.temporal_version || !s.timeline.anchors.empty() || !s.timeline.pending.empty() || !s.timeline.terminal.empty() || s.timeline.frontier || s.timeline.continuation)
         return CampaignArchiveStatus::invalid_timeline;
     if (Persistence::validate(s.campaign,limits)!=PersistenceStatus::success) return CampaignArchiveStatus::core_rejected;
     if (s.campaign.has_typed_profile() && !s.timeline.records.empty()) return CampaignArchiveStatus::invalid_timeline;
@@ -225,7 +225,7 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
     std::size_t pos=8;
     const auto read=[&](unsigned width=8) { std::uint64_t v=0; for (unsigned i=0;i<width;++i) v|=static_cast<std::uint64_t>(bytes[pos++])<<(8*i); return v; };
     const auto version=read(4);
-    const auto expanded = profiled && version == 12 && profile &&
+    const auto expanded = profiled && (version == 12 || version == 13) && profile &&
         profile->save_budget.storage == ArchiveStorage::autonomy;
     if ((version >= 4 && version <= 7) || expanded) {
         const auto storage = expanded ? ArchiveStorage::autonomy : ArchiveStorage::historical;
@@ -241,8 +241,9 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         auto& s = *result.snapshot;
         std::span<const std::uint8_t> core;
         const bool commitments = version == 7 || expanded;
+        const bool organizations = version == 13;
         using enum detail::AgendaDecode;
-        switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments, storage, limits)) {
+        switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments, storage, limits, organizations)) {
         case size: return {CampaignArchiveStatus::invalid_size, {}};
         case version: return {CampaignArchiveStatus::unsupported_version, {}};
         case limit: return {CampaignArchiveStatus::limit_exceeded, {}};

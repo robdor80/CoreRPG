@@ -27,7 +27,16 @@ constexpr auto ok = CampaignArchiveStatus::success;
 using enum TimelineStatus;
 using Clock = std::chrono::steady_clock;
 EntityId resident(U i) { return EntityId{1 + i * 101}; }
-Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f) {
+namespace org = corerpg::organization;
+constexpr EntityId enterprise{2}, operations{3}, reserve_holder{4};
+constexpr RelationKind organizational_affiliation{61};
+
+U activity_wave(U n) { return n == 30000 ? 7500 : n / 2; }
+U professional_participants(U n) { return 20 * std::max<U>(1, (activity_wave(n) / 20) / 10); }
+bool professional(U n, U i) { return (i - 1) % activity_wave(n) < professional_participants(n); }
+EntityId seat(U i) { return EntityId{resident(i).value() - 1}; }
+
+Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -39,6 +48,17 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f) {
         people.push_back({resident(i), person, typed::Lifecycle::active, props});
         if (i)
             check(w.place_entity(resident(i), donor) == ContainmentChange::applied);
+    }
+    if (organizations) {
+        for (auto entity : {enterprise, operations, reserve_holder})
+            people.push_back({entity, person, typed::Lifecycle::active, props});
+        check(w.add_relation({reserve_holder, organizational_affiliation, operations}) == RelationChange::applied);
+        for (U i = 1; i <= n; ++i) {
+            if (!professional(n, i)) continue;
+            people.push_back({seat(i), person, typed::Lifecycle::active, props});
+            check(w.add_relation({resident(i), organizational_affiliation, operations}) == RelationChange::applied);
+        }
+        std::ranges::sort(people, {}, &typed::EntityEnrollment::entity);
     }
     for (U i = 0; i < 32; ++i)
         (void)rng.stream(i + 1).next();
@@ -167,7 +187,8 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool activities = argc == 3 && std::string_view(argv[2]) == "i2-active";
+    const bool organizations = argc == 3 && std::string_view(argv[2]) == "i3-active";
+    const bool activities = organizations || (argc == 3 && std::string_view(argv[2]) == "i2-active");
     const bool autonomous = activities || (argc == 3 && std::string_view(argv[2]) == "i1-active");
     const bool physical = autonomous || preflight || pressure30 || (argc == 3 && std::string_view(argv[2]) == "body");
     const bool integrated = physical || (argc == 3 && std::string_view(argv[2]) == "social");
@@ -181,7 +202,7 @@ int main(int argc, char **argv) {
     auto s = schema(true);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f);
+    const auto v7 = base(n, s, f, organizations);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -714,6 +735,31 @@ int main(int argc, char **argv) {
         print_digest("intentions", image);
         Bytes(0).swap(image);
 
+        if (organizations) {
+            auto &rules = p.organization_rules.emplace();
+            rules.version = 1;
+            rules.manifest = {'R', '3', 'O', 1};
+            rules.affiliation = organizational_affiliation;
+            rules.units = {{enterprise, {}, donor}, {operations, enterprise, donor}};
+            rules.policy = [](const WorldState &, EntityId, const org::Act &, U) noexcept { return true; };
+            for (U i = 1; i <= n; ++i) {
+                if (!professional(n, i)) continue;
+                auto &position = rules.posts.emplace_back();
+                position.id = seat(i);
+                position.unit = operations;
+                position.candidates.push_back(resident(i));
+                if ((i - 1) % activity_wave(n) % 20 == 0) {
+                    const auto intent = c.intention(resident(i), resident(i));
+                    check(intent.has_value());
+                    position.action = intent->key.action;
+                    for (U j = 1; j < 20; ++j) position.team_posts.push_back(seat(i + j));
+                }
+            }
+            measure("i3_bind", 0, n, [&] {
+                const auto historical = c.capture().serialize_once();
+                check(c.enable_organizations(historical, profile, p, branch, report, cfg.limits, &trusted) == ok);
+            });
+        }
         const auto initial_receipts = c.usage().receipts;
         const auto initial_episodes = c.usage().episodes;
         auto run_to = [&](U horizon) {
@@ -747,9 +793,58 @@ int main(int argc, char **argv) {
             run_to(++tick);
             // Shared practical lessons. Each seat needs a current individual
             // choice, consent, a capacity unit and a personal receipt.
-            const U wave = n == 30000 ? 7500 : n / 2;
+            const U wave = activity_wave(n);
+            U professional_sessions = 0, fulfilled_seats = 0, replacement_count = 0;
+            const auto org_act = [&](EntityId source, const org::Act &operative) {
+                const auto id = c.last_agenda_id() + 1;
+                const auto status = c.organize(id, tick, source, operative);
+                if (status != completed)
+                    std::cerr << "organization admission " << id << " tick " << tick << " scope "
+                              << operative.scope.value() << " operation " << int(operative.operation)
+                              << " status " << int(status) << '\n';
+                check(status == completed);
+                return id;
+            };
             for (U begin = 1; begin <= n; begin += wave) {
+                if (organizations) {
+                    ++tick;
+                    measure("i3_staff", static_cast<int>(begin), professional_participants(n), [&] {
+                        for (U i = begin; i < begin + professional_participants(n); ++i) {
+                            org_act(donor, {org::Operation::appoint, seat(i), i == 1 ? reserve_holder : resident(i),
+                                            {}, 0, 0, 0, {tick, tick + 5}});
+                            org_act(donor, {org::Operation::review, seat(i), {}, {}, 0, 0, 0, {tick, tick + 5}});
+                        }
+                    });
+                    run_to(tick);
+                    if (begin == 1) {
+                        check(c.coverage(donor, seat(1))->on_duty == reserve_holder);
+                        org_act(reserve_holder, {org::Operation::absence, operations, reserve_holder, {}, 0, 0,
+                            static_cast<U>(org::Absence::unexpected), {tick, tick + 5}});
+                        run_to(tick);
+                        check(c.coverage(donor, seat(1))->on_duty == resident(1));
+                        ++replacement_count;
+                    }
+                    for (U i = begin; i < begin + professional_participants(n); ++i) {
+                        const auto covered = c.coverage(donor, seat(i));
+                        check(covered && covered->on_duty == resident(i));
+                        ++fulfilled_seats;
+                    }
+                    if (begin != 1) ++tick;
+                    const auto delegation = org_act(donor, {org::Operation::delegate, operations, reserve_holder,
+                        {}, 0, 0, static_cast<U>(org::Permission::command), {tick, tick + 4}});
+                    for (U i = begin; i < begin + professional_participants(n); i += 20) {
+                        const auto &posts = p.organization_rules->posts;
+                        const auto position = std::ranges::lower_bound(posts, seat(i), {}, &org::Post::id);
+                        check(position != posts.end() && position->id == seat(i));
+                        const auto issuer = i == begin && begin != 1 ? reserve_holder : donor;
+                        org_act(issuer, {org::Operation::order, seat(i), resident(i), {}, 0,
+                            issuer == donor ? 0 : delegation, position->action, {tick, tick + 4}});
+                        ++professional_sessions;
+                    }
+                    run_to(tick);
+                }
                 for (U i = begin; i < begin + wave; i += 20) {
+                    if (organizations && professional(n, i)) continue;
                     std::array<EntityId, 20> group;
                     for (U j = 0; j < group.size(); ++j) group[j] = resident(i + j);
                     measure("i2_admit20", static_cast<int>(i), 20, [&] {
@@ -767,6 +862,9 @@ int main(int argc, char **argv) {
                     check(c.availability(donor)->reserved == 0);
                 }
             }
+            if (organizations)
+                std::cerr << "I3 sessions " << professional_sessions << " covered seats " << fulfilled_seats
+                          << " substitutions " << replacement_count << '\n';
             check(c.usage().pending == wave && c.usage().receipts == initial_receipts + n - wave);
             std::cerr << "I2 pending " << wave << " confirmed " << n - wave << " seats "
                       << c.availability(donor)->reserved << " episodes " << c.usage().episodes << '\n';
@@ -800,7 +898,7 @@ int main(int argc, char **argv) {
         }
         if (!activities) Bytes(0).swap(image);
         if (activities) {
-            run_to(first + 20);
+            run_to(std::max(first + 20, tick + 4));
             check(c.usage().receipts == initial_receipts + n && c.usage().episodes == initial_episodes + n);
             check(c.availability(donor)->available() == n);
             for (U i = 1; i <= n; ++i) {
@@ -817,7 +915,7 @@ int main(int argc, char **argv) {
                 archive = final_image.size();
                 print_digest("drained", final_image);
             });
-            std::cerr << "I2 decisions " << decisions << " sessions " << n / 20
+            std::cerr << (organizations ? "I3 decisions " : "I2 decisions ") << decisions << " sessions " << n / 20
                       << " participants credited " << n << " effects " << effects << " events " << events << '\n';
             return 0;
         }

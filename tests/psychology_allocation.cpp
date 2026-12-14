@@ -1,4 +1,4 @@
-#include "fixtures/activity_fixture.hpp"
+#include "fixtures/organization_fixture.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +46,38 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "organization") {
+        namespace of = organization_fixture;
+        using enum TimelineStatus;
+        const auto policy = of::cooperative();
+        Campaign source;
+        of::coverage_pending(source, policy);
+        const auto prefix = save(source);
+        if (source.advance(6).status != completed) return 60;
+        const auto completed_prefix = save(source);
+        for (std::size_t i = 0;; ++i) {
+            Campaign world;
+            if (world.restore(prefix, of::profile(), policy, branch, of::config().limits) != of::ok) return 61;
+            const auto held = world.capture();
+            failed = false;
+            cut = i;
+            current_operation = "organizational coverage";
+            remaining = i;
+            const auto advanced = world.advance(6);
+            remaining = SIZE_MAX;
+            if (held.serialize() != prefix) return 62;
+            if (failed) {
+                if (advanced.status != allocation_failure) return 63;
+                const auto retry = save(world);
+                if (world.restore(retry, of::profile(), policy, branch, of::config().limits) != of::ok ||
+                    world.advance(6).status != completed || save(world) != completed_prefix) return 64;
+            } else {
+                if (advanced.status != completed || save(world) != completed_prefix) return 65;
+                std::cout << "Organization " << i << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
     if (argc == 2 && std::string_view(argv[1]) == "activity") {
         namespace af = activity_fixture;
         using enum TimelineStatus;

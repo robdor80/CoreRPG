@@ -89,6 +89,7 @@ struct Stage {
     std::string debit, credit;
     bool outbound{};
     bool consume{}; // Debit the matching quantitative reservation.
+    bool operator==(const Stage &) const = default;
 };
 
 enum class Contact : std::uint8_t { individual, invitation, request, conversation, cooperation };

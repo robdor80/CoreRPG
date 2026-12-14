@@ -17,6 +17,7 @@ bool Root::blocked() const noexcept {
         return false;
     const auto &r = timeline.find(ids.back())->request;
     return std::holds_alternative<AgendaDecisionWake>(r.payload) ||
+           std::holds_alternative<organization::Payload>(r.payload) ||
            (block().selected(r) && !audience(r).empty());
 }
 bool Root::partial() const noexcept {
@@ -181,6 +182,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     if (!root || root->blocked())
         return invalid_request;
     auto &t = root->timeline;
+    if (std::holds_alternative<organization::Payload>(r.payload))
+        return invalid_request;
     if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
         return invalid_request;
     if (root->block().expanded) {
@@ -354,6 +357,17 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             }
             continue;
         }
+        if (const auto *event = root->current(); event && std::holds_alternative<organization::Payload>(event->request.payload)) {
+            if (out.processed == budget.actions) return finish(action_limit);
+            try {
+                const auto status = dispatch_organization(*event);
+                if (status != completed && status != no_change) return finish(status);
+                out.processed += t.poll_propagation(1).examined;
+            } catch (const std::bad_alloc &) {
+                return finish(allocation_failure);
+            }
+            continue;
+        }
         // Empty audiences are traversed with the existing bounded .04 poll.
         // Nonempty historical deliveries require an explicit consumer ACK.
         if (const auto *event = root->current(); event && audience(event->request).empty()) {
@@ -423,7 +437,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             const auto previous = t.state_.now;
             t.state_.now = until;
             try {
-                if (!stage_allowed(next))
+                if (!stage_allowed(next) || !professional_stage(next))
                     authorize = [](const WorldState &, const AgendaRequest &, const AgendaRecord *) noexcept {
                         return false;
                     };
@@ -433,10 +447,10 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             }
             t.state_.now = previous;
         }
-        auto result = t.advance(root->world, root->rng, until,
+        auto result = t.advance_extended(root->world, root->rng, until,
                                 {std::min<std::size_t>(1, budget.actions - out.processed),
                                  budget.effects - out.effects, budget.events - out.events},
-                                authorize);
+                                authorize, this);
         if (result.events && !root->occupations.empty())
             index_activity(*t.find(t.event_ids_.back()));
         out.processed += result.processed;

@@ -63,18 +63,22 @@ inline Policy workshop(bool accepts = true, U revoke = UINT64_MAX) {
     return p;
 }
 
-inline void prepare(Campaign &c, const Policy &p, U seats = 2, bool knows = true, U supplies = 2) {
+inline void prepare(Campaign &c, const Policy &p, U seats = 2, bool knows = true, U supplies = 2, bool organizations = false) {
     WorldState world;
     Timeline timeline;
     RandomStreams rng{42};
     std::vector<typed::EntityEnrollment> people;
     const std::array props{typed::InitialProperty{stock, amount(1000)}};
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < (organizations ? 11 : 5); ++i)
         people.push_back({world.create_entity(), person, typed::Lifecycle::active, props});
     for (auto actor : pair)
         for (auto other : {helper, learner, reporter, stranger, witness})
             if (other != actor && (knows || other != witness))
                 (void)world.learn_fact(actor, FactKey{other});
+    if (organizations) {
+        (void)world.add_relation({helper, RelationKind{51}, learner});
+        (void)world.add_relation({learner, RelationKind{51}, helper});
+    }
     if (typed::TypedState::activate(world, timeline, schema(), people) != typed::StateStatus::ok)
         throw std::runtime_error("activate");
     auto source = Persistence::capture(world, rng);

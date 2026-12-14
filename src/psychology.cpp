@@ -258,7 +258,7 @@ bool Block::same(const Block &other) const noexcept {
     return equal;
 }
 unsigned Block::schema() const noexcept {
-    return expanded ? 5 : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1;
+    return expanded ? (policy->organization_rules ? 6 : 5) : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1;
 }
 
 // A snapshot writes directly into its outer frame. During replay compare
