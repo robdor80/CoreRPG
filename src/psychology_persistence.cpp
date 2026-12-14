@@ -24,27 +24,9 @@ void check(View data) {
     if (get(data, data.size() - 4, 4) != corerpg::detail::save_checksum(data.first(data.size() - 4)))
         throw Status::checksum_mismatch;
 }
-// Only the section framing changes. Keep the existing decoders authoritative
-// for the structural records, typed core, origins and v7 agenda.
-Bytes frame(View original, View core, unsigned version) {
-    Bytes out(0);
-    const auto prior = get(original, 24);
-    require(original.size() >= header + 4 && prior <= original.size() - header - 4);
-    out.reserve(original.size() - prior + core.size());
-    append(out, original.first(8));
-    put(out, version, 4);
-    append(out, original.subspan(12, 12));
-    put(out, core.size(), 8);
-    append(out, original.subspan(32, header - 32));
-    append(out, core);
-    append(out, original.subspan(header + prior, original.size() - header - prior - 4));
-    seal(out);
-#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
-    return Bytes(out.begin(), out.end());
-#else
-    return out;
-#endif
-}
+// The section framing changes; the structural, typed, origins and agenda
+// codecs remain authoritative. Emit the inner frame in the destination
+// vector so publication needs only one large destination allocation.
 Bytes transcode(View source, View &block, bool writing) {
     const auto schema = writing ? get(block, 0, 4) : get(source, 8, 4) - 7;
     if (schema < 1 || schema > 5)
@@ -87,8 +69,16 @@ Bytes transcode(View source, View &block, bool writing) {
         block = save.subspan(pos + 8 + core, typed - 8 - core);
         require(get(block, 0, 4) == schema);
     }
+    const auto new_size = writing ? n + 8 + block.size() + (version == 4 ? 8 : 0)
+                                  : n - (typed - core) - (origins ? 0 : 8);
+    const auto outer_version = writing ? time_version : storage == ArchiveStorage::autonomy ? 12U : 7U;
     Bytes result(0);
-    result.reserve(n + (writing ? block.size() + 16 : 0));
+    result.reserve(source.size() - n + new_size);
+    append(result, source.first(8));
+    put(result, outer_version, 4);
+    append(result, source.subspan(12, 12));
+    put(result, new_size, 8);
+    append(result, source.subspan(32, header - 32));
     append(result, save.first(8));
     put(result, writing ? save_version : origins ? 5 : 4, 4);
     append(result, save.subspan(12, 84));
@@ -102,10 +92,17 @@ Bytes transcode(View source, View &block, bool writing) {
     if (writing)
         append(result, block);
     append(result, save.subspan(n - 4 - origins, origins));
+    put(result, corerpg::detail::save_checksum(View{result}.subspan(header)), 4);
+    require(result.size() == header + new_size);
+    append(result, source.subspan(header + n, source.size() - header - n - 4));
     seal(result);
-    return frame(source, result, writing ? static_cast<unsigned>(time_version)
-                                         : storage == ArchiveStorage::autonomy ? 12U : 7U);
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    return Bytes(result.begin(), result.end());
+#else
+    return result;
+#endif
 }
+
 void check_request(const Block &b, const AgendaRequest &r) {
     require(!r.lifecycle || !r.lifecycle->expires_at || r.key.due < *r.lifecycle->expires_at);
     for (auto id : audience(r)) {

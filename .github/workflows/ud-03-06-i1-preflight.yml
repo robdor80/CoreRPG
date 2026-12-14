@@ -2,7 +2,7 @@ name: UD-03.06 I1 evidence
 on:
   push:
     branches: [feat/ud-03-06-i1]
-    paths: ['.github/workflows/ud-03-06-i1-preflight.yml']
+    paths: ['.github/workflows/ud-03-06-i1-preflight.yml', 'src/psychology_persistence.cpp']
 permissions:
   contents: read
 jobs:
