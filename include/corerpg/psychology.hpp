@@ -221,6 +221,7 @@ class Campaign final {
     std::optional<autonomy::Intention> current_intention(EntityId) const;
     TimelineStatus admit_session(std::uint64_t, EntityId, std::span<const EntityId>,
                                  const autonomy::Intention &, const autonomy::Intention *response = nullptr);
+    bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end) const;
     bool stage_allowed(const AgendaRequest &) const;
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);

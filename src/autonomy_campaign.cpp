@@ -292,8 +292,16 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
         if (candidate.gates.allow()) {
             if (candidate.begin > view.tick)
                 next = std::min(next, candidate.begin);
-            else
+            else {
                 candidate.gates.feasible = effective(*root, actor, *rule, candidate.key);
+                const auto p = std::ranges::find(rules.procedures, rule->action, &Procedure::action);
+                if (p != rules.procedures.end() && p->contact == Contact::individual &&
+                    (!candidate.gates.feasible || !routine_ready(actor, *p, candidate.end))) {
+                    candidate.gates.feasible = false;
+                    if (view.tick < candidate.end && p->retry < candidate.end - view.tick)
+                        next = std::min(next, view.tick + p->retry);
+                }
+            }
         }
     }
     const bool live = old && view.tick < old->expires;

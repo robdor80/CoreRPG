@@ -1,8 +1,22 @@
 #include "fixtures/activity_fixture.hpp"
+#include "../src/psychology_internal.hpp"
 #include <gtest/gtest.h>
 
 namespace {
 using namespace activity_fixture;
+
+// Independent material oracle reads the underlying typed archive, never
+// the procedure status or its reservation ledger.
+std::array<U, 3> balances(const Campaign &c) {
+    psych::detail::Root decoded;
+    const auto image = save(c);
+    (void)decoded.decode(image, profile(), config().limits, nullptr, nullptr);
+    const auto quantity = [&](EntityId actor) {
+        const auto value = typed::TypedState::property(decoded.world, actor, stock);
+        return std::get<typed::UnsignedValue>(std::get<typed::ScalarValue>(value.value.value())).amount.value();
+    };
+    return {quantity(helper), quantity(learner), quantity(stranger)};
+}
 
 TEST(Activity, UDA08Workshop) {
     const auto p = workshop();
@@ -12,6 +26,7 @@ TEST(Activity, UDA08Workshop) {
         ASSERT_TRUE(c.intention(actor, actor));
         EXPECT_EQ(c.intention(actor, actor)->key.action, 1u);
     }
+    EXPECT_EQ(balances(c), (std::array<U, 3>{999, 1001, 1000}));
     const auto first = c.last_agenda_id() + 1;
     start(c);
     EXPECT_EQ(c.undertake(first, learner, pair), no_change);
@@ -31,12 +46,14 @@ TEST(Activity, UDA08Workshop) {
     ASSERT_EQ(copy.advance(8).status, completed);
     EXPECT_EQ(copy.availability(helper)->remaining, 1u);
     EXPECT_EQ(copy.activity(helper, helper)->cursor, 2u);
+    EXPECT_EQ(balances(copy), (std::array<U, 3>{998, 1002, 1000}));
     ASSERT_EQ(copy.advance(12).status, completed);
     ASSERT_EQ(c.advance(12).status, completed);
     EXPECT_EQ(save(copy), save(c));
     EXPECT_EQ(c.availability(witness)->available(), 2u);
     EXPECT_EQ(c.availability(stranger)->available(), 1u);
     EXPECT_EQ(c.activity(learner, learner)->confirmed_ticks, 7u);
+    EXPECT_EQ(balances(c), (std::array<U, 3>{998, 1001, 1001}));
     EXPECT_EQ(c.activity(learner, learner)->state, CommitmentState::completed);
     for (auto actor : pair) {
         const auto next = c.intention(actor, actor);
@@ -150,6 +167,7 @@ TEST(Activity, InsufficientStockCannotAccreditAStage) {
     start(c);
     ASSERT_EQ(c.advance(12).status, completed);
     EXPECT_EQ(c.availability(helper)->remaining, 2000u);
+    EXPECT_EQ(balances(c), (std::array<U, 3>{999, 1001, 1000}));
     EXPECT_EQ(c.availability(helper)->reserved, 0u);
     EXPECT_EQ(c.activity(learner, learner)->cursor, 1u);
     EXPECT_EQ(c.inspect(helper, learner)->values[5].effective(), 6);

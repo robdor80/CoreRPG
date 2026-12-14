@@ -86,6 +86,19 @@ void *operator new(std::size_t n) {
 void operator delete(void *p) noexcept { std::free(p); }
 void operator delete(void *p, std::size_t) noexcept { std::free(p); }
 
+// Practical study develops acquired competence independently of the
+// immutable aptitude. The previous enrollment and history stay unchanged.
+bool practice_credit(const Input &in, Proposal &q) noexcept {
+    if (!std::holds_alternative<AgendaCommitmentStep>(in.terminal.request.payload))
+        return propose(in, q);
+    q.values[q.count++] = {{1}, 3};
+    q.values[q.count++] = {{6}, 2};
+    q.values[q.count++] = {{8}, 12};
+    q.values[q.count++] = {{10}, 20};
+    q.interests[q.scores++] = {{1}, -6};
+    return true;
+}
+
 // A separate registry per scale. The observer cohorts are fixed by the signed
 // request sequence, not by mutable benchmark counters during prefix replay.
 template <U N> void social_policy(Policy &p) {
@@ -186,7 +199,7 @@ int main(int argc, char **argv) {
         p.propose = [](const Input &in, Proposal &q) noexcept {
             if (transfer(in.terminal.request)->action_kind == 3)
                 return true;
-            if (!propose(in, q))
+            if (!practice_credit(in, q))
                 return false;
             if (q.enrollment && in.recipient.value() % 2 == 0) {
                 for (std::uint16_t i = 11; i <= 17; ++i)
@@ -201,7 +214,7 @@ int main(int argc, char **argv) {
         using namespace psych::memory;
         if (n != 1000)
             p.propose = [](const Input &in, Proposal &q) noexcept {
-                return transfer(in.terminal.request)->action_kind == 3 || propose(in, q);
+                return transfer(in.terminal.request)->action_kind == 3 || practice_credit(in, q);
             };
         p.memory_rules = memory_fixture::remembered().memory_rules;
         p.memory_rules->manifest = {'B'};
@@ -300,7 +313,7 @@ int main(int argc, char **argv) {
         rules.catalog = {rest, practice, study};
         if (activities) {
             namespace ai = psych::autonomy;
-            rules.manifest.push_back(3);
+            rules.manifest.push_back(4);
             rules.initial_site = [](EntityId) noexcept { return donor; };
             rules.consent = [](EntityId, EntityId, ai::Contact, const ai::Candidate &option) noexcept {
                 return option.gates.allow() && option.signals[static_cast<std::size_t>(Signal::interest)] >= -100;
@@ -767,7 +780,7 @@ int main(int argc, char **argv) {
             });
             // The durable file owns the bytes. Do not retain a redundant
             // output image while independently reading and validating it.
-            const auto digest = HistoryPersistence::hash(image);
+            const auto digest = activities ? HistoryPersistence::hash(image) : ProceduralFingerprint{};
             if (activities) Bytes(0).swap(image);
             measure("i1_restore", j, 1, [&] {
                 check(!std::fseek(file.get(), 0, SEEK_SET));
@@ -788,9 +801,15 @@ int main(int argc, char **argv) {
                 const auto result = c.activity(actor, actor);
                 check(result && result->state == CommitmentState::completed && result->confirmed_ticks == 2);
                 const auto row = c.inspect(donor, actor);
-                check(row && row->values[0].event == result->checkpoint);
+                check(row && row->values[0].event == result->checkpoint &&
+                      row->values[5].event == result->checkpoint && row->values[5].effective() == 8);
             }
-            print_digest("drained", save(c));
+            measure("i2_final", 0, n, [&] {
+                const auto final_image = save(c);
+                check(!final_image.empty());
+                archive = final_image.size();
+                print_digest("drained", final_image);
+            });
             std::cerr << "I2 decisions " << decisions << " sessions " << n / 20
                       << " participants credited " << n << " effects " << effects << " events " << events << '\n';
             return 0;

@@ -245,6 +245,25 @@ std::optional<ReservationCapacity> Campaign::availability(EntityId resource) con
     return {};
 }
 
+bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
+    if (now() >= end || end - now() <= duration(p) + 1 || !access(*root, actor, p)) return false;
+    const auto it = root->occupations.find(actor);
+    EntityId position;
+    if (it != root->occupations.end()) position = it->second.location;
+    const auto placement = root->policy().autonomy_rules->initial_site;
+    if (!position.is_valid() && placement) position = placement(actor);
+    if (p.site.is_valid() && position != (p.transit ? p.origin : p.site)) return false;
+    const auto available = [&](EntityId id, U amount) {
+        const auto *capacity = root->timeline.reservation_capacity(id);
+        return capacity && capacity->available() >= amount;
+    };
+    if ((p.site.is_valid() && !available(p.site, 1)) ||
+        (p.equipment.is_valid() && !available(p.equipment, 1))) return false;
+    for (const auto &stage : p.stages)
+        if (stage.consume && !available(stage.counterparty, stage.amount)) return false;
+    return true;
+}
+
 TimelineStatus Campaign::invite(U id, EntityId actor, EntityId recipient) {
     if (!root || root->partial() || actor == recipient || !recipient.is_valid() || now() == UINT64_MAX ||
         !root->policy().autonomy_rules) return invalid_request;
