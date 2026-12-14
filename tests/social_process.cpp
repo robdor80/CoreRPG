@@ -1,4 +1,5 @@
 #include "fixtures/social/domains.hpp"
+#include "fixtures/physiology/pack.hpp"
 #include <iostream>
 
 namespace {
@@ -40,16 +41,20 @@ Decision choose(const Controls &fixed, std::span<const Recollection> evidence) {
 }
 } // namespace
 int main(int argc, char **argv) {
-    if (argc != 3)
+    const bool body_mode = argc == 4 && std::string_view(argv[3]) == "body";
+    if (!body_mode && argc != 3)
         return 1;
     const bool write = std::string_view(argv[1]) == "write";
     std::optional<Controls> baseline;
     const Decision a{'A', 0, 0, {}}, b{'B', 0, 1, std::pair{helper, U{2}}};
     for (unsigned k : {32U, 30U, 31U}) {
         Campaign w;
+        auto policy = domain();
+        if (body_mode)
+            policy.body_rules = physiology_fixture::rules();
         const auto path = std::string(argv[2]) + std::to_string(k);
         if (write) {
-            if (w.create(initial(), {}, schema(), domain(), branch) != ok)
+            if (w.create(initial(), {}, schema(), policy, branch) != ok)
                 return 2;
             send(w, 1, 1);
             send(w, 2, k);
@@ -63,9 +68,11 @@ int main(int argc, char **argv) {
         } else {
             std::ifstream in(path, std::ios::binary);
             Bytes bytes{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
-            if (w.restore(bytes, schema(), domain(), branch) != ok || save(w) != bytes)
+            if (w.restore(bytes, schema(), policy, branch) != ok || save(w) != bytes)
                 return 4;
         }
+        if (body_mode && w.condition(learner, learner, physiology_fixture::food).value().value != 101)
+            return 10;
         const auto before = save(w);
         auto profile = w.query(learner, learner, Purpose::self).value();
         auto view = w.social_view(learner, learner).value();

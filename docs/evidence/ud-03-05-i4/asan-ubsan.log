@@ -1,0 +1,356 @@
+Internal ctest changing into directory: /tmp/san
+UpdateCTestConfiguration  from :/tmp/san/DartConfiguration.tcl
+Parse Config file:/tmp/san/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/tmp/san/DartConfiguration.tcl
+Parse Config file:/tmp/san/DartConfiguration.tcl
+Test project /tmp/san
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 15
+      Start 15: Physiology.P19.ProfileApplicabilityAndParity
+
+15: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P19.ProfileApplicabilityAndParity" "--gtest_also_run_disabled_tests"
+15: Working Directory: /tmp/san/tests
+15: Test timeout computed to be: 1500
+15: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+15: Note: Google Test filter = P19.ProfileApplicabilityAndParity
+15: [==========] Running 1 test from 1 test suite.
+15: [----------] Global test environment set-up.
+15: [----------] 1 test from P19
+15: [ RUN      ] P19.ProfileApplicabilityAndParity
+15: [       OK ] P19.ProfileApplicabilityAndParity (58 ms)
+15: [----------] 1 test from P19 (58 ms total)
+15:
+15: [----------] Global test environment tear-down
+15: [==========] 1 test from 1 test suite ran. (59 ms total)
+15: [  PASSED  ] 1 test.
+ 1/18 Test #15: Physiology.P19.ProfileApplicabilityAndParity ...................................   Passed    0.19 sec
+test 16
+      Start 16: Physiology.P19.InvalidRegistryAndDuplicateAuthority
+
+16: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P19.InvalidRegistryAndDuplicateAuthority" "--gtest_also_run_disabled_tests"
+16: Working Directory: /tmp/san/tests
+16: Test timeout computed to be: 1500
+16: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+16: Note: Google Test filter = P19.InvalidRegistryAndDuplicateAuthority
+16: [==========] Running 1 test from 1 test suite.
+16: [----------] Global test environment set-up.
+16: [----------] 1 test from P19
+16: [ RUN      ] P19.InvalidRegistryAndDuplicateAuthority
+16: [       OK ] P19.InvalidRegistryAndDuplicateAuthority (28 ms)
+16: [----------] 1 test from P19 (28 ms total)
+16:
+16: [----------] Global test environment tear-down
+16: [==========] 1 test from 1 test suite ran. (28 ms total)
+16: [  PASSED  ] 1 test.
+ 2/18 Test #16: Physiology.P19.InvalidRegistryAndDuplicateAuthority ............................   Passed    0.07 sec
+test 17
+      Start 17: Physiology.P20.ExactDiscreteRestAndPartition
+
+17: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P20.ExactDiscreteRestAndPartition" "--gtest_also_run_disabled_tests"
+17: Working Directory: /tmp/san/tests
+17: Test timeout computed to be: 1500
+17: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+17: Note: Google Test filter = P20.ExactDiscreteRestAndPartition
+17: [==========] Running 1 test from 1 test suite.
+17: [----------] Global test environment set-up.
+17: [----------] 1 test from P20
+17: [ RUN      ] P20.ExactDiscreteRestAndPartition
+17: [       OK ] P20.ExactDiscreteRestAndPartition (1945 ms)
+17: [----------] 1 test from P20 (1945 ms total)
+17:
+17: [----------] Global test environment tear-down
+17: [==========] 1 test from 1 test suite ran. (1946 ms total)
+17: [  PASSED  ] 1 test.
+ 3/18 Test #17: Physiology.P20.ExactDiscreteRestAndPartition ...................................   Passed    2.00 sec
+test 18
+      Start 18: Physiology.P20.TieBeforeChangeBudgetAndContinuation
+
+18: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P20.TieBeforeChangeBudgetAndContinuation" "--gtest_also_run_disabled_tests"
+18: Working Directory: /tmp/san/tests
+18: Test timeout computed to be: 1500
+18: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+18: Note: Google Test filter = P20.TieBeforeChangeBudgetAndContinuation
+18: [==========] Running 1 test from 1 test suite.
+18: [----------] Global test environment set-up.
+18: [----------] 1 test from P20
+18: [ RUN      ] P20.TieBeforeChangeBudgetAndContinuation
+18: [       OK ] P20.TieBeforeChangeBudgetAndContinuation (37 ms)
+18: [----------] 1 test from P20 (37 ms total)
+18:
+18: [----------] Global test environment tear-down
+18: [==========] 1 test from 1 test suite ran. (37 ms total)
+18: [  PASSED  ] 1 test.
+ 4/18 Test #18: Physiology.P20.TieBeforeChangeBudgetAndContinuation ............................   Passed    0.08 sec
+test 19
+      Start 19: Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange
+
+19: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P20.CancelPendingRateAndRejectUnauthorizedChange" "--gtest_also_run_disabled_tests"
+19: Working Directory: /tmp/san/tests
+19: Test timeout computed to be: 1500
+19: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+19: Note: Google Test filter = P20.CancelPendingRateAndRejectUnauthorizedChange
+19: [==========] Running 1 test from 1 test suite.
+19: [----------] Global test environment set-up.
+19: [----------] 1 test from P20
+19: [ RUN      ] P20.CancelPendingRateAndRejectUnauthorizedChange
+19: [       OK ] P20.CancelPendingRateAndRejectUnauthorizedChange (13 ms)
+19: [----------] 1 test from P20 (13 ms total)
+19:
+19: [----------] Global test environment tear-down
+19: [==========] 1 test from 1 test suite ran. (13 ms total)
+19: [  PASSED  ] 1 test.
+ 5/18 Test #19: Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange ....................   Passed    0.06 sec
+test 20
+      Start 20: Physiology.P21.MealRequiresExecutionAndOneReceipt
+
+20: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P21.MealRequiresExecutionAndOneReceipt" "--gtest_also_run_disabled_tests"
+20: Working Directory: /tmp/san/tests
+20: Test timeout computed to be: 1500
+20: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+20: Note: Google Test filter = P21.MealRequiresExecutionAndOneReceipt
+20: [==========] Running 1 test from 1 test suite.
+20: [----------] Global test environment set-up.
+20: [----------] 1 test from P21
+20: [ RUN      ] P21.MealRequiresExecutionAndOneReceipt
+20: [       OK ] P21.MealRequiresExecutionAndOneReceipt (81 ms)
+20: [----------] 1 test from P21 (81 ms total)
+20:
+20: [----------] Global test environment tear-down
+20: [==========] 1 test from 1 test suite ran. (82 ms total)
+20: [  PASSED  ] 1 test.
+ 6/18 Test #20: Physiology.P21.MealRequiresExecutionAndOneReceipt ..............................   Passed    0.16 sec
+test 21
+      Start 21: Physiology.P21.LateFailureDiscardsAllFourFamilies
+
+21: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P21.LateFailureDiscardsAllFourFamilies" "--gtest_also_run_disabled_tests"
+21: Working Directory: /tmp/san/tests
+21: Test timeout computed to be: 1500
+21: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+21: Note: Google Test filter = P21.LateFailureDiscardsAllFourFamilies
+21: [==========] Running 1 test from 1 test suite.
+21: [----------] Global test environment set-up.
+21: [----------] 1 test from P21
+21: [ RUN      ] P21.LateFailureDiscardsAllFourFamilies
+21: [       OK ] P21.LateFailureDiscardsAllFourFamilies (22 ms)
+21: [----------] 1 test from P21 (22 ms total)
+21:
+21: [----------] Global test environment tear-down
+21: [==========] 1 test from 1 test suite ran. (22 ms total)
+21: [  PASSED  ] 1 test.
+ 7/18 Test #21: Physiology.P21.LateFailureDiscardsAllFourFamilies ..............................   Passed    0.07 sec
+test 22
+      Start 22: Physiology.P21.InterruptedRecoveryAndPersistentCause
+
+22: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P21.InterruptedRecoveryAndPersistentCause" "--gtest_also_run_disabled_tests"
+22: Working Directory: /tmp/san/tests
+22: Test timeout computed to be: 1500
+22: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+22: Note: Google Test filter = P21.InterruptedRecoveryAndPersistentCause
+22: [==========] Running 1 test from 1 test suite.
+22: [----------] Global test environment set-up.
+22: [----------] 1 test from P21
+22: [ RUN      ] P21.InterruptedRecoveryAndPersistentCause
+22: [       OK ] P21.InterruptedRecoveryAndPersistentCause (27 ms)
+22: [----------] 1 test from P21 (27 ms total)
+22:
+22: [----------] Global test environment tear-down
+22: [==========] 1 test from 1 test suite ran. (28 ms total)
+22: [  PASSED  ] 1 test.
+ 8/18 Test #22: Physiology.P21.InterruptedRecoveryAndPersistentCause ...........................   Passed    0.07 sec
+test 23
+      Start 23: Physiology.P21.EffectLimitAndProfessionalInspection
+
+23: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P21.EffectLimitAndProfessionalInspection" "--gtest_also_run_disabled_tests"
+23: Working Directory: /tmp/san/tests
+23: Test timeout computed to be: 1500
+23: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+23: Note: Google Test filter = P21.EffectLimitAndProfessionalInspection
+23: [==========] Running 1 test from 1 test suite.
+23: [----------] Global test environment set-up.
+23: [----------] 1 test from P21
+23: [ RUN      ] P21.EffectLimitAndProfessionalInspection
+23: [       OK ] P21.EffectLimitAndProfessionalInspection (23 ms)
+23: [----------] 1 test from P21 (23 ms total)
+23:
+23: [----------] Global test environment tear-down
+23: [==========] 1 test from 1 test suite ran. (24 ms total)
+23: [  PASSED  ] 1 test.
+ 9/18 Test #23: Physiology.P21.EffectLimitAndProfessionalInspection ............................   Passed    0.06 sec
+test 24
+      Start 24: Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+
+24: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery" "--gtest_also_run_disabled_tests"
+24: Working Directory: /tmp/san/tests
+24: Test timeout computed to be: 1500
+24: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+24: Note: Google Test filter = P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+24: [==========] Running 1 test from 1 test suite.
+24: [----------] Global test environment set-up.
+24: [----------] 1 test from P22
+24: [ RUN      ] P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+24: [       OK ] P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery (29 ms)
+24: [----------] 1 test from P22 (29 ms total)
+24:
+24: [----------] Global test environment tear-down
+24: [==========] 1 test from 1 test suite ran. (29 ms total)
+24: [  PASSED  ] 1 test.
+10/18 Test #24: Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery ...   Passed    0.07 sec
+test 25
+      Start 25: Physiology.P22.PureFunctionalCounterfactual
+
+25: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P22.PureFunctionalCounterfactual" "--gtest_also_run_disabled_tests"
+25: Working Directory: /tmp/san/tests
+25: Test timeout computed to be: 1500
+25: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+25: Note: Google Test filter = P22.PureFunctionalCounterfactual
+25: [==========] Running 1 test from 1 test suite.
+25: [----------] Global test environment set-up.
+25: [----------] 1 test from P22
+25: [ RUN      ] P22.PureFunctionalCounterfactual
+25: [       OK ] P22.PureFunctionalCounterfactual (26 ms)
+25: [----------] 1 test from P22 (27 ms total)
+25:
+25: [----------] Global test environment tear-down
+25: [==========] 1 test from 1 test suite ran. (27 ms total)
+25: [  PASSED  ] 1 test.
+11/18 Test #25: Physiology.P22.PureFunctionalCounterfactual ....................................   Passed    0.07 sec
+test 26
+      Start 26: Physiology.P22.NoPrivateProjectionThroughProfessionalGrant
+
+26: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P22.NoPrivateProjectionThroughProfessionalGrant" "--gtest_also_run_disabled_tests"
+26: Working Directory: /tmp/san/tests
+26: Test timeout computed to be: 1500
+26: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+26: Note: Google Test filter = P22.NoPrivateProjectionThroughProfessionalGrant
+26: [==========] Running 1 test from 1 test suite.
+26: [----------] Global test environment set-up.
+26: [----------] 1 test from P22
+26: [ RUN      ] P22.NoPrivateProjectionThroughProfessionalGrant
+26: [       OK ] P22.NoPrivateProjectionThroughProfessionalGrant (28 ms)
+26: [----------] 1 test from P22 (28 ms total)
+26:
+26: [----------] Global test environment tear-down
+26: [==========] 1 test from 1 test suite ran. (28 ms total)
+26: [  PASSED  ] 1 test.
+12/18 Test #26: Physiology.P22.NoPrivateProjectionThroughProfessionalGrant .....................   Passed    0.07 sec
+test 27
+      Start 27: Physiology.P23.RootExactPlusMinusOne
+
+27: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P23.RootExactPlusMinusOne" "--gtest_also_run_disabled_tests"
+27: Working Directory: /tmp/san/tests
+27: Test timeout computed to be: 1500
+27: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+27: Note: Google Test filter = P23.RootExactPlusMinusOne
+27: [==========] Running 1 test from 1 test suite.
+27: [----------] Global test environment set-up.
+27: [----------] 1 test from P23
+27: [ RUN      ] P23.RootExactPlusMinusOne
+27: [       OK ] P23.RootExactPlusMinusOne (38 ms)
+27: [----------] 1 test from P23 (38 ms total)
+27:
+27: [----------] Global test environment tear-down
+27: [==========] 1 test from 1 test suite ran. (38 ms total)
+27: [  PASSED  ] 1 test.
+13/18 Test #27: Physiology.P23.RootExactPlusMinusOne ...........................................   Passed    0.09 sec
+test 28
+      Start 28: Physiology.P23.IndependentVectorsAndUpgrade
+
+28: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P23.IndependentVectorsAndUpgrade" "--gtest_also_run_disabled_tests"
+28: Working Directory: /tmp/san/tests
+28: Test timeout computed to be: 1500
+28: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+28: Note: Google Test filter = P23.IndependentVectorsAndUpgrade
+28: [==========] Running 1 test from 1 test suite.
+28: [----------] Global test environment set-up.
+28: [----------] 1 test from P23
+28: [ RUN      ] P23.IndependentVectorsAndUpgrade
+28: [       OK ] P23.IndependentVectorsAndUpgrade (96 ms)
+28: [----------] 1 test from P23 (96 ms total)
+28:
+28: [----------] Global test environment tear-down
+28: [==========] 1 test from 1 test suite ran. (96 ms total)
+28: [  PASSED  ] 1 test.
+14/18 Test #28: Physiology.P23.IndependentVectorsAndUpgrade ....................................   Passed    0.15 sec
+test 29
+      Start 29: Physiology.P23.FalseAnchorCauseAndTruncation
+
+29: Test command: /tmp/san/tests/corerpg_physiology_tests "--gtest_filter=P23.FalseAnchorCauseAndTruncation" "--gtest_also_run_disabled_tests"
+29: Working Directory: /tmp/san/tests
+29: Test timeout computed to be: 1500
+29: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+29: Note: Google Test filter = P23.FalseAnchorCauseAndTruncation
+29: [==========] Running 1 test from 1 test suite.
+29: [----------] Global test environment set-up.
+29: [----------] 1 test from P23
+29: [ RUN      ] P23.FalseAnchorCauseAndTruncation
+29: [       OK ] P23.FalseAnchorCauseAndTruncation (1326 ms)
+29: [----------] 1 test from P23 (1327 ms total)
+29:
+29: [----------] Global test environment tear-down
+29: [==========] 1 test from 1 test suite ran. (1327 ms total)
+29: [  PASSED  ] 1 test.
+15/18 Test #29: Physiology.P23.FalseAnchorCauseAndTruncation ...................................   Passed    1.39 sec
+test 88
+      Start 88: Physiology.P23.Allocation
+
+88: Test command: /tmp/san/tests/corerpg_psychology_allocation "body"
+88: Working Directory: /tmp/san/tests
+88: Test timeout computed to be: 1500
+88: reserve 15 allocation cuts
+88: receive 15 allocation cuts
+88: defer 15 allocation cuts
+88: restore 146 allocation cuts
+88: capture 13 allocation cuts
+88: edit 17 allocation cuts
+88: page 1 allocation cuts
+88: ack 0 allocation cuts
+16/18 Test #88: Physiology.P23.Allocation ......................................................   Passed    1.59 sec
+test 89
+      Start 89: Physiology.P23.Counterfactual_write
+
+89: Test command: /tmp/san/tests/corerpg_social_process "write" "/tmp/san/tests/body-20261213221824.bin" "body"
+89: Working Directory: /tmp/san/tests
+89: Test timeout computed to be: 1500
+89: 32 A scores 0 0
+89: 30 B scores 0 1 visible participant 1 learned 2
+89: 31 A scores 0 0
+17/18 Test #89: Physiology.P23.Counterfactual_write ............................................   Passed    0.16 sec
+test 90
+      Start 90: Physiology.P23.Counterfactual_read
+
+90: Test command: /tmp/san/tests/corerpg_social_process "read" "/tmp/san/tests/body-20261213221824.bin" "body"
+90: Working Directory: /tmp/san/tests
+90: Test timeout computed to be: 1500
+90: 32 A scores 0 0
+90: 30 B scores 0 1 visible participant 1 learned 2
+90: 31 A scores 0 0
+18/18 Test #90: Physiology.P23.Counterfactual_read .............................................   Passed    0.12 sec
+
+The following tests passed:
+	Physiology.P19.ProfileApplicabilityAndParity
+	Physiology.P19.InvalidRegistryAndDuplicateAuthority
+	Physiology.P20.ExactDiscreteRestAndPartition
+	Physiology.P20.TieBeforeChangeBudgetAndContinuation
+	Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange
+	Physiology.P21.MealRequiresExecutionAndOneReceipt
+	Physiology.P21.LateFailureDiscardsAllFourFamilies
+	Physiology.P21.InterruptedRecoveryAndPersistentCause
+	Physiology.P21.EffectLimitAndProfessionalInspection
+	Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+	Physiology.P22.PureFunctionalCounterfactual
+	Physiology.P22.NoPrivateProjectionThroughProfessionalGrant
+	Physiology.P23.RootExactPlusMinusOne
+	Physiology.P23.IndependentVectorsAndUpgrade
+	Physiology.P23.FalseAnchorCauseAndTruncation
+	Physiology.P23.Allocation
+	Physiology.P23.Counterfactual_write
+	Physiology.P23.Counterfactual_read
+
+100% tests passed, 0 tests failed out of 18
+
+Total Test time (real) =   6.48 sec

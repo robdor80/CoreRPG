@@ -1,0 +1,11 @@
+Linux x86_64
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+200000 100000
+8589934592
+g++ (Debian 14.2.0-19) 14.2.0
+Release -O3 -DNDEBUG C++20, seed 3505
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+34bda0bd6bb33e09c9a9f881890f9265f7783e8ad71b03c80c1f37dac3090696  /tmp/p24
+c633f7c4656a8e4503c3fcdf34c6b06f104d9315699e4aadc3a02aa2dc70c7f2  /tmp/control2
+49d5594d1f40f9ad4c50d7563d7f9ab96c4e137bec8003dbae450a6d3ed0a2ee  /tmp/full

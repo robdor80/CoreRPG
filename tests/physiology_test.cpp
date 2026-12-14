@@ -1,0 +1,534 @@
+#include "../src/persistence_internal.hpp"
+#include "../src/psychology_internal.hpp"
+#include "fixtures/physiology/pack.hpp"
+#include "fixtures/social/domains.hpp"
+#include <corerpg/inspector.hpp>
+#include <gtest/gtest.h>
+namespace {
+using namespace domains;
+namespace pf = physiology_fixture;
+namespace bio = corerpg::psych::body;
+using enum TimelineStatus;
+
+Policy field(bool alternative = false) {
+    auto p = domain();
+    p.authorize = pf::permit;
+    auto& r = p.body_rules.emplace(pf::rules());
+    r.manifest = {'D', static_cast<unsigned char>(alternative)};
+    // A second pack omits food entirely. A consignment here causes exertion only.
+    if (alternative) {
+        auto& b = r.catalog.front();
+        b.key = "test.pack:solar";
+        b.measures.erase(b.measures.begin());
+        b.tasks[0].weights = {0, 0, -2};
+        b.tasks[1].weights = {-2, -4, 0};
+    }
+    r.apply = [](const AgendaRecord& e, EntityId owner, bio::Key, bio::Effects& q) noexcept {
+        const auto& t = *transfer(e.request);
+        if (owner != t.target || t.magnitude != 1)
+            return true;
+        switch (t.action_kind) {
+        case 2: // confirmed unit to consumption
+            q.entries[q.count++] = {1, -40};
+            q.entries[q.count++] = {4, 10, -2};
+            break;
+        case 33: // heavy load with accredited functional restriction
+            q.entries[q.count++] = {2, 120, -5};
+            q.entries[q.count++] = {3, 20};
+            break;
+        case 34:
+            q.entries[q.count++] = {1, INT64_MAX};
+            break;
+        case 35:
+            q.entries[q.count++] = {2, 0, 0};
+            break;
+        case 36:
+            q.entries[q.count++] = {2, 0, -5};
+            break;
+        case 37:
+            q.entries[q.count++] = {4, 30, -1};
+            break;
+        }
+        return true;
+    };
+    if (alternative)
+        r.apply = [](const AgendaRecord& e, EntityId owner, bio::Key, bio::Effects& q) noexcept {
+            const auto& t = *transfer(e.request);
+            if (owner == t.target && t.action_kind == 37 && t.magnitude == 1)
+                q.entries[q.count++] = {3, 60, -2};
+            return true;
+        };
+    return p;
+}
+auto value(const Campaign& w, std::string_view key) {
+    return w.condition(learner, learner, key).value().value;
+}
+void start(Campaign& w, const Policy& p, int rate = 0) {
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    send(w, 1, 1);
+    ASSERT_EQ(w.enroll_temporal(pf::anchor(learner, rate), pf::consent), completed);
+}
+TEST(P19, ProfileApplicabilityAndParity) {
+    Campaign player, npc, solar, off;
+    start(player, field());
+    start(npc, field());
+    start(solar, field(true));
+    ASSERT_EQ(off.create(initial(), {}, schema(), domain(), branch), ok);
+    send(off, 1, 1);
+    for (auto* w : {&player, &npc, &solar, &off}) {
+        send(*w, 2, 37);
+        EXPECT_EQ(w->advance(7).status, completed);
+    }
+    EXPECT_EQ(save(player), save(npc));
+    EXPECT_EQ(value(player, pf::stress), 25);
+    EXPECT_EQ(value(solar, pf::stress), 50);
+    EXPECT_EQ(value(player, pf::injury), 0);
+    EXPECT_FALSE(solar.condition(learner, learner, pf::food));
+    EXPECT_EQ(solar.usage().measures, 3u);
+    EXPECT_EQ(off.usage().bodies + off.usage().anchors + off.usage().body_reserved, 0u);
+    EXPECT_FALSE(off.capacity(learner, learner, pf::attention));
+    EXPECT_EQ(player.capacity(learner, learner, pf::attention)->score, 547);
+    EXPECT_EQ(solar.capacity(learner, learner, pf::attention)->score, 540);
+    EXPECT_EQ(aims(player), aims(solar));
+}
+TEST(P19, InvalidRegistryAndDuplicateAuthority) {
+    Campaign w;
+    for (int i = 0; i < 9; ++i) {
+        auto p = field();
+        auto& b = p.body_rules->catalog[0];
+        switch (i) {
+        case 0:
+            b.measures[0].scale = 4;
+            break;
+        case 1:
+            b.measures[0].initial = -1;
+            break;
+        case 2:
+            b.measures[0].key = dim(8);
+            break;
+        case 3:
+            b.measures[0].key = b.temporal_key;
+            break;
+        case 4:
+            b.tasks[0].divisor = 0;
+            break;
+        case 5:
+            b.tasks[0].aptitude = 4;
+            break;
+        case 6:
+            b.measures[0].max_rate = INT32_MIN;
+            break;
+        case 7:
+            p.body_rules->version = 0;
+            break;
+        case 8:
+            b.tasks[0].weights[4] = 1;
+            break;
+        }
+        EXPECT_NE(w.create(initial(), {}, schema(), p, branch), ok) << i;
+    }
+}
+TEST(P20, ExactDiscreteRestAndPartition) {
+    Bytes previous;
+    for (auto part : {200u, 1u, 7u, 64u, 0u}) {
+        auto p = field();
+        Campaign w;
+        start(w, p, 3);
+        // Keep a second sleeper subscribed elsewhere. No delivery on either crossing.
+        ASSERT_EQ(w.enroll_temporal(pf::anchor(witness, 3, 82), pf::consent), completed);
+        const std::array<std::pair<int, int>, 7> changes{
+            {{9, -2}, {12, 0}, {16, 5}, {19, -7}, {26, 0}, {35, 10}, {140, -10}}};
+        U id = 1;
+        for (auto [tick, rate] : changes)
+            ASSERT_EQ(w.schedule(pf::effort(learner, ++id, tick, rate)), completed);
+        int x = 0, rate = 3, other = 0, crossings = 0;
+        U events = 0;
+        unsigned next = part ? part : 3;
+        for (unsigned t = 2; t <= 200; t++) {
+            int y = std::clamp(x + rate, 0, 1000), z = std::min(other + 3, 1000);
+            for (int h : {30, 31}) {
+                crossings += (x >= h) != (y >= h);
+                crossings += (other >= h) != (z >= h);
+            }
+            x = y;
+            other = z;
+            for (auto [tick, v] : changes)
+                if (static_cast<unsigned>(tick) == t)
+                    rate = v;
+            if (t != 200 && t < next)
+                continue;
+            next = t + (part ? part : 1 + (t * 11) % 23);
+            auto result = w.advance(t);
+            ASSERT_EQ(result.status, completed);
+            events += result.events;
+            ASSERT_EQ(value(w, pf::fatigue), x) << t;
+            ASSERT_EQ(value(w, pf::food), 99 + static_cast<int>(t));
+            ASSERT_EQ(w.capacity(learner, learner, pf::attention)->score, (5500 - x) / 10);
+            if (part == 1 || part == 0) {
+                auto bytes = save(w);
+                ASSERT_EQ(w.restore(bytes, schema(), p, branch), ok) << t;
+                ASSERT_EQ(save(w), bytes);
+            }
+        }
+        EXPECT_EQ(events, changes.size() + crossings);
+        EXPECT_EQ(w.usage().receipts, 1u);
+        if (!previous.empty())
+            EXPECT_EQ(save(w), previous);
+        previous = save(w);
+    }
+}
+TEST(P20, TieBeforeChangeBudgetAndContinuation) {
+    Campaign w;
+    auto p = field();
+    start(w, p, 8);
+    ASSERT_EQ(w.schedule(pf::effort(learner, 2, 5, -4)), completed);
+    ASSERT_EQ(w.advance(4).status, completed);
+    auto prior = save(w);
+    ASSERT_EQ(w.restore(prior, schema(), p, branch), ok);
+    auto first = w.advance(5, {1, 64, 1});
+    ASSERT_TRUE(first.more);
+    EXPECT_EQ(first.events, 1u);
+    EXPECT_FALSE(w.capacity(learner, learner, pf::attention));
+    auto half = save(w);
+    ASSERT_EQ(w.restore(half, schema(), p, branch), ok);
+    auto second = w.advance(5, {64, 0, 64});
+    EXPECT_EQ(second.events, 1u);
+    EXPECT_EQ(second.status, effect_limit);
+    EXPECT_EQ(w.advance(5).events, 1u);
+    EXPECT_EQ(value(w, pf::fatigue), 32);
+    EXPECT_EQ(w.usage().crossing_reserve, 212u);
+    auto after = save(w);
+    ASSERT_EQ(w.restore(after, schema(), p, branch), ok);
+    EXPECT_EQ(w.advance(6).events, 2u);
+    EXPECT_EQ(value(w, pf::fatigue), 28);
+    EXPECT_EQ(w.advance(UINT64_MAX).events, 0u);
+    EXPECT_EQ(value(w, pf::fatigue), 0);
+    EXPECT_EQ(value(w, pf::food), 1000);
+}
+TEST(P20, CancelPendingRateAndRejectUnauthorizedChange) {
+    Campaign w;
+    start(w, field(), 3);
+    auto rest = pf::effort(learner, 2, 5, -3);
+    rest.lifecycle.emplace().expires_at = 6;
+    ASSERT_EQ(w.schedule(rest), completed);
+    AgendaRequest cancel;
+    cancel.actor = learner;
+    cancel.key = {4, AgendaClass::control, 3};
+    cancel.payload = AgendaControl{AgendaControlKind::cancel, 2, 0, 12, 7, 15};
+    ASSERT_EQ(w.schedule(cancel), completed);
+    ASSERT_EQ(w.schedule(pf::effort(learner, 4, 6, -11)), completed);
+    EXPECT_EQ(w.advance(11).events, 4u);
+    EXPECT_EQ(value(w, pf::fatigue), 30);
+}
+// Inspect the saved typed stock independently of the B4 effect and the callback.
+U stock_at(const Bytes& bytes, EntityId owner) {
+    corerpg::psych::detail::Root copy;
+    copy.decode(bytes, schema(), {}, nullptr, nullptr);
+    auto v = typed::TypedState::property(copy.world, owner, stock);
+    return std::get<typed::UnsignedValue>(std::get<typed::ScalarValue>(v.value.value()))
+        .amount.value();
+}
+TEST(P21, MealRequiresExecutionAndOneReceipt) {
+    Campaign w;
+    auto p = field();
+    start(w, p);
+    const auto inventory = save(w);
+    auto fail = order(2, 2);
+    std::get<AgendaTransfer>(fail.payload).expected_revision = 0;
+    ASSERT_EQ(w.schedule(fail), completed);
+    ASSERT_TRUE(w.advance(2, {1, 64, 64}).more);
+    auto prior = w.pending().value();
+    EXPECT_EQ(w.receive(prior, w.revision()).receipt.value().outcome, Outcome::unsuccessful);
+    EXPECT_EQ(value(w, pf::food), 101);
+    EXPECT_EQ(stock_at(save(w), helper), stock_at(inventory, helper));
+    EXPECT_EQ(stock_at(save(w), learner), stock_at(inventory, learner));
+    auto meal = order(3, 2);
+    ASSERT_EQ(w.schedule(meal), completed);
+    EXPECT_EQ(w.usage().body_reserved, 0u);
+    const auto rev = w.revision();
+    ASSERT_TRUE(w.advance(3, {1, 64, 64}).more);
+    EXPECT_EQ(w.revision(), rev + 1);
+    auto pair = w.pending().value();
+    auto before = save(w);
+    EXPECT_EQ(stock_at(before, helper) + 1, stock_at(inventory, helper));
+    EXPECT_EQ(stock_at(before, learner), stock_at(inventory, learner) + 1);
+    EXPECT_EQ(w.receive(pair, w.revision(), false, 1).status, effect_limit);
+    EXPECT_EQ(save(w), before);
+    EXPECT_FALSE(w.condition(learner, learner, pf::food));
+    ASSERT_EQ(w.receive(pair, w.revision(), true).receipt.value().outcome, Outcome::applied);
+    ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+    EXPECT_EQ(w.receive(pair, 0).status, no_change);
+    EXPECT_EQ(w.revision(), rev + 2);
+    EXPECT_EQ(value(w, pf::food), 62);
+    EXPECT_EQ(w.receive(pair, 0).status, no_change);
+    EXPECT_EQ(value(w, pf::food), 62);
+    EXPECT_EQ(stock_at(save(w), helper), stock_at(before, helper));
+    EXPECT_EQ(stock_at(save(w), learner), stock_at(before, learner));
+}
+TEST(P21, LateFailureDiscardsAllFourFamilies) {
+    auto p = field();
+    p.body_rules->apply = [](const AgendaRecord&, EntityId, bio::Key, bio::Effects& q) noexcept {
+        if (pf::technical)
+            return false;
+        q.entries[q.count++] = {1, -1};
+        q.entries[q.count++] = {3, 0, 1}; // persistent channel forbids recovery by elapsed time
+        return true;
+    };
+    Campaign w;
+    ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    ASSERT_EQ(w.schedule(order(1, 1)), completed);
+    EXPECT_EQ(w.usage().body_reserved, 89u);
+    ASSERT_TRUE(w.advance(1, {1, 64, 64}).more);
+    auto e = w.pending().value();
+    auto snap = w.capture();
+    auto image = save(w);
+    auto rev = w.revision();
+    pf::technical = true;
+    auto failure = w.receive(e, rev);
+    pf::technical = false;
+    EXPECT_FALSE(failure.receipt);
+    EXPECT_EQ(save(w), image);
+    EXPECT_EQ(w.receive(e, rev).receipt.value().outcome, Outcome::rejected);
+    EXPECT_EQ(w.revision(), rev);
+    EXPECT_EQ(w.usage().owners + w.usage().bodies + w.usage().episodes + w.usage().edges +
+                  w.usage().objectives,
+              0u);
+    EXPECT_EQ(w.usage().receipts, 1u);
+    EXPECT_EQ(w.usage().reserved, 0u);
+    EXPECT_EQ(snap.serialize(), image);
+    EXPECT_EQ(w.restore(save(w), schema(), p, branch), ok);
+}
+TEST(P21, InterruptedRecoveryAndPersistentCause) {
+    auto p = field();
+    Campaign w;
+    start(w, p);
+    send(w, 2, 33);
+    ASSERT_EQ(w.schedule(order(3, 35, {learner}, 9)), completed);
+    EXPECT_EQ(w.advance(15).status, completed);
+    EXPECT_EQ(value(w, pf::injury), 85);
+    ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+    ASSERT_EQ(w.schedule(order(4, 36, {learner}, 16)), completed);
+    ASSERT_EQ(w.advance(33).status, completed);
+    EXPECT_EQ(value(w, pf::injury), 0);
+    EXPECT_EQ(value(w, pf::lasting), 20);
+    ASSERT_EQ(w.schedule(order(5, 34, {learner}, 34)), completed);
+    ASSERT_TRUE(w.advance(34, {1, 64, 64}).more);
+    EXPECT_EQ(w.receive(w.pending().value(), w.revision()).receipt.value().outcome,
+              Outcome::rejected);
+    EXPECT_EQ(value(w, pf::food), 133);
+    ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+    EXPECT_EQ(w.condition(helper, learner, pf::lasting, bio::Use::inspection)->cause, 2u);
+    EXPECT_FALSE(w.condition(learner, learner, pf::lasting)->cause);
+    EXPECT_EQ(w.capacity(learner, learner, pf::manual)->score, 528);
+}
+TEST(P22, SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery) {
+    auto p = field();
+    p.receive = [](const WorldState&, const AgendaRecord& e, EntityId) noexcept {
+        return e.request.key.id == 3 ? Permission::deny : Permission::allow;
+    };
+    Campaign a, b;
+    start(a, p);
+    start(b, p);
+    send(a, 2, 33);
+    send(b, 2, 32);
+    EXPECT_NE(value(a, pf::lasting), value(b, pf::lasting));
+    auto visible = [](const Campaign& w) {
+        return w.capacity(reporter, learner, pf::attention, bio::Use::professional);
+    };
+    EXPECT_EQ(visible(a), visible(b));
+    ASSERT_EQ(b.schedule(order(3, 33)), completed);
+    ASSERT_TRUE(b.advance(3, {1, 64, 64}).more);
+    auto pair = b.pending().value();
+    EXPECT_EQ(b.receive(pair, b.revision()).receipt.value().outcome, Outcome::denied);
+    ASSERT_EQ(b.restore(save(b), schema(), p, branch), ok);
+    EXPECT_EQ(b.receive(pair, 0).status, no_change);
+    EXPECT_EQ(value(b, pf::lasting), 0);
+    EXPECT_EQ(b.usage().episodes, 1u);
+    EXPECT_EQ(b.usage().reserved, 0u);
+}
+TEST(P22, PureFunctionalCounterfactual) {
+    auto p = field();
+    Campaign fresh, tired;
+    auto viable = [](bio::Capacity v) { return v.score >= 545; };
+    for (auto* w : {&fresh, &tired}) {
+        start(*w, p, w == &fresh ? 0 : 10);
+        ASSERT_EQ(w->schedule(pf::effort(learner, 2, 11, -10)), completed);
+        ASSERT_EQ(w->advance(11).status, completed);
+    }
+    const auto before = save(tired);
+    auto claim = Claim{90, 1, 1, Meaning::number, 1};
+    auto knowledge = fresh.proposition(learner, learner, claim);
+    ASSERT_TRUE(knowledge);
+    EXPECT_EQ(tired.proposition(learner, learner, claim), knowledge);
+    EXPECT_EQ(fresh.inspect(helper, learner), tired.inspect(helper, learner));
+    EXPECT_EQ(aims(fresh), aims(tired));
+    EXPECT_EQ(opinion(fresh, learner, 5), opinion(tired, learner, 5));
+    EXPECT_TRUE(viable(*fresh.capacity(learner, learner, pf::attention)));
+    EXPECT_FALSE(viable(*tired.capacity(learner, learner, pf::attention)));
+    EXPECT_EQ(save(tired), before);
+    ASSERT_EQ(tired.advance(21).status, completed);
+    EXPECT_EQ(tired.capacity(learner, learner, pf::attention)->score, 550);
+    EXPECT_EQ(tired.proposition(learner, learner, claim), knowledge);
+}
+TEST(P22, NoPrivateProjectionThroughProfessionalGrant) {
+    Campaign a, b;
+    start(a, field());
+    start(b, field());
+    send(a, 2, 33);
+    send(b, 2, 37);
+    auto query = [](const Campaign& w, EntityId id) {
+        return w.capacity(id, learner, pf::attention, bio::Use::professional);
+    };
+    EXPECT_FALSE(query(a, stranger));
+    EXPECT_EQ(query(a, stranger), query(b, stranger));
+    EXPECT_NE(query(a, reporter), query(b, reporter));
+    EXPECT_FALSE(a.condition(reporter, learner, pf::injury, bio::Use::professional));
+    EXPECT_FALSE(a.condition(reporter, learner, pf::injury, bio::Use::inspection));
+    EXPECT_FALSE(a.capacity(reporter, learner, pf::manual, bio::Use::professional));
+    bio::Capacity out{};
+    ASSERT_TRUE(ContextBuilder::build_capacity(query(a, reporter), out));
+    pf::permission = false;
+    EXPECT_FALSE(ContextBuilder::build_capacity(query(a, reporter), out));
+    EXPECT_EQ(out, bio::Capacity{});
+    EXPECT_EQ(a.restore(save(a), schema(), field(), branch), ok);
+    EXPECT_FALSE(query(a, reporter));
+    pf::permission = true;
+    EXPECT_TRUE(query(a, reporter));
+    EXPECT_EQ(a.advance(50).status, completed);
+    EXPECT_FALSE(query(a, reporter));
+}
+Bytes sample(const char* name) {
+    return golden(name, "physiology");
+}
+TEST(P21, EffectLimitAndProfessionalInspection) {
+    auto p = field();
+    auto& topics = p.descriptor.profiles.front().topics;
+    topics.clear();
+    for (unsigned i = 1; i <= 64; ++i)
+        topics.push_back(dim(i));
+    p.propose = [](const Input& x, Proposal& q) noexcept {
+        if (!x.previous)
+            return propose(x, q);
+        const unsigned n = x.terminal.request.key.id == 2 ? 51 : 52;
+        for (std::uint16_t i = 1; i <= n; ++i)
+            q.interests[q.scores++] = {{i}, i};
+        return true;
+    };
+    static bool verified;
+    verified = false;
+    p.visible = [](const WorldState& world, EntityId principal, EntityId owner,
+                   Purpose purpose) noexcept {
+        Inspector inspector(world);
+        verified = inspector.physical_causes(owner, 1) == InspectedCauses{1, 2, 1} &&
+                   !inspector.physical_causes(owner, 0) && !inspector.physical_causes(owner, 5);
+        return principal == helper && purpose == Purpose::inspection;
+    };
+    Campaign w;
+    start(w, p);
+    ASSERT_EQ(w.schedule(order(2, 2)), completed);
+    ASSERT_EQ(w.advance(2).status, effect_limit);
+    auto e = w.pending().value();
+    auto before = save(w);
+    ASSERT_EQ(w.receive(e, w.revision(), false, 63).status, effect_limit);
+    EXPECT_EQ(save(w), before);
+    auto result = w.receive(e, w.revision());
+    ASSERT_EQ(result.receipt.value().outcome, Outcome::applied);
+    ASSERT_EQ(result.effects, 64u);
+    send(w, 3, 2);
+    ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+    EXPECT_EQ(value(w, pf::food), 62);
+    EXPECT_EQ(w.usage().episodes, 2u);
+    EXPECT_TRUE(w.inspect(helper, learner));
+    EXPECT_TRUE(verified);
+}
+TEST(P23, RootExactPlusMinusOne) {
+    auto source = CampaignPersistence::deserialize_typed(golden("source"), schema());
+    ASSERT_TRUE(source.snapshot);
+    for (int delta : {-1, 0, 1}) {
+        AgendaConfig cfg;
+        cfg.entry_bytes = 212;
+        cfg.reserved_streams = 2;
+        cfg.limits.max_bytes = sample("empty").size() + 212 + 32 + 4900 + delta;
+        Campaign w;
+        auto p = pf::pack();
+        ASSERT_EQ(w.create(source.snapshot->campaign, cfg, schema(), p, branch), ok);
+        auto before = save(w);
+        auto request = gift(1, 5);
+        auto pressure = w.pressure(request);
+        ASSERT_EQ(pressure.has_value(), delta < 0);
+        if (pressure) {
+            EXPECT_EQ(pressure->quota, Quota::archive_bytes);
+            EXPECT_EQ(pressure->requested, 4900u);
+            EXPECT_EQ(w.schedule(request), limit_exceeded);
+            EXPECT_EQ(save(w), before);
+        } else {
+            ASSERT_EQ(w.schedule(request), completed);
+            EXPECT_EQ(w.usage().reserved, 4900u);
+            ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
+            EXPECT_EQ(w.usage().body_reserved, 178u);
+            EXPECT_EQ(w.advance(5).status, completed);
+            EXPECT_EQ(w.usage().reserved, 0u);
+            EXPECT_EQ(w.usage().bodies, 2u);
+        }
+    }
+}
+TEST(P23, IndependentVectorsAndUpgrade) {
+    Campaign w;
+    auto p = pf::pack();
+    for (auto name :
+         {"empty", "queued", "before", "deferred", "ack", "enrolled", "rich", "upgrade"}) {
+        auto image = sample(name);
+        ASSERT_EQ(w.restore(image, schema(), p, branch), ok) << name;
+        ASSERT_EQ(save(w), image);
+    }
+    for (auto name : {"queued", "deferred", "rich"}) {
+        auto old = social_fixture::vector(name);
+        ASSERT_EQ(w.restore(old, schema(), wire(), branch), ok);
+        EXPECT_EQ(save(w), old);
+        Migration report;
+        ASSERT_EQ(w.upgrade(old, schema(), p, branch, report), ok);
+        EXPECT_EQ(w.usage().bodies + w.usage().body_reserved, 0u);
+        if (std::string_view(name) == "rich")
+            EXPECT_EQ(save(w), sample("upgrade"));
+        ASSERT_EQ(w.advance(6).status, completed);
+        EXPECT_EQ(w.usage().bodies, 0u);
+    }
+    admission_fixture::Fixture f;
+    auto trusted = f.trusted();
+    ASSERT_EQ(w.restore(sample("origins"), schema(true), p, branch, {}, &trusted), ok);
+    EXPECT_EQ(save(w), sample("origins"));
+}
+U read(const Bytes& v, std::size_t offset) {
+    U n = 0;
+    for (unsigned i = 0; i < 8; ++i)
+        n |= U(v[offset + i]) << (i * 8);
+    return n;
+}
+void seal(Bytes& b, std::size_t start, std::size_t n) {
+    auto crc = corerpg::detail::save_checksum(std::span{b}.subspan(start, n - 4));
+    for (unsigned i = 0; i < 4; ++i)
+        b[start + n - 4 + i] = static_cast<std::uint8_t>(crc >> (i * 8));
+}
+TEST(P23, FalseAnchorCauseAndTruncation) {
+    Campaign w;
+    auto p = pf::pack();
+    auto source = sample("rich"), prior = sample("queued");
+    ASSERT_EQ(w.restore(prior, schema(), p, branch), ok);
+    EXPECT_EQ(w.usage().body_reserved, 178u);
+    auto n = read(source, 24);
+    for (auto i = 224 + n - 4 - 100 - 178; i < 224 + n - 4; ++i) {
+        auto bad = source;
+        bad[i] ^= 0x40;
+        seal(bad, 224, n);
+        seal(bad, 0, bad.size());
+        ASSERT_NE(w.restore(bad, schema(), p, branch), ok) << i;
+    }
+    for (std::size_t i = 0; i < source.size(); ++i)
+        ASSERT_NE(w.restore(std::span{source}.first(i), schema(), p, branch), ok);
+    source[232] = 8;
+    seal(source, 224, n);
+    seal(source, 0, source.size());
+    EXPECT_NE(w.restore(source, schema(), p, branch), ok);
+    EXPECT_EQ(save(w), prior);
+}
+} // namespace

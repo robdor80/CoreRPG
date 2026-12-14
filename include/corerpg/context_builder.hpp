@@ -2,6 +2,7 @@
 
 #include <corerpg/visibility.hpp>
 #include <corerpg/social.hpp>
+#include <corerpg/physiology.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -69,6 +70,9 @@ struct ContextResult final {
 /// Truncation returns a valid prefix with an explicit reason, never silent success.
 class ContextBuilder final {
   public:
+    /// Single already-authorized task. An absent result clears a reused slot.
+    static bool build_capacity(const std::optional<psych::body::Capacity>&,
+                               psych::body::Capacity& output) noexcept;
     /// Social v1 consumes only detached, non-diagnostic pages. The output tail is cleared.
     [[nodiscard]] static ContextResult build_social(const psych::social::ObserverView& view,
         std::span<psych::social::Item> output, ContextLimits limits = {}) noexcept;

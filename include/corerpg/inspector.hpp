@@ -127,6 +127,10 @@ class Inspector final {
     [[nodiscard]] std::optional<InspectedCauses> valuation_cause(
         EntityId owner, EntityId target, std::uint16_t axis) const noexcept;
 
+    /// Private B4 enrollment and most recent direct effect, by one-based measure.
+    [[nodiscard]] std::optional<InspectedCauses> physical_causes(
+        EntityId owner, std::uint8_t measure) const noexcept;
+
     /// Live structural validation without capture/serialization, bounded sparse scratch.
     [[nodiscard]] InspectionDiagnostic diagnose(InspectionDiagnosticLimits limits = {}) const noexcept;
     /// Explains a detached candidate without restoring it. Includes format/RNG-policy

@@ -88,7 +88,8 @@ Usage Campaign::usage() const {
             b.society.goals,
             b.society.active,
             b.society.destinations,
-            b.society.reserved_bytes};
+            b.society.reserved_bytes, b.bodies.reserved, b.bodies.owners, b.bodies.measures,
+            root->timeline.state_.anchors.size(), root->timeline.reserved_crossings_};
 }
 TimelineStatus Campaign::enroll_temporal(const TemporalEnrollment &row,
                                          TemporalEnrollmentAuthorization auth) {
@@ -145,6 +146,13 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
         if (auto q = b.society.pressure(id, social_plan, goals))
             return q;
         social_bytes += growth(social_plan);
+        if (b.policy->body_rules) {
+            try {
+                social_bytes += b.body_charge(r, id);
+            } catch (const Invalid &) {
+                return {};
+            }
+        }
         goals += social_plan.create;
         if (plan->permits_enrollment && !b.row(id) && !b.reserved.get(id))
             ++extra;
@@ -189,6 +197,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
             if (!staged->memories.reserve(staged->shelf(r, id)) ||
                 !staged->society.reserve(id, staged->plan(r, id)))
                 return limit_exceeded;
+            if (staged->policy->body_rules)
+                staged->reserve_body(r, id);
             staged->reserve(id, profile->permits_enrollment);
         }
         if (!staged->fits(root->state()))
@@ -206,6 +216,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
             const_cast<State &>(*slot).psychology = std::move(staged);
         }
         return status;
+    } catch (const Invalid &) {
+        return invalid_request;
     } catch (const std::bad_alloc &) {
         return allocation_failure;
     }

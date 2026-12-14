@@ -1,0 +1,1731 @@
+Internal ctest changing into directory: /workspace/CoreRPG/build/dev
+UpdateCTestConfiguration  from :/workspace/CoreRPG/build/dev/DartConfiguration.tcl
+Parse Config file:/workspace/CoreRPG/build/dev/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/workspace/CoreRPG/build/dev/DartConfiguration.tcl
+Parse Config file:/workspace/CoreRPG/build/dev/DartConfiguration.tcl
+Test project /workspace/CoreRPG/build/dev
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 650
+      Start 650: Psychology.P06.PythonWire
+
+650: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P06.PythonWire" "--gtest_also_run_disabled_tests"
+650: Working Directory: /workspace/CoreRPG/build/dev/tests
+650: Test timeout computed to be: 1500
+650: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+650: Note: Google Test filter = P06.PythonWire
+650: [==========] Running 1 test from 1 test suite.
+650: [----------] Global test environment set-up.
+650: [----------] 1 test from P06
+650: [ RUN      ] P06.PythonWire
+650: [       OK ] P06.PythonWire (11 ms)
+650: [----------] 1 test from P06 (11 ms total)
+650:
+650: [----------] Global test environment tear-down
+650: [==========] 1 test from 1 test suite ran. (11 ms total)
+650: [  PASSED  ] 1 test.
+ 1/92 Test #650: Psychology.P06.PythonWire ......................................................   Passed    0.02 sec
+test 651
+      Start 651: Psychology.P06.Adversarial
+
+651: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P06.Adversarial" "--gtest_also_run_disabled_tests"
+651: Working Directory: /workspace/CoreRPG/build/dev/tests
+651: Test timeout computed to be: 1500
+651: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+651: Note: Google Test filter = P06.Adversarial
+651: [==========] Running 1 test from 1 test suite.
+651: [----------] Global test environment set-up.
+651: [----------] 1 test from P06
+651: [ RUN      ] P06.Adversarial
+651: [       OK ] P06.Adversarial (33 ms)
+651: [----------] 1 test from P06 (33 ms total)
+651:
+651: [----------] Global test environment tear-down
+651: [==========] 1 test from 1 test suite ran. (33 ms total)
+651: [  PASSED  ] 1 test.
+ 2/92 Test #651: Psychology.P06.Adversarial .....................................................   Passed    0.04 sec
+test 652
+      Start 652: Psychology.P06.FailedRestorePreservesLiveDelivery
+
+652: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P06.FailedRestorePreservesLiveDelivery" "--gtest_also_run_disabled_tests"
+652: Working Directory: /workspace/CoreRPG/build/dev/tests
+652: Test timeout computed to be: 1500
+652: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+652: Note: Google Test filter = P06.FailedRestorePreservesLiveDelivery
+652: [==========] Running 1 test from 1 test suite.
+652: [----------] Global test environment set-up.
+652: [----------] 1 test from P06
+652: [ RUN      ] P06.FailedRestorePreservesLiveDelivery
+652: [       OK ] P06.FailedRestorePreservesLiveDelivery (2 ms)
+652: [----------] 1 test from P06 (2 ms total)
+652:
+652: [----------] Global test environment tear-down
+652: [==========] 1 test from 1 test suite ran. (2 ms total)
+652: [  PASSED  ] 1 test.
+ 3/92 Test #652: Psychology.P06.FailedRestorePreservesLiveDelivery ..............................   Passed    0.01 sec
+test 653
+      Start 653: Psychology.P01.Origins
+
+653: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P01.Origins" "--gtest_also_run_disabled_tests"
+653: Working Directory: /workspace/CoreRPG/build/dev/tests
+653: Test timeout computed to be: 1500
+653: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+653: Note: Google Test filter = P01.Origins
+653: [==========] Running 1 test from 1 test suite.
+653: [----------] Global test environment set-up.
+653: [----------] 1 test from P01
+653: [ RUN      ] P01.Origins
+653: [       OK ] P01.Origins (1 ms)
+653: [----------] 1 test from P01 (2 ms total)
+653:
+653: [----------] Global test environment tear-down
+653: [==========] 1 test from 1 test suite ran. (2 ms total)
+653: [  PASSED  ] 1 test.
+ 4/92 Test #653: Psychology.P01.Origins .........................................................   Passed    0.01 sec
+test 654
+      Start 654: Psychology.P01.IndependentOrdersAndReadmission
+
+654: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P01.IndependentOrdersAndReadmission" "--gtest_also_run_disabled_tests"
+654: Working Directory: /workspace/CoreRPG/build/dev/tests
+654: Test timeout computed to be: 1500
+654: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+654: Note: Google Test filter = P01.IndependentOrdersAndReadmission
+654: [==========] Running 1 test from 1 test suite.
+654: [----------] Global test environment set-up.
+654: [----------] 1 test from P01
+654: [ RUN      ] P01.IndependentOrdersAndReadmission
+654: [       OK ] P01.IndependentOrdersAndReadmission (68 ms)
+654: [----------] 1 test from P01 (68 ms total)
+654:
+654: [----------] Global test environment tear-down
+654: [==========] 1 test from 1 test suite ran. (68 ms total)
+654: [  PASSED  ] 1 test.
+ 5/92 Test #654: Psychology.P01.IndependentOrdersAndReadmission .................................   Passed    0.07 sec
+test 655
+      Start 655: Psychology.P01.Lifecycle
+
+655: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P01.Lifecycle" "--gtest_also_run_disabled_tests"
+655: Working Directory: /workspace/CoreRPG/build/dev/tests
+655: Test timeout computed to be: 1500
+655: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+655: Note: Google Test filter = P01.Lifecycle
+655: [==========] Running 1 test from 1 test suite.
+655: [----------] Global test environment set-up.
+655: [----------] 1 test from P01
+655: [ RUN      ] P01.Lifecycle
+655: [       OK ] P01.Lifecycle (1 ms)
+655: [----------] 1 test from P01 (1 ms total)
+655:
+655: [----------] Global test environment tear-down
+655: [==========] 1 test from 1 test suite ran. (1 ms total)
+655: [  PASSED  ] 1 test.
+ 6/92 Test #655: Psychology.P01.Lifecycle .......................................................   Passed    0.01 sec
+test 656
+      Start 656: Psychology.P02.DescriptorsAndArithmetic
+
+656: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P02.DescriptorsAndArithmetic" "--gtest_also_run_disabled_tests"
+656: Working Directory: /workspace/CoreRPG/build/dev/tests
+656: Test timeout computed to be: 1500
+656: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+656: Note: Google Test filter = P02.DescriptorsAndArithmetic
+656: [==========] Running 1 test from 1 test suite.
+656: [----------] Global test environment set-up.
+656: [----------] 1 test from P02
+656: [ RUN      ] P02.DescriptorsAndArithmetic
+656: [       OK ] P02.DescriptorsAndArithmetic (6 ms)
+656: [----------] 1 test from P02 (6 ms total)
+656:
+656: [----------] Global test environment tear-down
+656: [==========] 1 test from 1 test suite ran. (6 ms total)
+656: [  PASSED  ] 1 test.
+ 7/92 Test #656: Psychology.P02.DescriptorsAndArithmetic ........................................   Passed    0.01 sec
+test 657
+      Start 657: Psychology.P02.LimitsAndSaturation
+
+657: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P02.LimitsAndSaturation" "--gtest_also_run_disabled_tests"
+657: Working Directory: /workspace/CoreRPG/build/dev/tests
+657: Test timeout computed to be: 1500
+657: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+657: Note: Google Test filter = P02.LimitsAndSaturation
+657: [==========] Running 1 test from 1 test suite.
+657: [----------] Global test environment set-up.
+657: [----------] 1 test from P02
+657: [ RUN      ] P02.LimitsAndSaturation
+657: [       OK ] P02.LimitsAndSaturation (12 ms)
+657: [----------] 1 test from P02 (12 ms total)
+657:
+657: [----------] Global test environment tear-down
+657: [==========] 1 test from 1 test suite ran. (12 ms total)
+657: [  PASSED  ] 1 test.
+ 8/92 Test #657: Psychology.P02.LimitsAndSaturation .............................................   Passed    0.02 sec
+test 658
+      Start 658: Psychology.P02.SeparateCounterAndSectionLimits
+
+658: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P02.SeparateCounterAndSectionLimits" "--gtest_also_run_disabled_tests"
+658: Working Directory: /workspace/CoreRPG/build/dev/tests
+658: Test timeout computed to be: 1500
+658: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+658: Note: Google Test filter = P02.SeparateCounterAndSectionLimits
+658: [==========] Running 1 test from 1 test suite.
+658: [----------] Global test environment set-up.
+658: [----------] 1 test from P02
+658: [ RUN      ] P02.SeparateCounterAndSectionLimits
+658: [       OK ] P02.SeparateCounterAndSectionLimits (0 ms)
+658: [----------] 1 test from P02 (0 ms total)
+658:
+658: [----------] Global test environment tear-down
+658: [==========] 1 test from 1 test suite ran. (0 ms total)
+658: [  PASSED  ] 1 test.
+ 9/92 Test #658: Psychology.P02.SeparateCounterAndSectionLimits .................................   Passed    0.00 sec
+test 659
+      Start 659: Psychology.P02.IndependentProfilesInOneRoot
+
+659: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P02.IndependentProfilesInOneRoot" "--gtest_also_run_disabled_tests"
+659: Working Directory: /workspace/CoreRPG/build/dev/tests
+659: Test timeout computed to be: 1500
+659: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+659: Note: Google Test filter = P02.IndependentProfilesInOneRoot
+659: [==========] Running 1 test from 1 test suite.
+659: [----------] Global test environment set-up.
+659: [----------] 1 test from P02
+659: [ RUN      ] P02.IndependentProfilesInOneRoot
+659: [       OK ] P02.IndependentProfilesInOneRoot (1 ms)
+659: [----------] 1 test from P02 (1 ms total)
+659:
+659: [----------] Global test environment tear-down
+659: [==========] 1 test from 1 test suite ran. (1 ms total)
+659: [  PASSED  ] 1 test.
+10/92 Test #659: Psychology.P02.IndependentProfilesInOneRoot ....................................   Passed    0.00 sec
+test 660
+      Start 660: Psychology.P02.DeltaCancellationAndAtomicRejection
+
+660: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P02.DeltaCancellationAndAtomicRejection" "--gtest_also_run_disabled_tests"
+660: Working Directory: /workspace/CoreRPG/build/dev/tests
+660: Test timeout computed to be: 1500
+660: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+660: Note: Google Test filter = P02.DeltaCancellationAndAtomicRejection
+660: [==========] Running 1 test from 1 test suite.
+660: [----------] Global test environment set-up.
+660: [----------] 1 test from P02
+660: [ RUN      ] P02.DeltaCancellationAndAtomicRejection
+660: [       OK ] P02.DeltaCancellationAndAtomicRejection (4 ms)
+660: [----------] 1 test from P02 (4 ms total)
+660:
+660: [----------] Global test environment tear-down
+660: [==========] 1 test from 1 test suite ran. (4 ms total)
+660: [  PASSED  ] 1 test.
+11/92 Test #660: Psychology.P02.DeltaCancellationAndAtomicRejection .............................   Passed    0.01 sec
+test 661
+      Start 661: Psychology.P03.ConflictRetryAndRevocation
+
+661: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P03.ConflictRetryAndRevocation" "--gtest_also_run_disabled_tests"
+661: Working Directory: /workspace/CoreRPG/build/dev/tests
+661: Test timeout computed to be: 1500
+661: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+661: Note: Google Test filter = P03.ConflictRetryAndRevocation
+661: [==========] Running 1 test from 1 test suite.
+661: [----------] Global test environment set-up.
+661: [----------] 1 test from P03
+661: [ RUN      ] P03.ConflictRetryAndRevocation
+661: [       OK ] P03.ConflictRetryAndRevocation (2 ms)
+661: [----------] 1 test from P03 (2 ms total)
+661:
+661: [----------] Global test environment tear-down
+661: [==========] 1 test from 1 test suite ran. (3 ms total)
+661: [  PASSED  ] 1 test.
+12/92 Test #661: Psychology.P03.ConflictRetryAndRevocation ......................................   Passed    0.01 sec
+test 662
+      Start 662: Psychology.P03.RejectedCauseAndNullChange
+
+662: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P03.RejectedCauseAndNullChange" "--gtest_also_run_disabled_tests"
+662: Working Directory: /workspace/CoreRPG/build/dev/tests
+662: Test timeout computed to be: 1500
+662: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+662: Note: Google Test filter = P03.RejectedCauseAndNullChange
+662: [==========] Running 1 test from 1 test suite.
+662: [----------] Global test environment set-up.
+662: [----------] 1 test from P03
+662: [ RUN      ] P03.RejectedCauseAndNullChange
+662: [       OK ] P03.RejectedCauseAndNullChange (1 ms)
+662: [----------] 1 test from P03 (1 ms total)
+662:
+662: [----------] Global test environment tear-down
+662: [==========] 1 test from 1 test suite ran. (1 ms total)
+662: [  PASSED  ] 1 test.
+13/92 Test #662: Psychology.P03.RejectedCauseAndNullChange ......................................   Passed    0.00 sec
+test 663
+      Start 663: Psychology.P03.CheckpointAndBranch
+
+663: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P03.CheckpointAndBranch" "--gtest_also_run_disabled_tests"
+663: Working Directory: /workspace/CoreRPG/build/dev/tests
+663: Test timeout computed to be: 1500
+663: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+663: Note: Google Test filter = P03.CheckpointAndBranch
+663: [==========] Running 1 test from 1 test suite.
+663: [----------] Global test environment set-up.
+663: [----------] 1 test from P03
+663: [ RUN      ] P03.CheckpointAndBranch
+663: [       OK ] P03.CheckpointAndBranch (1 ms)
+663: [----------] 1 test from P03 (1 ms total)
+663:
+663: [----------] Global test environment tear-down
+663: [==========] 1 test from 1 test suite ran. (1 ms total)
+663: [  PASSED  ] 1 test.
+14/92 Test #663: Psychology.P03.CheckpointAndBranch .............................................   Passed    0.00 sec
+test 664
+      Start 664: Psychology.P03.ControlBeforeOriginAndTechnicalFailure
+
+664: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P03.ControlBeforeOriginAndTechnicalFailure" "--gtest_also_run_disabled_tests"
+664: Working Directory: /workspace/CoreRPG/build/dev/tests
+664: Test timeout computed to be: 1500
+664: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+664: Note: Google Test filter = P03.ControlBeforeOriginAndTechnicalFailure
+664: [==========] Running 1 test from 1 test suite.
+664: [----------] Global test environment set-up.
+664: [----------] 1 test from P03
+664: [ RUN      ] P03.ControlBeforeOriginAndTechnicalFailure
+664: [       OK ] P03.ControlBeforeOriginAndTechnicalFailure (1 ms)
+664: [----------] 1 test from P03 (2 ms total)
+664:
+664: [----------] Global test environment tear-down
+664: [==========] 1 test from 1 test suite ran. (2 ms total)
+664: [  PASSED  ] 1 test.
+15/92 Test #664: Psychology.P03.ControlBeforeOriginAndTechnicalFailure ..........................   Passed    0.01 sec
+test 665
+      Start 665: Psychology.P04.DiscreteOracle
+
+665: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P04.DiscreteOracle" "--gtest_also_run_disabled_tests"
+665: Working Directory: /workspace/CoreRPG/build/dev/tests
+665: Test timeout computed to be: 1500
+665: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+665: Note: Google Test filter = P04.DiscreteOracle
+665: [==========] Running 1 test from 1 test suite.
+665: [----------] Global test environment set-up.
+665: [----------] 1 test from P04
+665: [ RUN      ] P04.DiscreteOracle
+665: [       OK ] P04.DiscreteOracle (36 ms)
+665: [----------] 1 test from P04 (36 ms total)
+665:
+665: [----------] Global test environment tear-down
+665: [==========] 1 test from 1 test suite ran. (36 ms total)
+665: [  PASSED  ] 1 test.
+16/92 Test #665: Psychology.P04.DiscreteOracle ..................................................   Passed    0.04 sec
+test 666
+      Start 666: Psychology.P04.OverflowPreservesRow
+
+666: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P04.OverflowPreservesRow" "--gtest_also_run_disabled_tests"
+666: Working Directory: /workspace/CoreRPG/build/dev/tests
+666: Test timeout computed to be: 1500
+666: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+666: Note: Google Test filter = P04.OverflowPreservesRow
+666: [==========] Running 1 test from 1 test suite.
+666: [----------] Global test environment set-up.
+666: [----------] 1 test from P04
+666: [ RUN      ] P04.OverflowPreservesRow
+666: [       OK ] P04.OverflowPreservesRow (0 ms)
+666: [----------] 1 test from P04 (0 ms total)
+666:
+666: [----------] Global test environment tear-down
+666: [==========] 1 test from 1 test suite ran. (1 ms total)
+666: [  PASSED  ] 1 test.
+17/92 Test #666: Psychology.P04.OverflowPreservesRow ............................................   Passed    0.00 sec
+test 667
+      Start 667: Psychology.P04.EmptyAudienceAndNonMonotonicExecution
+
+667: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P04.EmptyAudienceAndNonMonotonicExecution" "--gtest_also_run_disabled_tests"
+667: Working Directory: /workspace/CoreRPG/build/dev/tests
+667: Test timeout computed to be: 1500
+667: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+667: Note: Google Test filter = P04.EmptyAudienceAndNonMonotonicExecution
+667: [==========] Running 1 test from 1 test suite.
+667: [----------] Global test environment set-up.
+667: [----------] 1 test from P04
+667: [ RUN      ] P04.EmptyAudienceAndNonMonotonicExecution
+667: [       OK ] P04.EmptyAudienceAndNonMonotonicExecution (7 ms)
+667: [----------] 1 test from P04 (7 ms total)
+667:
+667: [----------] Global test environment tear-down
+667: [==========] 1 test from 1 test suite ran. (7 ms total)
+667: [  PASSED  ] 1 test.
+18/92 Test #667: Psychology.P04.EmptyAudienceAndNonMonotonicExecution ...........................   Passed    0.01 sec
+test 668
+      Start 668: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+
+668: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P04.ThirdPartyAndRevocationDoNotLeakThroughPaging" "--gtest_also_run_disabled_tests"
+668: Working Directory: /workspace/CoreRPG/build/dev/tests
+668: Test timeout computed to be: 1500
+668: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+668: Note: Google Test filter = P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+668: [==========] Running 1 test from 1 test suite.
+668: [----------] Global test environment set-up.
+668: [----------] 1 test from P04
+668: [ RUN      ] P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+668: [       OK ] P04.ThirdPartyAndRevocationDoNotLeakThroughPaging (2 ms)
+668: [----------] 1 test from P04 (2 ms total)
+668:
+668: [----------] Global test environment tear-down
+668: [==========] 1 test from 1 test suite ran. (2 ms total)
+668: [  PASSED  ] 1 test.
+19/92 Test #668: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging ...................   Passed    0.01 sec
+test 669
+      Start 669: Psychology.P05.IsolationAndFrontier
+
+669: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P05.IsolationAndFrontier" "--gtest_also_run_disabled_tests"
+669: Working Directory: /workspace/CoreRPG/build/dev/tests
+669: Test timeout computed to be: 1500
+669: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+669: Note: Google Test filter = P05.IsolationAndFrontier
+669: [==========] Running 1 test from 1 test suite.
+669: [----------] Global test environment set-up.
+669: [----------] 1 test from P05
+669: [ RUN      ] P05.IsolationAndFrontier
+669: [       OK ] P05.IsolationAndFrontier (10 ms)
+669: [----------] 1 test from P05 (10 ms total)
+669:
+669: [----------] Global test environment tear-down
+669: [==========] 1 test from 1 test suite ran. (10 ms total)
+669: [  PASSED  ] 1 test.
+20/92 Test #669: Psychology.P05.IsolationAndFrontier ............................................   Passed    0.01 sec
+test 670
+      Start 670: Psychology.P05.ExactQuotaAndSharedReservation
+
+670: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P05.ExactQuotaAndSharedReservation" "--gtest_also_run_disabled_tests"
+670: Working Directory: /workspace/CoreRPG/build/dev/tests
+670: Test timeout computed to be: 1500
+670: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+670: Note: Google Test filter = P05.ExactQuotaAndSharedReservation
+670: [==========] Running 1 test from 1 test suite.
+670: [----------] Global test environment set-up.
+670: [----------] 1 test from P05
+670: [ RUN      ] P05.ExactQuotaAndSharedReservation
+670: [       OK ] P05.ExactQuotaAndSharedReservation (9 ms)
+670: [----------] 1 test from P05 (10 ms total)
+670:
+670: [----------] Global test environment tear-down
+670: [==========] 1 test from 1 test suite ran. (10 ms total)
+670: [  PASSED  ] 1 test.
+21/92 Test #670: Psychology.P05.ExactQuotaAndSharedReservation ..................................   Passed    0.01 sec
+test 671
+      Start 671: Psychology.P05.SixtyFourEffectsAndRejectedCoupling
+
+671: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P05.SixtyFourEffectsAndRejectedCoupling" "--gtest_also_run_disabled_tests"
+671: Working Directory: /workspace/CoreRPG/build/dev/tests
+671: Test timeout computed to be: 1500
+671: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+671: Note: Google Test filter = P05.SixtyFourEffectsAndRejectedCoupling
+671: [==========] Running 1 test from 1 test suite.
+671: [----------] Global test environment set-up.
+671: [----------] 1 test from P05
+671: [ RUN      ] P05.SixtyFourEffectsAndRejectedCoupling
+671: [       OK ] P05.SixtyFourEffectsAndRejectedCoupling (2 ms)
+671: [----------] 1 test from P05 (2 ms total)
+671:
+671: [----------] Global test environment tear-down
+671: [==========] 1 test from 1 test suite ran. (2 ms total)
+671: [  PASSED  ] 1 test.
+22/92 Test #671: Psychology.P05.SixtyFourEffectsAndRejectedCoupling .............................   Passed    0.01 sec
+test 672
+      Start 672: Psychology.P05.RetainedDirectorySharesUntouchedOwners
+
+672: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_tests "--gtest_filter=P05.RetainedDirectorySharesUntouchedOwners" "--gtest_also_run_disabled_tests"
+672: Working Directory: /workspace/CoreRPG/build/dev/tests
+672: Test timeout computed to be: 1500
+672: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+672: Note: Google Test filter = P05.RetainedDirectorySharesUntouchedOwners
+672: [==========] Running 1 test from 1 test suite.
+672: [----------] Global test environment set-up.
+672: [----------] 1 test from P05
+672: [ RUN      ] P05.RetainedDirectorySharesUntouchedOwners
+672: [       OK ] P05.RetainedDirectorySharesUntouchedOwners (12 ms)
+672: [----------] 1 test from P05 (12 ms total)
+672:
+672: [----------] Global test environment tear-down
+672: [==========] 1 test from 1 test suite ran. (12 ms total)
+672: [  PASSED  ] 1 test.
+23/92 Test #672: Psychology.P05.RetainedDirectorySharesUntouchedOwners ..........................   Passed    0.02 sec
+test 673
+      Start 673: Memory.P07.DistributionAndPartialAudience
+
+673: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P07.DistributionAndPartialAudience" "--gtest_also_run_disabled_tests"
+673: Working Directory: /workspace/CoreRPG/build/dev/tests
+673: Test timeout computed to be: 1500
+673: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+673: Note: Google Test filter = P07.DistributionAndPartialAudience
+673: [==========] Running 1 test from 1 test suite.
+673: [----------] Global test environment set-up.
+673: [----------] 1 test from P07
+673: [ RUN      ] P07.DistributionAndPartialAudience
+673: [       OK ] P07.DistributionAndPartialAudience (1 ms)
+673: [----------] 1 test from P07 (1 ms total)
+673:
+673: [----------] Global test environment tear-down
+673: [==========] 1 test from 1 test suite ran. (1 ms total)
+673: [  PASSED  ] 1 test.
+24/92 Test #673: Memory.P07.DistributionAndPartialAudience ......................................   Passed    0.00 sec
+test 674
+      Start 674: Memory.P07.HistoricalContractAndPresentCorrection
+
+674: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P07.HistoricalContractAndPresentCorrection" "--gtest_also_run_disabled_tests"
+674: Working Directory: /workspace/CoreRPG/build/dev/tests
+674: Test timeout computed to be: 1500
+674: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+674: Note: Google Test filter = P07.HistoricalContractAndPresentCorrection
+674: [==========] Running 1 test from 1 test suite.
+674: [----------] Global test environment set-up.
+674: [----------] 1 test from P07
+674: [ RUN      ] P07.HistoricalContractAndPresentCorrection
+674: [       OK ] P07.HistoricalContractAndPresentCorrection (1 ms)
+674: [----------] 1 test from P07 (1 ms total)
+674:
+674: [----------] Global test environment tear-down
+674: [==========] 1 test from 1 test suite ran. (2 ms total)
+674: [  PASSED  ] 1 test.
+25/92 Test #674: Memory.P07.HistoricalContractAndPresentCorrection ..............................   Passed    0.00 sec
+test 675
+      Start 675: Memory.P07.RevokeOrFailBeforeAcquisition
+
+675: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P07.RevokeOrFailBeforeAcquisition" "--gtest_also_run_disabled_tests"
+675: Working Directory: /workspace/CoreRPG/build/dev/tests
+675: Test timeout computed to be: 1500
+675: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+675: Note: Google Test filter = P07.RevokeOrFailBeforeAcquisition
+675: [==========] Running 1 test from 1 test suite.
+675: [----------] Global test environment set-up.
+675: [----------] 1 test from P07
+675: [ RUN      ] P07.RevokeOrFailBeforeAcquisition
+675: [       OK ] P07.RevokeOrFailBeforeAcquisition (1 ms)
+675: [----------] 1 test from P07 (1 ms total)
+675:
+675: [----------] Global test environment tear-down
+675: [==========] 1 test from 1 test suite ran. (1 ms total)
+675: [  PASSED  ] 1 test.
+26/92 Test #675: Memory.P07.RevokeOrFailBeforeAcquisition .......................................   Passed    0.00 sec
+test 676
+      Start 676: Memory.P08.CircularReportsAndSeparateWitness
+
+676: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P08.CircularReportsAndSeparateWitness" "--gtest_also_run_disabled_tests"
+676: Working Directory: /workspace/CoreRPG/build/dev/tests
+676: Test timeout computed to be: 1500
+676: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+676: Note: Google Test filter = P08.CircularReportsAndSeparateWitness
+676: [==========] Running 1 test from 1 test suite.
+676: [----------] Global test environment set-up.
+676: [----------] 1 test from P08
+676: [ RUN      ] P08.CircularReportsAndSeparateWitness
+676: [       OK ] P08.CircularReportsAndSeparateWitness (3 ms)
+676: [----------] 1 test from P08 (3 ms total)
+676:
+676: [----------] Global test environment tear-down
+676: [==========] 1 test from 1 test suite ran. (3 ms total)
+676: [  PASSED  ] 1 test.
+27/92 Test #676: Memory.P08.CircularReportsAndSeparateWitness ...................................   Passed    0.01 sec
+test 677
+      Start 677: Memory.P08.EqualTicksAndReverseEmissionAcrossRestore
+
+677: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P08.EqualTicksAndReverseEmissionAcrossRestore" "--gtest_also_run_disabled_tests"
+677: Working Directory: /workspace/CoreRPG/build/dev/tests
+677: Test timeout computed to be: 1500
+677: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+677: Note: Google Test filter = P08.EqualTicksAndReverseEmissionAcrossRestore
+677: [==========] Running 1 test from 1 test suite.
+677: [----------] Global test environment set-up.
+677: [----------] 1 test from P08
+677: [ RUN      ] P08.EqualTicksAndReverseEmissionAcrossRestore
+677: [       OK ] P08.EqualTicksAndReverseEmissionAcrossRestore (2 ms)
+677: [----------] 1 test from P08 (2 ms total)
+677:
+677: [----------] Global test environment tear-down
+677: [==========] 1 test from 1 test suite ran. (2 ms total)
+677: [  PASSED  ] 1 test.
+28/92 Test #677: Memory.P08.EqualTicksAndReverseEmissionAcrossRestore ...........................   Passed    0.01 sec
+test 678
+      Start 678: Memory.P08.InaccessibleParentCannotBeForwarded
+
+678: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P08.InaccessibleParentCannotBeForwarded" "--gtest_also_run_disabled_tests"
+678: Working Directory: /workspace/CoreRPG/build/dev/tests
+678: Test timeout computed to be: 1500
+678: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+678: Note: Google Test filter = P08.InaccessibleParentCannotBeForwarded
+678: [==========] Running 1 test from 1 test suite.
+678: [----------] Global test environment set-up.
+678: [----------] 1 test from P08
+678: [ RUN      ] P08.InaccessibleParentCannotBeForwarded
+678: [       OK ] P08.InaccessibleParentCannotBeForwarded (1 ms)
+678: [----------] 1 test from P08 (1 ms total)
+678:
+678: [----------] Global test environment tear-down
+678: [==========] 1 test from 1 test suite ran. (1 ms total)
+678: [  PASSED  ] 1 test.
+29/92 Test #678: Memory.P08.InaccessibleParentCannotBeForwarded .................................   Passed    0.01 sec
+test 679
+      Start 679: Memory.P09.PartialRetractionAndScientificDisagreement
+
+679: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P09.PartialRetractionAndScientificDisagreement" "--gtest_also_run_disabled_tests"
+679: Working Directory: /workspace/CoreRPG/build/dev/tests
+679: Test timeout computed to be: 1500
+679: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+679: Note: Google Test filter = P09.PartialRetractionAndScientificDisagreement
+679: [==========] Running 1 test from 1 test suite.
+679: [----------] Global test environment set-up.
+679: [----------] 1 test from P09
+679: [ RUN      ] P09.PartialRetractionAndScientificDisagreement
+679: [       OK ] P09.PartialRetractionAndScientificDisagreement (3 ms)
+679: [----------] 1 test from P09 (3 ms total)
+679:
+679: [----------] Global test environment tear-down
+679: [==========] 1 test from 1 test suite ran. (3 ms total)
+679: [  PASSED  ] 1 test.
+30/92 Test #679: Memory.P09.PartialRetractionAndScientificDisagreement ..........................   Passed    0.01 sec
+test 680
+      Start 680: Memory.P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance
+
+680: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance" "--gtest_also_run_disabled_tests"
+680: Working Directory: /workspace/CoreRPG/build/dev/tests
+680: Test timeout computed to be: 1500
+680: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+680: Note: Google Test filter = P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance
+680: [==========] Running 1 test from 1 test suite.
+680: [----------] Global test environment set-up.
+680: [----------] 1 test from P09
+680: [ RUN      ] P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance
+680: [       OK ] P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance (1 ms)
+680: [----------] 1 test from P09 (1 ms total)
+680:
+680: [----------] Global test environment tear-down
+680: [==========] 1 test from 1 test suite ran. (1 ms total)
+680: [  PASSED  ] 1 test.
+31/92 Test #680: Memory.P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance ............   Passed    0.00 sec
+test 681
+      Start 681: Memory.P10.DecayPartitionsAndPureRecall
+
+681: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P10.DecayPartitionsAndPureRecall" "--gtest_also_run_disabled_tests"
+681: Working Directory: /workspace/CoreRPG/build/dev/tests
+681: Test timeout computed to be: 1500
+681: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+681: Note: Google Test filter = P10.DecayPartitionsAndPureRecall
+681: [==========] Running 1 test from 1 test suite.
+681: [----------] Global test environment set-up.
+681: [----------] 1 test from P10
+681: [ RUN      ] P10.DecayPartitionsAndPureRecall
+681: [       OK ] P10.DecayPartitionsAndPureRecall (17 ms)
+681: [----------] 1 test from P10 (17 ms total)
+681:
+681: [----------] Global test environment tear-down
+681: [==========] 1 test from 1 test suite ran. (17 ms total)
+681: [  PASSED  ] 1 test.
+32/92 Test #681: Memory.P10.DecayPartitionsAndPureRecall ........................................   Passed    0.02 sec
+test 682
+      Start 682: Memory.P10.ReinforcementConsolidationAndExpiry
+
+682: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P10.ReinforcementConsolidationAndExpiry" "--gtest_also_run_disabled_tests"
+682: Working Directory: /workspace/CoreRPG/build/dev/tests
+682: Test timeout computed to be: 1500
+682: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+682: Note: Google Test filter = P10.ReinforcementConsolidationAndExpiry
+682: [==========] Running 1 test from 1 test suite.
+682: [----------] Global test environment set-up.
+682: [----------] 1 test from P10
+682: [ RUN      ] P10.ReinforcementConsolidationAndExpiry
+682: [       OK ] P10.ReinforcementConsolidationAndExpiry (1 ms)
+682: [----------] 1 test from P10 (1 ms total)
+682:
+682: [----------] Global test environment tear-down
+682: [==========] 1 test from 1 test suite ran. (1 ms total)
+682: [  PASSED  ] 1 test.
+33/92 Test #682: Memory.P10.ReinforcementConsolidationAndExpiry .................................   Passed    0.00 sec
+test 683
+      Start 683: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+
+683: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P10.AppraisalUsesPriorProfileWithoutAutomaticChange" "--gtest_also_run_disabled_tests"
+683: Working Directory: /workspace/CoreRPG/build/dev/tests
+683: Test timeout computed to be: 1500
+683: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+683: Note: Google Test filter = P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+683: [==========] Running 1 test from 1 test suite.
+683: [----------] Global test environment set-up.
+683: [----------] 1 test from P10
+683: [ RUN      ] P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+683: [       OK ] P10.AppraisalUsesPriorProfileWithoutAutomaticChange (0 ms)
+683: [----------] 1 test from P10 (0 ms total)
+683:
+683: [----------] Global test environment tear-down
+683: [==========] 1 test from 1 test suite ran. (1 ms total)
+683: [  PASSED  ] 1 test.
+34/92 Test #683: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange .....................   Passed    0.01 sec
+test 684
+      Start 684: Memory.P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure
+
+684: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure" "--gtest_also_run_disabled_tests"
+684: Working Directory: /workspace/CoreRPG/build/dev/tests
+684: Test timeout computed to be: 1500
+684: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+684: Note: Google Test filter = P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure
+684: [==========] Running 1 test from 1 test suite.
+684: [----------] Global test environment set-up.
+684: [----------] 1 test from P10
+684: [ RUN      ] P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure
+684: [       OK ] P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure (22 ms)
+684: [----------] 1 test from P10 (22 ms total)
+684:
+684: [----------] Global test environment tear-down
+684: [==========] 1 test from 1 test suite ran. (22 ms total)
+684: [  PASSED  ] 1 test.
+35/92 Test #684: Memory.P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure ..................   Passed    0.03 sec
+test 685
+      Start 685: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage
+
+685: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P11.HiddenUpdatesDoNotInvalidateVisiblePage" "--gtest_also_run_disabled_tests"
+685: Working Directory: /workspace/CoreRPG/build/dev/tests
+685: Test timeout computed to be: 1500
+685: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+685: Note: Google Test filter = P11.HiddenUpdatesDoNotInvalidateVisiblePage
+685: [==========] Running 1 test from 1 test suite.
+685: [----------] Global test environment set-up.
+685: [----------] 1 test from P11
+685: [ RUN      ] P11.HiddenUpdatesDoNotInvalidateVisiblePage
+685: [       OK ] P11.HiddenUpdatesDoNotInvalidateVisiblePage (5 ms)
+685: [----------] 1 test from P11 (5 ms total)
+685:
+685: [----------] Global test environment tear-down
+685: [==========] 1 test from 1 test suite ran. (5 ms total)
+685: [  PASSED  ] 1 test.
+36/92 Test #685: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage .............................   Passed    0.01 sec
+test 686
+      Start 686: Memory.P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers
+
+686: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers" "--gtest_also_run_disabled_tests"
+686: Working Directory: /workspace/CoreRPG/build/dev/tests
+686: Test timeout computed to be: 1500
+686: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+686: Note: Google Test filter = P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers
+686: [==========] Running 1 test from 1 test suite.
+686: [----------] Global test environment set-up.
+686: [----------] 1 test from P11
+686: [ RUN      ] P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers
+686: [       OK ] P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers (1 ms)
+686: [----------] 1 test from P11 (1 ms total)
+686:
+686: [----------] Global test environment tear-down
+686: [==========] 1 test from 1 test suite ran. (1 ms total)
+686: [  PASSED  ] 1 test.
+37/92 Test #686: Memory.P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers ..............   Passed    0.01 sec
+test 687
+      Start 687: Memory.P11.PropositionSearchIncludesOldestAtJournalCapacity
+
+687: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P11.PropositionSearchIncludesOldestAtJournalCapacity" "--gtest_also_run_disabled_tests"
+687: Working Directory: /workspace/CoreRPG/build/dev/tests
+687: Test timeout computed to be: 1500
+687: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+687: Note: Google Test filter = P11.PropositionSearchIncludesOldestAtJournalCapacity
+687: [==========] Running 1 test from 1 test suite.
+687: [----------] Global test environment set-up.
+687: [----------] 1 test from P11
+687: [ RUN      ] P11.PropositionSearchIncludesOldestAtJournalCapacity
+687: [       OK ] P11.PropositionSearchIncludesOldestAtJournalCapacity (9 ms)
+687: [----------] 1 test from P11 (9 ms total)
+687:
+687: [----------] Global test environment tear-down
+687: [==========] 1 test from 1 test suite ran. (9 ms total)
+687: [  PASSED  ] 1 test.
+38/92 Test #687: Memory.P11.PropositionSearchIncludesOldestAtJournalCapacity ....................   Passed    0.01 sec
+test 688
+      Start 688: Memory.P12.IndependentWireAndLegacyUpgrade
+
+688: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P12.IndependentWireAndLegacyUpgrade" "--gtest_also_run_disabled_tests"
+688: Working Directory: /workspace/CoreRPG/build/dev/tests
+688: Test timeout computed to be: 1500
+688: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+688: Note: Google Test filter = P12.IndependentWireAndLegacyUpgrade
+688: [==========] Running 1 test from 1 test suite.
+688: [----------] Global test environment set-up.
+688: [----------] 1 test from P12
+688: [ RUN      ] P12.IndependentWireAndLegacyUpgrade
+688: [       OK ] P12.IndependentWireAndLegacyUpgrade (10 ms)
+688: [----------] 1 test from P12 (10 ms total)
+688:
+688: [----------] Global test environment tear-down
+688: [==========] 1 test from 1 test suite ran. (10 ms total)
+688: [  PASSED  ] 1 test.
+39/92 Test #688: Memory.P12.IndependentWireAndLegacyUpgrade .....................................   Passed    0.01 sec
+test 689
+      Start 689: Memory.P12.CorruptEpisodeWithRecomputedChecksums
+
+689: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P12.CorruptEpisodeWithRecomputedChecksums" "--gtest_also_run_disabled_tests"
+689: Working Directory: /workspace/CoreRPG/build/dev/tests
+689: Test timeout computed to be: 1500
+689: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+689: Note: Google Test filter = P12.CorruptEpisodeWithRecomputedChecksums
+689: [==========] Running 1 test from 1 test suite.
+689: [----------] Global test environment set-up.
+689: [----------] 1 test from P12
+689: [ RUN      ] P12.CorruptEpisodeWithRecomputedChecksums
+689: [       OK ] P12.CorruptEpisodeWithRecomputedChecksums (224 ms)
+689: [----------] 1 test from P12 (224 ms total)
+689:
+689: [----------] Global test environment tear-down
+689: [==========] 1 test from 1 test suite ran. (224 ms total)
+689: [  PASSED  ] 1 test.
+40/92 Test #689: Memory.P12.CorruptEpisodeWithRecomputedChecksums ...............................   Passed    0.23 sec
+test 690
+      Start 690: Memory.P12.DeepHistoryReservationAndContinuation
+
+690: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P12.DeepHistoryReservationAndContinuation" "--gtest_also_run_disabled_tests"
+690: Working Directory: /workspace/CoreRPG/build/dev/tests
+690: Test timeout computed to be: 1500
+690: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+690: Note: Google Test filter = P12.DeepHistoryReservationAndContinuation
+690: [==========] Running 1 test from 1 test suite.
+690: [----------] Global test environment set-up.
+690: [----------] 1 test from P12
+690: [ RUN      ] P12.DeepHistoryReservationAndContinuation
+690: [       OK ] P12.DeepHistoryReservationAndContinuation (38 ms)
+690: [----------] 1 test from P12 (38 ms total)
+690:
+690: [----------] Global test environment tear-down
+690: [==========] 1 test from 1 test suite ran. (38 ms total)
+690: [  PASSED  ] 1 test.
+41/92 Test #690: Memory.P12.DeepHistoryReservationAndContinuation ...............................   Passed    0.04 sec
+test 691
+      Start 691: Memory.P12.InvalidSupportRollsBackPersonality
+
+691: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P12.InvalidSupportRollsBackPersonality" "--gtest_also_run_disabled_tests"
+691: Working Directory: /workspace/CoreRPG/build/dev/tests
+691: Test timeout computed to be: 1500
+691: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+691: Note: Google Test filter = P12.InvalidSupportRollsBackPersonality
+691: [==========] Running 1 test from 1 test suite.
+691: [----------] Global test environment set-up.
+691: [----------] 1 test from P12
+691: [ RUN      ] P12.InvalidSupportRollsBackPersonality
+691: [       OK ] P12.InvalidSupportRollsBackPersonality (0 ms)
+691: [----------] 1 test from P12 (0 ms total)
+691:
+691: [----------] Global test environment tear-down
+691: [==========] 1 test from 1 test suite ran. (0 ms total)
+691: [  PASSED  ] 1 test.
+42/92 Test #691: Memory.P12.InvalidSupportRollsBackPersonality ..................................   Passed    0.00 sec
+test 692
+      Start 692: Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve
+
+692: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P12.UnresolvedSourceKeepsPendingCredentialAndReserve" "--gtest_also_run_disabled_tests"
+692: Working Directory: /workspace/CoreRPG/build/dev/tests
+692: Test timeout computed to be: 1500
+692: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+692: Note: Google Test filter = P12.UnresolvedSourceKeepsPendingCredentialAndReserve
+692: [==========] Running 1 test from 1 test suite.
+692: [----------] Global test environment set-up.
+692: [----------] 1 test from P12
+692: [ RUN      ] P12.UnresolvedSourceKeepsPendingCredentialAndReserve
+692: [       OK ] P12.UnresolvedSourceKeepsPendingCredentialAndReserve (1 ms)
+692: [----------] 1 test from P12 (1 ms total)
+692:
+692: [----------] Global test environment tear-down
+692: [==========] 1 test from 1 test suite ran. (1 ms total)
+692: [  PASSED  ] 1 test.
+43/92 Test #692: Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve ....................   Passed    0.00 sec
+test 693
+      Start 693: Memory.P12.NoCrossVersionReinterpretation
+
+693: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_memory_tests "--gtest_filter=P12.NoCrossVersionReinterpretation" "--gtest_also_run_disabled_tests"
+693: Working Directory: /workspace/CoreRPG/build/dev/tests
+693: Test timeout computed to be: 1500
+693: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+693: Note: Google Test filter = P12.NoCrossVersionReinterpretation
+693: [==========] Running 1 test from 1 test suite.
+693: [----------] Global test environment set-up.
+693: [----------] 1 test from P12
+693: [ RUN      ] P12.NoCrossVersionReinterpretation
+693: [       OK ] P12.NoCrossVersionReinterpretation (0 ms)
+693: [----------] 1 test from P12 (1 ms total)
+693:
+693: [----------] Global test environment tear-down
+693: [==========] 1 test from 1 test suite ran. (1 ms total)
+693: [  PASSED  ] 1 test.
+44/92 Test #693: Memory.P12.NoCrossVersionReinterpretation ......................................   Passed    0.00 sec
+test 694
+      Start 694: Social.P13.SparseDirectedContextAndExplicitAbsence
+
+694: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P13.SparseDirectedContextAndExplicitAbsence" "--gtest_also_run_disabled_tests"
+694: Working Directory: /workspace/CoreRPG/build/dev/tests
+694: Test timeout computed to be: 1500
+694: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+694: Note: Google Test filter = P13.SparseDirectedContextAndExplicitAbsence
+694: [==========] Running 1 test from 1 test suite.
+694: [----------] Global test environment set-up.
+694: [----------] 1 test from P13
+694: [ RUN      ] P13.SparseDirectedContextAndExplicitAbsence
+694: [       OK ] P13.SparseDirectedContextAndExplicitAbsence (1 ms)
+694: [----------] 1 test from P13 (1 ms total)
+694:
+694: [----------] Global test environment tear-down
+694: [==========] 1 test from 1 test suite ran. (2 ms total)
+694: [  PASSED  ] 1 test.
+45/92 Test #694: Social.P13.SparseDirectedContextAndExplicitAbsence .............................   Passed    0.00 sec
+test 695
+      Start 695: Social.P13.PluralIntervalsAndTerminalIdentity
+
+695: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P13.PluralIntervalsAndTerminalIdentity" "--gtest_also_run_disabled_tests"
+695: Working Directory: /workspace/CoreRPG/build/dev/tests
+695: Test timeout computed to be: 1500
+695: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+695: Note: Google Test filter = P13.PluralIntervalsAndTerminalIdentity
+695: [==========] Running 1 test from 1 test suite.
+695: [----------] Global test environment set-up.
+695: [----------] 1 test from P13
+695: [ RUN      ] P13.PluralIntervalsAndTerminalIdentity
+695: [       OK ] P13.PluralIntervalsAndTerminalIdentity (4 ms)
+695: [----------] 1 test from P13 (4 ms total)
+695:
+695: [----------] Global test environment tear-down
+695: [==========] 1 test from 1 test suite ran. (4 ms total)
+695: [  PASSED  ] 1 test.
+46/92 Test #695: Social.P13.PluralIntervalsAndTerminalIdentity ..................................   Passed    0.01 sec
+test 696
+      Start 696: Social.P14.OrderedSaturationOverflowAndInterval
+
+696: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P14.OrderedSaturationOverflowAndInterval" "--gtest_also_run_disabled_tests"
+696: Working Directory: /workspace/CoreRPG/build/dev/tests
+696: Test timeout computed to be: 1500
+696: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+696: Note: Google Test filter = P14.OrderedSaturationOverflowAndInterval
+696: [==========] Running 1 test from 1 test suite.
+696: [----------] Global test environment set-up.
+696: [----------] 1 test from P14
+696: [ RUN      ] P14.OrderedSaturationOverflowAndInterval
+696: [       OK ] P14.OrderedSaturationOverflowAndInterval (2 ms)
+696: [----------] 1 test from P14 (2 ms total)
+696:
+696: [----------] Global test environment tear-down
+696: [==========] 1 test from 1 test suite ran. (2 ms total)
+696: [  PASSED  ] 1 test.
+47/92 Test #696: Social.P14.OrderedSaturationOverflowAndInterval ................................   Passed    0.01 sec
+test 697
+      Start 697: Social.P14.PartitionAndLiveCapture
+
+697: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P14.PartitionAndLiveCapture" "--gtest_also_run_disabled_tests"
+697: Working Directory: /workspace/CoreRPG/build/dev/tests
+697: Test timeout computed to be: 1500
+697: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+697: Note: Google Test filter = P14.PartitionAndLiveCapture
+697: [==========] Running 1 test from 1 test suite.
+697: [----------] Global test environment set-up.
+697: [----------] 1 test from P14
+697: [ RUN      ] P14.PartitionAndLiveCapture
+697: [       OK ] P14.PartitionAndLiveCapture (48 ms)
+697: [----------] 1 test from P14 (48 ms total)
+697:
+697: [----------] Global test environment tear-down
+697: [==========] 1 test from 1 test suite ran. (48 ms total)
+697: [  PASSED  ] 1 test.
+48/92 Test #697: Social.P14.PartitionAndLiveCapture .............................................   Passed    0.05 sec
+test 698
+      Start 698: Social.P15.ObservedHelpTestimonyAndRefusal
+
+698: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P15.ObservedHelpTestimonyAndRefusal" "--gtest_also_run_disabled_tests"
+698: Working Directory: /workspace/CoreRPG/build/dev/tests
+698: Test timeout computed to be: 1500
+698: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+698: Note: Google Test filter = P15.ObservedHelpTestimonyAndRefusal
+698: [==========] Running 1 test from 1 test suite.
+698: [----------] Global test environment set-up.
+698: [----------] 1 test from P15
+698: [ RUN      ] P15.ObservedHelpTestimonyAndRefusal
+698: [       OK ] P15.ObservedHelpTestimonyAndRefusal (5 ms)
+698: [----------] 1 test from P15 (5 ms total)
+698:
+698: [----------] Global test environment tear-down
+698: [==========] 1 test from 1 test suite ran. (5 ms total)
+698: [  PASSED  ] 1 test.
+49/92 Test #698: Social.P15.ObservedHelpTestimonyAndRefusal .....................................   Passed    0.01 sec
+test 699
+      Start 699: Social.P15.PerceivedAttitudeCorrectionAndInaccessibleExperience
+
+699: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P15.PerceivedAttitudeCorrectionAndInaccessibleExperience" "--gtest_also_run_disabled_tests"
+699: Working Directory: /workspace/CoreRPG/build/dev/tests
+699: Test timeout computed to be: 1500
+699: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+699: Note: Google Test filter = P15.PerceivedAttitudeCorrectionAndInaccessibleExperience
+699: [==========] Running 1 test from 1 test suite.
+699: [----------] Global test environment set-up.
+699: [----------] 1 test from P15
+699: [ RUN      ] P15.PerceivedAttitudeCorrectionAndInaccessibleExperience
+699: [       OK ] P15.PerceivedAttitudeCorrectionAndInaccessibleExperience (3 ms)
+699: [----------] 1 test from P15 (3 ms total)
+699:
+699: [----------] Global test environment tear-down
+699: [==========] 1 test from 1 test suite ran. (3 ms total)
+699: [  PASSED  ] 1 test.
+50/92 Test #699: Social.P15.PerceivedAttitudeCorrectionAndInaccessibleExperience ................   Passed    0.01 sec
+test 700
+      Start 700: Social.P16.NonInterferencePagesDiagnosticAndReusableBuffer
+
+700: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P16.NonInterferencePagesDiagnosticAndReusableBuffer" "--gtest_also_run_disabled_tests"
+700: Working Directory: /workspace/CoreRPG/build/dev/tests
+700: Test timeout computed to be: 1500
+700: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+700: Note: Google Test filter = P16.NonInterferencePagesDiagnosticAndReusableBuffer
+700: [==========] Running 1 test from 1 test suite.
+700: [----------] Global test environment set-up.
+700: [----------] 1 test from P16
+700: [ RUN      ] P16.NonInterferencePagesDiagnosticAndReusableBuffer
+700: [       OK ] P16.NonInterferencePagesDiagnosticAndReusableBuffer (6 ms)
+700: [----------] 1 test from P16 (6 ms total)
+700:
+700: [----------] Global test environment tear-down
+700: [==========] 1 test from 1 test suite ran. (6 ms total)
+700: [  PASSED  ] 1 test.
+51/92 Test #700: Social.P16.NonInterferencePagesDiagnosticAndReusableBuffer .....................   Passed    0.01 sec
+test 701
+      Start 701: Social.P16.PrivilegedCausesAndSingleStructuralRecord
+
+701: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P16.PrivilegedCausesAndSingleStructuralRecord" "--gtest_also_run_disabled_tests"
+701: Working Directory: /workspace/CoreRPG/build/dev/tests
+701: Test timeout computed to be: 1500
+701: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+701: Note: Google Test filter = P16.PrivilegedCausesAndSingleStructuralRecord
+701: [==========] Running 1 test from 1 test suite.
+701: [----------] Global test environment set-up.
+701: [----------] 1 test from P16
+701: [ RUN      ] P16.PrivilegedCausesAndSingleStructuralRecord
+701: [       OK ] P16.PrivilegedCausesAndSingleStructuralRecord (2 ms)
+701: [----------] 1 test from P16 (2 ms total)
+701:
+701: [----------] Global test environment tear-down
+701: [==========] 1 test from 1 test suite ran. (2 ms total)
+701: [  PASSED  ] 1 test.
+52/92 Test #701: Social.P16.PrivilegedCausesAndSingleStructuralRecord ...........................   Passed    0.01 sec
+test 702
+      Start 702: Social.P17.ContractualTrainingHistoryAndPresentContact
+
+702: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P17.ContractualTrainingHistoryAndPresentContact" "--gtest_also_run_disabled_tests"
+702: Working Directory: /workspace/CoreRPG/build/dev/tests
+702: Test timeout computed to be: 1500
+702: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+702: Note: Google Test filter = P17.ContractualTrainingHistoryAndPresentContact
+702: [==========] Running 1 test from 1 test suite.
+702: [----------] Global test environment set-up.
+702: [----------] 1 test from P17
+702: [ RUN      ] P17.ContractualTrainingHistoryAndPresentContact
+702: [       OK ] P17.ContractualTrainingHistoryAndPresentContact (1 ms)
+702: [----------] 1 test from P17 (1 ms total)
+702:
+702: [----------] Global test environment tear-down
+702: [==========] 1 test from 1 test suite ran. (1 ms total)
+702: [  PASSED  ] 1 test.
+53/92 Test #702: Social.P17.ContractualTrainingHistoryAndPresentContact .........................   Passed    0.00 sec
+test 703
+      Start 703: Social.P18.IndependentB3GoldenAndAckBoundaries
+
+703: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.IndependentB3GoldenAndAckBoundaries" "--gtest_also_run_disabled_tests"
+703: Working Directory: /workspace/CoreRPG/build/dev/tests
+703: Test timeout computed to be: 1500
+703: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+703: Note: Google Test filter = P18.IndependentB3GoldenAndAckBoundaries
+703: [==========] Running 1 test from 1 test suite.
+703: [----------] Global test environment set-up.
+703: [----------] 1 test from P18
+703: [ RUN      ] P18.IndependentB3GoldenAndAckBoundaries
+703: [       OK ] P18.IndependentB3GoldenAndAckBoundaries (7 ms)
+703: [----------] 1 test from P18 (7 ms total)
+703:
+703: [----------] Global test environment tear-down
+703: [==========] 1 test from 1 test suite ran. (7 ms total)
+703: [  PASSED  ] 1 test.
+54/92 Test #703: Social.P18.IndependentB3GoldenAndAckBoundaries .................................   Passed    0.01 sec
+test 704
+      Start 704: Social.P18.OptInQueueAndDeferredUpgrade
+
+704: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.OptInQueueAndDeferredUpgrade" "--gtest_also_run_disabled_tests"
+704: Working Directory: /workspace/CoreRPG/build/dev/tests
+704: Test timeout computed to be: 1500
+704: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+704: Note: Google Test filter = P18.OptInQueueAndDeferredUpgrade
+704: [==========] Running 1 test from 1 test suite.
+704: [----------] Global test environment set-up.
+704: [----------] 1 test from P18
+704: [ RUN      ] P18.OptInQueueAndDeferredUpgrade
+704: [       OK ] P18.OptInQueueAndDeferredUpgrade (7 ms)
+704: [----------] 1 test from P18 (7 ms total)
+704:
+704: [----------] Global test environment tear-down
+704: [==========] 1 test from 1 test suite ran. (7 ms total)
+704: [  PASSED  ] 1 test.
+55/92 Test #704: Social.P18.OptInQueueAndDeferredUpgrade ........................................   Passed    0.01 sec
+test 705
+      Start 705: Social.P18.ForgedTransitionsAndVersionsCannotReplaceDestination
+
+705: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.ForgedTransitionsAndVersionsCannotReplaceDestination" "--gtest_also_run_disabled_tests"
+705: Working Directory: /workspace/CoreRPG/build/dev/tests
+705: Test timeout computed to be: 1500
+705: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+705: Note: Google Test filter = P18.ForgedTransitionsAndVersionsCannotReplaceDestination
+705: [==========] Running 1 test from 1 test suite.
+705: [----------] Global test environment set-up.
+705: [----------] 1 test from P18
+705: [ RUN      ] P18.ForgedTransitionsAndVersionsCannotReplaceDestination
+705: [       OK ] P18.ForgedTransitionsAndVersionsCannotReplaceDestination (155 ms)
+705: [----------] 1 test from P18 (155 ms total)
+705:
+705: [----------] Global test environment tear-down
+705: [==========] 1 test from 1 test suite ran. (155 ms total)
+705: [  PASSED  ] 1 test.
+56/92 Test #705: Social.P18.ForgedTransitionsAndVersionsCannotReplaceDestination ................   Passed    0.16 sec
+test 706
+      Start 706: Social.P18.LateBadReferenceDiscardsJournalAndEdits
+
+706: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.LateBadReferenceDiscardsJournalAndEdits" "--gtest_also_run_disabled_tests"
+706: Working Directory: /workspace/CoreRPG/build/dev/tests
+706: Test timeout computed to be: 1500
+706: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+706: Note: Google Test filter = P18.LateBadReferenceDiscardsJournalAndEdits
+706: [==========] Running 1 test from 1 test suite.
+706: [----------] Global test environment set-up.
+706: [----------] 1 test from P18
+706: [ RUN      ] P18.LateBadReferenceDiscardsJournalAndEdits
+706: [       OK ] P18.LateBadReferenceDiscardsJournalAndEdits (2 ms)
+706: [----------] 1 test from P18 (2 ms total)
+706:
+706: [----------] Global test environment tear-down
+706: [==========] 1 test from 1 test suite ran. (2 ms total)
+706: [  PASSED  ] 1 test.
+57/92 Test #706: Social.P18.LateBadReferenceDiscardsJournalAndEdits .............................   Passed    0.01 sec
+test 707
+      Start 707: Social.P18.ExactSlotsAndPressure
+
+707: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.ExactSlotsAndPressure" "--gtest_also_run_disabled_tests"
+707: Working Directory: /workspace/CoreRPG/build/dev/tests
+707: Test timeout computed to be: 1500
+707: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+707: Note: Google Test filter = P18.ExactSlotsAndPressure
+707: [==========] Running 1 test from 1 test suite.
+707: [----------] Global test environment set-up.
+707: [----------] 1 test from P18
+707: [ RUN      ] P18.ExactSlotsAndPressure
+707: [       OK ] P18.ExactSlotsAndPressure (2 ms)
+707: [----------] 1 test from P18 (2 ms total)
+707:
+707: [----------] Global test environment tear-down
+707: [==========] 1 test from 1 test suite ran. (2 ms total)
+707: [  PASSED  ] 1 test.
+58/92 Test #707: Social.P18.ExactSlotsAndPressure ...............................................   Passed    0.01 sec
+test 708
+      Start 708: Social.P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay
+
+708: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay" "--gtest_also_run_disabled_tests"
+708: Working Directory: /workspace/CoreRPG/build/dev/tests
+708: Test timeout computed to be: 1500
+708: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+708: Note: Google Test filter = P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay
+708: [==========] Running 1 test from 1 test suite.
+708: [----------] Global test environment set-up.
+708: [----------] 1 test from P18
+708: [ RUN      ] P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay
+708: [       OK ] P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay (8 ms)
+708: [----------] 1 test from P18 (8 ms total)
+708:
+708: [----------] Global test environment tear-down
+708: [==========] 1 test from 1 test suite ran. (8 ms total)
+708: [  PASSED  ] 1 test.
+59/92 Test #708: Social.P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay ..................   Passed    0.01 sec
+test 709
+      Start 709: Social.P18.FullEffectBudgetAndExcessAreAtomic
+
+709: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.FullEffectBudgetAndExcessAreAtomic" "--gtest_also_run_disabled_tests"
+709: Working Directory: /workspace/CoreRPG/build/dev/tests
+709: Test timeout computed to be: 1500
+709: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+709: Note: Google Test filter = P18.FullEffectBudgetAndExcessAreAtomic
+709: [==========] Running 1 test from 1 test suite.
+709: [----------] Global test environment set-up.
+709: [----------] 1 test from P18
+709: [ RUN      ] P18.FullEffectBudgetAndExcessAreAtomic
+709: [       OK ] P18.FullEffectBudgetAndExcessAreAtomic (3 ms)
+709: [----------] 1 test from P18 (3 ms total)
+709:
+709: [----------] Global test environment tear-down
+709: [==========] 1 test from 1 test suite ran. (3 ms total)
+709: [  PASSED  ] 1 test.
+60/92 Test #709: Social.P18.FullEffectBudgetAndExcessAreAtomic ..................................   Passed    0.01 sec
+test 710
+      Start 710: Social.P18.SixtyFourCellsAndEightReferences
+
+710: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.SixtyFourCellsAndEightReferences" "--gtest_also_run_disabled_tests"
+710: Working Directory: /workspace/CoreRPG/build/dev/tests
+710: Test timeout computed to be: 1500
+710: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+710: Note: Google Test filter = P18.SixtyFourCellsAndEightReferences
+710: [==========] Running 1 test from 1 test suite.
+710: [----------] Global test environment set-up.
+710: [----------] 1 test from P18
+710: [ RUN      ] P18.SixtyFourCellsAndEightReferences
+710: [       OK ] P18.SixtyFourCellsAndEightReferences (4 ms)
+710: [----------] 1 test from P18 (4 ms total)
+710:
+710: [----------] Global test environment tear-down
+710: [==========] 1 test from 1 test suite ran. (4 ms total)
+710: [  PASSED  ] 1 test.
+61/92 Test #710: Social.P18.SixtyFourCellsAndEightReferences ....................................   Passed    0.01 sec
+test 711
+      Start 711: Social.P18.SharedRootPlusMinusOneAndOrigins
+
+711: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.SharedRootPlusMinusOneAndOrigins" "--gtest_also_run_disabled_tests"
+711: Working Directory: /workspace/CoreRPG/build/dev/tests
+711: Test timeout computed to be: 1500
+711: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+711: Note: Google Test filter = P18.SharedRootPlusMinusOneAndOrigins
+711: [==========] Running 1 test from 1 test suite.
+711: [----------] Global test environment set-up.
+711: [----------] 1 test from P18
+711: [ RUN      ] P18.SharedRootPlusMinusOneAndOrigins
+711: [       OK ] P18.SharedRootPlusMinusOneAndOrigins (6 ms)
+711: [----------] 1 test from P18 (6 ms total)
+711:
+711: [----------] Global test environment tear-down
+711: [==========] 1 test from 1 test suite ran. (6 ms total)
+711: [  PASSED  ] 1 test.
+62/92 Test #711: Social.P18.SharedRootPlusMinusOneAndOrigins ....................................   Passed    0.01 sec
+test 712
+      Start 712: Social.P18.MigrationCutoffAndLifecycle
+
+712: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_tests "--gtest_filter=P18.MigrationCutoffAndLifecycle" "--gtest_also_run_disabled_tests"
+712: Working Directory: /workspace/CoreRPG/build/dev/tests
+712: Test timeout computed to be: 1500
+712: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+712: Note: Google Test filter = P18.MigrationCutoffAndLifecycle
+712: [==========] Running 1 test from 1 test suite.
+712: [----------] Global test environment set-up.
+712: [----------] 1 test from P18
+712: [ RUN      ] P18.MigrationCutoffAndLifecycle
+712: [       OK ] P18.MigrationCutoffAndLifecycle (3 ms)
+712: [----------] 1 test from P18 (3 ms total)
+712:
+712: [----------] Global test environment tear-down
+712: [==========] 1 test from 1 test suite ran. (4 ms total)
+712: [  PASSED  ] 1 test.
+63/92 Test #712: Social.P18.MigrationCutoffAndLifecycle .........................................   Passed    0.01 sec
+test 713
+      Start 713: Physiology.P19.ProfileApplicabilityAndParity
+
+713: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P19.ProfileApplicabilityAndParity" "--gtest_also_run_disabled_tests"
+713: Working Directory: /workspace/CoreRPG/build/dev/tests
+713: Test timeout computed to be: 180
+713: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+713: Note: Google Test filter = P19.ProfileApplicabilityAndParity
+713: [==========] Running 1 test from 1 test suite.
+713: [----------] Global test environment set-up.
+713: [----------] 1 test from P19
+713: [ RUN      ] P19.ProfileApplicabilityAndParity
+713: [       OK ] P19.ProfileApplicabilityAndParity (5 ms)
+713: [----------] 1 test from P19 (6 ms total)
+713:
+713: [----------] Global test environment tear-down
+713: [==========] 1 test from 1 test suite ran. (6 ms total)
+713: [  PASSED  ] 1 test.
+64/92 Test #713: Physiology.P19.ProfileApplicabilityAndParity ...................................   Passed    0.01 sec
+test 714
+      Start 714: Physiology.P19.InvalidRegistryAndDuplicateAuthority
+
+714: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P19.InvalidRegistryAndDuplicateAuthority" "--gtest_also_run_disabled_tests"
+714: Working Directory: /workspace/CoreRPG/build/dev/tests
+714: Test timeout computed to be: 180
+714: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+714: Note: Google Test filter = P19.InvalidRegistryAndDuplicateAuthority
+714: [==========] Running 1 test from 1 test suite.
+714: [----------] Global test environment set-up.
+714: [----------] 1 test from P19
+714: [ RUN      ] P19.InvalidRegistryAndDuplicateAuthority
+714: [       OK ] P19.InvalidRegistryAndDuplicateAuthority (3 ms)
+714: [----------] 1 test from P19 (3 ms total)
+714:
+714: [----------] Global test environment tear-down
+714: [==========] 1 test from 1 test suite ran. (3 ms total)
+714: [  PASSED  ] 1 test.
+65/92 Test #714: Physiology.P19.InvalidRegistryAndDuplicateAuthority ............................   Passed    0.01 sec
+test 715
+      Start 715: Physiology.P20.ExactDiscreteRestAndPartition
+
+715: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P20.ExactDiscreteRestAndPartition" "--gtest_also_run_disabled_tests"
+715: Working Directory: /workspace/CoreRPG/build/dev/tests
+715: Test timeout computed to be: 180
+715: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+715: Note: Google Test filter = P20.ExactDiscreteRestAndPartition
+715: [==========] Running 1 test from 1 test suite.
+715: [----------] Global test environment set-up.
+715: [----------] 1 test from P20
+715: [ RUN      ] P20.ExactDiscreteRestAndPartition
+715: [       OK ] P20.ExactDiscreteRestAndPartition (248 ms)
+715: [----------] 1 test from P20 (248 ms total)
+715:
+715: [----------] Global test environment tear-down
+715: [==========] 1 test from 1 test suite ran. (249 ms total)
+715: [  PASSED  ] 1 test.
+66/92 Test #715: Physiology.P20.ExactDiscreteRestAndPartition ...................................   Passed    0.25 sec
+test 716
+      Start 716: Physiology.P20.TieBeforeChangeBudgetAndContinuation
+
+716: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P20.TieBeforeChangeBudgetAndContinuation" "--gtest_also_run_disabled_tests"
+716: Working Directory: /workspace/CoreRPG/build/dev/tests
+716: Test timeout computed to be: 180
+716: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+716: Note: Google Test filter = P20.TieBeforeChangeBudgetAndContinuation
+716: [==========] Running 1 test from 1 test suite.
+716: [----------] Global test environment set-up.
+716: [----------] 1 test from P20
+716: [ RUN      ] P20.TieBeforeChangeBudgetAndContinuation
+716: [       OK ] P20.TieBeforeChangeBudgetAndContinuation (3 ms)
+716: [----------] 1 test from P20 (3 ms total)
+716:
+716: [----------] Global test environment tear-down
+716: [==========] 1 test from 1 test suite ran. (3 ms total)
+716: [  PASSED  ] 1 test.
+67/92 Test #716: Physiology.P20.TieBeforeChangeBudgetAndContinuation ............................   Passed    0.01 sec
+test 717
+      Start 717: Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange
+
+717: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P20.CancelPendingRateAndRejectUnauthorizedChange" "--gtest_also_run_disabled_tests"
+717: Working Directory: /workspace/CoreRPG/build/dev/tests
+717: Test timeout computed to be: 180
+717: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+717: Note: Google Test filter = P20.CancelPendingRateAndRejectUnauthorizedChange
+717: [==========] Running 1 test from 1 test suite.
+717: [----------] Global test environment set-up.
+717: [----------] 1 test from P20
+717: [ RUN      ] P20.CancelPendingRateAndRejectUnauthorizedChange
+717: [       OK ] P20.CancelPendingRateAndRejectUnauthorizedChange (1 ms)
+717: [----------] 1 test from P20 (1 ms total)
+717:
+717: [----------] Global test environment tear-down
+717: [==========] 1 test from 1 test suite ran. (1 ms total)
+717: [  PASSED  ] 1 test.
+68/92 Test #717: Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange ....................   Passed    0.00 sec
+test 718
+      Start 718: Physiology.P21.MealRequiresExecutionAndOneReceipt
+
+718: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P21.MealRequiresExecutionAndOneReceipt" "--gtest_also_run_disabled_tests"
+718: Working Directory: /workspace/CoreRPG/build/dev/tests
+718: Test timeout computed to be: 180
+718: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+718: Note: Google Test filter = P21.MealRequiresExecutionAndOneReceipt
+718: [==========] Running 1 test from 1 test suite.
+718: [----------] Global test environment set-up.
+718: [----------] 1 test from P21
+718: [ RUN      ] P21.MealRequiresExecutionAndOneReceipt
+718: [       OK ] P21.MealRequiresExecutionAndOneReceipt (7 ms)
+718: [----------] 1 test from P21 (7 ms total)
+718:
+718: [----------] Global test environment tear-down
+718: [==========] 1 test from 1 test suite ran. (7 ms total)
+718: [  PASSED  ] 1 test.
+69/92 Test #718: Physiology.P21.MealRequiresExecutionAndOneReceipt ..............................   Passed    0.01 sec
+test 719
+      Start 719: Physiology.P21.LateFailureDiscardsAllFourFamilies
+
+719: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P21.LateFailureDiscardsAllFourFamilies" "--gtest_also_run_disabled_tests"
+719: Working Directory: /workspace/CoreRPG/build/dev/tests
+719: Test timeout computed to be: 180
+719: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+719: Note: Google Test filter = P21.LateFailureDiscardsAllFourFamilies
+719: [==========] Running 1 test from 1 test suite.
+719: [----------] Global test environment set-up.
+719: [----------] 1 test from P21
+719: [ RUN      ] P21.LateFailureDiscardsAllFourFamilies
+719: [       OK ] P21.LateFailureDiscardsAllFourFamilies (2 ms)
+719: [----------] 1 test from P21 (2 ms total)
+719:
+719: [----------] Global test environment tear-down
+719: [==========] 1 test from 1 test suite ran. (2 ms total)
+719: [  PASSED  ] 1 test.
+70/92 Test #719: Physiology.P21.LateFailureDiscardsAllFourFamilies ..............................   Passed    0.01 sec
+test 720
+      Start 720: Physiology.P21.InterruptedRecoveryAndPersistentCause
+
+720: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P21.InterruptedRecoveryAndPersistentCause" "--gtest_also_run_disabled_tests"
+720: Working Directory: /workspace/CoreRPG/build/dev/tests
+720: Test timeout computed to be: 180
+720: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+720: Note: Google Test filter = P21.InterruptedRecoveryAndPersistentCause
+720: [==========] Running 1 test from 1 test suite.
+720: [----------] Global test environment set-up.
+720: [----------] 1 test from P21
+720: [ RUN      ] P21.InterruptedRecoveryAndPersistentCause
+720: [       OK ] P21.InterruptedRecoveryAndPersistentCause (3 ms)
+720: [----------] 1 test from P21 (3 ms total)
+720:
+720: [----------] Global test environment tear-down
+720: [==========] 1 test from 1 test suite ran. (3 ms total)
+720: [  PASSED  ] 1 test.
+71/92 Test #720: Physiology.P21.InterruptedRecoveryAndPersistentCause ...........................   Passed    0.01 sec
+test 721
+      Start 721: Physiology.P21.EffectLimitAndProfessionalInspection
+
+721: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P21.EffectLimitAndProfessionalInspection" "--gtest_also_run_disabled_tests"
+721: Working Directory: /workspace/CoreRPG/build/dev/tests
+721: Test timeout computed to be: 180
+721: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+721: Note: Google Test filter = P21.EffectLimitAndProfessionalInspection
+721: [==========] Running 1 test from 1 test suite.
+721: [----------] Global test environment set-up.
+721: [----------] 1 test from P21
+721: [ RUN      ] P21.EffectLimitAndProfessionalInspection
+721: [       OK ] P21.EffectLimitAndProfessionalInspection (2 ms)
+721: [----------] 1 test from P21 (2 ms total)
+721:
+721: [----------] Global test environment tear-down
+721: [==========] 1 test from 1 test suite ran. (3 ms total)
+721: [  PASSED  ] 1 test.
+72/92 Test #721: Physiology.P21.EffectLimitAndProfessionalInspection ............................   Passed    0.01 sec
+test 722
+      Start 722: Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+
+722: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery" "--gtest_also_run_disabled_tests"
+722: Working Directory: /workspace/CoreRPG/build/dev/tests
+722: Test timeout computed to be: 180
+722: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+722: Note: Google Test filter = P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+722: [==========] Running 1 test from 1 test suite.
+722: [----------] Global test environment set-up.
+722: [----------] 1 test from P22
+722: [ RUN      ] P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+722: [       OK ] P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery (3 ms)
+722: [----------] 1 test from P22 (3 ms total)
+722:
+722: [----------] Global test environment tear-down
+722: [==========] 1 test from 1 test suite ran. (3 ms total)
+722: [  PASSED  ] 1 test.
+73/92 Test #722: Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery ...   Passed    0.01 sec
+test 723
+      Start 723: Physiology.P22.PureFunctionalCounterfactual
+
+723: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P22.PureFunctionalCounterfactual" "--gtest_also_run_disabled_tests"
+723: Working Directory: /workspace/CoreRPG/build/dev/tests
+723: Test timeout computed to be: 180
+723: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+723: Note: Google Test filter = P22.PureFunctionalCounterfactual
+723: [==========] Running 1 test from 1 test suite.
+723: [----------] Global test environment set-up.
+723: [----------] 1 test from P22
+723: [ RUN      ] P22.PureFunctionalCounterfactual
+723: [       OK ] P22.PureFunctionalCounterfactual (3 ms)
+723: [----------] 1 test from P22 (3 ms total)
+723:
+723: [----------] Global test environment tear-down
+723: [==========] 1 test from 1 test suite ran. (3 ms total)
+723: [  PASSED  ] 1 test.
+74/92 Test #723: Physiology.P22.PureFunctionalCounterfactual ....................................   Passed    0.01 sec
+test 724
+      Start 724: Physiology.P22.NoPrivateProjectionThroughProfessionalGrant
+
+724: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P22.NoPrivateProjectionThroughProfessionalGrant" "--gtest_also_run_disabled_tests"
+724: Working Directory: /workspace/CoreRPG/build/dev/tests
+724: Test timeout computed to be: 180
+724: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+724: Note: Google Test filter = P22.NoPrivateProjectionThroughProfessionalGrant
+724: [==========] Running 1 test from 1 test suite.
+724: [----------] Global test environment set-up.
+724: [----------] 1 test from P22
+724: [ RUN      ] P22.NoPrivateProjectionThroughProfessionalGrant
+724: [       OK ] P22.NoPrivateProjectionThroughProfessionalGrant (3 ms)
+724: [----------] 1 test from P22 (3 ms total)
+724:
+724: [----------] Global test environment tear-down
+724: [==========] 1 test from 1 test suite ran. (3 ms total)
+724: [  PASSED  ] 1 test.
+75/92 Test #724: Physiology.P22.NoPrivateProjectionThroughProfessionalGrant .....................   Passed    0.01 sec
+test 725
+      Start 725: Physiology.P23.RootExactPlusMinusOne
+
+725: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P23.RootExactPlusMinusOne" "--gtest_also_run_disabled_tests"
+725: Working Directory: /workspace/CoreRPG/build/dev/tests
+725: Test timeout computed to be: 180
+725: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+725: Note: Google Test filter = P23.RootExactPlusMinusOne
+725: [==========] Running 1 test from 1 test suite.
+725: [----------] Global test environment set-up.
+725: [----------] 1 test from P23
+725: [ RUN      ] P23.RootExactPlusMinusOne
+725: [       OK ] P23.RootExactPlusMinusOne (5 ms)
+725: [----------] 1 test from P23 (5 ms total)
+725:
+725: [----------] Global test environment tear-down
+725: [==========] 1 test from 1 test suite ran. (5 ms total)
+725: [  PASSED  ] 1 test.
+76/92 Test #725: Physiology.P23.RootExactPlusMinusOne ...........................................   Passed    0.01 sec
+test 726
+      Start 726: Physiology.P23.IndependentVectorsAndUpgrade
+
+726: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P23.IndependentVectorsAndUpgrade" "--gtest_also_run_disabled_tests"
+726: Working Directory: /workspace/CoreRPG/build/dev/tests
+726: Test timeout computed to be: 180
+726: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+726: Note: Google Test filter = P23.IndependentVectorsAndUpgrade
+726: [==========] Running 1 test from 1 test suite.
+726: [----------] Global test environment set-up.
+726: [----------] 1 test from P23
+726: [ RUN      ] P23.IndependentVectorsAndUpgrade
+726: [       OK ] P23.IndependentVectorsAndUpgrade (16 ms)
+726: [----------] 1 test from P23 (16 ms total)
+726:
+726: [----------] Global test environment tear-down
+726: [==========] 1 test from 1 test suite ran. (16 ms total)
+726: [  PASSED  ] 1 test.
+77/92 Test #726: Physiology.P23.IndependentVectorsAndUpgrade ....................................   Passed    0.02 sec
+test 727
+      Start 727: Physiology.P23.FalseAnchorCauseAndTruncation
+
+727: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_physiology_tests "--gtest_filter=P23.FalseAnchorCauseAndTruncation" "--gtest_also_run_disabled_tests"
+727: Working Directory: /workspace/CoreRPG/build/dev/tests
+727: Test timeout computed to be: 180
+727: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+727: Note: Google Test filter = P23.FalseAnchorCauseAndTruncation
+727: [==========] Running 1 test from 1 test suite.
+727: [----------] Global test environment set-up.
+727: [----------] 1 test from P23
+727: [ RUN      ] P23.FalseAnchorCauseAndTruncation
+727: [       OK ] P23.FalseAnchorCauseAndTruncation (185 ms)
+727: [----------] 1 test from P23 (185 ms total)
+727:
+727: [----------] Global test environment tear-down
+727: [==========] 1 test from 1 test suite ran. (185 ms total)
+727: [  PASSED  ] 1 test.
+78/92 Test #727: Physiology.P23.FalseAnchorCauseAndTruncation ...................................   Passed    0.19 sec
+test 776
+      Start 776: Psychology.P06.Process_write
+
+776: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_process "write" "/workspace/CoreRPG/build/dev/tests/psychology-20261214050213.bin"
+776: Working Directory: /workspace/CoreRPG/build/dev/tests
+776: Test timeout computed to be: 1500
+79/92 Test #776: Psychology.P06.Process_write ...................................................   Passed    0.01 sec
+test 777
+      Start 777: Psychology.P06.Process_read
+
+777: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_process "read" "/workspace/CoreRPG/build/dev/tests/psychology-20261214050213.bin"
+777: Working Directory: /workspace/CoreRPG/build/dev/tests
+777: Test timeout computed to be: 1500
+80/92 Test #777: Psychology.P06.Process_read ....................................................   Passed    0.01 sec
+test 778
+      Start 778: Psychology.P05.Allocation
+
+778: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_allocation
+778: Working Directory: /workspace/CoreRPG/build/dev/tests
+778: Test timeout computed to be: 1500
+778: reserve 9 allocation cuts
+778: receive 6 allocation cuts
+778: defer 6 allocation cuts
+778: restore 86 allocation cuts
+778: capture 13 allocation cuts
+778: edit 10 allocation cuts
+81/92 Test #778: Psychology.P05.Allocation ......................................................   Passed    0.09 sec
+test 779
+      Start 779: Memory.P12.Process_write
+
+779: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_process "write" "/workspace/CoreRPG/build/dev/tests/memory-20261214050213.bin" "memory"
+779: Working Directory: /workspace/CoreRPG/build/dev/tests
+779: Test timeout computed to be: 1500
+82/92 Test #779: Memory.P12.Process_write .......................................................   Passed    0.01 sec
+test 780
+      Start 780: Memory.P12.Process_read
+
+780: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_process "read" "/workspace/CoreRPG/build/dev/tests/memory-20261214050213.bin" "memory"
+780: Working Directory: /workspace/CoreRPG/build/dev/tests
+780: Test timeout computed to be: 1500
+83/92 Test #780: Memory.P12.Process_read ........................................................   Passed    0.01 sec
+test 781
+      Start 781: Memory.P12.Allocation
+
+781: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_allocation "memory"
+781: Working Directory: /workspace/CoreRPG/build/dev/tests
+781: Test timeout computed to be: 1500
+781: reserve 12 allocation cuts
+781: receive 9 allocation cuts
+781: defer 9 allocation cuts
+781: restore 100 allocation cuts
+781: capture 13 allocation cuts
+781: edit 13 allocation cuts
+84/92 Test #781: Memory.P12.Allocation ..........................................................   Passed    0.11 sec
+test 782
+      Start 782: Memory.P10.Proposition_process_write
+
+782: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_process "write" "/workspace/CoreRPG/build/dev/tests/proposition-20261214050213.bin" "proposition"
+782: Working Directory: /workspace/CoreRPG/build/dev/tests
+782: Test timeout computed to be: 1500
+85/92 Test #782: Memory.P10.Proposition_process_write ...........................................   Passed    0.00 sec
+test 783
+      Start 783: Memory.P10.Proposition_process_read
+
+783: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_process "read" "/workspace/CoreRPG/build/dev/tests/proposition-20261214050213.bin" "proposition"
+783: Working Directory: /workspace/CoreRPG/build/dev/tests
+783: Test timeout computed to be: 1500
+86/92 Test #783: Memory.P10.Proposition_process_read ............................................   Passed    0.00 sec
+test 784
+      Start 784: Social.P17.Counterfactual_write
+
+784: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_process "write" "/workspace/CoreRPG/build/dev/tests/social-20261214050213.bin"
+784: Working Directory: /workspace/CoreRPG/build/dev/tests
+784: Test timeout computed to be: 1500
+784: 32 A scores 0 0
+784: 30 B scores 0 1 visible participant 1 learned 2
+784: 31 A scores 0 0
+87/92 Test #784: Social.P17.Counterfactual_write ................................................   Passed    0.01 sec
+test 785
+      Start 785: Social.P17.Counterfactual_read
+
+785: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_process "read" "/workspace/CoreRPG/build/dev/tests/social-20261214050213.bin"
+785: Working Directory: /workspace/CoreRPG/build/dev/tests
+785: Test timeout computed to be: 1500
+785: 32 A scores 0 0
+785: 30 B scores 0 1 visible participant 1 learned 2
+785: 31 A scores 0 0
+88/92 Test #785: Social.P17.Counterfactual_read .................................................   Passed    0.01 sec
+test 786
+      Start 786: Social.P18.Allocation
+
+786: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_allocation "social"
+786: Working Directory: /workspace/CoreRPG/build/dev/tests
+786: Test timeout computed to be: 1500
+786: reserve 15 allocation cuts
+786: receive 13 allocation cuts
+786: defer 13 allocation cuts
+786: restore 122 allocation cuts
+786: capture 13 allocation cuts
+786: edit 17 allocation cuts
+786: page 1 allocation cuts
+786: ack 0 allocation cuts
+89/92 Test #786: Social.P18.Allocation ..........................................................   Passed    0.15 sec
+test 787
+      Start 787: Physiology.P23.Allocation
+
+787: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_psychology_allocation "body"
+787: Working Directory: /workspace/CoreRPG/build/dev/tests
+787: Test timeout computed to be: 180
+787: reserve 15 allocation cuts
+787: receive 15 allocation cuts
+787: defer 15 allocation cuts
+787: restore 146 allocation cuts
+787: capture 13 allocation cuts
+787: edit 17 allocation cuts
+787: page 1 allocation cuts
+787: temporal_page 1 allocation cuts
+787: ack 0 allocation cuts
+90/92 Test #787: Physiology.P23.Allocation ......................................................   Passed    0.20 sec
+test 788
+      Start 788: Physiology.P23.Counterfactual_write
+
+788: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_process "write" "/workspace/CoreRPG/build/dev/tests/body-20261214050213.bin" "body"
+788: Working Directory: /workspace/CoreRPG/build/dev/tests
+788: Test timeout computed to be: 1500
+788: 32 A scores 0 0
+788: 30 B scores 0 1 visible participant 1 learned 2
+788: 31 A scores 0 0
+91/92 Test #788: Physiology.P23.Counterfactual_write ............................................   Passed    0.01 sec
+test 789
+      Start 789: Physiology.P23.Counterfactual_read
+
+789: Test command: /workspace/CoreRPG/build/dev/tests/corerpg_social_process "read" "/workspace/CoreRPG/build/dev/tests/body-20261214050213.bin" "body"
+789: Working Directory: /workspace/CoreRPG/build/dev/tests
+789: Test timeout computed to be: 1500
+789: 32 A scores 0 0
+789: 30 B scores 0 1 visible participant 1 learned 2
+789: 31 A scores 0 0
+92/92 Test #789: Physiology.P23.Counterfactual_read .............................................   Passed    0.01 sec
+
+The following tests passed:
+	Psychology.P06.PythonWire
+	Psychology.P06.Adversarial
+	Psychology.P06.FailedRestorePreservesLiveDelivery
+	Psychology.P01.Origins
+	Psychology.P01.IndependentOrdersAndReadmission
+	Psychology.P01.Lifecycle
+	Psychology.P02.DescriptorsAndArithmetic
+	Psychology.P02.LimitsAndSaturation
+	Psychology.P02.SeparateCounterAndSectionLimits
+	Psychology.P02.IndependentProfilesInOneRoot
+	Psychology.P02.DeltaCancellationAndAtomicRejection
+	Psychology.P03.ConflictRetryAndRevocation
+	Psychology.P03.RejectedCauseAndNullChange
+	Psychology.P03.CheckpointAndBranch
+	Psychology.P03.ControlBeforeOriginAndTechnicalFailure
+	Psychology.P04.DiscreteOracle
+	Psychology.P04.OverflowPreservesRow
+	Psychology.P04.EmptyAudienceAndNonMonotonicExecution
+	Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+	Psychology.P05.IsolationAndFrontier
+	Psychology.P05.ExactQuotaAndSharedReservation
+	Psychology.P05.SixtyFourEffectsAndRejectedCoupling
+	Psychology.P05.RetainedDirectorySharesUntouchedOwners
+	Memory.P07.DistributionAndPartialAudience
+	Memory.P07.HistoricalContractAndPresentCorrection
+	Memory.P07.RevokeOrFailBeforeAcquisition
+	Memory.P08.CircularReportsAndSeparateWitness
+	Memory.P08.EqualTicksAndReverseEmissionAcrossRestore
+	Memory.P08.InaccessibleParentCannotBeForwarded
+	Memory.P09.PartialRetractionAndScientificDisagreement
+	Memory.P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance
+	Memory.P10.DecayPartitionsAndPureRecall
+	Memory.P10.ReinforcementConsolidationAndExpiry
+	Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+	Memory.P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure
+	Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage
+	Memory.P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers
+	Memory.P11.PropositionSearchIncludesOldestAtJournalCapacity
+	Memory.P12.IndependentWireAndLegacyUpgrade
+	Memory.P12.CorruptEpisodeWithRecomputedChecksums
+	Memory.P12.DeepHistoryReservationAndContinuation
+	Memory.P12.InvalidSupportRollsBackPersonality
+	Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve
+	Memory.P12.NoCrossVersionReinterpretation
+	Social.P13.SparseDirectedContextAndExplicitAbsence
+	Social.P13.PluralIntervalsAndTerminalIdentity
+	Social.P14.OrderedSaturationOverflowAndInterval
+	Social.P14.PartitionAndLiveCapture
+	Social.P15.ObservedHelpTestimonyAndRefusal
+	Social.P15.PerceivedAttitudeCorrectionAndInaccessibleExperience
+	Social.P16.NonInterferencePagesDiagnosticAndReusableBuffer
+	Social.P16.PrivilegedCausesAndSingleStructuralRecord
+	Social.P17.ContractualTrainingHistoryAndPresentContact
+	Social.P18.IndependentB3GoldenAndAckBoundaries
+	Social.P18.OptInQueueAndDeferredUpgrade
+	Social.P18.ForgedTransitionsAndVersionsCannotReplaceDestination
+	Social.P18.LateBadReferenceDiscardsJournalAndEdits
+	Social.P18.ExactSlotsAndPressure
+	Social.P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay
+	Social.P18.FullEffectBudgetAndExcessAreAtomic
+	Social.P18.SixtyFourCellsAndEightReferences
+	Social.P18.SharedRootPlusMinusOneAndOrigins
+	Social.P18.MigrationCutoffAndLifecycle
+	Physiology.P19.ProfileApplicabilityAndParity
+	Physiology.P19.InvalidRegistryAndDuplicateAuthority
+	Physiology.P20.ExactDiscreteRestAndPartition
+	Physiology.P20.TieBeforeChangeBudgetAndContinuation
+	Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange
+	Physiology.P21.MealRequiresExecutionAndOneReceipt
+	Physiology.P21.LateFailureDiscardsAllFourFamilies
+	Physiology.P21.InterruptedRecoveryAndPersistentCause
+	Physiology.P21.EffectLimitAndProfessionalInspection
+	Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+	Physiology.P22.PureFunctionalCounterfactual
+	Physiology.P22.NoPrivateProjectionThroughProfessionalGrant
+	Physiology.P23.RootExactPlusMinusOne
+	Physiology.P23.IndependentVectorsAndUpgrade
+	Physiology.P23.FalseAnchorCauseAndTruncation
+	Psychology.P06.Process_write
+	Psychology.P06.Process_read
+	Psychology.P05.Allocation
+	Memory.P12.Process_write
+	Memory.P12.Process_read
+	Memory.P12.Allocation
+	Memory.P10.Proposition_process_write
+	Memory.P10.Proposition_process_read
+	Social.P17.Counterfactual_write
+	Social.P17.Counterfactual_read
+	Social.P18.Allocation
+	Physiology.P23.Allocation
+	Physiology.P23.Counterfactual_write
+	Physiology.P23.Counterfactual_read
+
+100% tests passed, 0 tests failed out of 92
+
+Total Test time (real) =   2.28 sec
