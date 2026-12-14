@@ -16,7 +16,7 @@ Prevalece [UD-02 C01–C08 y UDA01–14](https://github.com/robdor80/Videojuego_
 
 10k MSI .05: avance 64 p95/p99 0,3231/0,3513 ms; guardar/cargar p95 162,8889/382,0098 ms; working set incremental 227,3984 MiB; archivo 21.718.701 B normal, 21.776.997 B bajo presión; tipado 15.987.703 B y margen mínimo con reservas 721.225 B. Cloud 1,009338/2,774070 ms, guardar/cargar 237,295652/548,904690 ms, RSS incremental 238,7617 MiB. No extrapolar a cargas .06. 30k completo rechazado en G4 por 4.833 B; variante parcial fuera de RAM/carga; sin nueva prueba. B4 10k: 84.259 episodios, 41.250 valoraciones, 19.999 objetivos, 10.000 perfiles B4, 40.000 celdas, 10.001 anclas. Mantener perfil acumulado como control; no ganar margen eliminando estado ratificado. El ZIP MSI original permanece en su custodia previa; acta Git es fuente, no se reaudita ZIP ahora.
 
-**Inventario de interfaz localizado en el árbol base (validación detallada D02):** include/corerpg/{typed_state,typed_schema,procedural,temporal,timeline,commitment,psychology,memory,social,physiology,campaign_persistence,persistence_limits,knowledge,visibility,context_builder,action,resource_definition,world_state}.hpp. Reutilizar, no presumir firmas. .04 CRPGTIME v7 y .05 v8 con SAVE v6 optativo (ver contrato I0 .05); D02 verificará codec efectivo y variantes cruzadas desde fuente. Los documentos previos de I+D que describen .04/.05 como futuras son históricos; prevalecen las actas de cierre.
+**Inventario de interfaz localizado en el árbol base (validación detallada D02):** include/corerpg/{typed_state,typed_schema,procedural,temporal,timeline,commitment,psychology,memory,social,physiology,campaign_persistence,persistence_limits,knowledge,visibility,context_builder,action,resource_definition,world_state}.hpp. Reutilizar, no presumir firmas. .04 CRPGTIME v7; .05 B1 SAVE6/TIME8, B2 SAVE7/TIME9, B3 SAVE8/TIME10 y B4 SAVE9/TIME11 optativos. D02 ha confirmado la pareja vigente SAVE9/CRPGTIME11 contra transcode y contrato I4; ver [auditoría D01/D02](ud-03-06-i0-d01-d02-audit.md). Los documentos previos de I+D que describen .04/.05 como futuras son históricos; prevalecen las actas de cierre.
 
 ## 2. Alcance y arquitectura candidata
 
@@ -226,3 +226,13 @@ Excluido/diferido: simulación de 100k residentes cognitivos como condición .06
 
 ## 11. Estado de entrega
 Sólo planificación y conciliación documental #71. No código, Codex, MSI, cambio de contratos/cuotas/presupuestos/pins ni inicio I1–I7. Cierre administrativo .05 comprobado por CI posfusión; .06 permanece pendiente de aprobación de esta hoja y orden separada de I0. G0–G8 y P01–P42 son propuestos, no ejecutados. Conservar historial PR #71 y cerrar sólo tras integración ratificada. Cualquier divergencia futura se resuelve sobre main vigente y mediante dictamen explícito.
+
+## 12. Orden del propietario y desarrollo I0 — 14/12/2026
+Luz verde expresa para desarrollar I0 mediante ChatGPT, sin Codex. Sustituye el estado histórico de apertura pendiente de la §11, no autoriza I1 ni fusión.
+
+- [D01/D02](ud-03-06-i0-d01-d02-audit.md): auditoría directa y brechas de API/codec. SAVE9/TIME11 vigente; compromiso actual singular, efecto cerrado.
+- [D03–D05](ud-03-06-i0-d03-d05-architecture.md): arquitectura candidata Utility+BDI, B+C dispersa/derivada, comparación analítica 16/32 y presión de agenda independiente. Datos históricos Cloud 10k max_root_reserved=33.065.065 B y max_agenda=5.258.408 B. Viabilidad empírica no medida.
+- [D06–D08](ud-03-06-i0-d06-d08-domain.md): contratos lógicos de actividad, relaciones, organización, recursos e iniciativa.
+- [D09/D10](ud-03-06-i0-d09-d10-g0-i1.md): matriz de aceptación y perfiles, propuesta G0 y contrato lógico P01–P06. G0 permanece pendiente de decisiones y viabilidad; no se ha ejecutado ningún prototipo.
+
+Se propone R3 10k con participación acreditada de todos durante horizonte definido, no 10k sólo residentes pasivos; 30k diagnóstico. Mantener C07 y todas las garantías. La ampliación de tipado no resuelve automáticamente terminales de agenda; estudiar conjunto antes de fijar. Sin cambios de motor, presupuestos, contratos ni pins. No fusionar hasta dictamen y autorización expresa.
