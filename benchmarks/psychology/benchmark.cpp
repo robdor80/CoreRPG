@@ -739,7 +739,7 @@ int main(int argc, char **argv) {
                     measure("i2_admit20", static_cast<int>(i), 20, [&] {
                         const auto status = c.undertake(c.last_agenda_id() + 1, group.front(), group);
                         if (status != completed)
-                            std::cerr << "admission " << i << " status " << int(status) << '\\n';
+                            std::cerr << "admission " << i << " status " << int(status) << '\n';
                         check(status == completed);
                     });
                 }
@@ -753,7 +753,7 @@ int main(int argc, char **argv) {
             }
             check(c.usage().pending == wave && c.usage().receipts == initial_receipts + n - wave);
             std::cerr << "I2 pending " << wave << " confirmed " << n - wave << " seats "
-                      << c.availability(donor)->reserved << " episodes " << c.usage().episodes << '\\n';
+                      << c.availability(donor)->reserved << " episodes " << c.usage().episodes << '\n';
         }
         for (int j = -1; j < 30; ++j) {
             const auto close = [](std::FILE *f) { std::fclose(f); };
@@ -792,7 +792,7 @@ int main(int argc, char **argv) {
             }
             print_digest("drained", save(c));
             std::cerr << "I2 decisions " << decisions << " sessions " << n / 20
-                      << " participants credited " << n << " effects " << effects << " events " << events << '\\n';
+                      << " participants credited " << n << " effects " << effects << " events " << events << '\n';
             return 0;
         }
         const auto frontier = first + 20;

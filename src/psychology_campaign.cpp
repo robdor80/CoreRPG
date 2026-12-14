@@ -115,6 +115,7 @@ TimelineStatus Campaign::open_stream(U id) {
 }
 std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
     if (!root || root->timeline.find(r.key.id) ||
+        (root->block().selected(r) && !transfer(r)) ||
         !corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true))
         return {};
     const auto &t = root->timeline;

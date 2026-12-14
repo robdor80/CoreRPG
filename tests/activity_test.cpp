@@ -81,4 +81,80 @@ TEST(Activity, InterruptionAndRevocationPreserveOnlyTheEarnedPrefix) {
         EXPECT_EQ(c.intention(learner, learner)->key.action, 1u);
     }
 }
+
+TEST(Activity, BoundedPollingDeferredAckAndCorruptRecovery) {
+    Campaign c, reference;
+    const auto p = workshop();
+    for (auto *w : {&c, &reference}) {
+        prepare(*w, p);
+        start(*w);
+    }
+    ASSERT_EQ(reference.advance(12).status, completed);
+    ASSERT_EQ(c.advance(7).status, completed);
+    ASSERT_TRUE(c.advance(8, {1, 64, 64}).more);
+    const auto delivery = c.pending();
+    ASSERT_TRUE(delivery);
+    ASSERT_EQ(c.receive(*delivery, c.revision(), true).status, completed);
+    const auto prefix = save(c);
+    ASSERT_FALSE(prefix.empty());
+    auto broken = prefix;
+    broken[broken.size() / 2] ^= 1;
+    EXPECT_NE(c.restore(broken, profile(), p, branch, config().limits), ok);
+    EXPECT_EQ(save(c), prefix);
+    auto incompatible = p;
+    ++incompatible.autonomy_rules->procedures.front().stages.front().duration;
+    EXPECT_NE(c.restore(prefix, profile(), incompatible, branch, config().limits), ok);
+    ASSERT_EQ(c.restore(prefix, profile(), p, branch, config().limits), ok);
+    EXPECT_EQ(c.receive(*delivery, 0).status, no_change);
+    EXPECT_EQ(c.receive(*delivery, 0).status, no_change);
+    for (int i = 0; i < 80; ++i) {
+        const auto result = c.advance(12, {1, 64, 64});
+        if (!result.more) break;
+        ASSERT_EQ(result.status, action_limit);
+    }
+    EXPECT_EQ(save(c), save(reference));
+}
+
+TEST(Activity, SoloRecoveryContendsForOnePlaceAndReplans) {
+    auto p = workshop();
+    auto &rules = *p.autonomy_rules;
+    rules.initial_site = [](EntityId) noexcept { return witness; };
+    rules.catalog.resize(1);
+    rules.catalog[0].end = 12;
+    rules.procedures = {{1, 12, 7, 15, ai::Contact::individual, 1, {}, witness, {}, 0, 1,
+                         {{2, 2, {}, 0, {}, {}}}}};
+    p.select = [](const AgendaRequest &r, EntityId) noexcept -> std::optional<Selection> {
+        return Selection{{1}, transfer(r) != nullptr, true};
+    };
+    p.memory_rules->partition = [](const AgendaRequest &, EntityId) noexcept { return Access{}; };
+    p.social_rules->reserve = [](const AgendaRequest &, EntityId) noexcept { return so::Plan{}; };
+    p.body_rules->enroll = [](const AgendaRequest &r, EntityId) noexcept -> body::Key {
+        return transfer(r) != nullptr;
+    };
+    p.body_rules->apply = [](const AgendaRecord &event, EntityId, body::Key, body::Effects &q) noexcept {
+        if (!transfer(event.request)) q.entries[q.count++] = {1, -40};
+        return true;
+    };
+    rules.catalog[0].objective = 0;
+    Campaign c;
+    prepare(c, p, 1);
+    ASSERT_EQ(c.advance(4).status, completed);
+    ASSERT_TRUE(c.activity(helper, helper));
+    ASSERT_TRUE(c.activity(learner, learner));
+    EXPECT_EQ(c.activity(helper, helper)->state, CommitmentState::active);
+    EXPECT_NE(c.activity(learner, learner)->state, CommitmentState::active);
+    EXPECT_EQ(c.availability(witness)->reserved, 1u);
+    const auto before = c.condition(helper, helper, physiology_fixture::food);
+    ASSERT_TRUE(before);
+    ASSERT_EQ(c.advance(6).status, completed);
+    EXPECT_EQ(c.availability(witness)->reserved, 0u);
+    EXPECT_LT(c.condition(helper, helper, physiology_fixture::food)->value, before->value);
+    EXPECT_EQ(c.inspect(helper, helper)->values[7].effective(), 25);
+    EXPECT_EQ(c.inspect(helper, learner)->values[7].effective(), 8);
+    ASSERT_EQ(c.advance(12).status, completed);
+    EXPECT_EQ(c.availability(witness)->reserved, 0u);
+    EXPECT_FALSE(c.intention(helper, helper));
+    const auto image = save(c);
+    EXPECT_EQ(c.restore(image, profile(), p, branch, config().limits), ok);
+}
 } // namespace

@@ -262,9 +262,13 @@ TimelineStatus Campaign::undertake(U id, EntityId actor, Group members) {
                 return key_conflict;
         return no_change;
     }
-    const auto intent = intention(actor, actor);
-    if (!intent) return authorization_required;
-    return admit_session(id, actor, members, *intent);
+    try {
+        const auto intent = intention(actor, actor);
+        if (!intent) return authorization_required;
+        return admit_session(id, actor, members, *intent);
+    } catch (const std::bad_alloc &) {
+        return allocation_failure;
+    }
 }
 
 TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members, const Intention &intent) {
@@ -445,7 +449,13 @@ void detail::Root::rebuild_activities(const Block &b) {
         const auto *op = operation(r);
         if (!op) continue;
         const auto *p = method(*b.policy, op->provenance);
-        if (!p) continue;
+        if (!p) {
+            if (op->commitment) {
+                const auto *parent = operation(timeline.find(op->commitment)->request);
+                require(parent && !method(*b.policy, parent->provenance));
+            }
+            continue;
+        }
         if (op->operation == Op::cancel) {
             const auto &parent = timeline.find(op->commitment)->request;
             require(operation(parent)->provenance == op->provenance &&
@@ -463,7 +473,7 @@ void detail::Root::rebuild_activities(const Block &b) {
             require(wake && edge.kind == CauseKind::association &&
                     (!wake->requested_action || wake->requested_action == p->action) &&
                     decision->receipt.state == TimedState::no_change &&
-                    decision->request.key.due < r.key.due && b.row(decision->request.actor));
+                    decision->request.key.due < r.key.due);
             members.push_back(decision->request.actor);
         }
         std::ranges::sort(members);

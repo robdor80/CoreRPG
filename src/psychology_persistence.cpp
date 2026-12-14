@@ -214,6 +214,9 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             return {};
         return Receipt{get(tail, lo * 25 + 16), static_cast<Outcome>(tail[lo * 25 + 24])};
     };
+    // Check method bindings and complete bundles before passing a payload to
+    // any pack callback that assumes a particular kind of checkpoint.
+    rebuild_activities(*b);
     U after = 0;
     for (U i = 0; i < timeline.event_ids_.size(); ++i) {
         const auto id = timeline.event_ids_[i];
@@ -339,7 +342,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         throw Status::limit_exceeded;
     // Replay is a stricter row parser: the only acceptable encoding is the
     // canonical image of the independently reconstructed states and receipts.
-    rebuild_activities(*b);
+    for (const auto &[actor, slot] : occupations)
+        require(slot.proposal && b->row(actor));
     require(std::ranges::equal(data, b->encode()));
     return b;
 }

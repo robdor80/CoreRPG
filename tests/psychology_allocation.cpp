@@ -1,4 +1,4 @@
-#include "fixtures/autonomy_fixture.hpp"
+#include "fixtures/activity_fixture.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +46,40 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "activity") {
+        namespace af = activity_fixture;
+        using enum TimelineStatus;
+        const auto policy = af::workshop();
+        const auto profile = af::profile();
+        const auto config = af::config();
+        Campaign source;
+        af::prepare(source, policy);
+        const auto prefix = save(source);
+        const auto id = source.last_agenda_id() + 1;
+        af::start(source);
+        const auto result = save(source);
+        for (std::size_t i = 0;; ++i) {
+            Campaign world;
+            if (world.restore(prefix, profile, policy, branch, config.limits) != af::ok) return 40;
+            auto held = world.capture();
+            failed = false;
+            cut = i;
+            current_operation = "activity admission";
+            remaining = i;
+            const auto admitted = world.undertake(id, af::learner, af::pair);
+            remaining = SIZE_MAX;
+            if (held.serialize() != prefix) return 41;
+            if (failed) {
+                if (admitted != allocation_failure || save(world) != prefix ||
+                    world.undertake(id, af::learner, af::pair) != completed || save(world) != result)
+                    return 42;
+            } else {
+                if (admitted != completed || save(world) != result) return 43;
+                std::cout << "Activity " << i << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
     if (argc == 2 && std::string_view(argv[1]) == "autonomy") {
         namespace af = autonomy_fixture;
         using enum TimelineStatus;

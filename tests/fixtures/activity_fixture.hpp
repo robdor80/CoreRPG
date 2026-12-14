@@ -43,6 +43,23 @@ inline Policy workshop(bool accepts = true, U revoke = UINT64_MAX) {
         {{2, 2, helper, 1, "stock", "stock", false, true},
          {3, 4, stranger, 1, "stock", "stock", true}}};
     rules.procedures = {method};
+    p.propose = [](const Input &in, Proposal &q) noexcept {
+        const auto *t = transfer(in.terminal.request);
+        if (!t) {
+            q.values[q.count++] = {{8}, 25};
+            return true;
+        }
+        if (t->action_kind == 1) {
+            if (!personal_fixture::propose(in, q)) return false;
+            q.values[0].amount = in.recipient == helper ? 2 : 1;
+            q.interests[0].amount = in.recipient == helper ? 20 : 32;
+        } else if (t->action_kind == 2) {
+            q.values[q.count++] = {{1}, 3};
+            q.values[q.count++] = {{6}, in.recipient == helper ? 1 : 4};
+            q.values[q.count++] = {{8}, 12};
+        }
+        return true;
+    };
     return p;
 }
 

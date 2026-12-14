@@ -472,3 +472,11 @@ foreach(mode write read)
 endforeach()
 set_tests_properties(Autonomy.Counterfactual_write PROPERTIES FIXTURES_SETUP autonomy_io)
 set_tests_properties(Autonomy.Counterfactual_read PROPERTIES FIXTURES_REQUIRED autonomy_io)
+
+add_test(NAME Activity.Allocation COMMAND corerpg_psychology_allocation activity)
+foreach(mode write read)
+    add_test(NAME Activity.Process_${mode} COMMAND corerpg_social_process ${mode}
+        "${CMAKE_CURRENT_BINARY_DIR}/activity-${history_run}.bin" activity)
+endforeach()
+set_tests_properties(Activity.Process_write PROPERTIES FIXTURES_SETUP activity_io)
+set_tests_properties(Activity.Process_read PROPERTIES FIXTURES_REQUIRED activity_io)
