@@ -47,12 +47,22 @@ inline Policy workshop(bool accepts = true, U revoke = UINT64_MAX) {
 }
 
 inline void prepare(Campaign &c, const Policy &p, U seats = 2, bool knows = true, U supplies = 2) {
-    auto source = initial();
+    WorldState world;
+    Timeline timeline;
+    RandomStreams rng{42};
+    std::vector<typed::EntityEnrollment> people;
+    const std::array props{typed::InitialProperty{stock, amount(1000)}};
+    for (int i = 0; i < 5; ++i)
+        people.push_back({world.create_entity(), person, typed::Lifecycle::active, props});
     for (auto actor : pair)
         for (auto other : {helper, learner, reporter, stranger, witness})
             if (other != actor && (knows || other != witness))
-                source.knowledge.push_back({actor, KnownFact{FactKey{other}, true}});
-    if (c.create(source, config(), profile(), p, branch) != ok) throw std::runtime_error("create activity");
+                (void)world.learn_fact(actor, FactKey{other});
+    if (typed::TypedState::activate(world, timeline, schema(), people) != typed::StateStatus::ok)
+        throw std::runtime_error("activate");
+    auto source = Persistence::capture(world, rng);
+    const auto created = c.create(source, config(), profile(), p, branch);
+    if (created != ok) throw std::runtime_error("create activity " + std::to_string(int(created)));
     send(c, 1, 1, {helper, learner});
     for (auto resource : {helper, stranger, witness}) {
         AgendaRequest r;
@@ -74,7 +84,7 @@ inline void prepare(Campaign &c, const Policy &p, U seats = 2, bool knows = true
 }
 
 inline void start(Campaign &c) {
-    if (c.undertake(c.last_agenda_id() + 1, learner, pair) != completed)
-        throw std::runtime_error("admission");
+    const auto status = c.undertake(c.last_agenda_id() + 1, learner, pair);
+    if (status != completed) throw std::runtime_error("admission " + std::to_string(int(status)));
 }
 } // namespace activity_fixture

@@ -131,8 +131,17 @@ std::vector<AgendaRequest> compile(const Procedure &p, typed::CampaignId campaig
 }
 
 bool recognized(const Root &r, EntityId owner, EntityId target) {
+    const auto &rules = r.policy().autonomy_rules;
     return !target.is_valid() || owner == target ||
+        (rules && rules->initial_site && rules->initial_site(owner) == target) ||
         corerpg::detail::known_entity(r.world.knowledge_of(owner), target);
+}
+
+bool contact(const Root &r, EntityId owner, EntityId peer) {
+    const auto &social = r.policy().social_rules;
+    return recognized(r, owner, peer) || (social &&
+        social->grant(r.world, owner, owner, memory::Use::owner, memory::Access::personal) &&
+        social->recognizes(r.world, owner, peer, memory::Use::owner, memory::Access::personal));
 }
 
 bool access(const Root &r, EntityId actor, const Procedure &p) {
@@ -277,7 +286,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members, cons
             if (!response || response->key.action != p.action || begin + duration(p) >= response->expires ||
                 root->busy(member) || !access(*root, member, p)) return authorization_required;
             if (p.contact != Contact::individual) {
-                if (!recognized(*root, member, actor) || !recognized(*root, actor, member))
+                if (!contact(*root, member, actor) || !contact(*root, actor, member))
                     return authorization_required;
                 const auto view = project_decision(member, p.action);
                 if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
@@ -410,7 +419,7 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
         option.gates.commitments = true; // This is the participant's own reservation.
         if (!option.gates.allow() || view.tick < option.begin || view.tick >= option.end ||
             !rules.permit(root->world, actor, option.key, view.tick)) return false;
-        if (p->contact != Contact::individual && (!recognized(*root, actor, r.actor) ||
+        if (p->contact != Contact::individual && (!contact(*root, actor, r.actor) || !contact(*root, r.actor, actor) ||
             !rules.consent(actor, r.actor, p->contact, option))) return false;
     }
     return true;
