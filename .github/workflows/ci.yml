@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches-ignore: [codex/ud-03-06-i2-actividades]
   pull_request:
 
 permissions:

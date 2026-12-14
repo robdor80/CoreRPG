@@ -339,6 +339,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         throw Status::limit_exceeded;
     // Replay is a stricter row parser: the only acceptable encoding is the
     // canonical image of the independently reconstructed states and receipts.
+    rebuild_activities(*b);
     require(std::ranges::equal(data, b->encode()));
     return b;
 }

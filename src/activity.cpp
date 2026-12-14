@@ -1,0 +1,487 @@
+#include "agenda_internal.hpp"
+#include "knowledge_internal.hpp"
+#include "psychology_internal.hpp"
+
+namespace corerpg::psych {
+namespace {
+using namespace detail;
+using namespace autonomy;
+using enum TimelineStatus;
+using Op = CommitmentOperation;
+using Group = std::span<const EntityId>;
+
+U duration(const Procedure &p) noexcept {
+    U n = p.transit;
+    for (const auto &stage : p.stages) n += stage.duration;
+    return n;
+}
+
+const Rule &rule(const Policy &policy, const Procedure &p) {
+    const auto &catalog = policy.autonomy_rules->catalog;
+    const auto at = std::ranges::find(catalog, p.action, &Rule::action);
+    require(at != catalog.end());
+    return *at;
+}
+
+const AgendaCommitment *operation(const AgendaRequest &r) noexcept {
+    const auto *s = std::get_if<AgendaCommitmentStep>(&r.payload);
+    return s ? &s->operation : nullptr;
+}
+
+// Same compiler at admission and load. All identifiers are consecutive.
+// The only external edges are the independently resolved decision wakes.
+std::vector<AgendaRequest> compile(const Procedure &p, typed::CampaignId campaign, U id, U begin,
+                                   EntityId actor, Group members, std::vector<AgendaCause> causes) {
+    require(begin && id <= UINT64_MAX - 100 && begin <= UINT64_MAX - duration(p) - p.retry);
+    const auto finish = begin + duration(p);
+    std::vector<AgendaRequest> plan;
+    plan.reserve(12 + p.stages.size() + members.size());
+    const auto add = [&](Op kind, U due) -> AgendaCommitment & {
+        const auto previous = id + plan.size() - 1;
+        auto &r = plan.emplace_back();
+        r.actor = actor;
+        r.key = {due, kind == Op::expire ? AgendaClass::control : AgendaClass::autonomous, previous + 1};
+        auto &op = r.payload.emplace<AgendaCommitmentStep>().operation;
+        op.operation = kind;
+        if (kind != Op::propose) {
+            op.commitment = id;
+            r.causes.push_back({id, kind == Op::expire ? CauseKind::association : CauseKind::requires_success});
+            if (previous != id && kind != Op::expire)
+                r.causes.push_back({previous, CauseKind::requires_success});
+        }
+        if (kind != Op::expire) {
+            op.principal = p.principal;
+            op.authority = p.authority;
+            op.provenance = p.provenance;
+        }
+        return op;
+    };
+    auto &proposal = add(Op::propose, begin);
+    proposal.participant = actor;
+    proposal.window = {begin, finish + 1};
+    proposal.cursor = static_cast<std::uint32_t>(p.stages.size() + (p.transit != 0));
+    plan.front().causes = std::move(causes);
+    add(Op::accept, begin);
+    const auto reserve = [&](EntityId resource, U amount) -> U {
+        if (!resource.is_valid()) return 0;
+        auto &op = add(Op::reserve, begin);
+        op.resource = resource;
+        op.quantity = amount;
+        return plan.back().key.id;
+    };
+    const auto site = reserve(p.site, members.size());
+    const auto tool = reserve(p.equipment, 1);
+    U stock = 0;
+    for (const auto &s : p.stages)
+        if (s.consume) stock = reserve(s.counterparty, s.amount);
+    add(Op::schedule, begin);
+    auto link = [&](U key) {
+        auto &edges = plan.back().causes;
+        if (key && std::ranges::find(edges, key, &AgendaCause::id) == edges.end()) {
+            edges.push_back({key, CauseKind::requires_success});
+            std::ranges::sort(edges, {}, &AgendaCause::id);
+        }
+    };
+    add(Op::start, begin).required_reservation = site ? site : tool;
+    link(site);
+    link(tool);
+    const U start = plan.back().key.id;
+    U due = begin;
+    std::uint32_t cursor = 0;
+    const auto checkpoint = [&](U ticks) -> AgendaCommitment & {
+        due += ticks;
+        auto &op = add(Op::checkpoint, due);
+        op.generation = 1;
+        op.cursor = cursor++;
+        op.required_reservation = site ? site : tool;
+        link(site);
+        link(tool);
+        link(start);
+        return op;
+    };
+    if (p.transit) checkpoint(p.transit);
+    for (const auto &s : p.stages) {
+        auto &op = checkpoint(s.duration);
+        if (s.consume) {
+            op.reservation = stock;
+            link(stock);
+        }
+        auto &r = plan.back();
+        if (s.amount) {
+            AgendaTransfer t{campaign, p.principal, p.authority, p.provenance, s.kind, {},
+                             s.counterparty, actor, {}, s.debit, s.credit, s.amount};
+            if (s.outbound) std::swap(t.source, t.target);
+            std::get<AgendaCommitmentStep>(r.payload).set_effect(t);
+        }
+        r.lifecycle.emplace().recipients.assign(members.begin(), members.end());
+    }
+    auto &end = add(Op::complete, finish);
+    end.cursor = cursor;
+    end.generation = 1;
+    const U closing = plan.back().key.id;
+    add(Op::expire, finish + 1);
+    for (auto member : members) {
+        auto &r = plan.emplace_back();
+        r.actor = member;
+        r.key = {finish + p.retry, AgendaClass::decision, id + plan.size() - 1};
+        r.payload = AgendaDecisionWake{DecisionTrigger::commitment};
+        r.causes.push_back({closing, CauseKind::association});
+    }
+    return plan;
+}
+
+bool recognized(const Root &r, EntityId owner, EntityId target) {
+    return !target.is_valid() || owner == target ||
+        corerpg::detail::known_entity(r.world.knowledge_of(owner), target);
+}
+
+bool access(const Root &r, EntityId actor, const Procedure &p) {
+    if (!recognized(r, actor, p.origin) || !recognized(r, actor, p.site) ||
+        !recognized(r, actor, p.equipment)) return false;
+    for (const auto &stage : p.stages)
+        if (!recognized(r, actor, stage.counterparty)) return false;
+    return true;
+}
+} // namespace
+
+const autonomy::Procedure *detail::method(const Policy &policy, U provenance) noexcept {
+    if (!policy.autonomy_rules) return nullptr;
+    const auto &methods = policy.autonomy_rules->procedures;
+    const auto it = std::ranges::find(methods, provenance, &Procedure::provenance);
+    return it == methods.end() ? nullptr : &*it;
+}
+
+void detail::describe_procedures(Bytes &out, const Policy &policy) {
+    const auto &rules = *policy.autonomy_rules;
+    if (rules.procedures.empty()) return; // Exact G1 descriptor.
+    require(rules.procedures.size() <= max_candidates);
+    put(out, 1, 1);
+    put(out, rules.procedures.size(), 1);
+    U last = 0;
+    for (const auto &p : rules.procedures) {
+        const auto &r = rule(policy, p);
+        require(p.principal && p.authority && p.provenance && method(policy, p.provenance) == &p &&
+                p.action > last && p.retry && !p.stages.empty() && p.stages.size() <= 8 &&
+                p.participants && p.participants <= 32 && p.contact <= Contact::cooperation &&
+                (p.contact == Contact::individual ? p.participants == 1 : p.participants > 1 && rules.consent) &&
+                (!p.transit || (p.site.is_valid() && p.origin.is_valid() && p.origin != p.site)) &&
+                (!p.equipment.is_valid() || p.equipment != p.site) && !r.during_commitment);
+        last = p.action;
+        for (auto word : {p.principal, p.authority, p.provenance, p.origin.value(), p.site.value(),
+                          p.equipment.value()}) put(out, word, 8);
+        put(out, p.action, 4);
+        put(out, p.transit, 4);
+        put(out, p.retry, 4);
+        put(out, static_cast<unsigned>(p.contact), 1);
+        put(out, p.participants, 1);
+        put(out, p.stages.size(), 1);
+        unsigned consumed = 0;
+        for (const auto &s : p.stages) {
+            require(s.duration && s.kind && std::ranges::binary_search(policy.descriptor.kinds, s.kind) &&
+                    s.counterparty.is_valid() == (s.amount != 0) &&
+                    (!s.consume || (s.amount && !s.outbound && ++consumed == 1)));
+            put(out, s.kind, 8);
+            put(out, s.duration, 4);
+            put(out, s.amount, 8);
+            put(out, s.counterparty.value(), 8);
+            put(out, s.outbound, 1);
+            put(out, s.consume, 1);
+            for (const auto *key : {&s.debit, &s.credit}) {
+                require(key->size() <= 64 && key->empty() == !s.amount);
+                put(out, key->size(), 1);
+                out.insert(out.end(), key->begin(), key->end());
+            }
+        }
+    }
+}
+
+bool detail::Root::busy(EntityId actor) const noexcept {
+    if (timeline.commitments_.active_participants.contains(actor)) return true;
+    const auto it = occupations.find(actor);
+    if (it == occupations.end() || !it->second.proposal) return false;
+    const auto id = it->second.proposal;
+    const auto *progress = timeline.commitment(id);
+    return progress ? progress->state < CommitmentState::completed
+                    : timeline.find(id)->receipt.state == TimedState::pending;
+}
+
+std::optional<EntityId> Campaign::location(EntityId principal, EntityId actor) const {
+    if (!root || principal != actor || root->partial() ||
+        !root->policy().visible(root->world, actor, actor, Purpose::self)) return {};
+    const auto it = root->occupations.find(actor);
+    if (it == root->occupations.end() || !it->second.location.is_valid()) {
+        const auto &rules = root->policy().autonomy_rules;
+        if (!rules || !rules->initial_site || !root->block().row(actor)) return {};
+        const auto site = rules->initial_site(actor);
+        return site.is_valid() && recognized(*root, actor, site) ? std::optional{site} : std::nullopt;
+    }
+    if (const auto *progress = root->timeline.commitment(it->second.proposal);
+        progress && progress->state == CommitmentState::active && !progress->cursor) {
+        const auto *p = method(root->policy(), operation(root->timeline.find(it->second.proposal)->request)->provenance);
+        if (p && p->transit) return {};
+    }
+    return it->second.location;
+}
+
+std::optional<CommitmentProgress> Campaign::activity(EntityId principal, EntityId actor) const {
+    if (!root || principal != actor || root->partial() ||
+        !root->policy().visible(root->world, actor, actor, Purpose::self)) return {};
+    const auto it = root->occupations.find(actor);
+    if (it != root->occupations.end())
+        if (auto *progress = root->timeline.commitment(it->second.proposal)) return *progress;
+    return {};
+}
+
+std::optional<ReservationCapacity> Campaign::availability(EntityId resource) const {
+    if (root && !root->partial())
+        if (auto *balance = root->timeline.reservation_capacity(resource)) return *balance;
+    return {};
+}
+
+TimelineStatus Campaign::undertake(U id, EntityId actor, Group members) {
+    if (!root || root->partial() || !root->policy().autonomy_rules || !id || members.empty() ||
+        members.size() > 32 || !std::ranges::is_sorted(members) ||
+        std::ranges::adjacent_find(members) != members.end() || !std::ranges::binary_search(members, actor))
+        return invalid_request;
+    if (const auto *prior = root->timeline.find(id)) {
+        const auto &r = prior->request;
+        const auto *op = operation(r);
+        if (!op || op->operation != Op::propose || !method(root->policy(), op->provenance) ||
+            r.actor != actor || r.causes.size() != members.size()) return key_conflict;
+        for (auto edge : r.causes)
+            if (!std::ranges::binary_search(members, root->timeline.find(edge.id)->request.actor))
+                return key_conflict;
+        return no_change;
+    }
+    const auto intent = intention(actor, actor);
+    if (!intent) return authorization_required;
+    return admit_session(id, actor, members, *intent);
+}
+
+TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members, const Intention &intent) {
+    const auto &policy = root->policy();
+    const auto &rules = *policy.autonomy_rules;
+    const auto found = std::ranges::find(rules.procedures, intent.key.action, &Procedure::action);
+    if (found == rules.procedures.end() || members.size() > found->participants ||
+        (found->contact != Contact::individual && members.size() < 2)) return invalid_request;
+    const auto &p = *found;
+    auto &t = root->timeline;
+    if (id != t.last_agenda_id() + 1 || !id) return invalid_request;
+    if (now() >= UINT64_MAX - duration(p) - p.retry || id > UINT64_MAX - 100) return limit_exceeded;
+    const auto begin = now() + 1;
+    try {
+        std::vector<AgendaCause> causes;
+        std::map<EntityId, Occupation> additions{std::less<EntityId>{}};
+        for (auto member : members) {
+            const auto response = member == actor ? std::optional{intent} : intention(member, member);
+            if (!response || response->key.action != p.action || begin + duration(p) >= response->expires ||
+                root->busy(member) || !access(*root, member, p)) return authorization_required;
+            if (p.contact != Contact::individual) {
+                if (!recognized(*root, member, actor) || !recognized(*root, actor, member))
+                    return authorization_required;
+                const auto view = project_decision(member, p.action);
+                if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
+                    return authorization_required;
+            }
+            const auto it = root->occupations.find(member);
+            auto place = it == root->occupations.end() ? EntityId{} : it->second.location;
+            if (!place.is_valid() && rules.initial_site) place = rules.initial_site(member);
+            if (p.site.is_valid() && place != (p.transit ? p.origin : p.site)) return authorization_required;
+            if (it == root->occupations.end()) additions.try_emplace(member, Occupation{id, place});
+            causes.push_back({response->id, CauseKind::association});
+        }
+        std::ranges::sort(causes, {}, &AgendaCause::id);
+        const auto plan = compile(p, root->state().profile.campaign, id, begin, actor, members, std::move(causes));
+        auto staged = std::make_shared<Block>(root->block());
+        for (auto member : members) staged->set_intention(member, {});
+        for (const auto &r : plan) {
+            const auto *op = operation(r);
+            if (!op) continue;
+            if (op->operation == Op::reserve) {
+                const auto *balance = t.reservation_capacity(op->resource);
+                if (!balance || balance->available() < op->quantity) return authorization_required;
+            }
+            if (!r.lifecycle) continue;
+            if (!staged->selected(r)) return invalid_request;
+            for (auto member : members) {
+                const auto profile = policy.select(r, member);
+                if (!profile || !profile->valid() || profile->permits_enrollment ||
+                    staged->row(member)->profile != profile->profile) return authorization_required;
+                if (!staged->memories.reserve(staged->shelf(r, member)) ||
+                    !staged->society.reserve(member, staged->plan(r, member))) return limit_exceeded;
+                staged->reserve_body(r, member);
+                staged->reserve(member, false);
+            }
+        }
+        if (!staged->fits(root->state())) return limit_exceeded;
+        auto &slot = root->world.typed_state_;
+        std::shared_ptr<State> detached;
+        if (slot.share().use_count() > 1) detached = std::make_shared<State>(*slot);
+        // No callbacks, execution or delivery inside this private append.
+        // On failure undo only these pending nodes, including expiry and heap.
+        const auto saved = t.state_.continuation;
+        for (const auto &r : plan) {
+            const auto status = t.schedule(root->world, r);
+            if (status == completed) continue;
+            while (t.last_id_ >= id) {
+                auto pos = t.pending_.find(t.last_id_);
+                t.charged_bytes_ -= corerpg::detail::request_size(pos->second.request) +
+                                    corerpg::detail::agenda_receipt_size(true);
+                t.remove_queue_entry(t.heap_positions_.back());
+                t.heap_positions_.pop_back();
+                t.pending_.erase(pos);
+                --t.last_id_;
+            }
+            t.expirations_.erase(id);
+            t.state_.continuation = saved;
+            return status;
+        }
+        root->occupations.merge(additions);
+        for (auto member : members) root->occupations.find(member)->second.proposal = id;
+        if (detached) slot.publish(std::move(detached));
+        const_cast<State &>(*slot).psychology = std::move(staged);
+        return completed;
+    } catch (const Invalid &) {
+        return invalid_request;
+    } catch (const std::bad_alloc &) {
+        return allocation_failure;
+    }
+}
+
+TimelineStatus Campaign::withdraw(U id, EntityId participant) {
+    if (!root || root->partial() || now() == UINT64_MAX) return invalid_request;
+    const auto it = root->occupations.find(participant);
+    if (it == root->occupations.end()) return authorization_required;
+    const auto parent = it->second.proposal;
+    const auto *progress = root->timeline.commitment(parent);
+    if (!progress || progress->state >= CommitmentState::completed) return no_change;
+    try {
+        AgendaRequest r;
+        r.actor = participant;
+        r.key = {now() + 1, AgendaClass::control, id};
+        auto &op = r.payload.emplace<AgendaCommitmentStep>().operation;
+        op.operation = Op::cancel;
+        op.commitment = parent;
+        const auto &source = *operation(root->timeline.find(parent)->request);
+        op.principal = source.principal;
+        op.authority = source.authority;
+        op.provenance = source.provenance;
+        r.causes.push_back({parent, CauseKind::association});
+        return root->timeline.schedule(root->world, r);
+    } catch (const std::bad_alloc &) {
+        return allocation_failure;
+    }
+}
+
+// Called for the next agenda key only, with the due tick used for projections.
+bool Campaign::stage_allowed(const AgendaRequest &r) const {
+    const auto *op = operation(r);
+    if (!op || op->operation == Op::expire || op->operation == Op::cancel) return true;
+    const auto *p = method(root->policy(), op->provenance);
+    if (!p) {
+        if (op->operation != Op::start && op->operation != Op::recover && op->operation != Op::handoff)
+            return true;
+        const auto it = root->occupations.find(r.actor);
+        return it == root->occupations.end() || !root->busy(r.actor);
+    }
+    if (op->operation != Op::checkpoint && op->operation != Op::start) return true;
+    const auto &t = root->timeline;
+    const auto &proposal = t.find(op->commitment)->request;
+    const auto &rules = *root->policy().autonomy_rules;
+    const auto *progress = t.commitment(op->commitment);
+    if (!progress) return false;
+    for (std::size_t n = 0; n < progress->held; ++n) {
+        const auto *held = t.reservation(progress->reservations[n]);
+        const auto resource = typed::TypedState::entity(root->world, held->resource);
+        if (!resource || resource->lifecycle != typed::Lifecycle::active) return false;
+    }
+    for (const auto edge : proposal.causes) {
+        const auto actor = t.find(edge.id)->request.actor;
+        const auto profile = typed::TypedState::entity(root->world, actor);
+        const auto it = root->occupations.find(actor);
+        if (!profile || profile->lifecycle != typed::Lifecycle::active ||
+            it == root->occupations.end() || it->second.proposal != op->commitment ||
+            !access(*root, actor, *p)) return false;
+        if (p->site.is_valid() && it->second.location != (p->transit && !op->cursor ? p->origin : p->site))
+            return false;
+        const auto view = project_decision(actor, p->action);
+        if (view.count != 1) return false;
+        auto option = view.candidates[0];
+        option.gates.commitments = true; // This is the participant's own reservation.
+        if (!option.gates.allow() || view.tick < option.begin || view.tick >= option.end ||
+            !rules.permit(root->world, actor, option.key, view.tick)) return false;
+        if (p->contact != Contact::individual && (!recognized(*root, actor, r.actor) ||
+            !rules.consent(actor, r.actor, p->contact, option))) return false;
+    }
+    return true;
+}
+
+void Campaign::index_activity(const AgendaRecord &event) noexcept {
+    const auto *op = operation(event.request);
+    if (!op || op->operation != Op::checkpoint || op->cursor || event.receipt.state != TimedState::accepted)
+        return;
+    const auto *p = method(root->policy(), op->provenance);
+    if (!p || !p->transit) return;
+    for (auto edge : root->timeline.find(op->commitment)->request.causes) {
+        const auto actor = root->timeline.find(edge.id)->request.actor;
+        root->occupations.find(actor)->second.location = p->site;
+    }
+}
+
+void detail::Root::rebuild_activities(const Block &b) {
+    if (!b.expanded || !b.policy->autonomy_rules || b.policy->autonomy_rules->procedures.empty()) return;
+    const auto &rules = *b.policy->autonomy_rules;
+    for (U id = b.activation + 1; id && id <= timeline.last_agenda_id(); ++id) {
+        const auto &r = timeline.find(id)->request;
+        const auto *op = operation(r);
+        if (!op) continue;
+        const auto *p = method(*b.policy, op->provenance);
+        if (!p) continue;
+        if (op->operation == Op::cancel) {
+            const auto &parent = timeline.find(op->commitment)->request;
+            require(operation(parent)->provenance == op->provenance &&
+                    std::ranges::any_of(parent.causes, [&](auto e) {
+                        return timeline.find(e.id)->request.actor == r.actor;
+                    }));
+            continue;
+        }
+        require(op->operation == Op::propose && !r.causes.empty() && r.causes.size() <= p->participants &&
+                (p->contact == Contact::individual || r.causes.size() >= 2));
+        std::vector<EntityId> members;
+        for (auto edge : r.causes) {
+            const auto *decision = timeline.find(edge.id);
+            const auto *wake = std::get_if<AgendaDecisionWake>(&decision->request.payload);
+            require(wake && edge.kind == CauseKind::association &&
+                    (!wake->requested_action || wake->requested_action == p->action) &&
+                    decision->receipt.state == TimedState::no_change &&
+                    decision->request.key.due < r.key.due && b.row(decision->request.actor));
+            members.push_back(decision->request.actor);
+        }
+        std::ranges::sort(members);
+        require(std::ranges::adjacent_find(members) == members.end() &&
+                std::ranges::binary_search(members, r.actor));
+        const auto plan = compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes);
+        bool arrived = false;
+        for (const auto &expected : plan) {
+            const auto *actual = timeline.find(expected.key.id);
+            require(actual && corerpg::detail::same_request(expected, actual->request));
+            const auto *step = operation(expected);
+            if (p->transit && step && step->operation == Op::checkpoint && !step->cursor)
+                arrived = actual->receipt.state == TimedState::accepted;
+        }
+        for (auto actor : members) {
+            auto &slot = occupations[actor];
+            if (slot.proposal) {
+                const auto *prior = timeline.commitment(slot.proposal);
+                require(prior ? prior->state >= CommitmentState::completed &&
+                                timeline.find(prior->continuation)->request.key.due < r.key.due
+                              : timeline.find(slot.proposal)->receipt.state != TimedState::pending);
+            } else if (rules.initial_site) slot.location = rules.initial_site(actor);
+            require(!p->site.is_valid() || slot.location == (p->transit ? p->origin : p->site));
+            slot.proposal = id;
+            if (arrived) slot.location = p->site;
+        }
+        id += plan.size() - 1;
+    }
+}
+} // namespace corerpg::psych

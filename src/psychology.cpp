@@ -161,6 +161,11 @@ std::span<const EntityId> audience(const AgendaRequest &r) noexcept {
 }
 bool Block::selected(const AgendaRequest &r) const noexcept {
     const auto *effect = transfer(r);
+    if (!effect && expanded && r.key.id > activation && !audience(r).empty()) {
+        const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload);
+        return step && step->operation.operation == CommitmentOperation::checkpoint &&
+               method(*policy, step->operation.provenance);
+    }
     return effect && r.key.id > activation &&
            std::ranges::binary_search(policy->descriptor.kinds, effect->action_kind);
 }
@@ -337,7 +342,8 @@ Decision Root::personality(const Block &b, const AgendaRecord &event, EntityId o
     if (event.receipt.state != TimedState::accepted)
         return {Outcome::unsuccessful};
     require(AgendaEvent{event}.transaction() == req.key.id &&
-            event.receipt.revision_after > event.receipt.revision_before);
+            (event.receipt.revision_after > event.receipt.revision_before ||
+             (!transfer(req) && b.selected(req))));
     const auto *entity = state().entity(owner);
     if (!entity || entity->type.value() != p.eligible_type)
         return {Outcome::denied};

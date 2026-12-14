@@ -158,7 +158,17 @@ struct Decision {
     BodyPtr physical{};
     bool changed() const noexcept { return physical || row || journal || portfolio; }
 };
+const autonomy::Procedure *method(const Policy &, U provenance) noexcept;
+void describe_procedures(Bytes &, const Policy &);
+struct Occupation {
+    U proposal{};
+    EntityId location;
+};
 struct Root {
+    // Rebuilt solely from proposals and confirmed checkpoints.
+    std::map<EntityId, Occupation> occupations{std::less<EntityId>{}};
+    bool busy(EntityId) const noexcept;
+    void rebuild_activities(const Block &);
     WorldState world;
     RandomStreams rng;
     // Use throwing container constructors even when the candidate starts empty.

@@ -116,7 +116,9 @@ Decision Root::decide(const Block& b, const AgendaRecord& event, EntityId owner,
     auto d = personal(b, event, owner, replay, must_apply);
     if (!b.policy->body_rules || event.request.key.id <= b.bodies.activation ||
         (d.outcome != Outcome::applied && d.outcome != Outcome::unchanged) ||
-        !participant(event.request, owner))
+        (!participant(event.request, owner) && !(b.expanded && b.selected(event.request) &&
+          std::holds_alternative<AgendaCommitmentStep>(event.request.payload) &&
+          method(*b.policy, std::get<AgendaCommitmentStep>(event.request.payload).operation.provenance))))
         return d;
     return b.physical(std::move(d), event, owner);
 }

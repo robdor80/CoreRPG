@@ -130,6 +130,7 @@ void detail::describe_autonomy(Bytes &out, const Policy &policy) {
             put(out, static_cast<U>(c.value), 4); put(out, c.begin, 8); put(out, c.end, 8);
         }
     }
+    describe_procedures(out, policy);
 }
 
 void detail::Block::set_intention(EntityId actor, std::optional<autonomy::Intention> record) {
@@ -156,7 +157,7 @@ autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32
     if (!policy.autonomy_rules || !row || !policy.visible(root->world, actor, actor, Purpose::self))
         return view;
     const auto facts = root->world.knowledge_of(actor);
-    const auto busy = root->timeline.commitments_.active_participants.contains(actor);
+    const auto busy = root->busy(actor);
     for (const auto &rule : policy.autonomy_rules->catalog) {
         if ((requested && requested != rule.action) || !recognized(facts, actor, rule.destination) ||
             !recognized(facts, actor, rule.resource))
@@ -305,6 +306,16 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
         const auto &c = *std::ranges::find(view.options(), choice.key, &Candidate::key);
         fresh = Intention{live && choice.retained ? old->id : id, choice.key, c.end, 0};
         next = std::min(next, c.end);
+    }
+    if (fresh && !rules.procedures.empty()) {
+        const auto p = std::ranges::find(rules.procedures, fresh->key.action, &Procedure::action);
+        if (p != rules.procedures.end() && p->contact == Contact::individual) {
+            const auto status = admit_session(root->timeline.last_agenda_id() + 1, actor,
+                                              std::span{&actor, 1}, *fresh);
+            if (status != authorization_required) return status;
+            if (p->retry < fresh->expires - view.tick)
+                next = std::min(next, view.tick + p->retry);
+        }
     }
     // A prior live review already covers this exact frontier for the same intent.
     auto &timeline = root->timeline;
