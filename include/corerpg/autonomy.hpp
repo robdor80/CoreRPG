@@ -83,6 +83,8 @@ struct Rules {
     std::vector<std::uint8_t> manifest;
     std::vector<Rule> catalog;
     std::uint32_t hysteresis{};
+    std::vector<std::uint64_t> wake_kinds; // Sorted material kinds whose personal receipts wake the recipient.
+    bool wake_crossings{}, wake_commitments{};
     // Final writer check for the same action an explicit player request uses.
     // The ranker receives neither this callback nor the authoritative world.
     bool (*permit)(const WorldState &, EntityId, const Key &, std::uint64_t tick) noexcept {};

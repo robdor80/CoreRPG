@@ -1,4 +1,4 @@
-name: UD-03.06 I1 preflight
+name: UD-03.06 I1 evidence
 on:
   push:
     branches: [feat/ud-03-06-i1]
@@ -11,15 +11,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build/i1 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build/i1 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark
+      - run: cmake --build build/i1 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark corerpg_social_process corerpg_psychology_allocation
       - run: ctest --test-dir build/i1 -R Autonomy --output-on-failure --no-tests=error
       - run: |
           mkdir -p build/i1/evidence
+          uname -a > build/i1/evidence/environment.log
+          g++ --version >> build/i1/evidence/environment.log
+          lscpu >> build/i1/evidence/environment.log
           for n in 1000 10000; do
-            build/i1/tests/corerpg_psychology_benchmark "$n" i1-storage > "build/i1/evidence/$n.csv" 2> >(tee "build/i1/evidence/$n.log" >&2)
+            build/i1/tests/corerpg_psychology_benchmark "$n" i1-active > "build/i1/evidence/$n.csv" 2> >(tee "build/i1/evidence/$n.log" >&2)
           done
+          (cd build/i1/evidence && sha256sum *.csv *.log > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ud-03-06-i1-preflight
+          name: ud-03-06-i1-active
           path: build/i1/evidence

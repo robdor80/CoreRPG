@@ -1,3 +1,4 @@
+#include "fixtures/autonomy_fixture.hpp"
 #include "fixtures/social/domains.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <iostream>
@@ -41,6 +42,54 @@ Decision choose(const Controls &fixed, std::span<const Recollection> evidence) {
 }
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 4 && std::string_view(argv[3]) == "autonomy") {
+        const auto profile = autonomy_fixture::profile();
+        const auto policy = autonomy_fixture::policy();
+        const auto config = autonomy_fixture::config();
+        const bool write = std::string_view(argv[1]) == "write";
+        for (auto k : {32U, 30U, 31U}) {
+            const auto path = std::string(argv[2]) + std::to_string(k);
+            Campaign world;
+            if (write) {
+                if (world.create(initial(), config, profile, policy, branch) != ok) return 20;
+                send(world, 1, 1);
+                send(world, 2, k);
+                if (world.wake(learner, 3, 3, DecisionTrigger::opportunity) != TimelineStatus::completed ||
+                    !world.advance(3, {64, 64, 64, 0}).more) return 21;
+                const auto before = save(world);
+                std::ofstream out(path, std::ios::binary);
+                out.write(reinterpret_cast<const char *>(before.data()), static_cast<std::streamsize>(before.size()));
+                out.close();
+                if (!out) return 22;
+            } else {
+                std::ifstream in(path, std::ios::binary);
+                Bytes before{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+                if (world.restore(before, profile, policy, branch, config.limits) != ok ||
+                    save(world) != before) return 23;
+            }
+            if (world.advance(3).decisions != 1) return 24;
+            const auto intent = world.intention(learner, learner);
+            Search hidden;
+            hidden.access = Access::restricted;
+            hidden.kind = 30;
+            if (!intent || intent->key.action != (k == 30 ? 2 : 1) ||
+                world.intention(reporter, learner) ||
+                world.recall(learner, learner, hidden).has_value() != (k == 31))
+                return 25;
+            const auto after = save(world);
+            if (write) {
+                std::ofstream out(path + ".expected", std::ios::binary);
+                out.write(reinterpret_cast<const char *>(after.data()), static_cast<std::streamsize>(after.size()));
+                out.close();
+                if (!out) return 26;
+            } else {
+                std::ifstream in(path + ".expected", std::ios::binary);
+                const Bytes reference{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+                if (reference != after) return 27;
+            }
+        }
+        return 0;
+    }
     const bool body_mode = argc == 4 && std::string_view(argv[3]) == "body";
     if (!body_mode && argc != 3)
         return 1;

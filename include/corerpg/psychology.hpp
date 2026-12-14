@@ -221,6 +221,7 @@ class Campaign final {
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
     friend struct detail::Root;
     [[nodiscard]] TimelineStatus resolve_decision(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus wake_after(EntityId, const AgendaRecord &, DecisionTrigger);
     [[nodiscard]] autonomy::OperationalView project_decision(EntityId, std::uint32_t requested = 0) const;
     [[nodiscard]] std::optional<body::Capacity> project_capacity(EntityId, EntityId, std::string_view,
                                                                   body::Use, bool decision) const;

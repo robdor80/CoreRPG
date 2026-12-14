@@ -286,7 +286,20 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         staged->finish(e.terminal.request, e.recipient, decision);
         if (!staged->fits(root->state()))
             return {capacity_failure};
-        attach(*root, std::move(staged));
+        const auto &rules = root->policy().autonomy_rules;
+        if (staged->expanded && rules && decision.changed() &&
+            std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)) {
+            auto &slot = root->world.typed_state_;
+            std::shared_ptr<State> detached;
+            if (slot.share().use_count() > 1)
+                detached = std::make_shared<State>(*slot);
+            const auto notice = wake_after(e.recipient, *root->current(), DecisionTrigger::opportunity);
+            if (notice != completed) return {notice};
+            if (detached) slot.publish(std::move(detached));
+            const_cast<State &>(*slot).psychology = std::move(staged);
+        } else {
+            attach(*root, std::move(staged));
+        }
         if (decision.changed())
             ++root->world.revision_;
         if (!defer)
@@ -340,6 +353,33 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 paused.more = true;
                 return paused;
             } else {
+                const auto &rules = root->policy().autonomy_rules;
+                if (root->block().expanded && rules && event->receipt.state == TimedState::accepted) {
+                    const auto *step = std::get_if<AgendaCommitmentStep>(&event->request.payload);
+                    const auto *crossing = std::get_if<AgendaTemporalCrossing>(&event->request.payload);
+                    EntityId target;
+                    DecisionTrigger trigger{};
+                    if (rules->wake_crossings && crossing) {
+                        target = event->request.actor;
+                        trigger = DecisionTrigger::need;
+                    }
+                    if (rules->wake_commitments && step && step->operation.commitment) {
+                        const auto *progress = t.commitment(step->operation.commitment);
+                        if (progress && progress->state >= CommitmentState::completed &&
+                            !root->block().selected(event->request)) {
+                            target = progress->participant;
+                            trigger = DecisionTrigger::commitment;
+                        }
+                    }
+                    if (target.is_valid() && root->block().row(target)) {
+                        try {
+                            const auto status = wake_after(target, *event, trigger);
+                            if (status != completed) return finish(status);
+                        } catch (const std::bad_alloc &) {
+                            return finish(allocation_failure);
+                        }
+                    }
+                }
                 out.processed += t.poll_propagation(1).examined;
                 continue;
             }

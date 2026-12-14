@@ -72,6 +72,15 @@ void detail::describe_autonomy(Bytes &out, const Policy &policy) {
     put(out, rules.hysteresis, 4);
     put(out, rules.manifest.size(), 4);
     out.insert(out.end(), rules.manifest.begin(), rules.manifest.end());
+    require(rules.wake_kinds.size() <= 64 && std::ranges::is_sorted(rules.wake_kinds) &&
+            std::ranges::adjacent_find(rules.wake_kinds) == rules.wake_kinds.end());
+    put(out, rules.wake_kinds.size(), 1);
+    for (auto kind : rules.wake_kinds) {
+        require(std::ranges::binary_search(policy.descriptor.kinds, kind));
+        put(out, kind, 8);
+    }
+    put(out, rules.wake_crossings, 1);
+    put(out, rules.wake_commitments, 1);
     put(out, rules.catalog.size(), 1);
     std::uint32_t previous{};
     for (const auto &r : rules.catalog) {
@@ -216,6 +225,17 @@ TimelineStatus Campaign::wake(EntityId actor, U id, U due, DecisionTrigger trigg
     }
 }
 
+TimelineStatus Campaign::wake_after(EntityId actor, const AgendaRecord &event, DecisionTrigger trigger) {
+    auto &timeline = root->timeline;
+    if (timeline.last_agenda_id() == UINT64_MAX) return limit_exceeded;
+    AgendaRequest request;
+    request.key = {event.request.key.due, AgendaClass::decision, timeline.last_agenda_id() + 1};
+    request.actor = actor;
+    request.payload = AgendaDecisionWake{trigger, 0};
+    request.causes.push_back({event.request.key.id, CauseKind::association});
+    return timeline.schedule(root->world, request);
+}
+
 namespace {
 bool effective(const Root &root, EntityId actor, const Rule &rule, const Key &key) noexcept {
     const auto profile = typed::TypedState::entity(root.world, actor);
@@ -263,9 +283,12 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
     U next = UINT64_MAX;
     for (auto &candidate : std::span{view.candidates}.first(view.count)) {
         const auto *rule = rule_for(rules, candidate.key.action);
-        candidate.gates.feasible = effective(*root, actor, *rule, candidate.key);
-        if (candidate.gates.allow() && candidate.begin > view.tick)
-            next = std::min(next, candidate.begin);
+        if (candidate.gates.allow()) {
+            if (candidate.begin > view.tick)
+                next = std::min(next, candidate.begin);
+            else
+                candidate.gates.feasible = effective(*root, actor, *rule, candidate.key);
+        }
     }
     const bool live = old && view.tick < old->expires;
     const auto selected = autonomy::select(view.options(), view.tick,
