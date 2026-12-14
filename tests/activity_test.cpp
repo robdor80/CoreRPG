@@ -82,6 +82,49 @@ TEST(Activity, InterruptionAndRevocationPreserveOnlyTheEarnedPrefix) {
     }
 }
 
+TEST(Activity, SameWorkshopDifferentAccessChangesOnlyLaterRanking) {
+    for (bool sees : {true, false, true}) {
+        auto p = workshop();
+        if (!sees) p.autonomy_rules->catalog[1].memory_access = Access::restricted;
+        Campaign c;
+        prepare(c, p);
+        start(c);
+        ASSERT_EQ(c.advance(12).status, completed);
+        const auto activity = c.activity(learner, learner);
+        ASSERT_TRUE(activity);
+        EXPECT_EQ(activity->state, CommitmentState::completed);
+        EXPECT_EQ(c.availability(helper)->remaining, 1u);
+        auto learned = c.inspect(helper, learner);
+        ASSERT_TRUE(learned);
+        EXPECT_EQ(learned->values[4].effective(), 5);
+        EXPECT_EQ(learned->values[5].effective(), 10);
+        EXPECT_EQ(c.inspect(helper, helper)->values[5].effective(), 7);
+        memory::Search observation;
+        observation.kind = 4;
+        const auto private_record = c.recall(learner, learner, observation);
+        ASSERT_TRUE(private_record);
+        EXPECT_EQ(private_record->items.size(), 1u);
+        EXPECT_FALSE(c.recall(stranger, learner, observation));
+        auto next = c.intention(learner, learner);
+        ASSERT_TRUE(next);
+        EXPECT_EQ(next->key.action, sees ? 2u : 1u);
+    }
+}
+
+TEST(Activity, InsufficientStockCannotAccreditAStage) {
+    auto p = workshop();
+    p.autonomy_rules->procedures[0].stages[0].amount = 1001;
+    Campaign c;
+    prepare(c, p, 2, true, 2000);
+    start(c);
+    ASSERT_EQ(c.advance(12).status, completed);
+    EXPECT_EQ(c.availability(helper)->remaining, 2000u);
+    EXPECT_EQ(c.availability(helper)->reserved, 0u);
+    EXPECT_EQ(c.activity(learner, learner)->cursor, 1u);
+    EXPECT_EQ(c.inspect(helper, learner)->values[5].effective(), 6);
+    EXPECT_EQ(c.usage().episodes, 2u);
+}
+
 TEST(Activity, BoundedPollingDeferredAckAndCorruptRecovery) {
     Campaign c, reference;
     const auto p = workshop();

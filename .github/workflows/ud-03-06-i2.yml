@@ -10,5 +10,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build/i2 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build/i2 --parallel 4 --target corerpg_physiology_tests corerpg_social_process corerpg_psychology_allocation
+      - run: cmake --build build/i2 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark corerpg_social_process corerpg_psychology_allocation
       - run: ctest --test-dir build/i2 -R "Autonomy|Activity" --verbose --output-on-failure --no-tests=error
+      - name: Active profiles and durable roundtrip
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p build/i2/evidence
+          uname -a > build/i2/evidence/environment.log
+          g++ --version >> build/i2/evidence/environment.log
+          lscpu >> build/i2/evidence/environment.log
+          for n in 1000 10000; do
+            build/i2/tests/corerpg_psychology_benchmark "$n" i2-active > "build/i2/evidence/$n.csv" 2> >(tee "build/i2/evidence/$n.log" >&2)
+          done
+          python3 benchmarks/psychology/summarize.py build/i2/evidence/[13]*.csv > build/i2/evidence/summary.csv
+          cat build/i2/evidence/summary.csv
+          (cd build/i2/evidence && sha256sum *.csv *.log > SHA256SUMS)
+          python3 benchmarks/psychology/activity_report.py build/i2/evidence/[13]*.csv | tee build/i2/evidence/g2.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-06-i2-active
+          path: build/i2/evidence
+  debug-allocations:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build/i2 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF
+      - run: cmake --build build/i2 --parallel 4 --config Debug --target corerpg_psychology_allocation
+      - run: ctest --test-dir build/i2 -C Debug -R "Activity.Allocation" --verbose --no-tests=error

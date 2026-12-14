@@ -147,6 +147,8 @@ struct Block {
     void record(Pair, Receipt, std::shared_ptr<const Row>, bool, bool replay = false);
     bool fits(const State &) const noexcept;
     bool same(const Block &) const noexcept;
+    unsigned schema() const noexcept;
+    void append_to(Bytes &, View expected = {}) const;
     Bytes encode() const;
 };
 struct Decision {
@@ -190,7 +192,7 @@ struct Root {
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay,
                     bool must_apply = false) const;
     CampaignArchiveStatus load_core(View, const typed::Profile &, PersistenceLimits,
-                                const typed::AdmissionCatalog *, const ContentCatalog *);
+                                const typed::AdmissionCatalog *, const ContentCatalog *, Bytes *scratch = nullptr);
     static CampaignArchiveBytes encode_core(const CampaignArchiveSnapshot &, PersistenceLimits);
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);
