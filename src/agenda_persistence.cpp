@@ -260,7 +260,8 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
-    writer.put(s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
+    writer.put(s.agenda->storage == ArchiveStorage::autonomy ? 12 :
+               s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
     writer.put(1, 4); // tick policy
@@ -296,7 +297,8 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
 }
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
-                         std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments) {
+                         std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
+                         ArchiveStorage storage) {
     s.commitments = commitments;
     if (bytes.size() < archive_overhead(evolved, temporal)) return AgendaDecode::size;
     Reader reader{bytes.subspan(12, bytes.size() - 16)};
@@ -312,6 +314,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
     } else if (due || priority) return AgendaDecode::invalid;
     if (flags == 1 && horizon) return AgendaDecode::invalid;
     auto& config = s.agenda.emplace();
+    config.storage = storage;
     config.entry_bytes = reader.get(); config.reserved_streams = reader.get();
     const auto max_pending = reader.get();
     if (max_pending > UINT32_MAX) return AgendaDecode::limit;

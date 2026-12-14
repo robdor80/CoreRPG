@@ -132,7 +132,10 @@ CampaignSnapshot Persistence::capture(const WorldState& world, const RandomStrea
 }
 
 std::optional<std::size_t> Persistence::encoded_size(const CampaignSnapshot& snapshot,
-                                                     PersistenceLimits limits) noexcept {
+                                                     PersistenceLimits limits, ArchiveStorage storage) noexcept {
+    const auto ceiling = archive_ceilings(storage);
+    if (storage == ArchiveStorage::autonomy)
+        limits.max_bytes = std::min(limits.max_bytes, ceiling.root_bytes);
     auto base = detail::encoded_save_size(snapshot, limits);
     if (!base || !snapshot.typed_) return base;
     if (snapshot.typed_->psychology) return std::nullopt;
@@ -142,15 +145,20 @@ std::optional<std::size_t> Persistence::encoded_size(const CampaignSnapshot& sna
     const auto section_header = snapshot.typed_->profile.admission
         ? detail::save_v5_section_header_size : detail::save_v4_section_header_size;
     const auto procedural_size = typed::detail::procedural_size(*snapshot.typed_);
-    if (typed_size > typed::detail::max_typed_bytes || maximum - *base < section_header ||
+    if (typed_size > ceiling.typed_bytes || maximum - *base < section_header ||
         typed_size > maximum - *base - section_header ||
-        procedural_size > typed::AdmissionLimits::max_section_bytes ||
+        procedural_size > ceiling.origin_bytes ||
         procedural_size > maximum - *base - section_header - typed_size) return std::nullopt;
     return *base + section_header + typed_size + procedural_size;
 }
 
 PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
                                         PersistenceLimits limits) {
+    return validate_profiled(snapshot, limits, ArchiveStorage::historical);
+}
+
+PersistenceStatus Persistence::validate_profiled(const CampaignSnapshot& snapshot,
+                                                  PersistenceLimits limits, ArchiveStorage storage) {
     if (snapshot.format_version != save_format_version &&
         snapshot.format_version != save_format_version_v2 &&
         snapshot.format_version != save_format_version_v3 &&
@@ -174,7 +182,7 @@ PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
     if (snapshot.rng_policy != save_rng_policy) {
         return PersistenceStatus::unsupported_rng_policy;
     }
-    if (!encoded_size(snapshot, limits)) {
+    if (!encoded_size(snapshot, limits, storage)) {
         return PersistenceStatus::limit_exceeded;
     }
     if (snapshot.typed_ && typed::detail::validate_complete(*snapshot.typed_, snapshot.last_entity_id)
@@ -186,12 +194,17 @@ PersistenceStatus Persistence::validate(const CampaignSnapshot& snapshot,
 
 SerializedSnapshot Persistence::serialize(const CampaignSnapshot& snapshot,
                                           PersistenceLimits limits) {
-    const auto status = validate(snapshot, limits);
+    return serialize_profiled(snapshot, limits, ArchiveStorage::historical);
+}
+
+SerializedSnapshot Persistence::serialize_profiled(const CampaignSnapshot& snapshot,
+                                                    PersistenceLimits limits, ArchiveStorage storage) {
+    const auto status = validate_profiled(snapshot, limits, storage);
     if (status != PersistenceStatus::success) {
         return {status};
     }
     std::vector<std::uint8_t> bytes(0);
-    bytes.reserve(*encoded_size(snapshot, limits));
+    bytes.reserve(*encoded_size(snapshot, limits, storage));
     bytes.insert(bytes.end(), detail::save_magic.begin(), detail::save_magic.end());
     detail::append_integer(bytes, snapshot.format_version, 4);
     detail::append_integer(bytes, snapshot.rng_policy, 4);
@@ -272,8 +285,14 @@ DecodedSnapshot Persistence::deserialize(std::span<const std::uint8_t> bytes,
 
 DecodedSnapshot Persistence::deserialize_typed(std::span<const std::uint8_t> bytes,
                                                const typed::Profile& profile, PersistenceLimits limits) {
+    return deserialize_profiled(bytes, profile, limits, ArchiveStorage::historical);
+}
+
+DecodedSnapshot Persistence::deserialize_profiled(std::span<const std::uint8_t> bytes,
+    const typed::Profile& profile, PersistenceLimits limits, ArchiveStorage storage) {
+    if (profile.save_budget.storage != storage) return {PersistenceStatus::profile_incompatible, {}};
     try {
-        return decode<true>(bytes, limits, &profile);
+        return decode<true>(bytes, limits, &profile, storage);
     } catch (const std::bad_alloc&) {
         return {PersistenceStatus::allocation_failure, {}};
     }
@@ -281,7 +300,9 @@ DecodedSnapshot Persistence::deserialize_typed(std::span<const std::uint8_t> byt
 
 template<bool typed_save>
 DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, PersistenceLimits limits,
-                                     const typed::Profile* profile) {
+                                     const typed::Profile* profile, ArchiveStorage storage) {
+    const auto ceiling = archive_ceilings(storage);
+    if (storage == ArchiveStorage::autonomy) limits.max_bytes = std::min(limits.max_bytes, ceiling.root_bytes);
     if (bytes.size() > limits.max_bytes) {
         return {PersistenceStatus::limit_exceeded, std::nullopt};
     }
@@ -341,13 +362,13 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     std::size_t procedural_size = 0;
     if constexpr (typed_save) {
         const auto section = read(8);
-        if (section > typed::detail::max_typed_bytes) return {PersistenceStatus::limit_exceeded, {}};
+        if (section > ceiling.typed_bytes) return {PersistenceStatus::limit_exceeded, {}};
         if (section < typed::detail::typed_header_size || section > bytes.size() - body_start - 4)
             return {PersistenceStatus::invalid_size, {}};
         typed_size = static_cast<std::size_t>(section);
         if (procedural) {
             const auto origins = read(8);
-            if (origins > typed::AdmissionLimits::max_section_bytes) return {PersistenceStatus::limit_exceeded, {}};
+            if (origins > ceiling.origin_bytes) return {PersistenceStatus::limit_exceeded, {}};
             if (!origins || origins > bytes.size() - body_start - 4 - typed_size)
                 return {PersistenceStatus::invalid_size, {}};
             procedural_size = static_cast<std::size_t>(origins);
@@ -544,7 +565,8 @@ PersistenceStatus Persistence::restore(const CampaignSnapshot& snapshot, WorldSt
 PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot, WorldState& world,
                                                RandomStreams& random, PersistenceLimits limits,
                                                const ContentCatalog* catalog, const typed::Profile* profile,
-                                               const typed::AdmissionCatalog* publication) {
+                                               const typed::AdmissionCatalog* publication, ArchiveStorage storage) {
+    if (profile && profile->save_budget.storage != storage) return PersistenceStatus::profile_incompatible;
     if (profile == nullptr) {
         if (world.typed_profile_active() || snapshot.has_typed_profile())
             return PersistenceStatus::profile_required;
@@ -563,7 +585,7 @@ PersistenceStatus Persistence::restore_checked(const CampaignSnapshot& snapshot,
             return PersistenceStatus::profile_incompatible;
         }
     }
-    const auto status = validate(snapshot, limits);
+    const auto status = validate_profiled(snapshot, limits, storage);
     if (status != PersistenceStatus::success) {
         return status;
     }

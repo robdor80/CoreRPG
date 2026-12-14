@@ -153,7 +153,8 @@ template <U N> void social_policy(Policy &p) {
 int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
-    const bool physical = pressure30 || (argc == 3 && std::string_view(argv[2]) == "body");
+    const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
+    const bool physical = preflight || pressure30 || (argc == 3 && std::string_view(argv[2]) == "body");
     const bool integrated = physical || (argc == 3 && std::string_view(argv[2]) == "social");
     const bool episodic = integrated || deep || (argc == 3 && std::string_view(argv[2]) == "memory");
     if (argc != 2 && !episodic)
@@ -564,6 +565,41 @@ int main(int argc, char **argv) {
         archive = image.size();
     });
     check(archive > 0);
+    if (preflight) {
+        check(n == 1000 || n == 10000);
+        Campaign expanded;
+        AgendaConfig cfg;
+        cfg.storage = ArchiveStorage::autonomy;
+        cfg.entry_bytes = 64ULL * 1024 * 1024;
+        cfg.limits.max_bytes = 256ULL * 1024 * 1024;
+        auto profile = s;
+        profile.save_budget.storage = cfg.storage;
+        profile.save_budget.limits = cfg.limits;
+        Migration migration;
+        measure("preflight_expand", 0, n, [&] {
+            check(expanded.expand_storage(image, cfg, profile, p, branch, migration, &trusted) == ok);
+        });
+        const auto prior = expanded.usage();
+        check(prior.episodes == c.usage().episodes && prior.bodies == n);
+        ++tick;
+        for (U i = 1; i <= n; ++i)
+            check(expanded.schedule(order(i, 2)) == completed);
+        auto charged = expanded.usage();
+        check(charged.pending == n && charged.reserved == n * per_pair);
+        const auto reserved = save(expanded);
+        Campaign reloaded;
+        check(reloaded.restore(reserved, profile, p, branch, cfg.limits, &trusted) == ok);
+        check(save(reloaded) == reserved);
+        check(reloaded.usage().reserved == charged.reserved);
+        print_digest("source", image);
+        print_digest("preflight", reserved);
+        std::cerr << "preflight owners " << prior.owners << " episodes " << prior.episodes
+                  << " edges " << prior.edges << " objectives " << prior.objectives << " bodies " << prior.bodies
+                  << " pending " << charged.pending << " typed_charge "
+                  << charged.typed_core + 8 + charged.block + charged.reserved
+                  << " agenda_charge " << charged.agenda_charge << " root_charge " << charged.root_charge << '\n';
+        return 0;
+    }
     for (int j = -1; j < 30; ++j) {
         Snapshot held;
         measure("capture", j, 1, [&] { held = c.capture(); });

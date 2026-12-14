@@ -152,6 +152,7 @@ struct AgendaConfig {
     std::uint64_t reserved_streams{4096};
     std::uint32_t max_pending{max_pending_entries};
     PersistenceLimits limits{};
+    ArchiveStorage storage{ArchiveStorage::historical};
     bool operator==(const AgendaConfig&) const = default;
 };
 

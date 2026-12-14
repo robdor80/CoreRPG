@@ -68,6 +68,69 @@ void start(Campaign& w, const Policy& p, int rate = 0) {
     send(w, 1, 1);
     ASSERT_EQ(w.enroll_temporal(pf::anchor(learner, rate), pf::consent), completed);
 }
+TEST(AutonomyStorage, MigratesB4WithPendingReservationsAndChecksExactBudgets) {
+    const auto policy = field();
+    Campaign historical;
+    start(historical, policy);
+    auto pending = order(2, 2, {learner}, 9);
+    ASSERT_EQ(historical.schedule(pending), completed);
+    const auto old = save(historical);
+
+    auto profile = schema();
+    profile.save_budget.storage = ArchiveStorage::autonomy;
+    profile.save_budget.limits.max_bytes = 256ULL * 1024 * 1024;
+    AgendaConfig expanded;
+    expanded.storage = ArchiveStorage::autonomy;
+    expanded.limits = profile.save_budget.limits;
+    expanded.entry_bytes = 64ULL * 1024 * 1024;
+
+    Campaign migrated;
+    Migration report;
+    ASSERT_EQ(migrated.expand_storage(old, expanded, profile, policy, branch, report), ok);
+    const auto image = save(migrated);
+    ASSERT_GT(image.size(), 336u);
+    EXPECT_EQ(image[8], 12);
+    EXPECT_EQ(image[224 + 8], 10);
+    EXPECT_EQ(report.source_size, old.size());
+    EXPECT_EQ(report.target_size, image.size());
+    EXPECT_EQ(save(historical), old);
+    EXPECT_EQ(migrated.usage().reserved, historical.usage().reserved);
+    EXPECT_EQ(migrated.usage().agenda_charge, historical.usage().agenda_charge);
+    EXPECT_EQ(CampaignPersistence::deserialize(image, expanded.limits).status,
+              CampaignArchiveStatus::unsupported_version);
+
+    auto old_config = expanded;
+    old_config.storage = ArchiveStorage::historical;
+    EXPECT_EQ(historical.create(initial(), old_config, schema(), policy, branch), CampaignArchiveStatus::limit_exceeded);
+    EXPECT_EQ(save(historical), old);
+    auto bad_config = expanded;
+    ++bad_config.entry_bytes;
+    EXPECT_EQ(migrated.expand_storage(old, bad_config, profile, policy, branch, report),
+              CampaignArchiveStatus::limit_exceeded);
+    EXPECT_EQ(save(migrated), image);
+
+    bad_config = expanded;
+    bad_config.limits.max_bytes = migrated.usage().root_charge - 1;
+    EXPECT_EQ(migrated.expand_storage(old, bad_config, profile, policy, branch, report),
+              CampaignArchiveStatus::limit_exceeded);
+    EXPECT_EQ(save(migrated), image);
+    ++bad_config.limits.max_bytes;
+    ASSERT_EQ(migrated.expand_storage(old, bad_config, profile, policy, branch, report), ok);
+    const auto exact = save(migrated);
+    Campaign restored;
+    ASSERT_EQ(restored.restore(exact, profile, policy, branch, expanded.limits), ok);
+    EXPECT_EQ(save(restored), exact);
+    ASSERT_EQ(restored.advance(9).status, completed);
+    ASSERT_EQ(historical.advance(9).status, completed);
+    EXPECT_EQ(value(restored, pf::food), value(historical, pf::food));
+
+    auto damaged = exact;
+    damaged.back() ^= 1;
+    EXPECT_EQ(migrated.restore(damaged, profile, policy, branch, expanded.limits),
+              CampaignArchiveStatus::checksum_mismatch);
+    EXPECT_EQ(save(migrated), exact);
+}
+
 TEST(P19, ProfileApplicabilityAndParity) {
     Campaign player, npc, solar, off;
     start(player, field());

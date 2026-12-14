@@ -178,10 +178,17 @@ void Block::reserve(EntityId id, bool enrollment) {
     }
 }
 bool Block::fits(const State &s) const noexcept {
-    const auto t = typed::detail::encoded_state_size(s) + charge();
-    return owners + slots <= 65536 && pairs + pending <= max_pairs && t <= typed::detail::max_typed_bytes &&
-           s.save_base_bytes + (!s.profile.admission ? 8 : 0) + t + typed::detail::procedural_size(s) <=
-               s.profile.save_budget.limits.max_bytes;
+    const auto ceilings = archive_ceilings(s.profile.save_budget.storage);
+    const auto maximum = std::min(ceilings.root_bytes, s.profile.save_budget.limits.max_bytes);
+    const auto typed = typed::detail::encoded_state_size(s) + charge();
+    const auto origins = typed::detail::procedural_size(s);
+    const auto framing = s.profile.admission ? 0U : 8U;
+    if (!s.save_base_bytes || s.save_base_bytes > maximum || framing > maximum - s.save_base_bytes)
+        return false;
+    const auto available = maximum - s.save_base_bytes - framing;
+    return owners + slots <= 65536 && pairs + pending <= max_pairs &&
+           typed <= ceilings.typed_bytes && typed <= available &&
+           origins <= ceilings.origin_bytes && origins <= available - typed;
 }
 namespace {
 unsigned tag(const Dimension &d, const Value &v) {

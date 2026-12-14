@@ -1,0 +1,25 @@
+name: UD-03.06 I1 preflight
+on:
+  push:
+    branches: [feat/ud-03-06-i1]
+    paths: ['.github/workflows/ud-03-06-i1-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  guardability:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build/i1 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/i1 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark
+      - run: ctest --test-dir build/i1 -R AutonomyStorage --output-on-failure --no-tests=error
+      - run: |
+          mkdir -p build/i1/evidence
+          for n in 1000 10000; do
+            build/i1/tests/corerpg_psychology_benchmark "$n" i1-storage > "build/i1/evidence/$n.csv" 2> >(tee "build/i1/evidence/$n.log" >&2)
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-06-i1-preflight
+          path: build/i1/evidence

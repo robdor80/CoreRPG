@@ -318,9 +318,11 @@ std::uint64_t request_size(const AgendaRequest& request) noexcept {
 }
 
 bool config_valid(const AgendaConfig& config) noexcept {
-    return config.max_pending > 0 && config.max_pending <= AgendaConfig::max_pending_entries &&
-        config.entry_bytes <= AgendaConfig::max_entry_bytes && config.reserved_streams <= config.limits.max_streams &&
-        config.limits.max_bytes <= PersistenceLimits{}.max_bytes;
+    const auto ceiling = archive_ceilings(config.storage);
+    return (config.storage == ArchiveStorage::historical || config.storage == ArchiveStorage::autonomy) &&
+        config.max_pending > 0 && config.max_pending <= AgendaConfig::max_pending_entries &&
+        config.entry_bytes <= ceiling.agenda_bytes && config.reserved_streams <= config.limits.max_streams &&
+        config.limits.max_bytes <= ceiling.root_bytes;
 }
 
 std::optional<PersistenceLimits> agenda_core_limits(const AgendaConfig& config, bool evolved, bool temporal) noexcept {
@@ -388,6 +390,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         s.pending.size() > s.agenda->max_pending) return false;
     const bool evolved = s.evolution.has_value();
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
+    if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = s.agenda->entry_bytes / (min_request + receipt_size);
     if (s.pending.size() > max_records || s.terminal.size() > max_records - s.pending.size()) return false;
@@ -701,7 +704,8 @@ bool Timeline::bound_to(const WorldState& world) const noexcept {
     const bool evolved = state_.evolution.has_value();
     if (world.typed_profile_active()) {
         const auto& budget = world.typed_state_->profile.save_budget;
-        return budget.limits == config.limits && budget.reserved_streams == config.reserved_streams &&
+        return budget.storage == config.storage && budget.limits == config.limits &&
+            budget.reserved_streams == config.reserved_streams &&
             budget.reserved_agenda_bytes == detail::archive_overhead(evolved, temporal) - detail::campaign_archive_overhead + config.entry_bytes;
     }
     return world.agenda_limits_ == detail::agenda_world_limits(config, evolved, temporal);

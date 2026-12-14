@@ -58,5 +58,5 @@ bool validate_temporal(const TimelineSnapshot&, std::uint64_t last_entity, std::
 
 void append_agenda(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::span<const std::uint8_t> core);
 enum class AgendaDecode { ok, size, version, limit, invalid };
-AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal = false, bool commitments = false);
+AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal = false, bool commitments = false, ArchiveStorage storage = ArchiveStorage::historical);
 } // namespace corerpg::detail

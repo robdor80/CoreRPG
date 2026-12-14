@@ -164,8 +164,9 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
         return Pressure{Quota::receipts, u.receipts, u.pending, pairs, max_pairs};
     const auto requested = reservation * pairs + episode_bytes * episodic + social_bytes;
     const auto used = u.typed_core + 8 + u.block;
-    if (used + u.reserved + requested > typed::detail::max_typed_bytes)
-        return Pressure{Quota::typed_bytes, used, u.reserved, requested, typed::detail::max_typed_bytes};
+    const auto ceiling = archive_ceilings(cfg.storage).typed_bytes;
+    if (used + u.reserved + requested > ceiling)
+        return Pressure{Quota::typed_bytes, used, u.reserved, requested, ceiling};
     if (u.root_charge + requested > cfg.limits.max_bytes) {
         const auto reserved =
             u.reserved + cfg.entry_bytes - t.charged_bytes_ + 16 * (cfg.reserved_streams - u.streams);

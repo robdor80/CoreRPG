@@ -229,6 +229,10 @@ class Campaign final {
                                                const typed::Profile &, const Policy &, Lineage,
                                                const typed::AdmissionCatalog * = nullptr,
                                                const ContentCatalog * = nullptr);
+    // Validate a historical B4 image, then bind an expanded storage profile on a copy.
+    [[nodiscard]] CampaignArchiveStatus expand_storage(std::span<const std::uint8_t>,
+        const AgendaConfig &, const typed::Profile &, const Policy &, Lineage, Migration &,
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Rotate a restored copy before branching. The host supplies a fresh lineage.
     [[nodiscard]] CampaignArchiveStatus fork(Lineage);
     [[nodiscard]] CampaignArchiveStatus migrate(std::span<const std::uint8_t> v7, const typed::Profile &,

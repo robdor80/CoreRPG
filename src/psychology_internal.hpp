@@ -172,6 +172,9 @@ struct Root {
     Decision personal(const Block &, const AgendaRecord &, EntityId, bool, bool) const;
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay,
                     bool must_apply = false) const;
+    CampaignArchiveStatus load_core(View, const typed::Profile &, PersistenceLimits,
+                                const typed::AdmissionCatalog *, const ContentCatalog *);
+    static CampaignArchiveBytes encode_core(const CampaignArchiveSnapshot &, PersistenceLimits);
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);

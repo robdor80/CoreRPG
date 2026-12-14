@@ -3,6 +3,7 @@
 #include <corerpg/timeline.hpp>
 
 namespace corerpg {
+namespace psych { class Snapshot; namespace detail { struct Root; } }
 /// CRPGTIME v1 carries SAVE v1-v3. Opt-in v2 and v3 carry SAVE v4 and v5,
 /// respectively, with an empty agenda and the same tick policy.
 enum class CampaignArchiveStatus : std::uint8_t {
@@ -56,7 +57,11 @@ public:
     [[nodiscard]] static CampaignArchiveStatus load_typed(std::span<const std::uint8_t>,WorldState&,
         RandomStreams&,Timeline&,const typed::Profile&,const typed::AdmissionCatalog&,PersistenceLimits = {});
 private:
-    static DecodedCampaignArchive decode(std::span<const std::uint8_t>,PersistenceLimits,const typed::Profile*);
+    friend class psych::Snapshot;
+    friend struct psych::detail::Root;
+    static CampaignArchiveBytes serialize_profiled(const CampaignArchiveSnapshot&, PersistenceLimits);
+    static DecodedCampaignArchive decode(std::span<const std::uint8_t>, PersistenceLimits,
+                                          const typed::Profile*, bool profiled = false);
     static CampaignArchiveStatus restore_checked(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
         Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*,const typed::AdmissionCatalog* = nullptr);
 };

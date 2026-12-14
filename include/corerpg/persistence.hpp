@@ -182,11 +182,18 @@ class Persistence final {
 private:
     friend class CampaignPersistence;
     template<bool typed_save>
-    static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*);
+    static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*,
+                                  ArchiveStorage = ArchiveStorage::historical);
+    static DecodedSnapshot deserialize_profiled(std::span<const std::uint8_t>, const typed::Profile&,
+                                                 PersistenceLimits, ArchiveStorage);
+    static PersistenceStatus validate_profiled(const CampaignSnapshot&, PersistenceLimits, ArchiveStorage);
+    static SerializedSnapshot serialize_profiled(const CampaignSnapshot&, PersistenceLimits, ArchiveStorage);
     static PersistenceStatus restore_checked(const CampaignSnapshot&, WorldState&, RandomStreams&,
                                               PersistenceLimits, const ContentCatalog*, const typed::Profile*,
-                                              const typed::AdmissionCatalog* = nullptr);
-    static std::optional<std::size_t> encoded_size(const CampaignSnapshot&, PersistenceLimits) noexcept;
+                                              const typed::AdmissionCatalog* = nullptr,
+                                              ArchiveStorage = ArchiveStorage::historical);
+    static std::optional<std::size_t> encoded_size(const CampaignSnapshot&, PersistenceLimits,
+                                                   ArchiveStorage = ArchiveStorage::historical) noexcept;
 };
 
 } // namespace corerpg
