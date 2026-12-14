@@ -30,11 +30,10 @@ const AgendaCommitment *operation(const AgendaRequest &r) noexcept {
 
 // Same compiler at admission and load. All identifiers are consecutive.
 // The only external edges are the independently resolved decision wakes.
-std::vector<AgendaRequest> compile(const Procedure &p, typed::CampaignId campaign, U id, U begin,
-                                   EntityId actor, Group members, std::vector<AgendaCause> causes) {
+void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, EntityId actor,
+             Group members, const std::vector<AgendaCause> &causes, std::vector<AgendaRequest> &plan) {
     require(begin && id <= UINT64_MAX - 100 && begin <= UINT64_MAX - duration(p) - p.retry);
     const auto finish = begin + duration(p);
-    std::vector<AgendaRequest> plan;
     plan.reserve(12 + p.stages.size() + members.size());
     const auto add = [&](Op kind, U due) -> AgendaCommitment & {
         const auto previous = id + plan.size() - 1;
@@ -60,7 +59,7 @@ std::vector<AgendaRequest> compile(const Procedure &p, typed::CampaignId campaig
     proposal.participant = actor;
     proposal.window = {begin, finish + 1};
     proposal.cursor = static_cast<std::uint32_t>(p.stages.size() + (p.transit != 0));
-    plan.front().causes = std::move(causes);
+    plan.front().causes = causes;
     add(Op::accept, begin);
     const auto reserve = [&](EntityId resource, U amount) -> U {
         if (!resource.is_valid()) return 0;
@@ -127,7 +126,6 @@ std::vector<AgendaRequest> compile(const Procedure &p, typed::CampaignId campaig
         r.payload = AgendaDecisionWake{DecisionTrigger::commitment};
         r.causes.push_back({closing, CauseKind::association});
     }
-    return plan;
 }
 
 bool recognized(const Root &r, EntityId owner, EntityId target) {
@@ -247,6 +245,19 @@ std::optional<ReservationCapacity> Campaign::availability(EntityId resource) con
     return {};
 }
 
+TimelineStatus Campaign::invite(U id, EntityId actor, EntityId recipient) {
+    if (!root || root->partial() || actor == recipient || !recipient.is_valid() || now() == UINT64_MAX ||
+        !root->policy().autonomy_rules) return invalid_request;
+    const auto offer = intention(actor, actor);
+    if (!offer || !contact(*root, actor, recipient) || !root->block().row(recipient))
+        return authorization_required;
+    const auto &methods = root->policy().autonomy_rules->procedures;
+    const auto p = std::ranges::find(methods, offer->key.action, &Procedure::action);
+    if (p == methods.end() || p->contact == Contact::individual || now() + 1 >= offer->expires)
+        return authorization_required;
+    return wake(recipient, id, now() + 1, DecisionTrigger::opportunity, offer->id);
+}
+
 TimelineStatus Campaign::undertake(U id, EntityId actor, Group members) {
     if (!root || root->partial() || !root->policy().autonomy_rules || !id || members.empty() ||
         members.size() > 32 || !std::ranges::is_sorted(members) ||
@@ -271,7 +282,8 @@ TimelineStatus Campaign::undertake(U id, EntityId actor, Group members) {
     }
 }
 
-TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members, const Intention &intent) {
+TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
+                                        const Intention &intent, const Intention *accepted) {
     const auto &policy = root->policy();
     const auto &rules = *policy.autonomy_rules;
     const auto found = std::ranges::find(rules.procedures, intent.key.action, &Procedure::action);
@@ -283,10 +295,13 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members, cons
     if (now() >= UINT64_MAX - duration(p) - p.retry || id > UINT64_MAX - 100) return limit_exceeded;
     const auto begin = now() + 1;
     try {
-        std::vector<AgendaCause> causes;
+        // Debug MSVC allocates proxies even on empty vector construction
+        // and move. Use throwing constructors and fill the plan in place.
+        std::vector<AgendaCause> causes(0);
         std::map<EntityId, Occupation> additions{std::less<EntityId>{}};
         for (auto member : members) {
-            const auto response = member == actor ? std::optional{intent} : intention(member, member);
+            const auto response = member == actor ? std::optional{intent} :
+                                  accepted ? std::optional{*accepted} : current_intention(member);
             if (!response || response->key.action != p.action || begin + duration(p) >= response->expires ||
                 root->busy(member) || !access(*root, member, p)) return authorization_required;
             if (p.contact != Contact::individual) {
@@ -304,7 +319,8 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members, cons
             causes.push_back({response->id, CauseKind::association});
         }
         std::ranges::sort(causes, {}, &AgendaCause::id);
-        const auto plan = compile(p, root->state().profile.campaign, id, begin, actor, members, std::move(causes));
+        std::vector<AgendaRequest> plan(0);
+        compile(p, root->state().profile.campaign, id, begin, actor, members, causes, plan);
         auto staged = std::make_shared<Block>(root->block());
         for (auto member : members) staged->set_intention(member, {});
         for (const auto &r : plan) {
@@ -367,11 +383,19 @@ TimelineStatus Campaign::withdraw(U id, EntityId participant) {
     if (it == root->occupations.end()) return authorization_required;
     const auto parent = it->second.proposal;
     const auto *progress = root->timeline.commitment(parent);
-    if (!progress || progress->state >= CommitmentState::completed) return no_change;
+    if (progress && progress->state >= CommitmentState::completed) return no_change;
     try {
         AgendaRequest r;
         r.actor = participant;
         r.key = {now() + 1, AgendaClass::control, id};
+        if (!progress) {
+            const auto *proposal = root->timeline.find(parent);
+            if (proposal->receipt.state != TimedState::pending) return no_change;
+            const auto &source = *operation(proposal->request);
+            r.payload = AgendaControl{AgendaControlKind::interrupt_before, parent, 0,
+                                      source.principal, source.authority, source.provenance};
+            return root->timeline.schedule(root->world, r);
+        }
         auto &op = r.payload.emplace<AgendaCommitmentStep>().operation;
         op.operation = Op::cancel;
         op.commitment = parent;
@@ -466,7 +490,7 @@ void detail::Root::rebuild_activities(const Block &b) {
         }
         require(op->operation == Op::propose && !r.causes.empty() && r.causes.size() <= p->participants &&
                 (p->contact == Contact::individual || r.causes.size() >= 2));
-        std::vector<EntityId> members;
+        std::vector<EntityId> members(0);
         for (auto edge : r.causes) {
             const auto *decision = timeline.find(edge.id);
             const auto *wake = std::get_if<AgendaDecisionWake>(&decision->request.payload);
@@ -479,7 +503,8 @@ void detail::Root::rebuild_activities(const Block &b) {
         std::ranges::sort(members);
         require(std::ranges::adjacent_find(members) == members.end() &&
                 std::ranges::binary_search(members, r.actor));
-        const auto plan = compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes);
+        std::vector<AgendaRequest> plan(0);
+        compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes, plan);
         bool arrived = false;
         for (const auto &expected : plan) {
             const auto *actual = timeline.find(expected.key.id);

@@ -49,6 +49,37 @@ TEST(Activity, UDA08Workshop) {
     EXPECT_EQ(c.inspect(helper, learner)->values[0].effective(), 4);
 }
 
+TEST(Activity, InvitationsNeedAnIndependentDecisionAndCanBeWithdrawn) {
+    for (auto contact : {ai::Contact::invitation, ai::Contact::request, ai::Contact::conversation}) {
+        for (auto mode : {0, 1, 2}) {
+            auto policy = workshop(mode != 0);
+            policy.autonomy_rules->procedures[0].contact = contact;
+            Campaign c;
+            prepare(c, policy);
+            const auto id = c.last_agenda_id() + 1;
+            ASSERT_EQ(c.invite(id, learner, helper), completed);
+            EXPECT_EQ(c.invite(id, learner, helper), no_change);
+            EXPECT_FALSE(c.activity(learner, learner));
+            const auto offered = save(c);
+            ASSERT_EQ(c.restore(offered, profile(), policy, branch, config().limits), ok);
+            ASSERT_EQ(c.advance(4).status, completed);
+            if (mode == 1) ASSERT_EQ(c.withdraw(c.last_agenda_id() + 1, helper), completed);
+            ASSERT_EQ(c.advance(13).status, completed);
+            const auto result = c.activity(learner, learner);
+            if (mode == 2) {
+                ASSERT_TRUE(result);
+                EXPECT_EQ(result->state, CommitmentState::completed);
+                ASSERT_TRUE(c.intention(learner, learner));
+                EXPECT_EQ(c.intention(learner, learner)->key.action, 2u);
+            } else {
+                EXPECT_FALSE(result);
+                EXPECT_EQ(c.usage().episodes, 2u);
+            }
+            EXPECT_EQ(c.availability(witness)->available(), 2u);
+        }
+    }
+}
+
 TEST(Activity, RejectionBeforeAdmissionIsInert) {
     for (int i = 0; i < 4; ++i) {
         Campaign c;

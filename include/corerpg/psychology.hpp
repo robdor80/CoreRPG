@@ -218,7 +218,9 @@ struct Migration {
 // live destinations. The host authenticates the principal before any query.
 class Campaign final {
     std::unique_ptr<detail::Root> root;
-    TimelineStatus admit_session(std::uint64_t, EntityId, std::span<const EntityId>, const autonomy::Intention &);
+    std::optional<autonomy::Intention> current_intention(EntityId) const;
+    TimelineStatus admit_session(std::uint64_t, EntityId, std::span<const EntityId>,
+                                 const autonomy::Intention &, const autonomy::Intention *response = nullptr);
     bool stage_allowed(const AgendaRequest &) const;
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
@@ -292,6 +294,7 @@ class Campaign final {
     [[nodiscard]] std::optional<autonomy::Intention> intention(EntityId principal, EntityId actor) const;
     // Privileged dispatcher. Sorted unique cohort includes the initiator.
     // The request id is the contiguous agenda id of the parent proposal.
+    [[nodiscard]] TimelineStatus invite(std::uint64_t id, EntityId initiator, EntityId recipient);
     [[nodiscard]] TimelineStatus undertake(std::uint64_t id, EntityId initiator,
                                            std::span<const EntityId> cohort);
     [[nodiscard]] TimelineStatus withdraw(std::uint64_t id, EntityId participant);
