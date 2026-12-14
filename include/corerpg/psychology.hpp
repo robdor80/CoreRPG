@@ -210,7 +210,8 @@ class Snapshot {
   public:
     [[nodiscard]] Bytes serialize() const;
     // Discard a one-shot capture once the validated agenda is encoded.
-    [[nodiscard]] Bytes serialize_once() &&;
+    // Optional disposable storage is consumed, not a rollback image.
+    [[nodiscard]] Bytes serialize_once(Bytes *scratch = nullptr) &&;
 };
 struct Migration {
     std::uint64_t source_size{}, target_size{}, activation_id{};

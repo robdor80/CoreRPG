@@ -42,6 +42,13 @@ TEST(Activity, UDA08Workshop) {
     EXPECT_EQ(std::move(once).serialize_once(), pending);
     EXPECT_EQ(shared.serialize(), pending);
     EXPECT_EQ(c.capture().serialize_once(), pending);
+    Bytes buffer(127, 0xee);
+    buffer = c.capture().serialize_once(&buffer);
+    EXPECT_EQ(buffer, pending);
+    const auto capacity = buffer.capacity();
+    buffer = c.capture().serialize_once(&buffer);
+    EXPECT_EQ(buffer.capacity(), capacity);
+    EXPECT_EQ(buffer, pending);
     ASSERT_FALSE(pending.empty());
     Campaign copy;
     ASSERT_EQ(copy.restore(pending, profile(), p, branch, config().limits), ok);

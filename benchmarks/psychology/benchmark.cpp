@@ -776,7 +776,7 @@ int main(int argc, char **argv) {
             std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
             check(static_cast<bool>(file));
             measure("i1_durable", j, 1, [&] {
-                image = write_image(c);
+                image = activities ? c.capture().serialize_once(&image) : save(c);
                 archive = image.size();
                 check(std::fwrite(image.data(), 1, image.size(), file.get()) == image.size());
                 check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
@@ -784,17 +784,21 @@ int main(int argc, char **argv) {
             // The durable file owns the bytes. Do not retain a redundant
             // output image while independently reading and validating it.
             const auto digest = activities ? HistoryPersistence::hash(image) : ProceduralFingerprint{};
-            if (activities) Bytes(0).swap(image);
+            if (activities) image.clear();
             measure("i1_restore", j, 1, [&] {
                 check(!std::fseek(file.get(), 0, SEEK_SET));
-                Bytes from_disk(archive);
+                Bytes independent(0);
+                auto &from_disk = activities ? image : independent;
+                from_disk.resize(archive);
                 check(std::fread(from_disk.data(), 1, from_disk.size(), file.get()) == from_disk.size());
                 check(c.restore(from_disk, profile, p, branch, cfg.limits, &trusted) == ok);
             });
-            if (activities) check(HistoryPersistence::hash(write_image(c)) == digest);
-            else check(write_image(c) == image);
+            if (activities) {
+                image = c.capture().serialize_once(&image);
+                check(HistoryPersistence::hash(image) == digest);
+            } else check(save(c) == image);
         }
-        Bytes(0).swap(image);
+        if (!activities) Bytes(0).swap(image);
         if (activities) {
             run_to(first + 20);
             check(c.usage().receipts == initial_receipts + n && c.usage().episodes == initial_episodes + n);
@@ -808,7 +812,7 @@ int main(int argc, char **argv) {
                       row->values[5].event == result->checkpoint && row->values[5].effective() == 8);
             }
             measure("i2_final", 0, n, [&] {
-                const auto final_image = write_image(c);
+                const auto final_image = c.capture().serialize_once(&image);
                 check(!final_image.empty());
                 archive = final_image.size();
                 print_digest("drained", final_image);

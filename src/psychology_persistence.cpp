@@ -27,7 +27,7 @@ void check(View data) {
 // The section framing changes; the structural, typed, origins and agenda
 // codecs remain authoritative. Emit the inner frame in the destination
 // vector so publication needs only one large destination allocation.
-Bytes transcode(View source, View &block, const Block *output = nullptr) {
+Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *scratch = nullptr) {
     const bool writing = output != nullptr;
     const auto block_size = output ? output->bytes : 0;
     const auto schema = output ? output->schema() : get(source, 8, 4) - 7;
@@ -75,7 +75,15 @@ Bytes transcode(View source, View &block, const Block *output = nullptr) {
                                   : n - (typed - core) - (origins ? 0 : 8);
     const auto outer_version = writing ? time_version : storage == ArchiveStorage::autonomy ? 12U : 7U;
     Bytes result(0);
-    result.reserve(source.size() - n + new_size);
+    const auto size = source.size() - n + new_size;
+    if (scratch) {
+        result.swap(*scratch);
+        result.clear();
+        // Keep bounded headroom between a pending and a drained save.
+        // Capacity never enters either checksum or the archive charge.
+        if (result.capacity() < size)
+            result.reserve(size + std::min<U>(size / 8, ceiling.root_bytes - size));
+    } else result.reserve(size);
     append(result, source.first(8));
     put(result, outer_version, 4);
     append(result, source.subspan(12, 12));
@@ -371,7 +379,7 @@ Bytes Snapshot::serialize() const {
     // Shared captures remain fully reusable and immutable.
     return Snapshot(*this).serialize_once();
 }
-Bytes Snapshot::serialize_once() && {
+Bytes Snapshot::serialize_once(Bytes *scratch) && {
     if (!core || !block)
         return Bytes(0);
     const auto archive = CampaignPersistence::serialize_profiled(*core, core->timeline.agenda->limits);
@@ -382,7 +390,7 @@ Bytes Snapshot::serialize_once() && {
     // reserving the final image. Other snapshot holders keep their copies.
     core.reset();
     View data;
-    return transcode(archive.bytes, data, block.get());
+    return transcode(archive.bytes, data, block.get(), scratch);
 }
 View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limits,
                   const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
