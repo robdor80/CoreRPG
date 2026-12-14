@@ -16,7 +16,8 @@ bool Root::blocked() const noexcept {
     if (cursor().event == ids.size())
         return false;
     const auto &r = timeline.find(ids.back())->request;
-    return block().selected(r) && !audience(r).empty();
+    return std::holds_alternative<AgendaDecisionWake>(r.payload) ||
+           (block().selected(r) && !audience(r).empty());
 }
 bool Root::partial() const noexcept {
     return blocked() || (!timeline.queue_.empty() && timeline.queue_.front().due == timeline.now());
@@ -179,6 +180,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     if (!root || root->blocked())
         return invalid_request;
     auto &t = root->timeline;
+    if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
+        return invalid_request;
     if (t.find(r.key.id) || !root->block().selected(r))
         return t.schedule(root->world, r);
     if (!corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true) ||
@@ -302,6 +305,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         return out;
     }
     budget.effects = std::min<std::size_t>(64, budget.effects);
+    budget.decisions = std::min<std::size_t>(64, budget.decisions);
     auto &t = root->timeline;
     auto finish = [&](TimelineStatus status) {
         out.reached_tick = now();
@@ -313,6 +317,21 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
     if (horizon < now())
         return finish(backwards_time);
     while (true) {
+        if (const auto *event = root->current(); event && std::holds_alternative<AgendaDecisionWake>(event->request.payload)) {
+            if (out.processed == budget.actions || out.decisions == budget.decisions)
+                return finish(action_limit);
+            try {
+                const auto status = resolve_decision(*event);
+                if (status != completed && status != no_change)
+                    return finish(status);
+                (void)t.poll_propagation(1);
+                ++out.processed;
+                ++out.decisions;
+            } catch (const std::bad_alloc &) {
+                return finish(allocation_failure);
+            }
+            continue;
+        }
         // Empty audiences are traversed with the existing bounded .04 poll.
         // Nonempty historical deliveries require an explicit consumer ACK.
         if (const auto *event = root->current(); event && audience(event->request).empty()) {

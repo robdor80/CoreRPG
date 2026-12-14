@@ -102,8 +102,15 @@ struct Bodies {
     bool same(const Bodies &) const noexcept;
 };
 void describe_body(Bytes &, const Policy &);
+void describe_autonomy(Bytes &, const Policy &);
+autonomy::Signals memory_signals(const Root &, EntityId, const autonomy::Rule &);
 struct Decision;
+inline constexpr U intention_bytes = 56;
 struct Block {
+    bool expanded{};
+    U intentions_count{};
+    Index<EntityId, autonomy::Intention> intentions;
+    void set_intention(EntityId, std::optional<autonomy::Intention>);
     Bodies bodies;
     body::Key enrollment(const AgendaRequest &, EntityId) const noexcept;
     U body_charge(const AgendaRequest &, EntityId) const;

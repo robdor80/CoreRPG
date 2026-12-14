@@ -139,10 +139,13 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     auto b = std::make_shared<Block>();
     auto descriptor = std::make_shared<Bytes>(0);
     auto encoded = describe(p, state().profile);
+    if (expanded) describe_autonomy(encoded, p);
     descriptor->swap(encoded);
     b->descriptor = descriptor;
     b->policy = std::make_shared<Policy>(p);
-    b->bytes = 40 + b->descriptor->size() + (p.memory_rules ? 12 : 0) + (p.social_rules ? 16 : 0) + (p.body_rules ? 12 : 0);
+    b->expanded = expanded;
+    b->bytes = 40 + b->descriptor->size() + (p.memory_rules ? 12 : 0) + (p.social_rules ? 16 : 0) +
+        (p.body_rules ? 12 : 0) + (expanded ? 4 : 0);
     b->lineage = lineage;
     if (data.empty()) {
         b->activation = timeline.last_agenda_id();
@@ -187,12 +190,14 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
                 b->bodies.activation <= timeline.last_agenda_id());
         bodies = get(data, meta + 36, 4);
     }
+    const auto intentions = expanded ? get(data, meta + 40, 4) : 0;
     auto owners = get(data, 8, 4);
     auto total = get(data, 12, 4);
     require(b->activation <= timeline.last_agenda_id() && owners <= state().entities.size() &&
-            total <= max_pairs && episodes <= total &&
-            bodies <= owners && 25 * bodies + 22 * owners + 25 * total + episodes * episode_bytes + 28 * edges + 54 * goals <=
-                data.size() - b->bytes);
+            total <= max_pairs && episodes <= total && intentions <= owners &&
+            bodies <= owners && 25 * bodies + 22 * owners + 25 * total + episodes * episode_bytes + 28 * edges +
+                54 * goals + intentions * intention_bytes <= data.size() - b->bytes);
+    if (intentions) require(p.autonomy_rules.has_value());
     // Verify receipt order once, then locate pairs by binary search over the
     // fixed-width tail. Never allocate using counts from the variable rows.
     auto tail = data.last(total * 25);
@@ -217,6 +222,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         const auto id = timeline.event_ids_[i];
         const auto &event = *timeline.find(id);
         const auto &r = event.request;
+        if (std::holds_alternative<AgendaDecisionWake>(r.payload))
+            require(expanded && p.autonomy_rules.has_value());
         require(event.receipt.revision_before >= after);
         after = event.receipt.revision_after;
         if (!b->selected(r))
@@ -263,6 +270,48 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         if (i >= cursor().event && !audience(r).empty())
             require(after == world.revision());
     }
+    if (intentions) {
+        const auto image = data.subspan(data.size() - total * 25 - intentions * intention_bytes,
+                                        intentions * intention_bytes);
+        const auto processed = current();
+        EntityId previous;
+        for (U i = 0; i < intentions; ++i) {
+            const auto row = image.subspan(i * intention_bytes, intention_bytes);
+            const EntityId actor{get(row, 0)};
+            autonomy::Intention intent{get(row, 8),
+                {static_cast<std::uint32_t>(get(row, 16, 4)), static_cast<std::uint32_t>(get(row, 20, 4)),
+                 get(row, 24), EntityId{get(row, 32)}}, get(row, 40), get(row, 48)};
+            const auto *event = timeline.find(intent.id);
+            require(actor > previous && b->row(actor) && event && event->request.actor == actor &&
+                    std::holds_alternative<AgendaDecisionWake>(event->request.payload) &&
+                    event->receipt.state == TimedState::no_change &&
+                    event->request.key.due < intent.expires &&
+                    (!processed || event->request.key < processed->request.key));
+            const auto &registry = p.autonomy_rules->catalog;
+            const auto rule = std::ranges::lower_bound(registry, intent.key.action, {}, &autonomy::Rule::action);
+            require(rule != registry.end() && rule->action == intent.key.action && rule->version == intent.key.version &&
+                    rule->destination == intent.key.destination && rule->begin <= event->request.key.due &&
+                    intent.expires <= rule->end);
+            if (intent.key.goal) {
+                const auto *person = b->society.find(actor);
+                require(rule->objective && person && intent.key.goal <= person->goals.size() &&
+                        person->goals[intent.key.goal - 1].goal.definition == rule->objective);
+            } else require(!rule->objective);
+            if (intent.review) {
+                const auto *review = timeline.find(intent.review);
+                require(review && review->request.actor == actor &&
+                        review->request.key.due > event->request.key.due && review->request.key.due <= intent.expires);
+                const auto *wake = std::get_if<AgendaDecisionWake>(&review->request.payload);
+                require(wake && wake->trigger == DecisionTrigger::boundary && review->request.causes.size() == 1);
+                const auto *basis = timeline.find(review->request.causes.front().id);
+                require(basis && basis->request.actor == actor &&
+                    basis->request.key >= event->request.key &&
+                    std::holds_alternative<AgendaDecisionWake>(basis->request.payload));
+            }
+            previous = actor;
+            b->set_intention(actor, intent);
+        }
+    }
     require(b->bodies.owners == bodies && b->pairs == total && b->owners == owners && b->bytes == data.size());
     // Every required pair has matched a unique receipt and the verified
     // cardinalities agree. Build the immutable tree once, without path copies.
@@ -270,6 +319,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         return std::pair{pair_at(i), Receipt{get(tail, i * 25 + 16), static_cast<Outcome>(tail[i * 25 + 24])}};
     });
     for (const auto &[id, record] : timeline.pending_) {
+        if (std::holds_alternative<AgendaDecisionWake>(record.request.payload))
+            require(expanded && p.autonomy_rules.has_value());
         if (!b->selected(record.request))
             continue;
         check_request(*b, record.request);
@@ -289,9 +340,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         throw Status::limit_exceeded;
     // Replay is a stricter row parser: the only acceptable encoding is the
     // canonical image of the independently reconstructed states and receipts.
-    auto canonical = b->encode();
-    if (expanded) canonical[0] = 5;
-    require(std::ranges::equal(data, canonical));
+    require(std::ranges::equal(data, b->encode()));
     return b;
 }
 Snapshot Campaign::capture() const {
@@ -314,9 +363,7 @@ Bytes Snapshot::serialize() const {
     const auto archive = CampaignPersistence::serialize_profiled(*core, core->timeline.agenda->limits);
     if (archive.status != Status::success)
         return Bytes(0);
-    auto bytes = block->encode();
-    if (core->timeline.agenda->storage == ArchiveStorage::autonomy)
-        bytes[0] = 5;
+    const auto bytes = block->encode();
     View data = bytes;
     return transcode(archive.bytes, data, true);
 }
@@ -466,9 +513,17 @@ Status Campaign::expand_storage(View original, const AgendaConfig &config, const
         copy.root = std::make_unique<Root>();
         const auto rebound = copy.root->load_core(encoded.bytes, profile, profile.save_budget.limits, publication, catalog);
         if (rebound != Status::success) return rebound;
-        if (!snapshot.block->fits(copy.root->state())) return Status::limit_exceeded;
+        auto rebound_block = std::make_shared<Block>(*snapshot.block);
+        auto descriptor = std::make_shared<Bytes>(0);
+        auto canonical = describe(policy, copy.root->state().profile);
+        describe_autonomy(canonical, policy);
+        descriptor->swap(canonical);
+        rebound_block->expanded = true;
+        rebound_block->bytes += 4 + descriptor->size() - rebound_block->descriptor->size();
+        rebound_block->descriptor = std::move(descriptor);
+        if (!rebound_block->fits(copy.root->state())) return Status::limit_exceeded;
         const auto activation = copy.root->timeline.last_agenda_id();
-        attach(*copy.root, std::move(snapshot.block));
+        attach(*copy.root, std::move(rebound_block));
         const auto image = copy.capture().serialize();
         copy.root.reset();
         const Migration comparison{original.size(), image.size(), activation,

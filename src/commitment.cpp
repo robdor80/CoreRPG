@@ -14,6 +14,7 @@ void CommitmentLedger::swap(CommitmentLedger& other) noexcept {
     commitments.swap(other.commitments);
     reservations.swap(other.reservations);
     resources.swap(other.resources);
+    active_participants.swap(other.active_participants);
 }
 
 bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::uint64_t tick,
@@ -59,7 +60,12 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
         if (state == ReservationState::consumed) balance.remaining -= reservation.quantity;
         reservation.state = state;
     };
+    const auto release_participant = [&]() noexcept {
+        auto slot = active_participants.find(progress.participant);
+        if (!--slot->second) active_participants.erase(slot);
+    };
     const auto close = [&](CommitmentState state) noexcept {
+        if (progress.state == CommitmentState::active) release_participant();
         while (progress.held) {
             const auto key = progress.reservations[--progress.held];
             drop(reservations.find(key)->second, state == CommitmentState::expired ?
@@ -69,6 +75,7 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
         progress.state = state;
     };
     const auto pause = [&]() noexcept {
+        release_participant();
         progress.uncredited += tick - progress.active_since;
         progress.state = CommitmentState::interrupted;
     };
@@ -96,6 +103,7 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
     case start:
         if (progress.state != CommitmentState::scheduled || !in_window || actor != progress.participant)
             return false;
+        ++active_participants.try_emplace(actor, 0).first->second;
         progress.state = CommitmentState::active;
         progress.generation = 1;
         progress.generation_cause = id;
@@ -113,8 +121,9 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
             (progress.active_reservation && !op.required_reservation)) return false;
         if (op.operation == handoff) {
             if (op.participant == progress.participant || actor != op.participant) return false;
-            progress.participant = op.participant;
         } else if (actor != progress.participant) return false;
+        ++active_participants.try_emplace(actor, 0).first->second;
+        progress.participant = actor;
         ++progress.generation;
         progress.generation_cause = id;
         progress.active_since = tick;

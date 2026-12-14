@@ -70,6 +70,7 @@ struct CommitmentLedger {
     std::map<std::uint64_t, CommitmentProgress> commitments{std::less<std::uint64_t>{}};
     std::map<std::uint64_t, ReservationProgress> reservations{std::less<std::uint64_t>{}};
     std::map<EntityId, ReservationCapacity> resources{std::less<EntityId>{}};
+    std::map<EntityId, std::size_t> active_participants{std::less<EntityId>{}};
     bool apply(const AgendaCommitment&, std::uint64_t id, std::uint64_t tick, EntityId actor,
                bool publish_effect = true);
     void swap(CommitmentLedger&) noexcept;

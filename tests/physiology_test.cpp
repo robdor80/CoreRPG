@@ -131,6 +131,150 @@ TEST(AutonomyStorage, MigratesB4WithPendingReservationsAndChecksExactBudgets) {
     EXPECT_EQ(save(migrated), exact);
 }
 
+namespace auto_ai = corerpg::psych::autonomy;
+bool decision_permitted = true;
+
+Policy autonomous_policy(bool alternative = false) {
+    auto policy = field(alternative);
+    auto &rules = policy.autonomy_rules.emplace();
+    rules.version = 1;
+    rules.manifest = {'A', static_cast<unsigned char>(alternative)};
+    rules.permit = [](const WorldState &, EntityId, const auto_ai::Key &key, U) noexcept {
+        return key.action == 10 || (decision_permitted && key.action == 20);
+    };
+    auto_ai::Rule routine;
+    routine.action = 10;
+    routine.version = 1;
+    routine.end = 25;
+    auto_ai::Rule learned = routine;
+    learned.action = 20;
+    learned.remembered_kind = 2;
+    learned.weights[static_cast<std::size_t>(auto_ai::Signal::memory)] = 100;
+    auto_ai::Rule unavailable = routine;
+    unavailable.action = 30;
+    unavailable.capacity = pf::attention;
+    unavailable.minimum_capacity = 1000;
+    unavailable.cost = 1000;
+    unavailable.weights[static_cast<std::size_t>(auto_ai::Signal::cost)] = 1000;
+    auto_ai::Rule hidden = unavailable;
+    hidden.action = 40;
+    hidden.destination = witness;
+    rules.catalog = {routine, learned, unavailable, hidden};
+    return policy;
+}
+
+auto expanded_profile() {
+    auto profile = schema();
+    profile.save_budget.storage = ArchiveStorage::autonomy;
+    profile.save_budget.limits.max_bytes = archive_ceilings(ArchiveStorage::autonomy).root_bytes;
+    return profile;
+}
+
+auto expanded_config() {
+    AgendaConfig config;
+    config.storage = ArchiveStorage::autonomy;
+    config.entry_bytes = archive_ceilings(config.storage).agenda_bytes;
+    config.limits = expanded_profile().save_budget.limits;
+    return config;
+}
+
+TEST(AutonomyDecision, IndependentArgmaxHardGatesAndHysteresis) {
+    std::array<auto_ai::Candidate, 3> input{};
+    for (unsigned i = 0; i < input.size(); ++i) {
+        auto &c = input[i];
+        c.key = {3 - i, 1, 0, {}};
+        c.end = 100;
+        c.gates = {true, true, true, true, true, true, true, true};
+        c.weights[0] = 3;
+    }
+    for (int a : {-2, 0, 7})
+        for (int b : {-2, 0, 7})
+            for (unsigned mask = 0; mask < 8; ++mask) {
+                const std::array scores{a * 3, b * 3, 300};
+                const unsigned actions[3] = {3, 2, 1};
+                unsigned expected{};
+                int maximum = -10000;
+                for (std::size_t i = 0; i < input.size(); ++i) {
+                    const bool allow = (mask & (1U << i)) != 0;
+                    input[i].gates.permission = allow;
+                    input[i].signals[0] = static_cast<std::int16_t>(scores[i] / 3);
+                    if (allow && scores[i] >= maximum) {
+                        maximum = scores[i];
+                        expected = actions[i];
+                    }
+                }
+                const auto obtained = auto_ai::select(input, 0);
+                if (expected) {
+                    ASSERT_TRUE(obtained.choice);
+                    EXPECT_EQ(obtained.choice->key.action, expected);
+                    EXPECT_EQ(obtained.choice->utility, maximum);
+                } else EXPECT_EQ(obtained.status, auto_ai::Status::no_action);
+            }
+    input[2].gates.permission = false;
+    input[0].signals[0] = 1;
+    input[1].signals[0] = 2;
+    EXPECT_TRUE(auto_ai::select(input, 0, input[0].key, 3).choice->retained);
+    input[0].gates.resources = false;
+    EXPECT_EQ(auto_ai::select(input, 0, input[0].key, 3).choice->key, input[1].key);
+    input[0].weights[0] = 1001;
+    EXPECT_EQ(auto_ai::select(input, 0).status, auto_ai::Status::invalid);
+    std::array<auto_ai::Candidate, auto_ai::max_candidates + 1> oversize{};
+    EXPECT_EQ(auto_ai::select(oversize, 0).status, auto_ai::Status::limit);
+}
+
+TEST(AutonomyDecision, MemoryCounterfactualPermissionAndSameTickRoundtrip) {
+    auto profile = expanded_profile();
+    auto config = expanded_config();
+    for (bool alternative : {false, true}) {
+        auto policy = autonomous_policy(alternative);
+        Bytes previous;
+        for (bool memory : {false, true, false}) {
+            Campaign world;
+            ASSERT_EQ(world.create(initial(), config, profile, policy, branch), ok);
+            send(world, 1, 1);
+            ASSERT_EQ(world.enroll_temporal(pf::anchor(learner, 0), pf::consent), completed);
+            send(world, 2, memory ? 2 : 32);
+            const auto view = world.decision_view(learner, learner);
+            ASSERT_TRUE(view);
+            EXPECT_EQ(view->count, 3u);
+            EXPECT_FALSE(view->options().back().gates.capability);
+            EXPECT_FALSE(world.decision_view(witness, learner));
+            EXPECT_EQ(world.wake(learner, 3, 3, DecisionTrigger::opportunity), completed);
+            auto suspended = world.advance(3, {64, 0, 64, 0});
+            ASSERT_EQ(suspended.status, action_limit);
+            EXPECT_EQ(suspended.events, 1u);
+            EXPECT_EQ(suspended.effects, 0u);
+            const auto prefix = save(world);
+            Campaign resumed;
+            ASSERT_EQ(resumed.restore(prefix, profile, policy, branch, config.limits), ok);
+            EXPECT_EQ(save(resumed), prefix);
+            ASSERT_EQ(world.advance(3).decisions, 1u);
+            EXPECT_EQ(resumed.advance(3).decisions, 1u);
+            const auto intent = world.intention(learner, learner);
+            ASSERT_TRUE(intent);
+            EXPECT_EQ(intent->key.action, memory ? 20u : 10u);
+            EXPECT_EQ(intent->id, 3u);
+            EXPECT_EQ(intent->review, 4u);
+            EXPECT_EQ(world.wake(learner, 3, 3, DecisionTrigger::opportunity), no_change);
+            EXPECT_EQ(save(resumed), save(world));
+            if (!memory && previous.empty()) previous = save(world);
+            else if (!memory) EXPECT_EQ(save(world), previous);
+
+            if (memory) {
+                decision_permitted = false;
+                EXPECT_FALSE(world.intention(learner, learner));
+                ASSERT_EQ(world.wake(learner, 5, 4, DecisionTrigger::permission), completed);
+                EXPECT_EQ(world.advance(4).decisions, 1u);
+                decision_permitted = true;
+                ASSERT_TRUE(world.intention(learner, learner));
+                EXPECT_EQ(world.intention(learner, learner)->key.action, 10u);
+            }
+            ASSERT_EQ(world.advance(25).status, completed);
+            EXPECT_FALSE(world.intention(learner, learner));
+        }
+    }
+}
+
 TEST(P19, ProfileApplicabilityAndParity) {
     Campaign player, npc, solar, off;
     start(player, field());

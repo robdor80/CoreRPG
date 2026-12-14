@@ -232,11 +232,16 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate,
     bytes += 25;
 }
 bool Block::same(const Block &other) const noexcept {
-    if (lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
+    if (expanded != other.expanded || intentions_count != other.intentions_count ||
+        lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
         owners != other.owners || pairs != other.pairs || !memories.same(other.memories) ||
         !society.same(other.society) || !bodies.same(other.bodies))
         return false;
     bool equal = true;
+    intentions.each([&](EntityId id, const auto &intent) {
+        const auto *v = other.intentions.get(id);
+        equal = equal && v && *v == intent;
+    });
     rows.each([&](EntityId id, const auto &r) {
         const auto *v = other.row(id);
         equal = equal && v && *v == *r;
@@ -250,7 +255,7 @@ bool Block::same(const Block &other) const noexcept {
 Bytes Block::encode() const {
     Bytes out(0);
     out.reserve(bytes);
-    put(out, policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1, 2);
+    put(out, expanded ? 5 : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1, 2);
     put(out, 0, 2);
     put(out, descriptor->size(), 4);
     put(out, owners, 4);
@@ -271,6 +276,8 @@ Bytes Block::encode() const {
         put(out, bodies.activation, 8);
         put(out, bodies.owners, 4);
     }
+    if (expanded)
+        put(out, intentions_count, 4);
     rows.each([&](EntityId id, const auto &r) {
         const auto &p = profile(r->profile);
         put(out, id.value(), 8);
@@ -300,6 +307,13 @@ Bytes Block::encode() const {
     society.encode(out);
     if (policy->body_rules)
         encode_bodies(out);
+    intentions.each([&](EntityId actor, const autonomy::Intention &intention) {
+        put(out, actor.value(), 8);
+        put(out, intention.id, 8);
+        put(out, intention.key.action, 4); put(out, intention.key.version, 4);
+        put(out, intention.key.goal, 8); put(out, intention.key.destination.value(), 8);
+        put(out, intention.expires, 8); put(out, intention.review, 8);
+    });
     receipts.each([&](Pair k, Receipt r) {
         put(out, k.first, 8);
         put(out, k.second.value(), 8);

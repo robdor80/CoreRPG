@@ -27,6 +27,8 @@ target_sources(
     PRIVATE
         src/timeline.cpp
         src/agenda.cpp
+        src/autonomy.cpp
+        src/autonomy_campaign.cpp
         src/psychology.cpp
         src/memory.cpp
         src/physiology.cpp
@@ -73,6 +75,7 @@ target_sources(
         BASE_DIRS include
         FILES
             include/corerpg/timeline.hpp
+            include/corerpg/autonomy.hpp
             include/corerpg/typed_schema.hpp
             include/corerpg/typed_state.hpp
             include/corerpg/history.hpp

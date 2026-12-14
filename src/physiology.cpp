@@ -221,8 +221,8 @@ void Block::encode_bodies(Bytes& out) const {
 }
 namespace {
 const Body* authorized(const Root* r, EntityId principal, EntityId owner, body::Use use,
-                       std::string_view key) {
-    if (!r || !r->policy().body_rules || r->partial() || key.empty() || key.size() > 64 ||
+                       std::string_view key, bool decision) {
+    if (!r || !r->policy().body_rules || (!decision && r->partial()) || key.empty() || key.size() > 64 ||
         !principal.is_valid() || !owner.is_valid() || !r->world.contains(principal) ||
         (use == body::Use::self && principal != owner) ||
         !r->policy().body_rules->grant(r->world, principal, owner, use, key, r->timeline.now()))
@@ -233,9 +233,13 @@ const Body* authorized(const Root* r, EntityId principal, EntityId owner, body::
 } // namespace detail
 std::optional<body::Capacity> Campaign::capacity(EntityId principal, EntityId owner,
                                                  std::string_view key, body::Use use) const {
+    return project_capacity(principal, owner, key, use, false);
+}
+std::optional<body::Capacity> Campaign::project_capacity(EntityId principal, EntityId owner,
+    std::string_view key, body::Use use, bool decision) const {
     if (use != body::Use::self && use != body::Use::professional)
         return {};
-    const auto* p = detail::authorized(root.get(), principal, owner, use, key);
+    const auto* p = detail::authorized(root.get(), principal, owner, use, key, decision);
     if (!p)
         return {};
     const auto& b = root->policy().body_rules->catalog[p->biology - 1];
@@ -264,9 +268,13 @@ std::optional<body::Capacity> Campaign::capacity(EntityId principal, EntityId ow
 }
 std::optional<body::Reading> Campaign::condition(EntityId principal, EntityId owner,
                                                  std::string_view key, body::Use use) const {
+    return project_condition(principal, owner, key, use, false);
+}
+std::optional<body::Reading> Campaign::project_condition(EntityId principal, EntityId owner,
+    std::string_view key, body::Use use, bool decision) const {
     if (use != body::Use::self && use != body::Use::inspection)
         return {};
-    const auto* p = detail::authorized(root.get(), principal, owner, use, key);
+    const auto* p = detail::authorized(root.get(), principal, owner, use, key, decision);
     if (!p)
         return {};
     const auto& b = root->policy().body_rules->catalog[p->biology - 1];
