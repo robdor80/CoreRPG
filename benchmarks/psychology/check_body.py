@@ -74,3 +74,24 @@ for folder, filename in (("control", "10000.csv"), ("repeat", "1000.csv")):
         calc = subprocess.check_output([sys.executable, scripts/"summarize.py", target/filename])
         assert calc == (target/"summary.csv").read_bytes()
 subprocess.run([sys.executable, scripts/"check_social.py", out], check=True)
+
+# Post-audit repeat: compare every logical sample, excluding process measurements.
+recheck = out / "recheck"
+if recheck.exists():
+    with (out/"10000.csv").open() as original, (recheck/"10000.csv").open() as repeated:
+        a, b = csv.DictReader(original), csv.DictReader(repeated)
+        assert a.fieldnames == b.fieldnames
+        fields = a.fieldnames[:4] + a.fieldnames[12:]
+        repeat = defaultdict(list)
+        for before, after in zip(a, b, strict=True):
+            assert all(before[key] == after[key] for key in fields), (before["phase"], before["sample"])
+            phase = after.pop("phase")
+            repeat[phase].append({k: int(v) for k, v in after.items()})
+    calc = subprocess.check_output([sys.executable, scripts/"summarize.py", recheck/"10000.csv"])
+    assert calc == (recheck/"summary.csv").read_bytes()
+    with (recheck/"summary.csv").open() as source:
+        reported = {(int(r["n"]), r["phase"]): r for r in csv.DictReader(source)}
+    for phase in ("social_advance10", "capacity", "cross64", "scan", "prefix"):
+        verify_times(10000, phase, repeat, [phase])
+    verify_times(10000, "persist", repeat, ["capture", "serialize", "write", "fsync"])
+    verify_times(10000, "reload", repeat, ["readback", "restore"])
