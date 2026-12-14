@@ -1,0 +1,2 @@
+TARGET SOURCE  FSTYPE  OPTIONS
+/      overlay overlay rw,relatime,lowerdir=/run/kata-containers/erofs-multi-layer/541bc4ed948a46cc80752232f8f81e49/lower-0,upperdir=/run/kata-containers/erofs-multi-layer/541bc4ed948a46cc80752232f8f81e49/upper/upper,workdir=/run/kata-containers/erofs-multi-layer/541bc4ed948a46cc80752232f8f81e49/upper/work,index=off,metacopy=off

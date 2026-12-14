@@ -1,0 +1,29 @@
+name: UD-03.05 G5 Windows smoke
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/psychology/**'
+      - 'benchmarks/dynamic-universe/g5-windows/windows_metrics.hpp'
+      - '.github/workflows/ud-03-05-g5-windows-smoke.yml'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-msvc:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Shared B4 bank and durable roundtrip
+        shell: pwsh
+        run: >
+          python benchmarks/psychology/run_g5.py --sha "$env:GITHUB_SHA"
+          --out "${{ runner.temp }}/ud-03-05-g5-smoke" --generator "Visual Studio 17 2022" --smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-05-g5-windows-smoke
+          path: ${{ runner.temp }}/ud-03-05-g5-smoke

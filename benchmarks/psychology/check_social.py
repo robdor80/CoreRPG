@@ -7,7 +7,12 @@ import sys
 
 out = Path(sys.argv[1])
 raw = sorted(out.glob("[13]*.csv"))
-assert {p.name for p in raw} == {"1000.csv", "10000.csv", "30000.csv"}
+expected = {
+    (): {"1000.csv", "10000.csv", "30000.csv"},
+    ("--reference",): {"1000.csv", "10000.csv"},
+    ("--smoke",): {"1000.csv"},
+}
+assert {p.name for p in raw} == expected[tuple(sys.argv[2:])]
 summary = Path(__file__).with_name("summarize.py")
 assert subprocess.check_output([sys.executable, summary, *raw]) == (out/"summary.csv").read_bytes()
 section = 16 * 1024**2
