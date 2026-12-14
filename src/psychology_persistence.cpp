@@ -368,11 +368,19 @@ Snapshot Campaign::capture() const {
     return result;
 }
 Bytes Snapshot::serialize() const {
+    // Shared captures remain fully reusable and immutable.
+    return Snapshot(*this).serialize_once();
+}
+Bytes Snapshot::serialize_once() && {
     if (!core || !block)
         return Bytes(0);
     const auto archive = CampaignPersistence::serialize_profiled(*core, core->timeline.agenda->limits);
     if (archive.status != Status::success)
         return Bytes(0);
+    // The core frame owns the complete campaign and agenda now. In a
+    // transient save this releases the flat terminal/pending vectors before
+    // reserving the final image. Other snapshot holders keep their copies.
+    core.reset();
     View data;
     return transcode(archive.bytes, data, block.get());
 }

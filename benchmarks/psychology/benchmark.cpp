@@ -645,9 +645,12 @@ int main(int argc, char **argv) {
             measure("missing", j, 1, [&] { check(!c.recall(donor, EntityId{UINT64_MAX}, q)); });
         }
     }
+    const auto write_image = [&](const Campaign &source) {
+        return activities ? source.capture().serialize_once() : save(source);
+    };
     Bytes image;
     measure("save", 0, 1, [&] {
-        image = save(c);
+        image = write_image(c);
         archive = image.size();
     });
     check(archive > 0);
@@ -707,7 +710,7 @@ int main(int argc, char **argv) {
                       << " selected " << selected[1] << ' ' << selected[2] << ' ' << selected[3] << '\n';
         }
         check(!effects && decisions == events);
-        measure("i1_image", 0, n, [&] { image = save(c); archive = image.size(); });
+        measure("i1_image", 0, n, [&] { image = write_image(c); archive = image.size(); });
         print_digest("intentions", image);
         Bytes(0).swap(image);
 
@@ -773,7 +776,7 @@ int main(int argc, char **argv) {
             std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
             check(static_cast<bool>(file));
             measure("i1_durable", j, 1, [&] {
-                image = save(c);
+                image = write_image(c);
                 archive = image.size();
                 check(std::fwrite(image.data(), 1, image.size(), file.get()) == image.size());
                 check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
@@ -788,8 +791,8 @@ int main(int argc, char **argv) {
                 check(std::fread(from_disk.data(), 1, from_disk.size(), file.get()) == from_disk.size());
                 check(c.restore(from_disk, profile, p, branch, cfg.limits, &trusted) == ok);
             });
-            if (activities) check(HistoryPersistence::hash(save(c)) == digest);
-            else check(save(c) == image);
+            if (activities) check(HistoryPersistence::hash(write_image(c)) == digest);
+            else check(write_image(c) == image);
         }
         Bytes(0).swap(image);
         if (activities) {
@@ -805,7 +808,7 @@ int main(int argc, char **argv) {
                       row->values[5].event == result->checkpoint && row->values[5].effective() == 8);
             }
             measure("i2_final", 0, n, [&] {
-                const auto final_image = save(c);
+                const auto final_image = write_image(c);
                 check(!final_image.empty());
                 archive = final_image.size();
                 print_digest("drained", final_image);
@@ -828,7 +831,7 @@ int main(int argc, char **argv) {
         }
         for (U i = 1; i <= n; ++i)
             check(c.intention(resident(i), resident(i)).has_value() == (n == 30000));
-        print_digest("drained", save(c));
+        print_digest("drained", write_image(c));
         std::cerr << "i1 total decisions " << decisions << " last agenda " << c.last_agenda_id() << '\n';
         return 0;
     }

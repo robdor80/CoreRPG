@@ -37,6 +37,11 @@ TEST(Activity, UDA08Workshop) {
     EXPECT_FALSE(c.location(learner, learner));
     EXPECT_EQ(c.availability(witness)->available(), 0u);
     const auto pending = save(c);
+    auto shared = c.capture();
+    auto once = shared;
+    EXPECT_EQ(std::move(once).serialize_once(), pending);
+    EXPECT_EQ(shared.serialize(), pending);
+    EXPECT_EQ(c.capture().serialize_once(), pending);
     ASSERT_FALSE(pending.empty());
     Campaign copy;
     ASSERT_EQ(copy.restore(pending, profile(), p, branch, config().limits), ok);
