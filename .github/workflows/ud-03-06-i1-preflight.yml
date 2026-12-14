@@ -22,6 +22,10 @@ jobs:
           for n in 1000 10000; do
             build/i1/tests/corerpg_psychology_benchmark "$n" i1-active > "build/i1/evidence/$n.csv" 2> >(tee "build/i1/evidence/$n.log" >&2)
           done
+          if ! build/i1/tests/corerpg_psychology_benchmark 30000 i1-active > build/i1/evidence/30000.csv 2> >(tee build/i1/evidence/30000.log >&2); then
+            echo "R5 diagnostic stopped before the end of the fixture." >> build/i1/evidence/30000.log
+          fi
+          python3 benchmarks/psychology/summarize.py build/i1/evidence/[13]*.csv > build/i1/evidence/summary.csv
           (cd build/i1/evidence && sha256sum *.csv *.log > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()

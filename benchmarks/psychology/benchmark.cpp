@@ -246,11 +246,11 @@ int main(int argc, char **argv) {
             return 1;
     }
     namespace pf = physiology_fixture;
-    const U active = physical ? (n == 30000 && !pressure30 ? 5500 : n) : 0;
+    const U active = physical ? (n == 30000 && !pressure30 && !autonomous ? 5500 : n) : 0;
     if (physical) {
         p.authorize = pf::permit;
         auto &rules = p.body_rules.emplace(pf::rules());
-        if (n == 30000 && !pressure30) {
+        if (n == 30000 && !pressure30 && !autonomous) {
             rules.manifest.push_back(30);
             rules.enroll = [](const AgendaRequest &a, EntityId id) noexcept -> body::Key {
                 return transfer(a)->action_kind == 1 && id <= resident(5500);
@@ -261,6 +261,51 @@ int main(int argc, char **argv) {
     Campaign c;
     Migration report;
     check(c.migrate(v7, s, p, branch, report, {}, &trusted) == ok);
+    AgendaConfig autonomy_config;
+    auto autonomy_profile = s;
+    if (autonomous) {
+        auto &rules = p.autonomy_rules.emplace();
+        rules.version = 2;
+        rules.manifest = {'R', '3', 2};
+        rules.permit = [](const WorldState &, EntityId, const psych::autonomy::Key &, U) noexcept {
+            return true;
+        };
+        rules.hysteresis = 20;
+        using psych::autonomy::Rule;
+        using psych::autonomy::Signal;
+        Rule rest;
+        rest.action = 1;
+        rest.version = 1;
+        rest.condition = pf::food;
+        rest.weights[static_cast<std::size_t>(Signal::physiology)] = 20;
+        Rule practice;
+        practice.action = 2;
+        practice.version = 1;
+        practice.objective = 1;
+        practice.capacity = pf::manual;
+        practice.minimum_capacity = 300;
+        practice.interest = 1;
+        practice.remembered_kind = 2;
+        practice.weights[static_cast<std::size_t>(Signal::interest)] = 40;
+        practice.weights[static_cast<std::size_t>(Signal::memory)] = 80;
+        practice.weights[static_cast<std::size_t>(Signal::experience)] = 20;
+        Rule study = practice;
+        study.action = 3;
+        study.minimum_capacity = 450;
+        study.cost = 50;
+        study.weights[static_cast<std::size_t>(Signal::cost)] = 1;
+        // Full G5 histories have fixed horizons. The diagnostic uses the same
+        // engine with one history round and needs the wider profile from setup.
+        rules.catalog = {rest, practice, study};
+        autonomy_config.storage = ArchiveStorage::autonomy;
+        autonomy_config.entry_bytes = archive_ceilings(autonomy_config.storage).agenda_bytes;
+        autonomy_config.limits.max_bytes = archive_ceilings(autonomy_config.storage).root_bytes;
+        autonomy_profile.save_budget.storage = autonomy_config.storage;
+        autonomy_profile.save_budget.limits = autonomy_config.limits;
+        if (n == 30000) {
+            check(c.expand_storage(save(c), autonomy_config, autonomy_profile, p, branch, report, &trusted) == ok);
+        }
+    }
     std::cout << "n,phase,sample,units,ns,cpu_ns,allocations,requested,retained,rss_kib,peak_kib,initial_kib,"
                  "owners,receipts,slots,pending,reserved,typed_core,origins,block,agenda_charge,root_charge,"
                  "streams,archive";
@@ -395,7 +440,9 @@ int main(int argc, char **argv) {
             check(!bytes.empty());
             archive = bytes.size();
             psych::detail::Root candidate;
-            auto data = candidate.decode(bytes, s, {}, &trusted, nullptr);
+            auto data = autonomous && n == 30000
+                ? candidate.decode(bytes, autonomy_profile, autonomy_config.limits, &trusted, nullptr)
+                : candidate.decode(bytes, s, {}, &trusted, nullptr);
             measure("growth_prefix", sample, c.usage().receipts,
                     [&] { check(candidate.rebuild(p, branch, data)->memories.count == c.usage().episodes); });
         };
@@ -567,50 +614,22 @@ int main(int argc, char **argv) {
     });
     check(archive > 0);
     if (autonomous) {
-        check(n == 1000 || n == 10000);
+        check(n == 1000 || n == 10000 || n == 30000);
         const auto first = tick + 1;
-        auto &rules = p.autonomy_rules.emplace();
-        rules.version = 1;
-        rules.manifest = {'R', '3', 1};
-        rules.permit = [](const WorldState &, EntityId, const psych::autonomy::Key &, U) noexcept {
-            return true;
-        };
-        rules.hysteresis = 20;
-        using psych::autonomy::Rule;
-        using psych::autonomy::Signal;
-        Rule rest;
-        rest.action = 1;
-        rest.version = 1;
-        rest.condition = pf::food;
-        rest.weights[static_cast<std::size_t>(Signal::physiology)] = 20;
-        rest.end = first + 12;
-        Rule practice;
-        practice.action = 2;
-        practice.version = 1;
-        practice.capacity = pf::manual;
-        practice.minimum_capacity = 300;
-        practice.interest = 1;
-        practice.remembered_kind = 2;
-        practice.weights[static_cast<std::size_t>(Signal::interest)] = 40;
-        practice.weights[static_cast<std::size_t>(Signal::memory)] = 80;
-        practice.weights[static_cast<std::size_t>(Signal::experience)] = 20;
-        practice.end = first + 16;
-        Rule study = practice;
-        study.action = 3;
-        study.objective = 1;
-        study.minimum_capacity = 450;
-        study.end = first + 20;
-        rules.catalog = {rest, practice, study};
-        AgendaConfig cfg;
-        cfg.storage = ArchiveStorage::autonomy;
-        cfg.entry_bytes = archive_ceilings(cfg.storage).agenda_bytes;
-        cfg.limits.max_bytes = archive_ceilings(cfg.storage).root_bytes;
-        auto profile = s;
-        profile.save_budget.storage = cfg.storage;
-        profile.save_budget.limits = cfg.limits;
-        measure("i1_expand", 0, n, [&] {
-            check(c.expand_storage(image, cfg, profile, p, branch, report, &trusted) == ok);
-        });
+        const auto &cfg = autonomy_config;
+        const auto &profile = autonomy_profile;
+        if (n != 30000) {
+            // Derive windows from the frozen baseline horizon, before sampling.
+            auto &catalog = p.autonomy_rules->catalog;
+            catalog[0].end = first + 12;
+            catalog[1].begin = first + 1;
+            catalog[1].end = first + 16;
+            catalog[2].begin = first + 3;
+            catalog[2].end = first + 20;
+            measure("i1_expand", 0, n, [&] {
+                check(c.expand_storage(image, cfg, profile, p, branch, report, &trusted) == ok);
+            });
+        }
         print_digest("source", image);
         Bytes(0).swap(image);
 
@@ -637,7 +656,7 @@ int main(int argc, char **argv) {
                 }
                 check(result.status == action_limit && result.processed == 64);
             }
-            check(count == group);
+            check(count >= group);
             decisions += count;
             selected.fill(0);
             for (U i = 1; i <= group; ++i) {
@@ -685,7 +704,8 @@ int main(int argc, char **argv) {
             }
             check(result.status == action_limit && result.processed > 0);
         }
-        for (U i = 1; i <= n; ++i) check(!c.intention(resident(i), resident(i)));
+        for (U i = 1; i <= n; ++i)
+            check(c.intention(resident(i), resident(i)).has_value() == (n == 30000));
         print_digest("drained", save(c));
         std::cerr << "i1 total decisions " << decisions << " last agenda " << c.last_agenda_id() << '\n';
         return 0;

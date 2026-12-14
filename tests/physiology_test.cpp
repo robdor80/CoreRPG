@@ -1,6 +1,7 @@
 #include "../src/persistence_internal.hpp"
 #include "../src/psychology_internal.hpp"
 #include "fixtures/physiology/pack.hpp"
+#include "fixtures/agenda_i4_fixture.hpp"
 #include "fixtures/social/domains.hpp"
 #include <corerpg/inspector.hpp>
 #include <gtest/gtest.h>
@@ -129,6 +130,50 @@ TEST(AutonomyStorage, MigratesB4WithPendingReservationsAndChecksExactBudgets) {
     EXPECT_EQ(migrated.restore(damaged, profile, policy, branch, expanded.limits),
               CampaignArchiveStatus::checksum_mismatch);
     EXPECT_EQ(save(migrated), exact);
+}
+
+TEST(AutonomyStorage, RejectsOversizeFramingAndFutureFormatsBeforePublication) {
+    auto profile = schema();
+    profile.save_budget.storage = ArchiveStorage::autonomy;
+    profile.save_budget.limits.max_bytes = 256ULL * 1024 * 1024;
+    AgendaConfig config;
+    config.storage = ArchiveStorage::autonomy;
+    config.entry_bytes = 64ULL * 1024 * 1024;
+    config.limits = profile.save_budget.limits;
+    Campaign world;
+    const auto policy = field();
+    ASSERT_EQ(world.create(initial(), config, profile, policy, branch), ok);
+    const auto before = save(world);
+    const auto write = [](Bytes &image, std::size_t offset, U value, unsigned width) {
+        for (unsigned i = 0; i < width; ++i)
+            image[offset + i] = static_cast<std::uint8_t>(value >> (i * 8));
+    };
+    const auto seal_independently = [&](Bytes &image, std::size_t start, std::size_t end) {
+        std::uint32_t crc = 0xFFFFFFFFu;
+        for (auto byte : std::span{image}.subspan(start, end - start)) {
+            crc ^= byte;
+            for (unsigned bit = 0; bit < 8; ++bit)
+                crc = (crc >> 1) ^ ((crc & 1u) ? 0x82F63B78u : 0u);
+        }
+        write(image, end, ~crc, 4);
+    };
+    U core_size{};
+    for (unsigned i = 0; i < 8; ++i) core_size |= U{before[24 + i]} << (8 * i);
+    for (const auto &[offset, maximum] : std::array<std::pair<std::size_t,U>, 4>{
+            {{96, config.entry_bytes}, {120, config.limits.max_bytes},
+             {224 + 96, 64ULL * 1024 * 1024}, {224 + 104, 32ULL * 1024 * 1024}}}) {
+        auto malformed = before;
+        write(malformed, offset, maximum + 1, 8);
+        if (offset >= 224) seal_independently(malformed, 224, 224 + core_size - 4);
+        seal_independently(malformed, 0, malformed.size() - 4);
+        EXPECT_EQ(world.restore(malformed, profile, policy, branch, config.limits), CampaignArchiveStatus::limit_exceeded);
+        EXPECT_EQ(save(world), before);
+    }
+    auto future = before;
+    write(future, 8, 13, 4);
+    seal_independently(future, 0, future.size() - 4);
+    EXPECT_NE(world.restore(future, profile, policy, branch, config.limits), ok);
+    EXPECT_EQ(save(world), before);
 }
 
 namespace auto_ai = corerpg::psych::autonomy;
@@ -271,6 +316,121 @@ TEST(AutonomyDecision, MemoryCounterfactualPermissionAndSameTickRoundtrip) {
             }
             ASSERT_EQ(world.advance(25).status, completed);
             EXPECT_FALSE(world.intention(learner, learner));
+        }
+    }
+}
+
+TEST(AutonomyDecision, ReceiptWakesAndPartitionsProduceTheSameImage) {
+    auto policy = autonomous_policy();
+    policy.autonomy_rules->wake_kinds = {2};
+    const auto config = expanded_config();
+    const auto profile = expanded_profile();
+    Bytes reference;
+    for (U step : {1U, 7U, 64U, 0U}) {
+        Campaign world;
+        ASSERT_EQ(world.create(initial(), config, profile, policy, branch), ok);
+        send(world, 1, 1);
+        ASSERT_EQ(world.schedule(order(2, 2, {learner}, 4)), completed);
+        U horizon = 1;
+        U decisions = 0;
+        while (horizon < 30) {
+            horizon = std::min<U>(30, horizon + (step ? step : 1 + (horizon * 11) % 7));
+            for (;;) {
+                const auto advanced = world.advance(horizon, {1, 64, 64, 1});
+                decisions += advanced.decisions;
+                if (!advanced.more) {
+                    ASSERT_EQ(advanced.status, completed);
+                    break;
+                }
+                ASSERT_EQ(advanced.status, action_limit);
+            }
+        }
+        EXPECT_EQ(decisions, 2u);
+        EXPECT_EQ(world.last_agenda_id(), 4u);
+        EXPECT_FALSE(world.intention(learner, learner));
+        if (reference.empty()) reference = save(world);
+        else EXPECT_EQ(save(world), reference);
+    }
+}
+
+TEST(AutonomyDecision, ResourceKnowledgeEffectiveCapacityAndPlayerUseSameRules) {
+    const auto profile = expanded_profile();
+    const auto config = expanded_config();
+    const auto stock = [](Campaign &world, U amount) {
+        auto register_resource = agenda_fixture::commitment_request(2, 2, learner,
+            {.operation = CommitmentOperation::register_resource, .resource = witness, .quantity = amount});
+        ASSERT_EQ(world.schedule(register_resource), completed);
+        ASSERT_EQ(world.advance(2).status, completed);
+    };
+    for (bool known : {false, true}) {
+        for (U count : {1, 2}) {
+            for (std::uint32_t explicit_request : {0, 20}) {
+                auto source = initial();
+                if (known)
+                    source.knowledge.push_back({learner, KnownFact{FactKey{witness}, true}});
+                auto policy = autonomous_policy();
+                policy.authorize = [](const WorldState &w, const AgendaRequest &r, const AgendaRecord *prior) noexcept {
+                    return std::holds_alternative<AgendaCommitmentStep>(r.payload) || pf::permit(w, r, prior);
+                };
+                auto &rule = policy.autonomy_rules->catalog[1];
+                rule.resource = witness;
+                rule.quantity = 2;
+                rule.cost = 100;
+                rule.weights[static_cast<std::size_t>(auto_ai::Signal::cost)] = 100;
+                Campaign world;
+                ASSERT_EQ(world.create(source, config, profile, policy, branch), ok);
+                send(world, 1, 1);
+                stock(world, count);
+                const auto view = world.decision_view(learner, learner);
+                ASSERT_TRUE(view);
+                EXPECT_EQ(view->count, known ? 4u : 2u);
+                ASSERT_EQ(world.wake(learner, 3, 3, DecisionTrigger::opportunity, 0, explicit_request), completed);
+                ASSERT_EQ(world.advance(3).status, completed);
+                const auto proposal = world.intention(learner, learner);
+                if (known && count == 2) {
+                    ASSERT_TRUE(proposal);
+                    EXPECT_EQ(proposal->key.action, 20u);
+                } else if (explicit_request) {
+                    EXPECT_FALSE(proposal);
+                } else {
+                    ASSERT_TRUE(proposal);
+                    EXPECT_EQ(proposal->key.action, 10u);
+                }
+            }
+        }
+    }
+}
+
+TEST(AutonomyDecision, ExhaustedReviewBudgetPreservesRecoverableWake) {
+    auto policy = autonomous_policy();
+    const auto profile = expanded_profile();
+    auto config = expanded_config();
+    Campaign reference;
+    ASSERT_EQ(reference.create(initial(), config, profile, policy, branch), ok);
+    send(reference, 1, 1);
+    ASSERT_EQ(reference.wake(learner, 2, 2, DecisionTrigger::opportunity), completed);
+    ASSERT_EQ(reference.advance(2).status, completed);
+    const auto required = reference.usage().agenda_charge;
+    for (U delta : {1U, 0U}) {
+        config.entry_bytes = required - delta;
+        Campaign world;
+        ASSERT_EQ(world.create(initial(), config, profile, policy, branch), ok);
+        send(world, 1, 1);
+        ASSERT_EQ(world.wake(learner, 2, 2, DecisionTrigger::opportunity), completed);
+        ASSERT_EQ(world.advance(2, {64, 64, 64, 0}).status, action_limit);
+        const auto first = save(world);
+        const auto advanced = world.advance(2);
+        if (!delta) {
+            EXPECT_EQ(advanced.status, completed);
+            EXPECT_EQ(world.usage().agenda_charge, config.entry_bytes);
+        } else {
+            EXPECT_EQ(advanced.status, limit_exceeded);
+            EXPECT_TRUE(advanced.more);
+            EXPECT_EQ(world.last_agenda_id(), 2u);
+            EXPECT_EQ(save(world), first);
+            ASSERT_EQ(world.restore(first, profile, policy, branch, config.limits), ok);
+            EXPECT_EQ(world.advance(2).status, limit_exceeded);
+            EXPECT_EQ(save(world), first);
         }
     }
 }
