@@ -19,18 +19,9 @@ bool fits(std::uint64_t core,std::uint64_t count,PersistenceLimits limits) noexc
     return maximum>=overhead && core<=maximum-overhead && count<=Timeline::max_records &&
         count<=(maximum-overhead-core)/record_size;
 }
-// Each limit is a resource cap. A loader may impose a tighter policy, but
-// cannot silently bind a campaign whose persisted allocation policy exceeds it.
-bool within(PersistenceLimits a, PersistenceLimits b) noexcept {
-    return a.max_bytes <= b.max_bytes && a.max_links <= b.max_links && a.max_streams <= b.max_streams &&
-        a.max_definitions <= b.max_definitions && a.max_relations <= b.max_relations &&
-        a.max_populations <= b.max_populations && a.max_memberships <= b.max_memberships &&
-        a.max_definition_bytes <= b.max_definition_bytes && a.max_knowledge <= b.max_knowledge;
-}
-
 void configure_agenda_profile(typed::Profile& profile, const AgendaConfig& config, bool evolved, bool temporal) noexcept {
     profile.save_budget = {config.limits, config.reserved_streams,
-                           detail::archive_overhead(evolved, temporal) - overhead + config.entry_bytes};
+                           detail::archive_overhead(evolved, temporal) - overhead + config.entry_bytes, config.storage};
 }
 
 }
@@ -133,13 +124,14 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
         const auto& config = *s.timeline.agenda;
         const bool typed = s.campaign.has_typed_profile();
         auto core_limits = detail::agenda_core_limits(config, s.timeline.evolution.has_value(), s.timeline.temporal_version != 0);
-        if (!core_limits || !within(config.limits, limits) || s.campaign.streams.size() > config.reserved_streams)
+        if (!core_limits || !detail::within_limits(config.limits, limits) || s.campaign.streams.size() > config.reserved_streams)
             return CampaignArchiveStatus::limit_exceeded;
         const auto unused_streams = config.reserved_streams - s.campaign.streams.size();
         if (unused_streams > core_limits->max_bytes / 16) return CampaignArchiveStatus::limit_exceeded;
         core_limits->max_bytes -= unused_streams * 16;
-        if (!Persistence::encoded_size(s.campaign, *core_limits)) return CampaignArchiveStatus::limit_exceeded;
-        if (Persistence::validate(s.campaign, *core_limits) != PersistenceStatus::success)
+        if (!Persistence::encoded_size(s.campaign, *core_limits, config.storage))
+            return CampaignArchiveStatus::limit_exceeded;
+        if (Persistence::validate_profiled(s.campaign, *core_limits, config.storage) != PersistenceStatus::success)
             return CampaignArchiveStatus::core_rejected;
         if (!detail::validate_agenda(s.timeline, s.campaign.last_entity_id, s.campaign.revision, typed))
             return CampaignArchiveStatus::invalid_timeline;
@@ -165,10 +157,20 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
     return size && fits(*size,s.timeline.records.size(),limits) ? CampaignArchiveStatus::success : CampaignArchiveStatus::limit_exceeded;
 }
 CampaignArchiveBytes CampaignPersistence::serialize(const CampaignArchiveSnapshot& s,PersistenceLimits limits) {
+    if (s.timeline.agenda && s.timeline.agenda->storage != ArchiveStorage::historical) {
+        CampaignArchiveBytes rejected;
+        rejected.status = CampaignArchiveStatus::profile_incompatible;
+        return rejected;
+    }
+    return serialize_profiled(s, limits);
+}
+CampaignArchiveBytes CampaignPersistence::serialize_profiled(const CampaignArchiveSnapshot& s,
+                                                               PersistenceLimits limits) {
     CampaignArchiveBytes result;
     result.status=validate(s,limits);
     if (result.status!=CampaignArchiveStatus::success) return result;
-    const auto core=Persistence::serialize(s.campaign,limits);
+    const auto storage = s.timeline.agenda ? s.timeline.agenda->storage : ArchiveStorage::historical;
+    const auto core = Persistence::serialize_profiled(s.campaign, limits, storage);
     if (core.status!=PersistenceStatus::success) { result.status=CampaignArchiveStatus::core_rejected; return result; }
     auto& bytes=result.bytes;
     if (s.timeline.agenda) {
@@ -216,14 +218,19 @@ DecodedCampaignArchive CampaignPersistence::deserialize_typed(std::span<const st
     }
 }
 DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t> bytes,PersistenceLimits limits,
-                                                    const typed::Profile* profile) {
+                                                    const typed::Profile* profile, bool profiled) {
     if (bytes.size()>limits.max_bytes) return {CampaignArchiveStatus::limit_exceeded,{}};
     if (bytes.size()<overhead) return {CampaignArchiveStatus::invalid_size,{}};
     if (!std::equal(magic.begin(),magic.end(),bytes.begin())) return {CampaignArchiveStatus::invalid_magic,{}};
     std::size_t pos=8;
     const auto read=[&](unsigned width=8) { std::uint64_t v=0; for (unsigned i=0;i<width;++i) v|=static_cast<std::uint64_t>(bytes[pos++])<<(8*i); return v; };
     const auto version=read(4);
-    if (version >= 4 && version <= 7) {
+    const auto expanded = profiled && version == 12 && profile &&
+        profile->save_budget.storage == ArchiveStorage::autonomy;
+    if ((version >= 4 && version <= 7) || expanded) {
+        const auto storage = expanded ? ArchiveStorage::autonomy : ArchiveStorage::historical;
+        if (profile && profile->save_budget.storage != storage)
+            return {CampaignArchiveStatus::profile_incompatible, {}};
         const bool evolved = version >= 5;
         const bool temporal = version >= 6;
         pos = bytes.size() - 4;
@@ -233,9 +240,9 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
             std::in_place}};
         auto& s = *result.snapshot;
         std::span<const std::uint8_t> core;
-        const bool commitments = version == 7;
+        const bool commitments = version == 7 || expanded;
         using enum detail::AgendaDecode;
-        switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments)) {
+        switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments, storage, limits)) {
         case size: return {CampaignArchiveStatus::invalid_size, {}};
         case version: return {CampaignArchiveStatus::unsupported_version, {}};
         case limit: return {CampaignArchiveStatus::limit_exceeded, {}};
@@ -243,7 +250,7 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         case ok: break;
         }
         const auto& config = *s.timeline.agenda;
-        if (!within(config.limits, limits)) return {CampaignArchiveStatus::limit_exceeded, {}};
+        if (!detail::within_limits(config.limits, limits)) return {CampaignArchiveStatus::limit_exceeded, {}};
         const auto core_limits = detail::agenda_core_limits(config, evolved, temporal);
         if (!core_limits || core.size() > core_limits->max_bytes)
             return {CampaignArchiveStatus::limit_exceeded, {}};
@@ -251,7 +258,7 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         const auto format = core[8];
         if ((profile && format != (profile->admission ? 5 : 4)) || (!profile && (format == 4 || format == 5)))
             return {CampaignArchiveStatus::profile_incompatible, {}};
-        if (profile && (!within(config.limits, profile->save_budget.limits) ||
+        if (profile && (!detail::within_limits(config.limits, profile->save_budget.limits) ||
                         config.reserved_streams < profile->save_budget.reserved_streams))
             return {CampaignArchiveStatus::profile_incompatible, {}};
         std::optional<typed::Profile> configured;
@@ -259,7 +266,7 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
             configured.emplace(*profile);
             configure_agenda_profile(*configured, config, evolved, temporal);
         }
-        auto decoded = configured ? Persistence::deserialize_typed(core, *configured, config.limits)
+        auto decoded = configured ? Persistence::deserialize_profiled(core, *configured, config.limits, storage)
                                   : Persistence::deserialize(core, config.limits);
         if (decoded.status == PersistenceStatus::allocation_failure)
             return {CampaignArchiveStatus::allocation_failure, {}};
@@ -345,7 +352,8 @@ CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchive
         const bool temporal = s.timeline.temporal_version != 0;
         stream_limit = config.reserved_streams;
         if (profile) {
-            if (!within(config.limits, profile->save_budget.limits) ||
+            if (config.storage != profile->save_budget.storage ||
+                !detail::within_limits(config.limits, profile->save_budget.limits) ||
                 stream_limit < profile->save_budget.reserved_streams) return CampaignArchiveStatus::profile_incompatible;
             // Construct the copy in place. A checked-iterator STL can
             // allocate when moving a vector from a temporary profile.
@@ -358,7 +366,8 @@ CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchive
             for (const auto& record : s.campaign.knowledge) text_bytes += record.fact.definition_id().size();
         }
     }
-    const auto restored=Persistence::restore_checked(s.campaign,w,r,limits,catalog,profile,publication);
+    const auto storage = s.timeline.agenda ? s.timeline.agenda->storage : ArchiveStorage::historical;
+    const auto restored = Persistence::restore_checked(s.campaign, w, r, limits, catalog, profile, publication, storage);
     if (restored==PersistenceStatus::profile_incompatible || restored==PersistenceStatus::profile_required)
         return CampaignArchiveStatus::profile_incompatible;
     if (restored==PersistenceStatus::allocation_failure) return CampaignArchiveStatus::allocation_failure;

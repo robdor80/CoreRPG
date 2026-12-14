@@ -759,6 +759,8 @@ const KnownFact* ValidationView::observation(EntityId observer, FactKey key) con
 bool TypedState::prepare_save_budget(const WorldState& world, detail::State& state,
                                     std::uint64_t observed_streams) noexcept {
     auto limits = state.profile.save_budget.limits;
+    if (state.profile.save_budget.storage == ArchiveStorage::autonomy)
+        limits.max_bytes = std::min(limits.max_bytes, archive_ceilings(ArchiveStorage::autonomy).root_bytes);
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
     const auto overhead = corerpg::detail::campaign_archive_overhead +

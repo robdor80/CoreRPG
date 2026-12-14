@@ -1,3 +1,4 @@
+#include "fixtures/autonomy_fixture.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -45,6 +46,43 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "autonomy") {
+        namespace af = autonomy_fixture;
+        using enum TimelineStatus;
+        const auto profile = af::profile();
+        const auto policy = af::policy();
+        const auto config = af::config();
+        Campaign source;
+        if (source.create(af::initial(), config, profile, policy, branch) != af::ok) return 11;
+        af::send(source, 1, 1);
+        if (source.wake(af::learner, 2, 2, DecisionTrigger::opportunity) != completed ||
+            source.advance(2, {64, 64, 64, 0}).status != action_limit)
+            return 12;
+        const auto prefix = save(source);
+        if (source.advance(2).decisions != 1) return 13;
+        const auto result = save(source);
+        for (std::size_t i = 0;; ++i) {
+            Campaign world;
+            if (world.restore(prefix, profile, policy, branch, config.limits) != af::ok) return 14;
+            auto held = world.capture();
+            failed = false;
+            cut = i;
+            current_operation = "resolve decision";
+            remaining = i;
+            const auto advanced = world.advance(2);
+            remaining = SIZE_MAX;
+            if (held.serialize() != prefix) return 15;
+            if (failed) {
+                if (advanced.status != allocation_failure || save(world) != prefix ||
+                    world.advance(2).decisions != 1 || save(world) != result)
+                    return 16;
+            } else {
+                if (advanced.decisions != 1 || save(world) != result) return 17;
+                std::cout << "Autonomy " << i << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
     const auto s = schema();
     const bool social_mode = argc == 2 && std::string_view(argv[1]) == "social";
     const bool body_mode = argc == 2 && std::string_view(argv[1]) == "body";

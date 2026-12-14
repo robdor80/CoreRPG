@@ -16,7 +16,8 @@ bool Root::blocked() const noexcept {
     if (cursor().event == ids.size())
         return false;
     const auto &r = timeline.find(ids.back())->request;
-    return block().selected(r) && !audience(r).empty();
+    return std::holds_alternative<AgendaDecisionWake>(r.payload) ||
+           (block().selected(r) && !audience(r).empty());
 }
 bool Root::partial() const noexcept {
     return blocked() || (!timeline.queue_.empty() && timeline.queue_.front().due == timeline.now());
@@ -164,8 +165,9 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
         return Pressure{Quota::receipts, u.receipts, u.pending, pairs, max_pairs};
     const auto requested = reservation * pairs + episode_bytes * episodic + social_bytes;
     const auto used = u.typed_core + 8 + u.block;
-    if (used + u.reserved + requested > typed::detail::max_typed_bytes)
-        return Pressure{Quota::typed_bytes, used, u.reserved, requested, typed::detail::max_typed_bytes};
+    const auto ceiling = archive_ceilings(cfg.storage).typed_bytes;
+    if (used + u.reserved + requested > ceiling)
+        return Pressure{Quota::typed_bytes, used, u.reserved, requested, ceiling};
     if (u.root_charge + requested > cfg.limits.max_bytes) {
         const auto reserved =
             u.reserved + cfg.entry_bytes - t.charged_bytes_ + 16 * (cfg.reserved_streams - u.streams);
@@ -178,6 +180,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     if (!root || root->blocked())
         return invalid_request;
     auto &t = root->timeline;
+    if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
+        return invalid_request;
     if (t.find(r.key.id) || !root->block().selected(r))
         return t.schedule(root->world, r);
     if (!corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true) ||
@@ -282,7 +286,20 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         staged->finish(e.terminal.request, e.recipient, decision);
         if (!staged->fits(root->state()))
             return {capacity_failure};
-        attach(*root, std::move(staged));
+        const auto &rules = root->policy().autonomy_rules;
+        if (staged->expanded && rules && decision.changed() &&
+            std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)) {
+            auto &slot = root->world.typed_state_;
+            std::shared_ptr<State> detached;
+            if (slot.share().use_count() > 1)
+                detached = std::make_shared<State>(*slot);
+            const auto notice = wake_after(e.recipient, *root->current(), DecisionTrigger::opportunity);
+            if (notice != completed) return {notice};
+            if (detached) slot.publish(std::move(detached));
+            const_cast<State &>(*slot).psychology = std::move(staged);
+        } else {
+            attach(*root, std::move(staged));
+        }
         if (decision.changed())
             ++root->world.revision_;
         if (!defer)
@@ -301,17 +318,33 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         return out;
     }
     budget.effects = std::min<std::size_t>(64, budget.effects);
+    budget.decisions = std::min<std::size_t>(64, budget.decisions);
     auto &t = root->timeline;
     auto finish = [&](TimelineStatus status) {
         out.reached_tick = now();
         out.status = status;
         out.continuation = t.continuation();
-        out.more = root->blocked() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
+        out.more = root->current() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
         return out;
     };
     if (horizon < now())
         return finish(backwards_time);
     while (true) {
+        if (const auto *event = root->current(); event && std::holds_alternative<AgendaDecisionWake>(event->request.payload)) {
+            if (out.processed == budget.actions || out.decisions == budget.decisions)
+                return finish(action_limit);
+            try {
+                const auto status = resolve_decision(*event);
+                if (status != completed && status != no_change)
+                    return finish(status);
+                (void)t.poll_propagation(1);
+                ++out.processed;
+                ++out.decisions;
+            } catch (const std::bad_alloc &) {
+                return finish(allocation_failure);
+            }
+            continue;
+        }
         // Empty audiences are traversed with the existing bounded .04 poll.
         // Nonempty historical deliveries require an explicit consumer ACK.
         if (const auto *event = root->current(); event && audience(event->request).empty()) {
@@ -320,6 +353,33 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 paused.more = true;
                 return paused;
             } else {
+                const auto &rules = root->policy().autonomy_rules;
+                if (root->block().expanded && rules && event->receipt.state == TimedState::accepted) {
+                    const auto *step = std::get_if<AgendaCommitmentStep>(&event->request.payload);
+                    const auto *crossing = std::get_if<AgendaTemporalCrossing>(&event->request.payload);
+                    EntityId target;
+                    DecisionTrigger trigger{};
+                    if (rules->wake_crossings && crossing) {
+                        target = event->request.actor;
+                        trigger = DecisionTrigger::need;
+                    }
+                    if (rules->wake_commitments && step && step->operation.commitment) {
+                        const auto *progress = t.commitment(step->operation.commitment);
+                        if (progress && progress->state >= CommitmentState::completed &&
+                            !root->block().selected(event->request)) {
+                            target = progress->participant;
+                            trigger = DecisionTrigger::commitment;
+                        }
+                    }
+                    if (target.is_valid() && root->block().row(target)) {
+                        try {
+                            const auto status = wake_after(target, *event, trigger);
+                            if (status != completed) return finish(status);
+                        } catch (const std::bad_alloc &) {
+                            return finish(allocation_failure);
+                        }
+                    }
+                }
                 out.processed += t.poll_propagation(1).examined;
                 continue;
             }

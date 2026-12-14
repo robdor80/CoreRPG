@@ -288,8 +288,8 @@ bool audience_allowed(Use use, Access access, bool self) {
 namespace {
 using namespace detail;
 const Journal *authorized_journal(const Root *root, EntityId principal, EntityId owner, Use use,
-                                  Access access) {
-    if (!root || !principal.is_valid() || !owner.is_valid() || root->partial() ||
+                                  Access access, bool decision = false) {
+    if (!root || !principal.is_valid() || !owner.is_valid() || (!decision && root->partial()) ||
         !root->world.contains(principal) || !root->policy().memory_rules ||
         !audience_allowed(use, access, principal == owner) ||
         !root->policy().memory_rules->grant(root->world, principal, owner, use, access))
@@ -338,6 +338,48 @@ auto visible_digest(const std::vector<Recollection> &items) {
     return HistoryPersistence::hash(out);
 }
 } // namespace
+
+autonomy::Signals detail::memory_signals(const Root &root, EntityId owner, const autonomy::Rule &rule) {
+    using autonomy::Signal;
+    autonomy::Signals signals{};
+    if (!rule.remembered_kind && !rule.belief)
+        return signals;
+    const auto *journal = authorized_journal(&root, owner, owner, Use::owner, rule.memory_access, true);
+    if (!journal)
+        return signals;
+    const auto tick = root.timeline.now();
+    const auto visible = [&](const Episode &episode) {
+        return !episode.withdrawn && access_at(episode, tick) &&
+            (!episode.fact.valid_until || tick < episode.fact.valid_until) &&
+            claim_validity(episode.fact.claim, tick) == ClaimValidity::current;
+    };
+    if (rule.belief) {
+        const auto *episode = latest_for(*journal, *rule.belief);
+        if (episode && visible(*episode)) {
+            const auto belief = episode->then;
+            if (belief.stance >= Stance::possible) {
+                const auto confidence = static_cast<std::int16_t>(belief.confidence);
+                signals[static_cast<std::size_t>(Signal::belief)] =
+                    belief.stance == Stance::doubts || belief.stance == Stance::rejects ? -confidence : confidence;
+            }
+        }
+    }
+    const auto fits = [&](const Episode &episode) {
+        return episode.fact.kind == rule.remembered_kind &&
+            (!rule.destination.is_valid() || episode.fact.participant == rule.destination) && visible(episode);
+    };
+    if (rule.remembered_kind) {
+        auto recent = std::find_if(journal->rbegin(), journal->rend(), fits);
+        if (recent != journal->rend())
+            signals[static_cast<std::size_t>(Signal::memory)] =
+                std::clamp<std::int16_t>(recent->fact.interpretation, -autonomy::signal_limit, autonomy::signal_limit);
+        for (const auto &episode : *journal)
+            if (fits(episode) && episode.fact.channel == Channel::participation)
+                ++signals[static_cast<std::size_t>(Signal::experience)];
+    }
+    return signals;
+}
+
 std::optional<Results> Campaign::recall(EntityId principal, EntityId owner, const Search &q,
                                         const Continuation *token, std::size_t limit) const {
     if (!limit || limit > 64 || q.since > q.through)

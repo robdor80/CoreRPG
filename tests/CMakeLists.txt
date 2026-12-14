@@ -464,3 +464,11 @@ foreach(mode write read)
 endforeach()
 set_tests_properties(Physiology.P23.Counterfactual_write PROPERTIES FIXTURES_SETUP physiology)
 set_tests_properties(Physiology.P23.Counterfactual_read PROPERTIES FIXTURES_REQUIRED physiology)
+
+add_test(NAME Autonomy.Allocation COMMAND corerpg_psychology_allocation autonomy)
+foreach(mode write read)
+    add_test(NAME Autonomy.Counterfactual_${mode} COMMAND corerpg_social_process ${mode}
+        "${CMAKE_CURRENT_BINARY_DIR}/autonomy-${history_run}.bin" autonomy)
+endforeach()
+set_tests_properties(Autonomy.Counterfactual_write PROPERTIES FIXTURES_SETUP autonomy_io)
+set_tests_properties(Autonomy.Counterfactual_read PROPERTIES FIXTURES_REQUIRED autonomy_io)

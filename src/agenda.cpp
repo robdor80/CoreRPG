@@ -27,6 +27,8 @@ bool equal(const AgendaRequest& a, const AgendaRequest& b) noexcept {
         return *change == std::get<AgendaTemporalChange>(b.payload);
     if (const auto* step = std::get_if<AgendaCommitmentStep>(&a.payload))
         return *step == std::get<AgendaCommitmentStep>(b.payload);
+    if (const auto* wake = std::get_if<AgendaDecisionWake>(&a.payload))
+        return *wake == std::get<AgendaDecisionWake>(b.payload);
     return std::get<AgendaTemporalCrossing>(a.payload) == std::get<AgendaTemporalCrossing>(b.payload);
 }
 
@@ -259,6 +261,8 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
     if (r.state >= TimedState::causal_rejected) return false;
     if (std::holds_alternative<AgendaTemporalCrossing>(record.request.payload))
         return neutral && r.state == TimedState::accepted;
+    if (std::holds_alternative<AgendaDecisionWake>(record.request.payload))
+        return neutral && r.state == TimedState::no_change;
     if (const auto* step = commitment_step(record.request)) {
         if (r.roll || r.state == TimedState::no_change) return false;
         if (r.state == TimedState::accepted) {
@@ -317,10 +321,21 @@ std::uint64_t request_size(const AgendaRequest& request) noexcept {
     return bytes;
 }
 
+// Each limit is a resource cap. A loader may impose a tighter policy, but
+// cannot silently bind a campaign whose persisted allocation policy exceeds it.
+bool within_limits(PersistenceLimits a, PersistenceLimits b) noexcept {
+    return a.max_bytes <= b.max_bytes && a.max_links <= b.max_links && a.max_streams <= b.max_streams &&
+        a.max_definitions <= b.max_definitions && a.max_relations <= b.max_relations &&
+        a.max_populations <= b.max_populations && a.max_memberships <= b.max_memberships &&
+        a.max_definition_bytes <= b.max_definition_bytes && a.max_knowledge <= b.max_knowledge;
+}
+
 bool config_valid(const AgendaConfig& config) noexcept {
-    return config.max_pending > 0 && config.max_pending <= AgendaConfig::max_pending_entries &&
-        config.entry_bytes <= AgendaConfig::max_entry_bytes && config.reserved_streams <= config.limits.max_streams &&
-        config.limits.max_bytes <= PersistenceLimits{}.max_bytes;
+    const auto ceiling = archive_ceilings(config.storage);
+    return (config.storage == ArchiveStorage::historical || config.storage == ArchiveStorage::autonomy) &&
+        config.max_pending > 0 && config.max_pending <= AgendaConfig::max_pending_entries &&
+        config.entry_bytes <= ceiling.agenda_bytes && config.reserved_streams <= config.limits.max_streams &&
+        config.limits.max_bytes <= ceiling.root_bytes;
 }
 
 std::optional<PersistenceLimits> agenda_core_limits(const AgendaConfig& config, bool evolved, bool temporal) noexcept {
@@ -339,7 +354,7 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
     return limits;
 }
 
-bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments) noexcept {
+bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy) noexcept {
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;
@@ -365,6 +380,12 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
         if (!temporal || request.key.priority != AgendaClass::temporal_crossing || !crossing->subsystem ||
             !crossing->generation || request.lifecycle || request.causes.size() > 1 ||
             (!request.causes.empty() && request.causes.front().kind != CauseKind::association)) return false;
+    } else if (const auto* wake = std::get_if<AgendaDecisionWake>(&request.payload)) {
+        if (!autonomy || !typed || request.key.priority != AgendaClass::decision || request.lifecycle ||
+            wake->trigger < DecisionTrigger::enrollment || wake->trigger > DecisionTrigger::boundary ||
+            request.causes.size() > 1 ||
+            (wake->trigger == DecisionTrigger::boundary && request.causes.empty()))
+            return false;
     } else {
         const auto& control = std::get<AgendaControl>(request.payload);
         if (!evolved || request.key.priority != AgendaClass::control || !control.target ||
@@ -388,6 +409,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         s.pending.size() > s.agenda->max_pending) return false;
     const bool evolved = s.evolution.has_value();
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
+    if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = s.agenda->entry_bytes / (min_request + receipt_size);
     if (s.pending.size() > max_records || s.terminal.size() > max_records - s.pending.size()) return false;
@@ -403,7 +425,8 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
             const auto& request = record.request;
             const auto& key = request.key;
             if (key.id <= previous || key.id > count || by_id[key.id - 1] ||
-                !request_valid(request, last, typed, evolved, s.temporal_version != 0, s.commitments)) return false;
+                !request_valid(request, last, typed, evolved, s.temporal_version != 0, s.commitments,
+                               s.agenda->storage == ArchiveStorage::autonomy)) return false;
             previous = key.id;
             by_id[key.id - 1] = &record;
             const auto charge = request_size(request) + receipt_size;
@@ -432,7 +455,8 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         const bool pending = record->receipt.state == TimedState::pending;
         for (const auto& cause : request.causes) {
             const auto& parent = *lookup(cause.id);
-            if (parent.request.key >= request.key || (!pending && parent.receipt.state == TimedState::pending))
+            if (parent.request.key >= request.key || (!pending && parent.receipt.state == TimedState::pending) ||
+                (cause.kind == CauseKind::requires_success && std::holds_alternative<AgendaDecisionWake>(parent.request.payload)))
                 return false;
         }
         if (const auto* step = commitment_step(request);
@@ -701,7 +725,8 @@ bool Timeline::bound_to(const WorldState& world) const noexcept {
     const bool evolved = state_.evolution.has_value();
     if (world.typed_profile_active()) {
         const auto& budget = world.typed_state_->profile.save_budget;
-        return budget.limits == config.limits && budget.reserved_streams == config.reserved_streams &&
+        return budget.storage == config.storage && budget.limits == config.limits &&
+            budget.reserved_streams == config.reserved_streams &&
             budget.reserved_agenda_bytes == detail::archive_overhead(evolved, temporal) - detail::campaign_archive_overhead + config.entry_bytes;
     }
     return world.agenda_limits_ == detail::agenda_world_limits(config, evolved, temporal);
@@ -715,7 +740,8 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
         return equal(previous->request, request) ? TimelineStatus::no_change : TimelineStatus::key_conflict;
     const bool evolved = state_.evolution.has_value();
     if (!detail::request_valid(request, world.entity_count(), world.typed_profile_active(), evolved,
-                               state_.temporal_version != 0, state_.commitments))
+                               state_.temporal_version != 0, state_.commitments,
+                               state_.agenda->storage == ArchiveStorage::autonomy))
         return TimelineStatus::invalid_request;
     const auto* step = commitment_step(request);
     const auto* transfer = std::get_if<AgendaTransfer>(&request.payload);
@@ -726,7 +752,9 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
         (state_.frontier && request.key <= *state_.frontier)) return TimelineStatus::invalid_request;
     for (const auto& cause : request.causes) {
         const auto* previous = find(cause.id);
-        if (!previous || previous->request.key >= request.key) return TimelineStatus::invalid_request;
+        if (!previous || previous->request.key >= request.key ||
+            (cause.kind == CauseKind::requires_success && std::holds_alternative<AgendaDecisionWake>(previous->request.payload)))
+            return TimelineStatus::invalid_request;
     }
     const auto lookup = [&](std::uint64_t id) { return find(id); };
     if (const auto* control = std::get_if<AgendaControl>(&request.payload);
@@ -837,7 +865,8 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const auto* change = std::get_if<AgendaTemporalChange>(&request.payload);
         const auto* step = commitment_step(request);
         const bool expiration = is_expiration(request);
-        if (!control && !change && !step && world.typed_profile_active() != std::holds_alternative<AgendaTransfer>(request.payload))
+        const bool wake = std::holds_alternative<AgendaDecisionWake>(request.payload);
+        if (!control && !change && !step && !wake && world.typed_profile_active() != std::holds_alternative<AgendaTransfer>(request.payload))
             return pause(TimelineStatus::profile_requires_transaction);
         AgendaReceipt receipt{TimedState::causal_rejected, world.revision(), world.revision(),
                               ActionRejection::none, typed::StateStatus::ok, {}};
@@ -855,7 +884,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const bool permitted = eligible && (!(control || change || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
-        if (permitted && !control && effects == budget.effects) return pause(TimelineStatus::effect_limit);
+        if (permitted && !control && !wake && effects == budget.effects) return pause(TimelineStatus::effect_limit);
         if (prevention) {
             receipt.state = TimedState::cancelled;
             receipt.intervention = prevention;
@@ -926,6 +955,8 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                 return pause(TimelineStatus::capacity_failure);
             }
             ++effects;
+        } else if (permitted && wake) {
+            receipt.state = TimedState::no_change;
         } else if (permitted) {
             if (const auto* typed = std::get_if<AgendaTransfer>(&request.payload)) {
                 const auto result = transfer(world, request, *typed);
@@ -973,7 +1004,9 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
 std::optional<std::uint64_t> AgendaEvent::transaction() const noexcept {
     if (record.receipt.state != TimedState::accepted ||
         (std::holds_alternative<AgendaControl>(record.request.payload) ||
-         std::holds_alternative<AgendaTemporalCrossing>(record.request.payload))) return {};
+
+         std::holds_alternative<AgendaTemporalCrossing>(record.request.payload) ||
+         std::holds_alternative<AgendaDecisionWake>(record.request.payload))) return {};
     return id();
 }
 

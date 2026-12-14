@@ -102,8 +102,15 @@ struct Bodies {
     bool same(const Bodies &) const noexcept;
 };
 void describe_body(Bytes &, const Policy &);
+void describe_autonomy(Bytes &, const Policy &);
+autonomy::Signals memory_signals(const Root &, EntityId, const autonomy::Rule &);
 struct Decision;
+inline constexpr U intention_bytes = 56;
 struct Block {
+    bool expanded{};
+    U intentions_count{};
+    Index<EntityId, autonomy::Intention> intentions;
+    void set_intention(EntityId, std::optional<autonomy::Intention>);
     Bodies bodies;
     body::Key enrollment(const AgendaRequest &, EntityId) const noexcept;
     U body_charge(const AgendaRequest &, EntityId) const;
@@ -172,6 +179,9 @@ struct Root {
     Decision personal(const Block &, const AgendaRecord &, EntityId, bool, bool) const;
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay,
                     bool must_apply = false) const;
+    CampaignArchiveStatus load_core(View, const typed::Profile &, PersistenceLimits,
+                                const typed::AdmissionCatalog *, const ContentCatalog *);
+    static CampaignArchiveBytes encode_core(const CampaignArchiveSnapshot &, PersistenceLimits);
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);

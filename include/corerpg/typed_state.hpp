@@ -316,6 +316,7 @@ struct SaveBudget final {
     PersistenceLimits limits{};
     std::uint64_t reserved_streams{};
     std::uint64_t reserved_agenda_bytes{}; // Extra over the historical CRPGTIME envelope.
+    ArchiveStorage storage{ArchiveStorage::historical};
     bool operator==(const SaveBudget&) const = default;
 };
 

@@ -31,7 +31,7 @@ struct TimedRecord final {
     ActionRejection rejection{ActionRejection::none};
     bool has_roll{};
 };
-enum class AgendaClass : std::uint8_t { control = 0, legacy = 1, autonomous = 2, temporal_crossing = 3, temporal_change = 4 };
+enum class AgendaClass : std::uint8_t { control = 0, legacy = 1, autonomous = 2, temporal_crossing = 3, temporal_change = 4, decision = 5 };
 enum class CauseKind : std::uint8_t { requires_success = 1, association = 2 };
 
 struct AgendaKey {
@@ -108,10 +108,17 @@ private:
     std::unique_ptr<const AgendaTransfer> effect_;
 };
 
+enum class DecisionTrigger : std::uint8_t { enrollment = 1, need, opportunity, commitment, permission, boundary };
+struct AgendaDecisionWake {
+    DecisionTrigger trigger{};
+    std::uint32_t requested_action{}; // Explicit player request, zero for autonomous ranking.
+    bool operator==(const AgendaDecisionWake &) const = default;
+};
+
 struct AgendaRequest {
     AgendaKey key;
     EntityId actor;
-    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep> payload;
+    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep, AgendaDecisionWake> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
 
     std::optional<AgendaLifecycle> lifecycle;
@@ -152,6 +159,7 @@ struct AgendaConfig {
     std::uint64_t reserved_streams{4096};
     std::uint32_t max_pending{max_pending_entries};
     PersistenceLimits limits{};
+    ArchiveStorage storage{ArchiveStorage::historical};
     bool operator==(const AgendaConfig&) const = default;
 };
 
@@ -212,11 +220,11 @@ struct TimelineResult final {
     std::uint64_t reached_tick{};
     bool more{};
     std::optional<AgendaContinuation> continuation;
-    std::size_t effects{}, events{};
+    std::size_t effects{}, events{}, decisions{};
 };
 
 struct AgendaWorkBudget {
-    std::size_t actions{64}, effects{64}, events{64};
+    std::size_t actions{64}, effects{64}, events{64}, decisions{64};
 };
 
 // Trusted, deterministic policy over current state. Called only on a stable prefix.

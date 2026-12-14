@@ -160,14 +160,15 @@ std::size_t encoded_state_size(const State& state) noexcept {
 
 bool fits_save_budget(const State& state) noexcept {
     if (state.psychology && !state.psychology->fits(state)) return false;
+    const auto ceilings = archive_ceilings(state.profile.save_budget.storage);
     const auto maximum = std::min(state.profile.save_budget.limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
     if (state.save_base_bytes == 0 || state.save_base_bytes > maximum) return false;
     const auto typed_bytes = encoded_state_size(state);
     const auto procedural_bytes = procedural_size(state);
     const auto available = maximum - state.save_base_bytes;
-    return typed_bytes <= max_typed_bytes && typed_bytes <= available &&
-        procedural_bytes <= AdmissionLimits::max_section_bytes && procedural_bytes <= available - typed_bytes;
+    return typed_bytes <= ceilings.typed_bytes && typed_bytes <= available &&
+        procedural_bytes <= ceilings.origin_bytes && procedural_bytes <= available - typed_bytes;
 }
 
 void append_state(Bytes& bytes, const State& state) {
@@ -211,7 +212,8 @@ void append_state(Bytes& bytes, const State& state) {
 DecodedState decode_state(std::span<const std::uint8_t> bytes, std::uint64_t issued, const Profile& profile) {
     try {
         require(valid_profile(profile), PersistenceStatus::profile_incompatible);
-        require(bytes.size() <= max_typed_bytes, PersistenceStatus::limit_exceeded);
+        require(bytes.size() <= archive_ceilings(profile.save_budget.storage).typed_bytes,
+                PersistenceStatus::limit_exceeded);
         Reader read{bytes};
         require(std::ranges::equal(read.take(profile.campaign.size()), profile.campaign),
                 PersistenceStatus::profile_incompatible);

@@ -1,4 +1,5 @@
 #pragma once
+#include <corerpg/autonomy.hpp>
 #include <corerpg/campaign_persistence.hpp>
 #include <corerpg/procedural.hpp>
 #include <string>
@@ -131,6 +132,7 @@ struct Policy {
     std::optional<memory::Rules> memory_rules{};
     std::optional<social::Rules> social_rules{};
     std::optional<body::Rules> body_rules{};
+    std::optional<autonomy::Rules> autonomy_rules{};
 };
 struct Receipt {
     std::uint64_t revision_before;
@@ -218,6 +220,13 @@ class Campaign final {
     std::unique_ptr<detail::Root> root;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
     friend struct detail::Root;
+    [[nodiscard]] TimelineStatus resolve_decision(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus wake_after(EntityId, const AgendaRecord &, DecisionTrigger);
+    [[nodiscard]] autonomy::OperationalView project_decision(EntityId, std::uint32_t requested = 0) const;
+    [[nodiscard]] std::optional<body::Capacity> project_capacity(EntityId, EntityId, std::string_view,
+                                                                  body::Use, bool decision) const;
+    [[nodiscard]] std::optional<body::Reading> project_condition(EntityId, EntityId, std::string_view,
+                                                                  body::Use, bool decision) const;
 
   public:
     Campaign();
@@ -229,6 +238,10 @@ class Campaign final {
                                                const typed::Profile &, const Policy &, Lineage,
                                                const typed::AdmissionCatalog * = nullptr,
                                                const ContentCatalog * = nullptr);
+    // Validate a historical B4 image, then bind an expanded storage profile on a copy.
+    [[nodiscard]] CampaignArchiveStatus expand_storage(std::span<const std::uint8_t>,
+        const AgendaConfig &, const typed::Profile &, const Policy &, Lineage, Migration &,
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Rotate a restored copy before branching. The host supplies a fresh lineage.
     [[nodiscard]] CampaignArchiveStatus fork(Lineage);
     [[nodiscard]] CampaignArchiveStatus migrate(std::span<const std::uint8_t> v7, const typed::Profile &,
@@ -268,6 +281,12 @@ class Campaign final {
     // Trusted diagnostics for a new, otherwise admissible request. No reservations are acquired.
     [[nodiscard]] std::optional<Pressure> pressure(const AgendaRequest &) const;
     [[nodiscard]] TimelineStatus schedule(const AgendaRequest &);
+    // Privileged agenda notice. 'id' follows the same contiguous sequence as schedule().
+    [[nodiscard]] TimelineStatus wake(EntityId actor, std::uint64_t id, std::uint64_t due,
+                                       DecisionTrigger, std::uint64_t cause = 0, std::uint32_t action = 0);
+    [[nodiscard]] std::uint64_t last_agenda_id() const noexcept;
+    [[nodiscard]] std::optional<autonomy::OperationalView> decision_view(EntityId principal, EntityId actor) const;
+    [[nodiscard]] std::optional<autonomy::Intention> intention(EntityId principal, EntityId actor) const;
     [[nodiscard]] TimelineResult advance(std::uint64_t horizon, AgendaWorkBudget = {});
     [[nodiscard]] std::optional<Evidence> pending() const;
     // Privileged dispatcher only. Evidence is not a public grant or an observation receipt.

@@ -162,3 +162,14 @@ En la apertura de .06 se estudiará una ampliación provisional y proporcionada 
 ## Apertura documental UD-03.06 — 2026-12-14
 
 La [hoja de ruta I0](../phases/ud-03-06-i0-roadmap.md) desarrolla I0–I7, P01–P42 y G0–G8 como propuesta pendiente de ratificación. Se incorporan literalmente las cinco filas modificadas y la sección transversal de la PR #71 sobre la base posfusión de .05, conservando las aportaciones posteriores de main. No implica autorización funcional ni cambio de UD-02. El cierre de #71 sólo procederá tras integrar la planificación ratificada; mientras tanto conservar su historial y evitar una segunda fusión.
+
+## UD-03.06 I1 · Transferencia a G1 · 2026-12-14
+
+[Contrato definitivo](../phases/ud-03-06-i1-contrato.md) y [expediente de auditoría](../phases/ud-03-06-i1-g1.md). G0 ratificada, D05 implementada mediante perfil optativo y P01–P06 en [PR #73](https://github.com/robdor80/CoreRPG/pull/73).
+
+| Destino | Transferencia y condición |
+|---|---|
+| .06 I2 | Consumir la intención causal y revalidar permiso, objetivo, medios y ventana a cada frontera autorizada. Mantener agenda, reserva y recibo únicos. Acreditar efectos materiales, disputa de recurso y aprendizaje con UDA08. |
+| .06 I3, I6, I7 | Mantener filtros y proyecciones por actor. Ampliar demanda o método sólo tras el gate correspondiente y preservar la distinción entre sentimiento, propuesta y aceptación. |
+| .07 I2–I4 | D-06-STORE. Medir coexistencia de raíces y buffers y revisar segmentación, retención y persistencia incremental. Preservar versiones, lectores históricos, causas, idempotencia y límites conjuntos. |
+| .08 / HOST | Integración y certificación física acumulada en puerta posterior. El usuario y el NPC comparten validación; presentación y adaptación corresponden al consumidor. |
