@@ -33,6 +33,7 @@ constexpr std::size_t agenda_receipt_size(bool evolved) noexcept {
 std::uint64_t request_size(const AgendaRequest&) noexcept;
 bool request_valid(const AgendaRequest&, std::uint64_t last_entity, bool typed, bool evolved, bool temporal = false, bool commitments = false, bool autonomy = false) noexcept;
 bool config_valid(const AgendaConfig&) noexcept;
+bool within_limits(PersistenceLimits, PersistenceLimits) noexcept;
 std::optional<PersistenceLimits> agenda_core_limits(const AgendaConfig&, bool evolved, bool temporal = false) noexcept;
 std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig&, bool evolved, bool temporal = false) noexcept;
 bool validate_agenda(const TimelineSnapshot&, std::uint64_t last_entity, std::uint64_t revision, bool typed);
@@ -58,5 +59,6 @@ bool validate_temporal(const TimelineSnapshot&, std::uint64_t last_entity, std::
 
 void append_agenda(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::span<const std::uint8_t> core);
 enum class AgendaDecode { ok, size, version, limit, invalid };
-AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal = false, bool commitments = false, ArchiveStorage storage = ArchiveStorage::historical);
+AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
+                         ArchiveStorage storage, PersistenceLimits caller);
 } // namespace corerpg::detail

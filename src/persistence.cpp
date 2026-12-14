@@ -27,6 +27,8 @@ struct SaveAccounting {
 std::optional<SaveAccounting> snapshot_accounting(
     const CampaignSnapshot& snapshot, const typed::SaveBudget& budget) noexcept {
     auto limits = budget.limits;
+    if (budget.storage == ArchiveStorage::autonomy)
+        limits.max_bytes = std::min(limits.max_bytes, archive_ceilings(ArchiveStorage::autonomy).root_bytes);
     const auto maximum = std::min(limits.max_bytes,
         static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
     const auto legacy_overhead = detail::campaign_archive_overhead +

@@ -73,6 +73,7 @@ struct Rule {
     std::string capacity, condition;
     std::uint16_t minimum_capacity{};
     std::uint16_t remembered_kind{};
+    memory::Access memory_access{memory::Access::personal};
     std::optional<memory::Claim> belief;
     Signals weights{};
     std::int16_t cost{};

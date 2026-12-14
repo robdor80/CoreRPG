@@ -86,6 +86,7 @@ void detail::describe_autonomy(Bytes &out, const Policy &policy) {
     for (const auto &r : rules.catalog) {
         require(r.action > previous && r.version && r.begin < r.end &&
                 r.resource.is_valid() == (r.quantity != 0) &&
+                r.memory_access >= memory::Access::personal && r.memory_access <= memory::Access::restricted &&
                 r.minimum_capacity <= 1000 && (!r.minimum_capacity || !r.capacity.empty()) &&
                 (!r.obligation || r.objective) && (!r.objective || (policy.social_rules &&
                   r.objective <= policy.social_rules->definitions.size())) &&
@@ -118,6 +119,7 @@ void detail::describe_autonomy(Bytes &out, const Policy &policy) {
             put(out, r.credential->relation_kind.value(), 8);
             put(out, r.credential->target.value(), 8);
         }
+        put(out, static_cast<unsigned>(r.memory_access), 1);
         put(out, r.belief.has_value(), 1);
         if (r.belief) {
             const auto &c = *r.belief;

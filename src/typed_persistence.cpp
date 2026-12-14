@@ -161,8 +161,8 @@ std::size_t encoded_state_size(const State& state) noexcept {
 bool fits_save_budget(const State& state) noexcept {
     if (state.psychology && !state.psychology->fits(state)) return false;
     const auto ceilings = archive_ceilings(state.profile.save_budget.storage);
-    const auto maximum = std::min({state.profile.save_budget.limits.max_bytes, ceilings.root_bytes,
-        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())});
+    const auto maximum = std::min(state.profile.save_budget.limits.max_bytes,
+        static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max()));
     if (state.save_base_bytes == 0 || state.save_base_bytes > maximum) return false;
     const auto typed_bytes = encoded_state_size(state);
     const auto procedural_bytes = procedural_size(state);

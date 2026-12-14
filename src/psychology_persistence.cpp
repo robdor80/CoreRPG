@@ -287,6 +287,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
                     event->receipt.state == TimedState::no_change &&
                     event->request.key.due < intent.expires &&
                     (!processed || event->request.key < processed->request.key));
+            const auto &created = std::get<AgendaDecisionWake>(event->request.payload);
+            require(!created.requested_action || created.requested_action == intent.key.action);
             const auto &registry = p.autonomy_rules->catalog;
             const auto rule = std::ranges::lower_bound(registry, intent.key.action, {}, &autonomy::Rule::action);
             require(rule != registry.end() && rule->action == intent.key.action && rule->version == intent.key.version &&
@@ -375,7 +377,12 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
         throw Status::unsupported_version;
     if (version != 12 && storage == ArchiveStorage::autonomy)
         throw Status::profile_incompatible;
-    if (v8.size() > std::min(limits.max_bytes, archive_ceilings(storage).root_bytes))
+    const auto ceiling = archive_ceilings(storage);
+    if (v8.size() > std::min(limits.max_bytes, ceiling.root_bytes))
+        throw Status::limit_exceeded;
+    if (version == 12 && v8.size() >= header + 4 &&
+        (get(v8, 96) > ceiling.agenda_bytes || get(v8, 120) > limits.max_bytes ||
+         get(v8, 120) > profile.save_budget.limits.max_bytes || v8.size() > get(v8, 120)))
         throw Status::limit_exceeded;
     View data;
     auto v7 = transcode(v8, data, false);

@@ -324,7 +324,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         out.reached_tick = now();
         out.status = status;
         out.continuation = t.continuation();
-        out.more = root->blocked() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
+        out.more = root->current() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
         return out;
     };
     if (horizon < now())

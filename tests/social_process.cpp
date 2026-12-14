@@ -74,8 +74,11 @@ int main(int argc, char **argv) {
             hidden.kind = 30;
             if (!intent || intent->key.action != (k == 30 ? 2 : 1) ||
                 world.intention(reporter, learner) ||
-                world.recall(learner, learner, hidden).has_value() != (k == 31))
+                world.recall(learner, learner, hidden).has_value() != (k == 31)) {
+                std::cerr << "Unexpected I1 choice for evidence kind " << k << ", action "
+                          << (intent ? intent->key.action : 0) << '\n';
                 return 25;
+            }
             const auto after = save(world);
             if (write) {
                 std::ofstream out(path + ".expected", std::ios::binary);

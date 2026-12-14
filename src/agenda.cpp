@@ -321,6 +321,15 @@ std::uint64_t request_size(const AgendaRequest& request) noexcept {
     return bytes;
 }
 
+// Each limit is a resource cap. A loader may impose a tighter policy, but
+// cannot silently bind a campaign whose persisted allocation policy exceeds it.
+bool within_limits(PersistenceLimits a, PersistenceLimits b) noexcept {
+    return a.max_bytes <= b.max_bytes && a.max_links <= b.max_links && a.max_streams <= b.max_streams &&
+        a.max_definitions <= b.max_definitions && a.max_relations <= b.max_relations &&
+        a.max_populations <= b.max_populations && a.max_memberships <= b.max_memberships &&
+        a.max_definition_bytes <= b.max_definition_bytes && a.max_knowledge <= b.max_knowledge;
+}
+
 bool config_valid(const AgendaConfig& config) noexcept {
     const auto ceiling = archive_ceilings(config.storage);
     return (config.storage == ArchiveStorage::historical || config.storage == ArchiveStorage::autonomy) &&
@@ -446,7 +455,8 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         const bool pending = record->receipt.state == TimedState::pending;
         for (const auto& cause : request.causes) {
             const auto& parent = *lookup(cause.id);
-            if (parent.request.key >= request.key || (!pending && parent.receipt.state == TimedState::pending))
+            if (parent.request.key >= request.key || (!pending && parent.receipt.state == TimedState::pending) ||
+                (cause.kind == CauseKind::requires_success && std::holds_alternative<AgendaDecisionWake>(parent.request.payload)))
                 return false;
         }
         if (const auto* step = commitment_step(request);
@@ -742,7 +752,9 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
         (state_.frontier && request.key <= *state_.frontier)) return TimelineStatus::invalid_request;
     for (const auto& cause : request.causes) {
         const auto* previous = find(cause.id);
-        if (!previous || previous->request.key >= request.key) return TimelineStatus::invalid_request;
+        if (!previous || previous->request.key >= request.key ||
+            (cause.kind == CauseKind::requires_success && std::holds_alternative<AgendaDecisionWake>(previous->request.payload)))
+            return TimelineStatus::invalid_request;
     }
     const auto lookup = [&](std::uint64_t id) { return find(id); };
     if (const auto* control = std::get_if<AgendaControl>(&request.payload);

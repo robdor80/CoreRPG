@@ -310,7 +310,7 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
                          std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
-                         ArchiveStorage storage) {
+                         ArchiveStorage storage, PersistenceLimits caller) {
     s.commitments = commitments;
     if (bytes.size() < archive_overhead(evolved, temporal)) return AgendaDecode::size;
     Reader reader{bytes.subspan(12, bytes.size() - 16)};
@@ -352,7 +352,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
         if (anchors > AgendaConfig::max_pending_entries || anchors > config.entry_bytes / temporal_anchor_bytes)
             return AgendaDecode::limit;
     }
-    if (!config_valid(config) || bytes.size() > limits.max_bytes) return AgendaDecode::limit;
+    if (!config_valid(config) || !within_limits(limits, caller) || bytes.size() > limits.max_bytes) return AgendaDecode::limit;
     if (core_size > reader.bytes.size()) return AgendaDecode::size;
     core = reader.bytes.first(static_cast<std::size_t>(core_size));
     reader.bytes = reader.bytes.subspan(static_cast<std::size_t>(core_size));

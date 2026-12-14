@@ -344,7 +344,7 @@ autonomy::Signals detail::memory_signals(const Root &root, EntityId owner, const
     autonomy::Signals signals{};
     if (!rule.remembered_kind && !rule.belief)
         return signals;
-    const auto *journal = authorized_journal(&root, owner, owner, Use::owner, Access::personal, true);
+    const auto *journal = authorized_journal(&root, owner, owner, Use::owner, rule.memory_access, true);
     if (!journal)
         return signals;
     const auto tick = root.timeline.now();

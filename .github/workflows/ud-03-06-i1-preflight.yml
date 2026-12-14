@@ -13,7 +13,8 @@ jobs:
       - run: cmake -S . -B build/i1 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/i1 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark corerpg_social_process corerpg_psychology_allocation
       - run: ctest --test-dir build/i1 -R Autonomy --output-on-failure --no-tests=error
-      - run: |
+      - name: Active profiles and durable roundtrip
+        run: |
           mkdir -p build/i1/evidence
           uname -a > build/i1/evidence/environment.log
           g++ --version >> build/i1/evidence/environment.log

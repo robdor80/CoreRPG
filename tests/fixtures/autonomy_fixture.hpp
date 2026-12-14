@@ -35,6 +35,7 @@ inline Policy policy() {
     auto choice = first;
     choice.action = 2;
     choice.remembered_kind = 30;
+    choice.memory_access = Access::shared;
     choice.weights[static_cast<std::size_t>(ai::Signal::experience)] = 1;
     rules.catalog = {first, choice};
     rules.permit = [](const WorldState &, EntityId, const ai::Key &, U) noexcept { return true; };
