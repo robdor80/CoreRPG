@@ -27,13 +27,13 @@ namespace g5 {
 inline void check(bool ok, const char* message) {
     if (!ok) throw std::runtime_error(message);
 }
-struct Memory { std::uint64_t rss, peak, private_kib; };
+struct Memory { std::uint64_t rss, peak; };
 inline Memory memory() {
     PROCESS_MEMORY_COUNTERS_EX data{};
     data.cb = sizeof(data);
     check(GetProcessMemoryInfo(GetCurrentProcess(),
         reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&data), sizeof(data)) != 0, "GetProcessMemoryInfo");
-    return {data.WorkingSetSize / 1024, data.PeakWorkingSetSize / 1024, data.PrivateUsage / 1024};
+    return {data.WorkingSetSize / 1024, data.PeakWorkingSetSize / 1024};
 }
 inline std::uint64_t thread_ns() {
     FILETIME creation{}, exit{}, kernel{}, user{};

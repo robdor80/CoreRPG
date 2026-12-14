@@ -19,8 +19,14 @@
 
 namespace psychology_bench {
 #ifdef _WIN32
-using Memory = g5::Memory;
-inline Memory memory() { return g5::memory(); }
+struct Memory { std::uint64_t rss, peak, private_kib; };
+inline Memory memory() {
+    PROCESS_MEMORY_COUNTERS_EX data{};
+    data.cb = sizeof(data);
+    g5::check(GetProcessMemoryInfo(GetCurrentProcess(),
+        reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&data), sizeof(data)) != 0, "GetProcessMemoryInfo");
+    return {data.WorkingSetSize / 1024, data.PeakWorkingSetSize / 1024, data.PrivateUsage / 1024};
+}
 // No Windows equivalent to glibc's in-use allocator bytes.
 inline std::int64_t retained() { return -1; }
 inline std::uint64_t cpu_ns() {
