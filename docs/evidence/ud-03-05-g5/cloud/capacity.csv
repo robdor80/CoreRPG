@@ -1,0 +1,3 @@
+n,start,first_valid,final,roots,beliefs,destinations,objectives,active,social_B,typed_B,min_margin,max_root_reserved,max_agenda,lots,i3_edits,advance_peak_KiB,first_save_peak_KiB,restore_peak_KiB,pending_at_limit,free_at_limit
+1000,34851,34979,36259,28323,1500,9439,1999,1999,372238,5617357,11091571,22550719,1651404,40,1280,42620,48620,89504,4916,539
+10000,82851,82979,84259,66755,11000,41250,19999,19999,2234946,15987703,721225,33065065,5258408,40,1280,139516,159996,244492,347,1823
