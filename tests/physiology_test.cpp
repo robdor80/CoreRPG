@@ -276,13 +276,18 @@ TEST(P21, LateFailureDiscardsAllFourFamilies) {
     };
     Campaign w;
     ASSERT_EQ(w.create(initial(), {}, schema(), p, branch), ok);
+    const auto inventory = save(w);
     ASSERT_EQ(w.schedule(order(1, 1)), completed);
     EXPECT_EQ(w.usage().body_reserved, 89u);
+    ASSERT_EQ(w.restore(save(w), schema(), p, branch), ok);
     ASSERT_TRUE(w.advance(1, {1, 64, 64}).more);
-    auto e = w.pending().value();
-    auto snap = w.capture();
-    auto image = save(w);
-    auto rev = w.revision();
+    const auto image = save(w);
+    EXPECT_EQ(stock_at(image, helper) + 1, stock_at(inventory, helper));
+    EXPECT_EQ(stock_at(image, learner), stock_at(inventory, learner) + 1);
+    ASSERT_EQ(w.restore(image, schema(), p, branch), ok);
+    const auto e = w.pending().value();
+    const auto snap = w.capture();
+    const auto rev = w.revision();
     pf::technical = true;
     auto failure = w.receive(e, rev);
     pf::technical = false;
@@ -296,7 +301,12 @@ TEST(P21, LateFailureDiscardsAllFourFamilies) {
     EXPECT_EQ(w.usage().receipts, 1u);
     EXPECT_EQ(w.usage().reserved, 0u);
     EXPECT_EQ(snap.serialize(), image);
-    EXPECT_EQ(w.restore(save(w), schema(), p, branch), ok);
+    const auto rejected = save(w);
+    EXPECT_EQ(stock_at(rejected, helper), stock_at(image, helper));
+    EXPECT_EQ(stock_at(rejected, learner), stock_at(image, learner));
+    ASSERT_EQ(w.restore(rejected, schema(), p, branch), ok);
+    EXPECT_EQ(w.receive(e, 0).status, no_change);
+    EXPECT_EQ(save(w), rejected);
 }
 TEST(P21, InterruptedRecoveryAndPersistentCause) {
     auto p = field();
@@ -347,28 +357,48 @@ TEST(P22, SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery) {
     EXPECT_EQ(b.usage().reserved, 0u);
 }
 TEST(P22, PureFunctionalCounterfactual) {
-    auto p = field();
-    Campaign fresh, tired;
-    auto viable = [](bio::Capacity v) { return v.score >= 545; };
-    for (auto* w : {&fresh, &tired}) {
-        start(*w, p, w == &fresh ? 0 : 10);
-        ASSERT_EQ(w->schedule(pf::effort(learner, 2, 11, -10)), completed);
-        ASSERT_EQ(w->advance(11).status, completed);
+    const auto claim = Claim{90, 1, 1, Meaning::number, 1};
+    const auto viable = [](const bio::Capacity& v) { return v.score >= 545; };
+    for (bool alternate : {false, true}) {
+        SCOPED_TRACE(alternate);
+        const auto p = field(alternate);
+        Campaign player, npc, off;
+        start(player, p, 10);
+        start(npc, p, 10);
+        ASSERT_EQ(off.create(initial(), {}, schema(), domain(), branch), ok);
+        send(off, 1, 1);
+        const auto knowledge = off.proposition(learner, learner, claim);
+        ASSERT_TRUE(knowledge);
+        const auto profile = off.query(learner, learner, Purpose::self).value();
+        const auto goals = aims(off);
+        const auto trust = opinion(off, learner, 5);
+        for (auto* w : {&player, &npc})
+            ASSERT_EQ(w->schedule(pf::effort(learner, 2, 11, -10)), completed);
+        for (const auto& [tick, score, fatigue] :
+             std::array{std::array{1, 550, 0}, std::array{11, 540, 100}, std::array{21, 550, 0}}) {
+            for (auto* w : {&player, &npc, &off})
+                ASSERT_EQ(w->advance(tick).status, completed);
+            for (auto* w : {&player, &npc, &off}) {
+                const auto before = save(*w);
+                const auto capacity = w->capacity(learner, learner, pf::attention);
+                if (w == &off) {
+                    EXPECT_FALSE(capacity);
+                    EXPECT_FALSE(w->condition(learner, learner, pf::fatigue));
+                } else {
+                    ASSERT_TRUE(capacity);
+                    EXPECT_EQ(capacity->score, score);
+                    EXPECT_EQ(viable(*capacity), score == 550);
+                    EXPECT_EQ(value(*w, pf::fatigue), fatigue);
+                }
+                EXPECT_EQ(w->query(learner, learner, Purpose::self)->fields, profile.fields);
+                EXPECT_EQ(w->proposition(learner, learner, claim), knowledge);
+                EXPECT_EQ(aims(*w), goals);
+                EXPECT_EQ(opinion(*w, learner, 5), trust);
+                EXPECT_EQ(save(*w), before);
+            }
+            EXPECT_EQ(save(player), save(npc));
+        }
     }
-    const auto before = save(tired);
-    auto claim = Claim{90, 1, 1, Meaning::number, 1};
-    auto knowledge = fresh.proposition(learner, learner, claim);
-    ASSERT_TRUE(knowledge);
-    EXPECT_EQ(tired.proposition(learner, learner, claim), knowledge);
-    EXPECT_EQ(fresh.inspect(helper, learner), tired.inspect(helper, learner));
-    EXPECT_EQ(aims(fresh), aims(tired));
-    EXPECT_EQ(opinion(fresh, learner, 5), opinion(tired, learner, 5));
-    EXPECT_TRUE(viable(*fresh.capacity(learner, learner, pf::attention)));
-    EXPECT_FALSE(viable(*tired.capacity(learner, learner, pf::attention)));
-    EXPECT_EQ(save(tired), before);
-    ASSERT_EQ(tired.advance(21).status, completed);
-    EXPECT_EQ(tired.capacity(learner, learner, pf::attention)->score, 550);
-    EXPECT_EQ(tired.proposition(learner, learner, claim), knowledge);
 }
 TEST(P22, NoPrivateProjectionThroughProfessionalGrant) {
     Campaign a, b;

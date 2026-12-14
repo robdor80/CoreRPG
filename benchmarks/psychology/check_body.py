@@ -73,7 +73,7 @@ for folder, filename in (("control", "10000.csv"), ("repeat", "1000.csv")):
     if target.exists():
         calc = subprocess.check_output([sys.executable, scripts/"summarize.py", target/filename])
         assert calc == (target/"summary.csv").read_bytes()
-subprocess.run([sys.executable, scripts/"check_social.py", out], check=True)
+subprocess.run([sys.executable, scripts/"check_social.py", out, *sys.argv[2:]], check=True)
 
 # Post-audit repeat: compare every logical sample, excluding process measurements.
 recheck = out / "recheck"

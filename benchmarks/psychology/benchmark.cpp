@@ -1,32 +1,23 @@
 #include "../../src/psychology_internal.hpp"
 #include "../../tests/fixtures/memory_fixture.hpp"
 #include "../../tests/fixtures/physiology/pack.hpp"
+#include "metrics.hpp"
 #include <chrono>
 #include <source_location>
 #include <cstdio>
-#include <ctime>
 #include <iostream>
-#include <malloc.h>
-#include <sys/resource.h>
-#include <unistd.h>
+#include <memory>
 
 using namespace personal_fixture;
 namespace {
+namespace metrics = psychology_bench;
 U allocations{}, requested{};
-U rss() {
-    rusage data{};
-    getrusage(RUSAGE_SELF, &data);
-    return static_cast<U>(data.ru_maxrss);
-}
-U retained() {
-    auto m = mallinfo2();
-    return m.uordblks + m.hblkhd;
-}
-U live() {
-    std::ifstream in("/proc/self/statm");
-    U pages, resident;
-    in >> pages >> resident;
-    return resident * static_cast<U>(sysconf(_SC_PAGESIZE)) / 1024;
+void print_digest(const char* label, const Bytes& bytes) {
+    constexpr char hex[] = "0123456789abcdef";
+    std::cerr << label << " sha256 ";
+    for (auto byte : HistoryPersistence::hash(bytes))
+        std::cerr << hex[byte >> 4] << hex[byte & 15];
+    std::cerr << " bytes " << bytes.size() << '\n';
 }
 void check(bool b, std::source_location where = std::source_location::current()) {
     if (!b)
@@ -170,7 +161,7 @@ int main(int argc, char **argv) {
     auto n = std::stoull(argv[1]);
     if ((deep && n != 10000) || (pressure30 && n != 30000))
         return 1;
-    const auto initial = live();
+    const auto initial = metrics::memory();
     auto s = schema(true);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
@@ -277,21 +268,26 @@ int main(int argc, char **argv) {
         std::cout << ",edges,destinations,objectives,active_states,social_reserved";
     if (physical)
         std::cout << ",bodies,measures,anchors,crossing_reserve,body_reserved";
+#ifdef _WIN32
+    std::cout << ",private_kib,initial_private_kib";
+#endif
     std::cout << '\n';
     U archive = v7.size();
     auto measure = [&](const char *phase, int sample, U units, auto fn) {
         const auto start = Clock::now();
-        const auto cpu = std::clock();
+        const auto cpu = metrics::cpu_ns();
         const auto a = allocations, b = requested;
         fn();
         const auto elapsed =
             std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count();
-        const auto proc = (std::clock() - cpu) * 1000000000ULL / CLOCKS_PER_SEC;
+        const auto proc = metrics::cpu_ns() - cpu;
         const auto count = allocations - a, total = requested - b;
         auto u = c.usage();
+        const auto held_bytes = metrics::retained();
+        const auto memory = metrics::memory();
         std::cout << n << ',' << phase << ',' << sample << ',' << units << ',' << elapsed << ',' << proc
-                  << ',' << count << ',' << total << ',' << retained() << ',' << live() << ',' << rss() << ','
-                  << initial << ',' << u.owners << ',' << u.receipts << ',' << u.reserved_owners << ','
+                  << ',' << count << ',' << total << ',' << held_bytes << ',' << memory.rss << ',' << memory.peak << ','
+                  << initial.rss << ',' << u.owners << ',' << u.receipts << ',' << u.reserved_owners << ','
                   << u.pending << ',' << u.reserved << ',' << u.typed_core << ',' << u.origins << ','
                   << u.block << ',' << u.agenda_charge << ',' << u.root_charge << ',' << u.streams << ','
                   << archive;
@@ -304,6 +300,9 @@ int main(int argc, char **argv) {
         if (physical)
             std::cout << ',' << u.bodies << ',' << u.measures << ',' << u.anchors << ','
                       << u.crossing_reserve << ',' << u.body_reserved;
+#ifdef _WIN32
+        std::cout << ',' << memory.private_kib << ',' << initial.private_kib;
+#endif
         std::cout << '\n';
     };
     U event = 0, tick = 0;
@@ -569,7 +568,9 @@ int main(int argc, char **argv) {
         Snapshot held;
         measure("capture", j, 1, [&] { held = c.capture(); });
         measure("serialize", j, 1, [&] { image = held.serialize(); });
-        auto file = std::tmpfile();
+        const auto close = [](std::FILE* file) { std::fclose(file); };
+        std::unique_ptr<std::FILE, decltype(close)> handle(metrics::persistence_file(), close);
+        auto* file = handle.get();
         check(file);
         if (integrated)
             measure("write", j, 1, [&] {
@@ -577,22 +578,22 @@ int main(int argc, char **argv) {
                 check(!std::fflush(file));
             });
         if (integrated)
-            measure("fsync", j, 1, [&] { check(!fsync(fileno(file))); });
+            measure("fsync", j, 1, [&] { check(metrics::durable_flush(file)); });
         else
             measure("fsync", j, 1, [&] {
                 check(std::fwrite(image.data(), 1, image.size(), file) == image.size());
-                check(!std::fflush(file) && !fsync(fileno(file)));
+                check(!std::fflush(file) && metrics::durable_flush(file));
             });
         Bytes loaded;
         measure("readback", j, 1, [&] {
-            std::rewind(file);
+            check(std::fseek(file, 0, SEEK_SET) == 0);
             loaded.resize(image.size());
             check(std::fread(loaded.data(), 1, loaded.size(), file) == loaded.size());
         });
-        std::fclose(file);
+        check(std::fclose(handle.release()) == 0);
         measure("restore", j, c.usage().receipts,
                 [&] { check(c.restore(loaded, s, p, branch, {}, &trusted) == ok); });
-        check(save(c) == image);
+        check(loaded == image && save(c) == image);
     }
     {
         psych::detail::Root candidate;
@@ -624,8 +625,11 @@ int main(int argc, char **argv) {
           pressure->used + pressure->reserved + pressure->requested > pressure->limit);
     check(c.schedule(rejected) == limit_exceeded && save(c) == full);
     check(c.restore(full, s, p, branch, {}, &trusted) == ok && save(c) == full);
-    if (integrated)
+    if (integrated) {
+        print_digest("persisted", image);
+        print_digest("pressure", full);
         return 0;
+    }
     WorldState w;
     RandomStreams rng{0};
     Timeline t;
