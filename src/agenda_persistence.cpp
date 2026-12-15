@@ -1,6 +1,7 @@
 #include "agenda_internal.hpp"
 #include "persistence_internal.hpp"
 #include "timeline_internal.hpp"
+#include <ranges>
 
 namespace corerpg::detail {
 namespace {
@@ -321,7 +322,7 @@ struct Reader {
 } // namespace
 
 void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
-                          std::size_t core_size) {
+                          std::size_t core_size, std::size_t pending, std::size_t terminal) {
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
@@ -331,8 +332,8 @@ void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapsh
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
     writer.put(1, 4); // tick policy
     writer.put(core_size); writer.put(s.now);
-    writer.put(s.pending.size()); writer.put(s.terminal.size());
-    writer.put(s.pending.size() + s.terminal.size());
+    writer.put(pending); writer.put(terminal);
+    writer.put(pending + terminal);
     const auto frontier = s.frontier.value_or(AgendaKey{0, static_cast<AgendaClass>(0), 0});
     writer.put(frontier.due); writer.put(frontier.id); writer.put(static_cast<unsigned>(frontier.priority));
     writer.put(s.continuation ? s.continuation->horizon : 0);
@@ -353,14 +354,23 @@ void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapsh
     }
 }
 
-void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s) {
+void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
+                        const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
     Writer writer{bytes};
     const bool evolved = s.evolution.has_value();
     for (const auto& anchor : s.anchors) writer.anchor(anchor);
-    for (const auto& record : s.pending) writer.request(record.request);
-    for (const auto& record : s.terminal) {
-        writer.request(record.request);
-        writer.receipt(record.receipt, evolved);
+    const auto write_records = [&](const auto& records, bool completed) {
+        for (const auto& record : records) {
+            writer.request(record.request);
+            if (completed) writer.receipt(record.receipt, evolved);
+        }
+    };
+    if (pending && terminal) {
+        write_records(std::views::values(*pending), false);
+        write_records(std::views::values(*terminal), true);
+    } else {
+        write_records(s.pending, false);
+        write_records(s.terminal, true);
     }
     writer.put(save_checksum(bytes), 4);
 }

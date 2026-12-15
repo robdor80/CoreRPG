@@ -425,8 +425,12 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (!root)
         throw std::logic_error("Campaign is closed");
     const auto &t = root->timeline;
-    if (scratch && scratch->capacity() && root->block().schema() == 7) {
-        const auto &config = *t.state_.agenda;
+    const auto &block = root->block();
+    if (block.schema() != 7)
+        return capture().serialize_once(scratch);
+    if (t.advancing_) throw std::logic_error("campaign snapshot during agenda execution");
+    const auto &config = *t.state_.agenda;
+    if (scratch && scratch->capacity()) {
         const auto accounting = usage();
         const auto unused_streams = config.reserved_streams - accounting.streams;
         const auto committed_agenda = t.charged_bytes_ - t.pending_.size() *
@@ -436,7 +440,20 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
         if (scratch->capacity() < image_bytes)
             Bytes(0).swap(*scratch);
     }
-    return capture().serialize_once(scratch);
+    // This synchronous path can borrow agenda nodes while the single writer is idle.
+    // A retained capture still owns its own immutable copy.
+    auto archive = [&] {
+        CampaignArchiveSnapshot source{Persistence::capture(root->world, root->rng), t.state_};
+        auto state = std::make_shared<State>(root->state());
+        state->psychology.reset();
+        source.campaign.typed_ = std::move(state);
+        const auto framing = source.campaign.format_version == 4 ? 16U : 8U;
+        return CampaignPersistence::serialize_profiled(source, config.limits, scratch, block.bytes + framing, &t);
+    }();
+    if (archive.status != Status::success)
+        return Bytes(0);
+    View data;
+    return transcode(archive.bytes, data, &block, scratch, &archive.bytes);
 }
 Bytes Snapshot::serialize() const {
     // Shared captures remain fully reusable and immutable.

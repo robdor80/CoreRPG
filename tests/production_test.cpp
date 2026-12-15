@@ -152,6 +152,9 @@ TEST(Production, AnalyticalBalanceCapacityPrivacyAndDurableExactRetry) {
     EXPECT_EQ(inventory->unit, "mass.raw");
     EXPECT_EQ(inventory->capacity, 100u);
     const auto image = save(world);
+    EXPECT_EQ(world.serialize_once(), image);
+    auto scratch = image;
+    EXPECT_EQ(world.serialize_once(&scratch), image);
     ASSERT_EQ(image.at(8), 15u);
     ASSERT_EQ(image.at(232), 12u);
     const auto schema = inventory_profile();

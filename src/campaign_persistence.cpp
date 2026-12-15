@@ -124,9 +124,9 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
     return validate_records(s, limits, nullptr);
 }
 CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiveSnapshot& s, PersistenceLimits limits,
-                                                             const Timeline* decoded_nodes) {
+                                                             const Timeline* record_nodes) {
     if (s.timeline.agenda) {
-        if (decoded_nodes && (!s.timeline.pending.empty() || !s.timeline.terminal.empty()))
+        if (record_nodes && (!s.timeline.pending.empty() || !s.timeline.terminal.empty()))
             return CampaignArchiveStatus::invalid_timeline;
         const auto& config = *s.timeline.agenda;
         const bool typed = s.campaign.has_typed_profile();
@@ -140,8 +140,8 @@ CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiv
             return CampaignArchiveStatus::limit_exceeded;
         if (Persistence::validate_profiled(s.campaign, *core_limits, config.storage) != PersistenceStatus::success)
             return CampaignArchiveStatus::core_rejected;
-        const auto* pending = decoded_nodes ? &decoded_nodes->pending_ : nullptr;
-        const auto* terminal = decoded_nodes ? &decoded_nodes->terminal_ : nullptr;
+        const auto* pending = record_nodes ? &record_nodes->pending_ : nullptr;
+        const auto* terminal = record_nodes ? &record_nodes->terminal_ : nullptr;
         if (!detail::validate_agenda(s.timeline, s.campaign.last_entity_id, s.campaign.revision, typed, pending, terminal))
             return CampaignArchiveStatus::invalid_timeline;
         if (typed) {
@@ -151,7 +151,7 @@ CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiv
                 if (step && step->effect()) transfer = step->effect();
                 return transfer && transfer->campaign != s.campaign.typed_->profile.campaign;
             };
-            const bool mismatch = decoded_nodes
+            const bool mismatch = record_nodes
                 ? std::ranges::any_of(std::views::values(*pending), wrong_campaign) ||
                   std::ranges::any_of(std::views::values(*terminal), wrong_campaign)
                 : std::ranges::any_of(s.timeline.pending, wrong_campaign) ||
@@ -179,9 +179,10 @@ CampaignArchiveBytes CampaignPersistence::serialize(const CampaignArchiveSnapsho
 }
 CampaignArchiveBytes CampaignPersistence::serialize_profiled(const CampaignArchiveSnapshot& s,
                                                                PersistenceLimits limits,
-                                                               std::vector<std::uint8_t>* scratch, std::size_t extra_capacity) {
+                                                               std::vector<std::uint8_t>* scratch, std::size_t extra_capacity,
+                                                               const Timeline* live_records) {
     CampaignArchiveBytes result;
-    result.status=validate(s,limits);
+    result.status = validate_records(s, limits, live_records);
     if (result.status!=CampaignArchiveStatus::success) return result;
     const auto storage = s.timeline.agenda ? s.timeline.agenda->storage : ArchiveStorage::historical;
     const auto core_size = Persistence::encoded_size(s.campaign, limits, storage);
@@ -192,8 +193,19 @@ CampaignArchiveBytes CampaignPersistence::serialize_profiled(const CampaignArchi
         const bool temporal = s.timeline.temporal_version != 0;
         auto size = detail::archive_overhead(evolved, temporal) + *core_size +
             s.timeline.anchors.size() * detail::temporal_anchor_bytes;
-        for (const auto& record : s.timeline.pending) size += detail::request_size(record.request);
-        for (const auto& record : s.timeline.terminal) size += detail::request_size(record.request) + detail::agenda_receipt_size(evolved);
+        const auto* pending = live_records ? &live_records->pending_ : nullptr;
+        const auto* terminal = live_records ? &live_records->terminal_ : nullptr;
+        const auto charge = [&](const auto& records, std::size_t receipt) {
+            for (const auto& record : records) size += detail::request_size(record.request) + receipt;
+        };
+        const auto receipt = detail::agenda_receipt_size(evolved);
+        if (live_records) {
+            charge(std::views::values(*pending), 0);
+            charge(std::views::values(*terminal), receipt);
+        } else {
+            charge(s.timeline.pending, 0);
+            charge(s.timeline.terminal, receipt);
+        }
         const auto root_limit = std::min(limits.max_bytes, archive_ceilings(storage).root_bytes);
         if (extra_capacity && (size > root_limit || extra_capacity > root_limit - size)) {
             result.status=CampaignArchiveStatus::limit_exceeded;
@@ -207,9 +219,11 @@ CampaignArchiveBytes CampaignPersistence::serialize_profiled(const CampaignArchi
         }
         bytes.reserve(size + extra_capacity);
         bytes.insert(bytes.end(), magic.begin(), magic.end());
-        detail::append_agenda_header(bytes, s.timeline, *core_size);
+        detail::append_agenda_header(bytes, s.timeline, *core_size,
+            pending ? pending->size() : s.timeline.pending.size(),
+            terminal ? terminal->size() : s.timeline.terminal.size());
         Persistence::append_validated(bytes, s.campaign);
-        detail::append_agenda_tail(bytes, s.timeline);
+        detail::append_agenda_tail(bytes, s.timeline, pending, terminal);
         return result;
     }
     bytes.reserve(overhead+*core_size+record_size*s.timeline.records.size());

@@ -58,16 +58,18 @@ public:
         RandomStreams&,Timeline&,const typed::Profile&,const typed::AdmissionCatalog&,PersistenceLimits = {});
 private:
     friend class psych::Snapshot;
+    friend class psych::Campaign;
     friend struct psych::detail::Root;
     static CampaignArchiveBytes serialize_profiled(const CampaignArchiveSnapshot&, PersistenceLimits,
                                                     std::vector<std::uint8_t>* scratch = nullptr,
-                                                    std::size_t extra_capacity = 0);
+                                                    std::size_t extra_capacity = 0,
+                                                    const Timeline* live_records = nullptr);
     static DecodedCampaignArchive decode(std::span<const std::uint8_t>, PersistenceLimits,
                                           const typed::Profile*, bool profiled = false,
                                           std::span<const std::uint8_t>* personal = nullptr,
                                           Timeline* decoded_nodes = nullptr);
     static CampaignArchiveStatus validate_records(const CampaignArchiveSnapshot&, PersistenceLimits,
-                                                   const Timeline* decoded_nodes);
+                                                   const Timeline* record_nodes);
     static CampaignArchiveStatus restore_checked(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
         Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*,const typed::AdmissionCatalog* = nullptr,
         Timeline* decoded_nodes = nullptr);

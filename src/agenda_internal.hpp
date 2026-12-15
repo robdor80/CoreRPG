@@ -62,8 +62,10 @@ bool validate_temporal(const TimelineSnapshot&, std::uint64_t last_entity, std::
                        std::span<const AgendaRecord* const> by_id, std::span<const AgendaRecord* const> by_execution,
                        std::optional<AgendaKey>& next);
 
-void append_agenda_header(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::size_t core_size);
-void append_agenda_tail(std::vector<std::uint8_t>&, const TimelineSnapshot&);
+void append_agenda_header(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::size_t core_size,
+                          std::size_t pending, std::size_t terminal);
+void append_agenda_tail(std::vector<std::uint8_t>&, const TimelineSnapshot&,
+                        const AgendaRecordMap* pending, const AgendaRecordMap* terminal);
 enum class AgendaDecode { ok, size, version, limit, invalid };
 AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
                          ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations = 0, bool production = false,
