@@ -176,7 +176,7 @@ La [hoja de ruta I0](../phases/ud-03-06-i0-roadmap.md) desarrolla I0–I7, P01�
 
 ## UD-03.06 I2 · Transferencia a G2 · 2026-12-14
 
-[G1 ratificada](https://github.com/robdor80/CoreRPG/pull/73#issuecomment-7696541092). El [contrato I2](../phases/ud-03-06-i2-contrato.md) y el [expediente G2](../phases/ud-03-06-i2-g2.md) están en la [PR #74](https://github.com/robdor80/CoreRPG/pull/74). G2 pendiente.
+[G1 ratificada](https://github.com/robdor80/CoreRPG/pull/73#issuecomment-7696541092). El [contrato I2](../phases/ud-03-06-i2-contrato.md) y el [expediente G2](../phases/ud-03-06-i2-g2.md) están en la [PR #74](https://github.com/robdor80/CoreRPG/pull/74). [G2 ratificada](https://github.com/robdor80/CoreRPG/pull/74#issuecomment-7698088994) e integrada en la base de I3.
 
 | Destino | Transferencia y condición |
 |---|---|
@@ -185,3 +185,27 @@ La [hoja de ruta I0](../phases/ud-03-06-i0-roadmap.md) desarrolla I0–I7, P01�
 | .06 G8 | Repetir UDA08 acumulada, incluidas negativa, retirada, contención, contrafactual de memoria y continuidad en otro proceso. |
 | .07 | D-06-STORE. Medir terminales por actividad, coste de coexistencia de raíces y margen de RAM. Segmentación, compresión y retención siguen pendientes. |
 | .08, HOST y productos | Proyectar ubicación, tránsito y actividad con autorización. Catálogos, semántica y representación pertenecen al producto. Se mantienen los pins actuales. |
+
+
+## UD-03.06 I3 · Transferencia a G3 · 2026-12-14
+
+La [vertical organizativa](../phases/ud-03-06-i3-g3.md) y el [contrato I3](../phases/ud-03-06-i3-contrato.md) registran P13–P18 como candidato de auditoría.
+
+| Destino | Transferencia y condición |
+|---|---|
+| .06 I4–I7 | Reutilizar autoridad contextual y comprobación del cargo, cobertura, recursos, procedimiento y créditos por rol. Mantener el prefijo confirmado y la causalidad al continuar con otro equipo. Cualquier ejecución requiere la puerta correspondiente. |
+| .06 G8 | Repetir verticales acumuladas de trabajo, autorización, ausencia, registro protegido, reversión y continuidad entre procesos. La ejecución física sigue bajo su orden específica. |
+| .07 | D-06-STORE. Preservar actos de nombramiento, turnos, delegación, relevo, trayectorias profesionales y registro con sus causas al estudiar historia, cuota y persistencia segmentada. |
+| .08, HOST y productos | Proyectar cargos efectivos, expedientes y acceso por principal. Aplicar S05 y S22 en el pack sobre sus propios turnos, plazos, autoridades y consecuencias. |
+
+## UD-03.06 I3 · Transferencia de la ampliación G3
+
+| Destino | Responsabilidad |
+|---|---|
+| S05 | Configurar supervisión de suficiencia general por Primer Oficial, mínimos por puesto, dotación permanente, calendarios, previsión de ausencias, reasignaciones y medidas de continuidad. Usar ambos recuentos del parte al validar redundancia y cobertura. |
+| S22 | Determinar atribuciones, plazos, voluntariedad y obligatoriedad, reglas de selección y formación, acreditación, restricciones y criterios excepcionales. Especificar escalada, garantías y acceso legítimo a expedientes. |
+| Producto y HOST, en su fase | Proyectar convocatorias, resoluciones y notificaciones desde la vista autenticada de Core a boletines oficiales, terminales y expedientes del juego. Las proyecciones individuales aplican permisos diferentes de los avisos institucionales. |
+| UD-03.07 | D-06-STORE. Mantener el análisis de retención, escalabilidad y persistencia segmentada. El diagnóstico R5 conserva su función de referencia. |
+| G8 | Certificación física acumulada en el ámbito autorizado para esa puerta. |
+
+La auditoría inicial o recurrente, la orden, el aviso, el compromiso, el recibo de formación, la acreditación, el parte de suficiencia y el relevo comparten causalidad y reloj. [Contrato ampliado](../phases/ud-03-06-i3-contrato.md) · [Expediente G3](../phases/ud-03-06-i3-g3.md)

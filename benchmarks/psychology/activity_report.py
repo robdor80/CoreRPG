@@ -1,4 +1,4 @@
-"""Audit the I2 raw series. R5 remains a diagnostic even when below C07."""
+"""Audit activity and continuity series, including the diagnostic R5."""
 import csv
 import math
 import sys
@@ -37,6 +37,14 @@ def audit(path):
         ("save_p95_ns", upper(saves, 95), 3_000_000_000),
         ("restore_p95_ns", upper(loads, 95), 3_000_000_000),
     ]
+    if any(r["phase"] == "i3b_durable" for r in rows):
+        course_saves = series("i3b_durable")
+        course_loads = series("i3b_restore")
+        assert len(course_saves) == len(course_loads) == 30
+        checks.extend([
+            ("training_save_p95_ns", upper(course_saves, 95), 3_000_000_000),
+            ("training_restore_p95_ns", upper(course_loads, 95), 3_000_000_000),
+        ])
     failed = [key for key, value, limit in checks if value > limit]
     print(n, "samples", len(advance), "activity", len(activity), "peak", peak["phase"], peak["sample"],
           *[f"{k}={v}" for k, v, _ in checks], "over", failed)

@@ -244,11 +244,19 @@ std::optional<body::Capacity> Campaign::project_capacity(EntityId principal, Ent
     const auto* p = detail::authorized(root.get(), principal, owner, use, key, decision);
     if (!p)
         return {};
-    const auto& b = root->policy().body_rules->catalog[p->biology - 1];
+    return detail::task_capacity(root->block(), root->world, root->timeline, owner, key, now());
+}
+
+std::optional<body::Capacity> detail::task_capacity(const Block &block, const WorldState &world,
+    const Timeline &timeline, EntityId owner, std::string_view key, U tick) {
+    const auto *p = block.bodies.find(owner);
+    if (!p || !block.policy->body_rules || !world.contains(owner))
+        return {};
+    const auto& b = block.policy->body_rules->catalog[p->biology - 1];
     const auto it = std::ranges::find(b.tasks, key, &body::Task::key);
     if (it == b.tasks.end())
         return {};
-    const auto& values = root->block().row(owner)->values;
+    const auto& values = block.row(owner)->values;
     auto aptitude = std::ranges::find(values, DimensionId{it->aptitude}, &Value::id);
     if (aptitude == values.end())
         return {};
@@ -258,14 +266,14 @@ std::optional<body::Capacity> Campaign::project_capacity(EntityId principal, Ent
     for (unsigned i = 0; i < b.measures.size(); ++i)
         if (it->weights[i])
             total +=
-                I(it->weights[i]) * detail::projected(p->cells[i], b.measures[i], p->tick, now());
+                I(it->weights[i]) * detail::projected(p->cells[i], b.measures[i], p->tick, tick);
     if (it->temporal_weight) {
-        const auto v = root->timeline.temporal_value({owner, b.subsystem}, now());
+        const auto v = timeline.temporal_value({owner, b.subsystem}, tick);
         if (!v || !std::in_range<std::int32_t>(*v))
             return {};
         total += *v * it->temporal_weight;
     }
-    return body::Capacity{owner, now(),
+    return body::Capacity{owner, tick,
                           static_cast<std::uint16_t>(std::clamp<I>(total / it->divisor, 0, 1000))};
 }
 std::optional<body::Reading> Campaign::condition(EntityId principal, EntityId owner,

@@ -1,6 +1,6 @@
 #include "agenda_internal.hpp"
 #include "knowledge_internal.hpp"
-#include "psychology_internal.hpp"
+#include "organization_internal.hpp"
 
 namespace corerpg::psych {
 namespace {
@@ -30,8 +30,101 @@ const AgendaCommitment *operation(const AgendaRequest &r) noexcept {
 
 // Same compiler at admission and load. All identifiers are consecutive.
 // The only external edges are the independently resolved decision wakes.
+using CreditRole = std::pair<EntityId, std::uint8_t>;
+using Credits = std::array<CreditRole, autonomy::max_candidates>;
+
+// An institutional proposal references the precise coverage of each support
+// role. The audience comes from those receipts and the versioned job catalog.
+const organization::Act *assigned_course(const Timeline &timeline, U id) noexcept {
+    const auto *course = detail::organizational::accepted(timeline, id, organization::Operation::run_course);
+    return course ? course : detail::organizational::accepted(timeline, id, organization::Operation::supervised_work);
+}
+const organization::Act *assigned_course(const Timeline &timeline, const AgendaRequest &proposal) noexcept {
+    for (const auto edge : proposal.causes)
+        if (edge.kind == CauseKind::requires_success)
+            if (const auto *course = assigned_course(timeline, edge.id)) return course;
+    return nullptr;
+}
+
+std::size_t credit_roles(const Policy &policy, const Timeline &timeline, const Organization &organization,
+                         const AgendaRequest &proposal, std::uint32_t action, Credits &credits) {
+    if (!policy.organization_rules) return 0;
+    namespace org = organization;
+    if (const auto *course = assigned_course(timeline, proposal)) {
+        require(proposal.causes.size() == 1 && course->subject == proposal.actor &&
+            action == course->value && course->target != course->subject &&
+            course->window.begin <= proposal.key.due && proposal.key.due < course->window.end);
+        credits[0] = {course->subject, 0xff};
+        credits[1] = {course->target, 0};
+        return 2;
+    }
+    const auto &posts = policy.organization_rules->posts;
+    const auto seat = [&](EntityId id) -> const org::Post & {
+        const auto row = std::ranges::lower_bound(posts, id, {}, &org::Post::id);
+        require(row != posts.end() && row->id == id);
+        return *row;
+    };
+    const org::Act *order = nullptr;
+    std::array<std::pair<EntityId, EntityId>, autonomy::max_candidates> staffing{};
+    std::size_t count = 0;
+    for (const auto edge : proposal.causes) {
+        if (edge.kind == CauseKind::association) continue;
+        const auto *event = timeline.find(edge.id);
+        const auto *payload = event ? std::get_if<org::Payload>(&event->request.payload) : nullptr;
+        require(payload && event->receipt.state == TimedState::accepted);
+        const auto &act = payload->act();
+        if (act.operation == org::Operation::review) {
+            require(count + 1 < staffing.size() && event->receipt.intervention);
+            staffing[count++] = {act.scope, EntityId{event->receipt.intervention}};
+        } else {
+            require(!order && (act.operation == org::Operation::order || act.operation == org::Operation::authorize ||
+                act.operation == org::Operation::resume_work));
+            order = &act;
+            if (act.operation == org::Operation::authorize) {
+                const auto *request = timeline.find(act.basis);
+                const auto *source = request ? std::get_if<org::Payload>(&request->request.payload) : nullptr;
+                require(source && source->act().operation == org::Operation::request &&
+                    request->receipt.state == TimedState::accepted);
+                order = &source->act();
+            }
+        }
+    }
+    if (!order) {
+        require(!count);
+        return 0;
+    }
+    const auto &lead = seat(order->scope);
+    require(count == lead.team_posts.size() && order->subject == proposal.actor && order->value == action &&
+            order->window.begin <= proposal.key.due && proposal.key.due < order->window.end);
+    unsigned offset = 0;
+    for (auto *suffix = order; suffix->operation == org::Operation::resume_work;) {
+        const auto *job = organization.jobs.get(suffix->basis);
+        const auto *prefix = job ? timeline.commitment(*job) : nullptr;
+        require(prefix && prefix->state > CommitmentState::completed);
+        const auto &prior = std::get<AgendaCommitmentStep>(timeline.find(*job)->request.payload).operation;
+        const auto *original = method(policy, prior.provenance);
+        require(original && prefix->cursor >= unsigned(original->transit != 0));
+        offset += prefix->cursor - unsigned(original->transit != 0);
+        require(offset < 8);
+        const auto *previous = timeline.find(suffix->basis);
+        require(previous && previous->receipt.state == TimedState::accepted);
+        suffix = &std::get<org::Payload>(previous->request.payload).act();
+    }
+    const auto mask = [offset](const org::Post &position) {
+        return static_cast<std::uint8_t>(position.credit_stages >> offset);
+    };
+    credits[0] = {proposal.actor, mask(lead)};
+    std::ranges::sort(std::span{staffing}.first(count));
+    for (std::size_t i = 0; i < count; ++i) {
+        require(staffing[i].first == lead.team_posts[i]);
+        credits[i + 1] = {staffing[i].second, mask(seat(staffing[i].first))};
+    }
+    return count + 1;
+}
+
 void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, EntityId actor,
-             Group members, const std::vector<AgendaCause> &causes, std::vector<AgendaRequest> &plan) {
+             Group members, const std::vector<AgendaCause> &causes, std::vector<AgendaRequest> &plan,
+             std::span<const CreditRole> roles = {}) {
     require(begin && id <= UINT64_MAX - 100 && begin <= UINT64_MAX - duration(p) - p.retry);
     const auto finish = begin + duration(p);
     plan.reserve(12 + p.stages.size() + members.size());
@@ -99,6 +192,7 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
         return op;
     };
     if (p.transit) checkpoint(p.transit);
+    unsigned stage = 0;
     for (const auto &s : p.stages) {
         auto &op = checkpoint(s.duration);
         if (s.consume) {
@@ -112,7 +206,16 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
             if (s.outbound) std::swap(t.source, t.target);
             std::get<AgendaCommitmentStep>(r.payload).set_effect(t);
         }
-        r.lifecycle.emplace().recipients.assign(members.begin(), members.end());
+        if (roles.empty()) r.lifecycle.emplace().recipients.assign(members.begin(), members.end());
+        else for (const auto member : members) {
+            const auto role = std::ranges::find(roles, member, &CreditRole::first);
+            require(role != roles.end());
+            if (role->second & (1U << stage)) {
+                if (!r.lifecycle) r.lifecycle.emplace();
+                r.lifecycle->recipients.push_back(member);
+            }
+        }
+        ++stage;
     }
     auto &end = add(Op::complete, finish);
     end.cursor = cursor;
@@ -287,6 +390,8 @@ TimelineStatus Campaign::undertake(U id, EntityId actor, Group members) {
         const auto *op = operation(r);
         if (!op || op->operation != Op::propose || !method(root->policy(), op->provenance) ||
             r.actor != actor || r.causes.size() != members.size()) return key_conflict;
+        if (std::ranges::any_of(r.causes, [](auto e) { return e.kind == CauseKind::requires_success; }))
+            return key_conflict;
         for (auto edge : r.causes)
             if (!std::ranges::binary_search(members, root->timeline.find(edge.id)->request.actor))
                 return key_conflict;
@@ -302,7 +407,7 @@ TimelineStatus Campaign::undertake(U id, EntityId actor, Group members) {
 }
 
 TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
-                                        const Intention &intent, const Intention *accepted) {
+                                        const Intention &intent, const Intention *accepted, U organization_order, std::span<const U> staffing) {
     const auto &policy = root->policy();
     const auto &rules = *policy.autonomy_rules;
     const auto found = std::ranges::find(rules.procedures, intent.key.action, &Procedure::action);
@@ -310,6 +415,11 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
         (found->contact != Contact::individual && members.size() < 2)) return invalid_request;
     const auto &p = *found;
     auto &t = root->timeline;
+    const auto *course = assigned_course(t, organization_order);
+    if (!course && policy.organization_rules &&
+        std::ranges::any_of(policy.organization_rules->continuity,
+            [&](const auto &configured) { return configured.training_action == p.action || configured.supervised_action == p.action; }))
+        return authorization_required;
     if (id != t.last_agenda_id() + 1 || !id) return invalid_request;
     if (now() >= UINT64_MAX - duration(p) - p.retry || id > UINT64_MAX - 100) return limit_exceeded;
     const auto begin = now() + 1;
@@ -321,25 +431,49 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
         for (auto member : members) {
             const auto response = member == actor ? std::optional{intent} :
                                   accepted ? std::optional{*accepted} : current_intention(member);
-            if (!response || response->key.action != p.action || begin + duration(p) >= response->expires ||
+            if ((!course && (!response || response->key.action != p.action)) ||
                 root->busy(member) || !access(*root, member, p)) return authorization_required;
+            auto deadline = response ? response->expires : U{};
+            if (course) {
+                if (member != course->subject && member != course->target) return invalid_request;
+                const auto view = project_decision(member, p.action);
+                if (view.count != 1 || !view.candidates[0].gates.allow() ||
+                    !rules.permit(root->world, member, view.candidates[0].key, now()))
+                    return authorization_required;
+                deadline = std::min(course->window.end, view.candidates[0].end);
+            }
+            if (begin + duration(p) >= deadline) return authorization_required;
             if (p.contact != Contact::individual) {
                 if (!contact(*root, member, actor) || !contact(*root, actor, member))
                     return authorization_required;
-                const auto view = project_decision(member, p.action);
-                if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
-                    return authorization_required;
+                if (!course) {
+                    const auto view = project_decision(member, p.action);
+                    if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
+                        return authorization_required;
+                }
             }
             const auto it = root->occupations.find(member);
             auto place = it == root->occupations.end() ? EntityId{} : it->second.location;
             if (!place.is_valid() && rules.initial_site) place = rules.initial_site(member);
             if (p.site.is_valid() && place != (p.transit ? p.origin : p.site)) return authorization_required;
             if (it == root->occupations.end()) additions.try_emplace(member, Occupation{id, place});
-            causes.push_back({response->id, CauseKind::association});
+            if (!course) causes.push_back({response->id, CauseKind::association});
         }
+        if (organization_order) causes.push_back({organization_order, CauseKind::requires_success});
+        for (const auto id : staffing) causes.push_back({id, CauseKind::requires_success});
         std::ranges::sort(causes, {}, &AgendaCause::id);
         std::vector<AgendaRequest> plan(0);
-        compile(p, root->state().profile.campaign, id, begin, actor, members, causes, plan);
+        Credits roles{};
+        std::size_t count = 0;
+        if (organization_order) {
+            AgendaRequest planned;
+            planned.key.due = begin;
+            planned.actor = actor;
+            planned.causes = causes;
+            count = credit_roles(policy, t, root->organization, planned, p.action, roles);
+        }
+        compile(p, root->state().profile.campaign, id, begin, actor, members, causes, plan,
+                std::span{roles}.first(count));
         auto staged = std::make_shared<Block>(root->block());
         for (auto member : members) staged->set_intention(member, {});
         for (const auto &r : plan) {
@@ -351,7 +485,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             }
             if (!r.lifecycle) continue;
             if (!staged->selected(r)) return invalid_request;
-            for (auto member : members) {
+            for (auto member : audience(r)) {
                 const auto profile = policy.select(r, member);
                 if (!profile || !profile->valid() || profile->permits_enrollment ||
                     staged->row(member)->profile != profile->profile) return authorization_required;
@@ -365,27 +499,20 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
         auto &slot = root->world.typed_state_;
         std::shared_ptr<State> detached;
         if (slot.share().use_count() > 1) detached = std::make_shared<State>(*slot);
+        auto jobs = root->organization.jobs;
+        if (organization_order) jobs.put(organization_order, id);
         // No callbacks, execution or delivery inside this private append.
         // On failure undo only these pending nodes, including expiry and heap.
         const auto saved = t.state_.continuation;
         for (const auto &r : plan) {
             const auto status = t.schedule(root->world, r);
             if (status == completed) continue;
-            while (t.last_id_ >= id) {
-                auto pos = t.pending_.find(t.last_id_);
-                t.charged_bytes_ -= corerpg::detail::request_size(pos->second.request) +
-                                    corerpg::detail::agenda_receipt_size(true);
-                t.remove_queue_entry(t.heap_positions_.back());
-                t.heap_positions_.pop_back();
-                t.pending_.erase(pos);
-                --t.last_id_;
-            }
-            t.expirations_.erase(id);
-            t.state_.continuation = saved;
+            t.discard_appended(id, saved);
             return status;
         }
         root->occupations.merge(additions);
         for (auto member : members) root->occupations.find(member)->second.proposal = id;
+        root->organization.jobs = std::move(jobs);
         if (detached) slot.publish(std::move(detached));
         const_cast<State &>(*slot).psychology = std::move(staged);
         return completed;
@@ -451,8 +578,8 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
         const auto resource = typed::TypedState::entity(root->world, held->resource);
         if (!resource || resource->lifecycle != typed::Lifecycle::active) return false;
     }
-    for (const auto edge : proposal.causes) {
-        const auto actor = t.find(edge.id)->request.actor;
+    const auto *course = assigned_course(t, proposal);
+    const auto permitted = [&](EntityId actor) {
         const auto profile = typed::TypedState::entity(root->world, actor);
         const auto it = root->occupations.find(actor);
         if (!profile || profile->lifecycle != typed::Lifecycle::active ||
@@ -467,8 +594,12 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
         if (!option.gates.allow() || view.tick < option.begin || view.tick >= option.end ||
             !rules.permit(root->world, actor, option.key, view.tick)) return false;
         if (p->contact != Contact::individual && (!contact(*root, actor, r.actor) || !contact(*root, r.actor, actor) ||
-            !rules.consent(actor, r.actor, p->contact, option))) return false;
-    }
+            (!course && !rules.consent(actor, r.actor, p->contact, option)))) return false;
+        return true;
+    };
+    if (course) return permitted(course->subject) && permitted(course->target);
+    for (const auto edge : proposal.causes)
+        if (edge.kind == CauseKind::association && !permitted(t.find(edge.id)->request.actor)) return false;
     return true;
 }
 
@@ -478,7 +609,13 @@ void Campaign::index_activity(const AgendaRecord &event) noexcept {
         return;
     const auto *p = method(root->policy(), op->provenance);
     if (!p || !p->transit) return;
-    for (auto edge : root->timeline.find(op->commitment)->request.causes) {
+    const auto &proposal = root->timeline.find(op->commitment)->request;
+    if (const auto *course = assigned_course(root->timeline, proposal)) {
+        root->occupations.find(course->subject)->second.location = p->site;
+        root->occupations.find(course->target)->second.location = p->site;
+    }
+    for (auto edge : proposal.causes) {
+        if (edge.kind == CauseKind::requires_success) continue;
         const auto actor = root->timeline.find(edge.id)->request.actor;
         root->occupations.find(actor)->second.location = p->site;
     }
@@ -501,17 +638,23 @@ void detail::Root::rebuild_activities(const Block &b) {
         }
         if (op->operation == Op::cancel) {
             const auto &parent = timeline.find(op->commitment)->request;
+            const auto *course = assigned_course(timeline, parent);
             require(operation(parent)->provenance == op->provenance &&
-                    std::ranges::any_of(parent.causes, [&](auto e) {
-                        return timeline.find(e.id)->request.actor == r.actor;
-                    }));
+                    ((course && (course->subject == r.actor || course->target == r.actor)) ||
+                     std::ranges::any_of(parent.causes, [&](auto e) {
+                        return e.kind == CauseKind::association && timeline.find(e.id)->request.actor == r.actor;
+                    })));
             continue;
         }
-        require(op->operation == Op::propose && !r.causes.empty() && r.causes.size() <= p->participants &&
-                (p->contact == Contact::individual || r.causes.size() >= 2));
+        require(op->operation == Op::propose && !r.causes.empty());
         std::vector<EntityId> members(0);
+        if (const auto *course = assigned_course(timeline, r)) {
+            members.push_back(course->subject);
+            members.push_back(course->target);
+        }
         for (auto edge : r.causes) {
             const auto *decision = timeline.find(edge.id);
+            if (edge.kind == CauseKind::requires_success) continue;
             const auto *wake = std::get_if<AgendaDecisionWake>(&decision->request.payload);
             require(wake && edge.kind == CauseKind::association &&
                     (!wake->requested_action || wake->requested_action == p->action) &&
@@ -520,10 +663,23 @@ void detail::Root::rebuild_activities(const Block &b) {
             members.push_back(decision->request.actor);
         }
         std::ranges::sort(members);
-        require(std::ranges::adjacent_find(members) == members.end() &&
+        require(!members.empty() && members.size() <= p->participants &&
+                (p->contact == Contact::individual || members.size() >= 2) &&
+                std::ranges::adjacent_find(members) == members.end() &&
                 std::ranges::binary_search(members, r.actor));
         std::vector<AgendaRequest> plan(0);
-        compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes, plan);
+        Credits roles{};
+        const auto count = credit_roles(*b.policy, timeline, organization, r, p->action, roles);
+        require(!count || count == members.size());
+        for (const auto edge : r.causes) {
+            if (edge.kind != CauseKind::requires_success) continue;
+            const auto &a = std::get<organization::Payload>(timeline.find(edge.id)->request.payload).act();
+            if (a.operation == organization::Operation::review) continue;
+            require(!organization.jobs.get(edge.id));
+            organization.jobs.put(edge.id, id);
+        }
+        compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes, plan,
+                std::span{roles}.first(count));
         bool arrived = false;
         for (const auto &expected : plan) {
             const auto *actual = timeline.find(expected.key.id);

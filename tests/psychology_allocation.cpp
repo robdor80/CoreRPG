@@ -1,4 +1,4 @@
-#include "fixtures/activity_fixture.hpp"
+#include "fixtures/continuity_fixture.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +46,73 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "continuity") {
+        namespace cf = continuity_fixture;
+        using enum TimelineStatus;
+        const auto policy = cf::training();
+        Campaign source;
+        cf::seed(source, policy);
+        cf::queue(source, 4, cf::reporter, {cf::Op::audit_staff, cf::lead_post});
+        cf::until(source, 6);
+        const auto prefix = save(source);
+        cf::until(source, 7);
+        const auto reference = save(source);
+        for (std::size_t i = 0;; ++i) {
+            Campaign world;
+            if (world.restore(prefix, cf::profile(), policy, branch, cf::config().limits) != cf::ok) return 70;
+            const auto held = world.capture();
+            failed = false;
+            cut = i;
+            current_operation = "training selection";
+            remaining = i;
+            const auto result = world.advance(7);
+            remaining = SIZE_MAX;
+            if (held.serialize() != prefix) return 71;
+            if (failed) {
+                if (result.status != allocation_failure) return 72;
+                const auto retry = save(world);
+                if (world.restore(retry, cf::profile(), policy, branch, cf::config().limits) != cf::ok) return 73;
+                cf::until(world, 7, 1);
+            } else if (result.status != completed) return 74;
+            if (save(world) != reference) return 75;
+            if (!failed) {
+                std::cout << "Continuity " << i << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "organization") {
+        namespace of = organization_fixture;
+        using enum TimelineStatus;
+        const auto policy = of::cooperative();
+        Campaign source;
+        of::coverage_pending(source, policy);
+        const auto prefix = save(source);
+        if (source.advance(6).status != completed) return 60;
+        const auto completed_prefix = save(source);
+        for (std::size_t i = 0;; ++i) {
+            Campaign world;
+            if (world.restore(prefix, of::profile(), policy, branch, of::config().limits) != of::ok) return 61;
+            const auto held = world.capture();
+            failed = false;
+            cut = i;
+            current_operation = "organizational coverage";
+            remaining = i;
+            const auto advanced = world.advance(6);
+            remaining = SIZE_MAX;
+            if (held.serialize() != prefix) return 62;
+            if (failed) {
+                if (advanced.status != allocation_failure) return 63;
+                const auto retry = save(world);
+                if (world.restore(retry, of::profile(), policy, branch, of::config().limits) != of::ok ||
+                    world.advance(6).status != completed || save(world) != completed_prefix) return 64;
+            } else {
+                if (advanced.status != completed || save(world) != completed_prefix) return 65;
+                std::cout << "Organization " << i << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
     if (argc == 2 && std::string_view(argv[1]) == "activity") {
         namespace af = activity_fixture;
         using enum TimelineStatus;

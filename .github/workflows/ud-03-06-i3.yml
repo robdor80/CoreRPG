@@ -1,0 +1,48 @@
+name: UD-03.06 I3 evidence
+on:
+  push:
+    branches: [codex/ud-03-06-i3-organizaciones]
+permissions:
+  contents: read
+jobs:
+  organization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build/i3 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/i3 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark corerpg_social_process corerpg_psychology_allocation
+      - name: Focused organizational verification
+        shell: bash
+        run: |
+          mkdir -p build/i3/evidence
+          ctest --test-dir build/i3 -R 'Organization' --verbose --output-on-failure --no-tests=error | tee build/i3/evidence/tests.log
+      - name: Accumulated R1, R3 and R5
+        shell: bash
+        run: |
+          git rev-parse HEAD > build/i3/evidence/commit
+          uname -a > build/i3/evidence/environment.log
+          g++ --version >> build/i3/evidence/environment.log
+          lscpu >> build/i3/evidence/environment.log
+          for n in 1000 10000; do
+            build/i3/tests/corerpg_psychology_benchmark "$n" i3b-active > "build/i3/evidence/$n.csv" 2> "build/i3/evidence/$n.log"
+            cat "build/i3/evidence/$n.log"
+          done
+          if build/i3/tests/corerpg_psychology_benchmark 30000 i3b-active > build/i3/evidence/r5.csv 2> build/i3/evidence/30000.log; then
+            mv build/i3/evidence/r5.csv build/i3/evidence/30000.csv
+          else
+            echo "R5 diagnostic stopped before the end of the fixture."
+          fi
+          cat build/i3/evidence/30000.log
+          python3 benchmarks/psychology/summarize.py build/i3/evidence/[13]*.csv > build/i3/evidence/summary.csv
+          python3 benchmarks/psychology/activity_report.py build/i3/evidence/[13]*.csv | tee build/i3/evidence/c07.txt
+      - name: Hash evidence
+        if: always()
+        shell: bash
+        run: |
+          cd build/i3/evidence
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-06-i3-active
+          path: build/i3/evidence

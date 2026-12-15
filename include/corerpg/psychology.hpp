@@ -94,6 +94,7 @@ struct Input {
     const ProceduralKey *origin;
     std::uint32_t recipe_version;
     std::uint64_t seed;
+    std::optional<organization::SelectionMode> training_mode{};
     // Derived independently per purpose. No access to live streams.
     std::optional<std::uint64_t> derive(std::string_view purpose) const noexcept;
 };
@@ -133,6 +134,7 @@ struct Policy {
     std::optional<social::Rules> social_rules{};
     std::optional<body::Rules> body_rules{};
     std::optional<autonomy::Rules> autonomy_rules{};
+    std::optional<organization::Rules> organization_rules{};
 };
 struct Receipt {
     std::uint64_t revision_before;
@@ -223,12 +225,20 @@ class Campaign final {
     std::unique_ptr<detail::Root> root;
     std::optional<autonomy::Intention> current_intention(EntityId) const;
     TimelineStatus admit_session(std::uint64_t, EntityId, std::span<const EntityId>,
-                                 const autonomy::Intention &, const autonomy::Intention *response = nullptr);
+                                 const autonomy::Intention &, const autonomy::Intention *response = nullptr,
+                                 std::uint64_t organization_order = 0,
+                                 std::span<const std::uint64_t> roles = {});
     bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end) const;
     bool stage_allowed(const AgendaRequest &) const;
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
     friend struct detail::Root;
+    friend class corerpg::Timeline;
+    [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
+    [[nodiscard]] TimelineStatus dispatch_organization(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus dispatch_continuity(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus staffing_changes(const AgendaRecord &);
+    [[nodiscard]] bool professional_stage(const AgendaRequest &) const;
     [[nodiscard]] TimelineStatus resolve_decision(const AgendaRecord &);
     [[nodiscard]] TimelineStatus wake_after(EntityId, const AgendaRecord &, DecisionTrigger);
     [[nodiscard]] autonomy::OperationalView project_decision(EntityId, std::uint32_t requested = 0) const;
@@ -261,6 +271,10 @@ class Campaign final {
                                                 const Policy &, Lineage, PersistenceLimits = {},
                                                 const typed::AdmissionCatalog * = nullptr,
                                                 const ContentCatalog * = nullptr);
+    // Bind an existing SAVE10 campaign to its first organizational catalog on a copy.
+    [[nodiscard]] CampaignArchiveStatus enable_organizations(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, Lineage, Migration &, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
@@ -282,6 +296,8 @@ class Campaign final {
     [[nodiscard]] std::optional<body::Reading> condition(EntityId principal, EntityId owner,
         std::string_view measure, body::Use = body::Use::self) const;
     [[nodiscard]] Snapshot capture() const;
+    // Synchronous save with optional disposable output capacity.
+    [[nodiscard]] Bytes serialize_once(Bytes *scratch = nullptr) const;
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;
     [[nodiscard]] std::uint64_t now() const;
@@ -301,6 +317,22 @@ class Campaign final {
     [[nodiscard]] TimelineStatus invite(std::uint64_t id, EntityId initiator, EntityId recipient);
     [[nodiscard]] TimelineStatus undertake(std::uint64_t id, EntityId initiator,
                                            std::span<const EntityId> cohort);
+    [[nodiscard]] TimelineStatus organize(std::uint64_t id, std::uint64_t due, EntityId actor,
+                                           const organization::Act &, std::uint64_t cause = 0);
+    [[nodiscard]] std::optional<TimedState> organization_result(EntityId principal, std::uint64_t id) const;
+    [[nodiscard]] std::optional<organization::Coverage> coverage(EntityId principal, EntityId post) const;
+    [[nodiscard]] std::optional<organization::Career> career(EntityId principal, EntityId person, EntityId unit) const;
+    [[nodiscard]] std::optional<CommitmentProgress> organizational_work(EntityId principal, std::uint64_t order) const;
+    [[nodiscard]] std::optional<organization::Registration> registration(EntityId principal, std::uint64_t id,
+        std::uint64_t grant = 0) const;
+    [[nodiscard]] std::optional<organization::StaffingReport> staffing_report(EntityId principal,
+        EntityId post, std::uint64_t grant = 0) const;
+    [[nodiscard]] std::optional<organization::CourseNotice> course_notice(EntityId principal,
+        std::uint64_t call, std::uint64_t grant = 0) const;
+    [[nodiscard]] std::vector<organization::CourseNotice> course_notices(EntityId principal,
+        EntityId unit, std::uint64_t after = 0, std::uint64_t grant = 0) const;
+    [[nodiscard]] std::optional<organization::TrainingRecord> training_record(EntityId principal,
+        std::uint64_t call, EntityId trainee, std::uint64_t grant = 0) const;
     [[nodiscard]] TimelineStatus withdraw(std::uint64_t id, EntityId participant);
     [[nodiscard]] std::optional<EntityId> location(EntityId principal, EntityId actor) const;
     [[nodiscard]] std::optional<CommitmentProgress> activity(EntityId principal, EntityId actor) const;

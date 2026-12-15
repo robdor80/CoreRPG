@@ -27,7 +27,21 @@ constexpr auto ok = CampaignArchiveStatus::success;
 using enum TimelineStatus;
 using Clock = std::chrono::steady_clock;
 EntityId resident(U i) { return EntityId{1 + i * 101}; }
-Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f) {
+namespace org = corerpg::organization;
+constexpr EntityId enterprise{2}, operations{3}, reserve_holder{4};
+constexpr RelationKind organizational_affiliation{61};
+constexpr EntityId academy{5}, bulletin{6};
+constexpr U training_tick = 1'000'000, skill = 71, provisional_skill = 72;
+U corrective_cases(U n) { return std::max<U>(3, n / 1000); }
+EntityId corrective_seat(U i) { return EntityId{10 + i}; }
+EntityId specialist(U i, U role) { return resident(101 + 4 * i + role); }
+
+U activity_wave(U n) { return n == 30000 ? 7500 : n / 2; }
+U professional_participants(U n) { return 20 * std::max<U>(1, (activity_wave(n) / 20) / 10); }
+bool professional(U n, U i) { return (i - 1) % activity_wave(n) < professional_participants(n); }
+EntityId seat(U i) { return EntityId{resident(i).value() - 1}; }
+
+Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -39,6 +53,33 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f) {
         people.push_back({resident(i), person, typed::Lifecycle::active, props});
         if (i)
             check(w.place_entity(resident(i), donor) == ContainmentChange::applied);
+    }
+    if (organizations) {
+        for (auto entity : {enterprise, operations, reserve_holder})
+            people.push_back({entity, person, typed::Lifecycle::active, props});
+        check(w.add_relation({reserve_holder, organizational_affiliation, operations}) == RelationChange::applied);
+        for (U i = 1; i <= n; ++i) {
+            if (!professional(n, i)) continue;
+            people.push_back({seat(i), person, typed::Lifecycle::active, props});
+            check(w.add_relation({resident(i), organizational_affiliation, operations}) == RelationChange::applied);
+        }
+        if (corrective) {
+            for (auto entity : {academy, bulletin})
+                people.push_back({entity, person, typed::Lifecycle::active, props});
+            for (U i = 0; i < corrective_cases(n); ++i) {
+                people.push_back({corrective_seat(i), person, typed::Lifecycle::active, props});
+                for (U a = 0; a < 4; ++a) {
+                    const auto who = specialist(i, a);
+                    if (!w.has_relation({who, organizational_affiliation, operations}))
+                        check(w.add_relation({who, organizational_affiliation, operations}) == RelationChange::applied);
+                    (void)w.learn_fact(who, FactKey{academy});
+                    if (a == 1) (void)w.learn_fact(who, FactKey{bulletin});
+                    for (U b = 0; b < 4; ++b)
+                        if (a != b) (void)w.learn_fact(who, FactKey{specialist(i, b)});
+                }
+            }
+        }
+        std::ranges::sort(people, {}, &typed::EntityEnrollment::entity);
     }
     for (U i = 0; i < 32; ++i)
         (void)rng.stream(i + 1).next();
@@ -167,7 +208,9 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool activities = argc == 3 && std::string_view(argv[2]) == "i2-active";
+    const bool corrective = argc == 3 && std::string_view(argv[2]) == "i3b-active";
+    const bool organizations = corrective || (argc == 3 && std::string_view(argv[2]) == "i3-active");
+    const bool activities = organizations || (argc == 3 && std::string_view(argv[2]) == "i2-active");
     const bool autonomous = activities || (argc == 3 && std::string_view(argv[2]) == "i1-active");
     const bool physical = autonomous || preflight || pressure30 || (argc == 3 && std::string_view(argv[2]) == "body");
     const bool integrated = physical || (argc == 3 && std::string_view(argv[2]) == "social");
@@ -181,7 +224,7 @@ int main(int argc, char **argv) {
     auto s = schema(true);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f);
+    const auto v7 = base(n, s, f, organizations, corrective);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -321,6 +364,29 @@ int main(int argc, char **argv) {
             for (const auto &action : rules.catalog) {
                 rules.procedures.push_back({action.action, 12, 7, 100 + action.action,
                     ai::Contact::cooperation, 20, {}, donor, {}, 0, 1,
+                    {{2, 2, donor, 1, "stock", "stock"}}});
+            }
+            if (corrective) {
+                rules.manifest.push_back('C');
+                Rule application;
+                application.version = 1;
+                application.action = 4;
+                application.begin = training_tick;
+                application.end = training_tick + 100;
+                application.credential = FactKey{bulletin};
+                application.aptitude = 5;
+                application.weights[static_cast<std::size_t>(Signal::aptitude)] = 10;
+                Rule lesson = application;
+                lesson.action = 5;
+                lesson.credential = FactKey{academy};
+                lesson.weights = {};
+                lesson.cost = 1;
+                Rule supervised = lesson;
+                supervised.action = 6;
+                rules.catalog.insert(rules.catalog.end(), {application, lesson, supervised});
+                rules.procedures.push_back({5, 12, 7, 105, ai::Contact::cooperation, 2, {}, donor, {}, 0, 1,
+                    {{2, 2, donor, 1, "stock", "stock"}, {2, 2, donor, 1, "stock", "stock"}}});
+                rules.procedures.push_back({6, 12, 7, 106, ai::Contact::cooperation, 2, {}, donor, {}, 0, 1,
                     {{2, 2, donor, 1, "stock", "stock"}}});
             }
             p.authorize = [](const WorldState &world, const AgendaRequest &r, const AgendaRecord *prior) noexcept {
@@ -714,6 +780,67 @@ int main(int argc, char **argv) {
         print_digest("intentions", image);
         Bytes(0).swap(image);
 
+        if (organizations) {
+            auto &rules = p.organization_rules.emplace();
+            rules.version = 1;
+            rules.manifest = {'R', '3', 'O', 1};
+            rules.affiliation = organizational_affiliation;
+            rules.units = {{enterprise, {}, donor}, {operations, enterprise, donor}};
+            rules.policy = [](const WorldState &, EntityId, const org::Act &, U) noexcept { return true; };
+            for (U i = 1; i <= n; ++i) {
+                if (!professional(n, i)) continue;
+                auto &position = rules.posts.emplace_back();
+                position.id = seat(i);
+                position.unit = operations;
+                position.candidates.push_back(resident(i));
+                if ((i - 1) % activity_wave(n) % 20 == 0) {
+                    const auto intent = c.intention(resident(i), resident(i));
+                    check(intent.has_value());
+                    position.action = intent->key.action;
+                    for (U j = 1; j < 20; ++j) position.team_posts.push_back(seat(i + j));
+                }
+            }
+            if (corrective) {
+                rules.suitability = [](EntityId, EntityId, const org::CandidateEvidence &file) noexcept {
+                    return static_cast<std::int32_t>(file.competence) + 1000;
+                };
+                rules.training_pass = [](EntityId, EntityId, std::uint32_t, const CommitmentProgress &) noexcept {
+                    return true;
+                };
+                std::vector<org::Post> additional;
+                for (U i = 0; i < corrective_cases(n); ++i) {
+                    auto &p = additional.emplace_back();
+                    p.id = corrective_seat(i);
+                    p.unit = operations;
+                    p.qualification = skill;
+                    p.candidates = {specialist(i, 0), specialist(i, 1), specialist(i, 2)};
+                    auto &casework = rules.continuity.emplace_back();
+                    casework.post = p.id;
+                    casework.supervisor = casework.responsible = donor;
+                    casework.instructor = specialist(i, 3);
+                    casework.application_action = 4;
+                    casework.training_action = 5;
+                    casework.minimum_qualified = 3;
+                    casework.forecast = 12;
+                    casework.application_ticks = 4;
+                    casework.correction_ticks = 40;
+                    casework.mandatory = casework.critical = true;
+                    casework.automatic = i != 0;
+                    casework.competence_dimension = 6;
+                    if (i == 0) {
+                        casework.provisional_qualification = provisional_skill;
+                        casework.emergency_supervisor = specialist(i, 3);
+                        casework.emergency_ticks = 8;
+                        casework.supervised_action = 6;
+                    }
+                }
+                rules.posts.insert(rules.posts.begin(), additional.begin(), additional.end());
+            }
+            measure("i3_bind", 0, n, [&] {
+                const auto historical = c.capture().serialize_once();
+                check(c.enable_organizations(historical, profile, p, branch, report, cfg.limits, &trusted) == ok);
+            });
+        }
         const auto initial_receipts = c.usage().receipts;
         const auto initial_episodes = c.usage().episodes;
         auto run_to = [&](U horizon) {
@@ -747,9 +874,58 @@ int main(int argc, char **argv) {
             run_to(++tick);
             // Shared practical lessons. Each seat needs a current individual
             // choice, consent, a capacity unit and a personal receipt.
-            const U wave = n == 30000 ? 7500 : n / 2;
+            const U wave = activity_wave(n);
+            U professional_sessions = 0, fulfilled_seats = 0, replacement_count = 0;
+            const auto org_act = [&](EntityId source, const org::Act &operative) {
+                const auto id = c.last_agenda_id() + 1;
+                const auto status = c.organize(id, tick, source, operative);
+                if (status != completed)
+                    std::cerr << "organization admission " << id << " tick " << tick << " scope "
+                              << operative.scope.value() << " operation " << int(operative.operation)
+                              << " status " << int(status) << '\n';
+                check(status == completed);
+                return id;
+            };
             for (U begin = 1; begin <= n; begin += wave) {
+                if (organizations) {
+                    ++tick;
+                    measure("i3_staff", static_cast<int>(begin), professional_participants(n), [&] {
+                        for (U i = begin; i < begin + professional_participants(n); ++i) {
+                            org_act(donor, {org::Operation::appoint, seat(i), i == 1 ? reserve_holder : resident(i),
+                                            {}, 0, 0, 0, {tick, tick + 5}});
+                            org_act(donor, {org::Operation::review, seat(i), {}, {}, 0, 0, 0, {tick, tick + 5}});
+                        }
+                    });
+                    run_to(tick);
+                    if (begin == 1) {
+                        check(c.coverage(donor, seat(1))->on_duty == reserve_holder);
+                        org_act(reserve_holder, {org::Operation::absence, operations, reserve_holder, {}, 0, 0,
+                            static_cast<U>(org::Absence::unexpected), {tick, tick + 5}});
+                        run_to(tick);
+                        check(c.coverage(donor, seat(1))->on_duty == resident(1));
+                        ++replacement_count;
+                    }
+                    for (U i = begin; i < begin + professional_participants(n); ++i) {
+                        const auto covered = c.coverage(donor, seat(i));
+                        check(covered && covered->on_duty == resident(i));
+                        ++fulfilled_seats;
+                    }
+                    if (begin != 1) ++tick;
+                    const auto delegation = org_act(donor, {org::Operation::delegate, operations, reserve_holder,
+                        {}, 0, 0, static_cast<U>(org::Permission::command), {tick, tick + 4}});
+                    for (U i = begin; i < begin + professional_participants(n); i += 20) {
+                        const auto &posts = p.organization_rules->posts;
+                        const auto position = std::ranges::lower_bound(posts, seat(i), {}, &org::Post::id);
+                        check(position != posts.end() && position->id == seat(i));
+                        const auto issuer = i == begin && begin != 1 ? reserve_holder : donor;
+                        org_act(issuer, {org::Operation::order, seat(i), resident(i), {}, 0,
+                            issuer == donor ? 0 : delegation, position->action, {tick, tick + 4}});
+                        ++professional_sessions;
+                    }
+                    run_to(tick);
+                }
                 for (U i = begin; i < begin + wave; i += 20) {
+                    if (organizations && professional(n, i)) continue;
                     std::array<EntityId, 20> group;
                     for (U j = 0; j < group.size(); ++j) group[j] = resident(i + j);
                     measure("i2_admit20", static_cast<int>(i), 20, [&] {
@@ -767,16 +943,21 @@ int main(int argc, char **argv) {
                     check(c.availability(donor)->reserved == 0);
                 }
             }
+            if (organizations)
+                std::cerr << "I3 sessions " << professional_sessions << " covered seats " << fulfilled_seats
+                          << " substitutions " << replacement_count << '\n';
             check(c.usage().pending == wave && c.usage().receipts == initial_receipts + n - wave);
             std::cerr << "I2 pending " << wave << " confirmed " << n - wave << " seats "
                       << c.availability(donor)->reserved << " episodes " << c.usage().episodes << '\n';
         }
+        auto persistence_samples = [&](const char *save_phase, const char *restore_phase) {
         for (int j = -1; j < 30; ++j) {
             const auto close = [](std::FILE *f) { std::fclose(f); };
             std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
             check(static_cast<bool>(file));
-            measure("i1_durable", j, 1, [&] {
-                image = activities ? c.capture().serialize_once(&image) : save(c);
+            measure(save_phase, j, 1, [&] {
+                image = corrective ? c.serialize_once(&image) :
+                    activities ? c.capture().serialize_once(&image) : save(c);
                 archive = image.size();
                 check(std::fwrite(image.data(), 1, image.size(), file.get()) == image.size());
                 check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
@@ -785,7 +966,7 @@ int main(int argc, char **argv) {
             // output image while independently reading and validating it.
             const auto digest = activities ? HistoryPersistence::hash(image) : ProceduralFingerprint{};
             if (activities) image.clear();
-            measure("i1_restore", j, 1, [&] {
+            measure(restore_phase, j, 1, [&] {
                 check(!std::fseek(file.get(), 0, SEEK_SET));
                 Bytes independent(0);
                 auto &from_disk = activities ? image : independent;
@@ -794,13 +975,15 @@ int main(int argc, char **argv) {
                 check(c.restore(from_disk, profile, p, branch, cfg.limits, &trusted) == ok);
             });
             if (activities) {
-                image = c.capture().serialize_once(&image);
+                image = corrective ? c.serialize_once(&image) : c.capture().serialize_once(&image);
                 check(HistoryPersistence::hash(image) == digest);
             } else check(save(c) == image);
         }
+        };
+        persistence_samples("i1_durable", "i1_restore");
         if (!activities) Bytes(0).swap(image);
         if (activities) {
-            run_to(first + 20);
+            run_to(std::max(first + 20, tick + 4));
             check(c.usage().receipts == initial_receipts + n && c.usage().episodes == initial_episodes + n);
             check(c.availability(donor)->available() == n);
             for (U i = 1; i <= n; ++i) {
@@ -811,13 +994,70 @@ int main(int argc, char **argv) {
                 check(row && row->values[0].event == result->checkpoint &&
                       row->values[5].event == result->checkpoint && row->values[5].effective() == 8);
             }
+            if (corrective) {
+                const auto baseline_decisions = decisions;
+                const auto setup = c.now() + 1;
+                const auto schedule = [&](U due, EntityId who, org::Act act) {
+                    const auto id = c.last_agenda_id() + 1;
+                    check(c.organize(id, due, who, act) == completed);
+                    return id;
+                };
+                const auto certify = [&](EntityId person, U credential) {
+                    const auto work = c.activity(person, person);
+                    check(work && work->state == CommitmentState::completed);
+                    const auto evaluated = schedule(setup, donor, {org::Operation::assess, operations, person,
+                                                                   {}, work->checkpoint, 0, 6, {}});
+                    schedule(setup, donor, {org::Operation::certify, operations, person,
+                                           {}, evaluated, 0, credential, {}});
+                };
+                for (U i = 0; i < corrective_cases(n); ++i) {
+                    certify(specialist(i, 0), skill);
+                    if (i == 0) {
+                        certify(specialist(i, 1), provisional_skill);
+                        certify(specialist(i, 3), skill);
+                    }
+                    schedule(setup, donor, {org::Operation::appoint, corrective_seat(i), specialist(i, 0),
+                        {}, 0, 0, 0, {setup, training_tick + 80}});
+                    schedule(setup, donor, {org::Operation::review, corrective_seat(i), {}, {},
+                        0, 0, 0, {setup, training_tick + 80}});
+                    schedule(training_tick, donor, {org::Operation::audit_staff, corrective_seat(i)});
+                }
+                schedule(training_tick + 1, specialist(0, 0), {org::Operation::absence, operations,
+                    specialist(0, 0), {}, 0, 0, static_cast<U>(org::Absence::unexpected),
+                    {training_tick + 1, training_tick + 16}});
+                run_to(training_tick + 6);
+                check(c.coverage(donor, corrective_seat(0))->on_duty == specialist(0, 1));
+                const auto active_case = c.staffing_report(donor, corrective_seat(1));
+                check(active_case && active_case->call);
+                const auto coursework = c.training_record(donor, active_case->call, specialist(1, 1));
+                check(coursework && coursework->procedure && coursework->outcome == org::CourseOutcome::pending);
+                persistence_samples("i3b_durable", "i3b_restore");
+                run_to(training_tick + 28);
+                check(c.coverage(donor, corrective_seat(0))->on_duty == specialist(0, 0));
+                U completed_courses = 0, volunteer = 0, mandatory = 0;
+                for (U i = 1; i < corrective_cases(n); ++i) {
+                    const auto result = c.staffing_report(donor, corrective_seat(i));
+                    check(result && result->qualified == 3 && result->closure);
+                    const auto notice = c.course_notice(donor, result->call);
+                    check(notice && notice->passed == 2 && !notice->failed);
+                    ++completed_courses;
+                    volunteer += c.training_record(donor, result->call, specialist(i, 1))->mode ==
+                                 org::SelectionMode::voluntary;
+                    mandatory += c.training_record(donor, result->call, specialist(i, 2))->mode ==
+                                 org::SelectionMode::mandatory;
+                }
+                check(volunteer == completed_courses && mandatory == completed_courses);
+                std::cerr << "I3B audits " << corrective_cases(n) << " courses " << completed_courses
+                          << " voluntary " << volunteer << " mandatory " << mandatory
+                          << " extraordinary 1 baseline decisions " << baseline_decisions << '\n';
+            }
             measure("i2_final", 0, n, [&] {
-                const auto final_image = c.capture().serialize_once(&image);
+                const auto final_image = corrective ? c.serialize_once(&image) : c.capture().serialize_once(&image);
                 check(!final_image.empty());
                 archive = final_image.size();
                 print_digest("drained", final_image);
             });
-            std::cerr << "I2 decisions " << decisions << " sessions " << n / 20
+            std::cerr << (organizations ? "I3 decisions " : "I2 decisions ") << decisions << " sessions " << n / 20
                       << " participants credited " << n << " effects " << effects << " events " << events << '\n';
             return 0;
         }

@@ -207,6 +207,12 @@ SerializedSnapshot Persistence::serialize_profiled(const CampaignSnapshot& snaps
     }
     std::vector<std::uint8_t> bytes(0);
     bytes.reserve(*encoded_size(snapshot, limits, storage));
+    append_validated(bytes, snapshot);
+    return {PersistenceStatus::success, std::move(bytes)};
+}
+
+void Persistence::append_validated(std::vector<std::uint8_t>& bytes, const CampaignSnapshot& snapshot) {
+    const auto offset = bytes.size();
     bytes.insert(bytes.end(), detail::save_magic.begin(), detail::save_magic.end());
     detail::append_integer(bytes, snapshot.format_version, 4);
     detail::append_integer(bytes, snapshot.rng_policy, 4);
@@ -275,9 +281,8 @@ SerializedSnapshot Persistence::serialize_profiled(const CampaignSnapshot& snaps
     }
     if (snapshot.typed_) typed::detail::append_state(bytes, *snapshot.typed_);
     if (snapshot.format_version == save_format_version_v5) typed::detail::append_origins(bytes, *snapshot.typed_);
-    const auto checksum = detail::save_checksum(bytes);
+    const auto checksum = detail::save_checksum(std::span<const std::uint8_t>{bytes}.subspan(offset));
     detail::append_integer(bytes, checksum, 4);
-    return {PersistenceStatus::success, std::move(bytes)};
 }
 
 DecodedSnapshot Persistence::deserialize(std::span<const std::uint8_t> bytes,
@@ -291,10 +296,11 @@ DecodedSnapshot Persistence::deserialize_typed(std::span<const std::uint8_t> byt
 }
 
 DecodedSnapshot Persistence::deserialize_profiled(std::span<const std::uint8_t> bytes,
-    const typed::Profile& profile, PersistenceLimits limits, ArchiveStorage storage) {
+    const typed::Profile& profile, PersistenceLimits limits, ArchiveStorage storage,
+    std::span<const std::uint8_t>* personal) {
     if (profile.save_budget.storage != storage) return {PersistenceStatus::profile_incompatible, {}};
     try {
-        return decode<true>(bytes, limits, &profile, storage);
+        return decode<true>(bytes, limits, &profile, storage, personal);
     } catch (const std::bad_alloc&) {
         return {PersistenceStatus::allocation_failure, {}};
     }
@@ -302,7 +308,8 @@ DecodedSnapshot Persistence::deserialize_profiled(std::span<const std::uint8_t> 
 
 template<bool typed_save>
 DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, PersistenceLimits limits,
-                                     const typed::Profile* profile, ArchiveStorage storage) {
+                                     const typed::Profile* profile, ArchiveStorage storage,
+                                     std::span<const std::uint8_t>* personal) {
     const auto ceiling = archive_ceilings(storage);
     if (storage == ArchiveStorage::autonomy) limits.max_bytes = std::min(limits.max_bytes, ceiling.root_bytes);
     if (bytes.size() > limits.max_bytes) {
@@ -323,7 +330,12 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         }
         return value;
     };
-    const auto version = static_cast<std::uint32_t>(read(4));
+    auto version = static_cast<std::uint32_t>(read(4));
+    if (personal) {
+        if (version != 12 || storage != ArchiveStorage::autonomy || !profile)
+            return {PersistenceStatus::unsupported_version, {}};
+        version = profile->admission ? save_format_version_v5 : save_format_version_v4;
+    }
     if constexpr (typed_save) {
         if (version != (profile->admission ? save_format_version_v5 : save_format_version_v4)) {
             if (version == save_format_version_v4 || version == save_format_version_v5)
@@ -341,7 +353,7 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     const bool procedural = version == save_format_version_v5;
     const auto header_size = with_knowledge ? detail::save_v3_header_size
         : extended ? detail::save_v2_header_size : detail::save_header_size;
-    const auto body_start = header_size + (procedural ? detail::save_v5_section_header_size
+    const auto body_start = header_size + (procedural || personal ? detail::save_v5_section_header_size
         : typed_save ? detail::save_v4_section_header_size : 0U);
     if (bytes.size() < body_start + 4) {
         return {PersistenceStatus::invalid_size, std::nullopt};
@@ -368,10 +380,10 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         if (section < typed::detail::typed_header_size || section > bytes.size() - body_start - 4)
             return {PersistenceStatus::invalid_size, {}};
         typed_size = static_cast<std::size_t>(section);
-        if (procedural) {
+        if (procedural || personal) {
             const auto origins = read(8);
             if (origins > ceiling.origin_bytes) return {PersistenceStatus::limit_exceeded, {}};
-            if (!origins || origins > bytes.size() - body_start - 4 - typed_size)
+            if (bool(origins) != procedural || origins > bytes.size() - body_start - 4 - typed_size)
                 return {PersistenceStatus::invalid_size, {}};
             procedural_size = static_cast<std::size_t>(origins);
         }
@@ -449,9 +461,21 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
     DecodedSnapshot result{PersistenceStatus::success, std::optional<CampaignSnapshot>{std::in_place}};
     auto& snapshot = *result.snapshot;
     std::shared_ptr<typed::detail::State> decoded_state;
+    std::span<const std::uint8_t> personal_section;
     if constexpr (typed_save) {
-        auto decoded = typed::detail::decode_state(bytes.subspan(body_end, typed_size),
-                                                 last, *profile);
+        auto typed_section = bytes.subspan(body_end, typed_size);
+        if (personal) {
+            constexpr std::size_t length_bytes = 8, minimum_personal_bytes = 40;
+            if (typed_section.size() < length_bytes + minimum_personal_bytes)
+                return {PersistenceStatus::invalid_size, {}};
+            position = body_end;
+            const auto core_length = read(length_bytes);
+            if (core_length > typed_section.size() - length_bytes - minimum_personal_bytes)
+                return {PersistenceStatus::invalid_size, {}};
+            personal_section = typed_section.subspan(length_bytes + core_length);
+            typed_section = typed_section.subspan(length_bytes, core_length);
+        }
+        auto decoded = typed::detail::decode_state(typed_section, last, *profile);
         if (decoded.status != PersistenceStatus::success) return {decoded.status, {}};
         decoded_state = std::move(decoded.state);
         if (procedural) {
@@ -554,6 +578,7 @@ DecodedSnapshot Persistence::decode(std::span<const std::uint8_t> bytes, Persist
         const auto origins = validate_snapshot_origins(snapshot, *snapshot.typed_, limits);
         if (origins != PersistenceStatus::success) return {origins, {}};
     }
+    if (personal) *personal = personal_section;
     return result;
 }
 

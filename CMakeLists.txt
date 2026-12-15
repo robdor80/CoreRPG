@@ -28,6 +28,8 @@ target_sources(
         src/timeline.cpp
         src/agenda.cpp
         src/activity.cpp
+        src/organization.cpp
+        src/continuity.cpp
         src/autonomy.cpp
         src/autonomy_campaign.cpp
         src/psychology.cpp
@@ -82,6 +84,7 @@ target_sources(
             include/corerpg/history.hpp
             include/corerpg/campaign_persistence.hpp
             include/corerpg/psychology.hpp
+            include/corerpg/organization.hpp
             include/corerpg/memory.hpp
             include/corerpg/physiology.hpp
             include/corerpg/social.hpp

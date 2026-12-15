@@ -59,9 +59,12 @@ public:
 private:
     friend class psych::Snapshot;
     friend struct psych::detail::Root;
-    static CampaignArchiveBytes serialize_profiled(const CampaignArchiveSnapshot&, PersistenceLimits);
+    static CampaignArchiveBytes serialize_profiled(const CampaignArchiveSnapshot&, PersistenceLimits,
+                                                    std::vector<std::uint8_t>* scratch = nullptr,
+                                                    std::size_t extra_capacity = 0);
     static DecodedCampaignArchive decode(std::span<const std::uint8_t>, PersistenceLimits,
-                                          const typed::Profile*, bool profiled = false);
+                                          const typed::Profile*, bool profiled = false,
+                                          std::span<const std::uint8_t>* personal = nullptr);
     static CampaignArchiveStatus restore_checked(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
         Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*,const typed::AdmissionCatalog* = nullptr);
 };

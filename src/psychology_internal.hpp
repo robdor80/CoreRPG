@@ -166,7 +166,41 @@ struct Occupation {
     U proposal{};
     EntityId location;
 };
+struct Organization {
+    using ScopeKey = std::pair<EntityId, EntityId>;
+    using Certification = std::tuple<EntityId, EntityId, U>;
+    Index<EntityId, U> appointments, nominal, coverage, duties, orders;
+    Index<ScopeKey, U> affiliates;
+    Index<std::tuple<EntityId, EntityId, EntityId>, U> relationships;
+    Index<ScopeKey, organization::Career> careers;
+    Index<Certification, U> credentials;
+    Index<EntityId, U> absences;
+    Index<U, U> closed, consent, jobs;
+    Index<EntityId, U> audits, corrections, contingencies, designations, trainee_busy, deferred_posts;
+    struct Course {
+        U resolution{};
+        std::uint16_t applications{}, voluntary{}, selected{}, passed{}, failed{};
+    };
+    Index<U, Course> courses;
+    Index<U, U> current_course, training_runs, training_results;
+    Index<Pair, U> applications, selections;
+
+};
+void describe_organizations(Bytes &, const Policy &);
+std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
+                                             EntityId, std::string_view, U tick);
 struct Root {
+    Organization organization;
+    void rebuild_organization(const Block &);
+    [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,
+        const AgendaRequest &, std::optional<U> replay) const;
+    [[nodiscard]] std::optional<U> organization_transition(const Block &, Organization &,
+        const AgendaRequest &, std::optional<U> replay = {}) const;
+    [[nodiscard]] bool organization_available(const Block &, EntityId, const organization::Post &,
+        U tick, bool busy) const;
+    [[nodiscard]] bool has_organization_authority(const Block &, const Organization &,
+        EntityId actor, EntityId unit, organization::Permission, U grant, U tick, EntityId target = {}) const;
+
     // Rebuilt solely from proposals and confirmed checkpoints.
     std::map<EntityId, Occupation> occupations{std::less<EntityId>{}};
     bool busy(EntityId) const noexcept;
@@ -192,7 +226,8 @@ struct Root {
     Decision decide(const Block &, const AgendaRecord &, EntityId, bool replay,
                     bool must_apply = false) const;
     CampaignArchiveStatus load_core(View, const typed::Profile &, PersistenceLimits,
-                                const typed::AdmissionCatalog *, const ContentCatalog *, Bytes *scratch = nullptr);
+                                const typed::AdmissionCatalog *, const ContentCatalog *, Bytes *scratch = nullptr,
+                                View *personal = nullptr);
     static CampaignArchiveBytes encode_core(const CampaignArchiveSnapshot &, PersistenceLimits);
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);

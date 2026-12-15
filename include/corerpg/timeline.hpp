@@ -6,6 +6,7 @@
 #include <corerpg/typed_state.hpp>
 #include <corerpg/temporal.hpp>
 #include <corerpg/commitment.hpp>
+#include <corerpg/organization.hpp>
 #include <set>
 #include <map>
 #include <memory>
@@ -118,7 +119,7 @@ struct AgendaDecisionWake {
 struct AgendaRequest {
     AgendaKey key;
     EntityId actor;
-    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep, AgendaDecisionWake> payload;
+    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep, AgendaDecisionWake, organization::Payload> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
 
     std::optional<AgendaLifecycle> lifecycle;
@@ -192,6 +193,7 @@ struct TimelineSnapshot final {
     std::optional<AgendaEvolution> evolution;
     std::uint32_t temporal_version{};
     bool commitments{};
+    std::uint8_t organizations{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
@@ -202,7 +204,7 @@ struct TimelineSnapshot final {
     TimelineSnapshot(TimelineSnapshot&& other)
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
           continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version},
-          commitments{other.commitments} {
+          commitments{other.commitments}, organizations{other.organizations} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);
@@ -363,6 +365,7 @@ private:
     void sift_down(std::size_t) noexcept;
     void sift_up(std::size_t) noexcept;
     void remove_queue_entry(std::size_t) noexcept;
+    void discard_appended(std::uint64_t first, std::optional<AgendaContinuation>) noexcept;
     [[nodiscard]] std::uint32_t& queue_position(AgendaKey) noexcept;
     void update_wake(std::uint32_t, std::optional<AgendaKey>) noexcept;
     void rebuild_temporal(const TimelineSnapshot&);
@@ -373,7 +376,7 @@ private:
     void rebuild(const TimelineSnapshot&);
     void swap(Timeline&) noexcept;
     [[nodiscard]] TimelineResult advance_extended(WorldState&, RandomStreams&, std::uint64_t,
-                                                  AgendaWorkBudget, AgendaAuthorization) noexcept;
+                                                  AgendaWorkBudget, AgendaAuthorization, psych::Campaign* = nullptr) noexcept;
     [[nodiscard]] bool live_session(const AgendaSession&) const noexcept;
     [[nodiscard]] bool live_delivery(const AgendaDelivery&) const noexcept;
     TimelineSnapshot state_;
