@@ -261,21 +261,15 @@ unsigned Block::schema() const noexcept {
     return expanded ? (policy->organization_rules ? (policy->organization_rules->continuity.empty() ? 6 : 7) : 5) : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1;
 }
 
-// A snapshot writes directly into its outer frame. During replay compare
-// each table in order, reusing one scratch buffer for the next table.
+// A snapshot writes directly into its outer frame. Restore streams the same
+// encoding through a bounded comparison buffer against the original bytes.
 void Block::append_to(Bytes &out, View expected) const {
     const auto offset = out.size();
-    const bool replay = !expected.empty();
-    if (replay) {
+    auto *comparison = expected.empty() ? nullptr : &expected;
+    if (comparison) {
         require(!offset && expected.size() == bytes);
-        out.reserve(std::max<U>(memories.count * episode_bytes, bytes / 4));
+        out.reserve(32 * 1024);
     }
-    const auto verify = [&] {
-        if (!replay) return;
-        require(out.size() <= expected.size() && std::ranges::equal(out, expected.first(out.size())));
-        expected = expected.subspan(out.size());
-        out.clear();
-    };
     put(out, schema(), 2);
     put(out, 0, 2);
     put(out, descriptor->size(), 4);
@@ -299,6 +293,7 @@ void Block::append_to(Bytes &out, View expected) const {
     }
     if (expanded)
         put(out, intentions_count, 4);
+    verify_block_chunk(out, comparison);
     rows.each([&](EntityId id, const auto &r) {
         const auto &p = profile(r->profile);
         put(out, id.value(), 8);
@@ -323,29 +318,29 @@ void Block::append_to(Bytes &out, View expected) const {
             put(out, static_cast<U>(i.value), 2);
             put(out, i.event, 8);
         }
+        verify_block_chunk(out, comparison);
     });
-    verify();
-    memories.encode(out);
-    verify();
-    society.encode(out);
-    verify();
+    memories.encode(out, comparison);
+    society.encode(out, comparison);
     if (policy->body_rules)
-        encode_bodies(out);
+        encode_bodies(out, comparison);
     intentions.each([&](EntityId actor, const autonomy::Intention &intention) {
         put(out, actor.value(), 8);
         put(out, intention.id, 8);
         put(out, intention.key.action, 4); put(out, intention.key.version, 4);
         put(out, intention.key.goal, 8); put(out, intention.key.destination.value(), 8);
         put(out, intention.expires, 8); put(out, intention.review, 8);
+        verify_block_chunk(out, comparison);
     });
     receipts.each([&](Pair k, Receipt r) {
         put(out, k.first, 8);
         put(out, k.second.value(), 8);
         put(out, r.revision_before, 8);
         put(out, static_cast<U>(r.outcome), 1);
+        verify_block_chunk(out, comparison);
     });
-    verify();
-    require(replay ? expected.empty() : out.size() - offset == bytes);
+    verify_block_chunk(out, comparison, true);
+    require(comparison ? expected.empty() : out.size() - offset == bytes);
 }
 Bytes Block::encode() const {
     Bytes out(0);

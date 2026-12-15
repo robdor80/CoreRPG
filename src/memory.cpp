@@ -206,7 +206,7 @@ void belief_bytes(Bytes &out, Belief b) {
     put(out, b.confidence, 1);
 }
 } // namespace
-void Memory::encode(Bytes &out) const {
+void Memory::encode(Bytes &out, View *comparison) const {
     journals.each([&](Shelf s, const auto &j) {
         for (const auto &e : *j) {
             const auto &o = e.fact;
@@ -231,6 +231,7 @@ void Memory::encode(Bytes &out) const {
             put(out, o.occurred.has_value(), 1);
             belief_bytes(out, e.then);
         }
+        verify_block_chunk(out, comparison);
     });
 }
 Decision Root::personal(const Block &b, const AgendaRecord &event, EntityId owner, bool replay,

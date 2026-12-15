@@ -1,4 +1,5 @@
 #include "agenda_internal.hpp"
+#include <ranges>
 #include <corerpg/psychology.hpp>
 #include "timeline_internal.hpp"
 #include "typed_persistence_internal.hpp"
@@ -546,9 +547,11 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
     return true;
 }
 
-bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_t revision, bool typed) {
+template<class Pending, class Terminal>
+bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std::uint64_t revision, bool typed,
+                             const Pending& pending, const Terminal& terminal) {
     if (!s.agenda || !config_valid(*s.agenda) || !s.records.empty() ||
-        s.pending.size() > s.agenda->max_pending) return false;
+        pending.size() > s.agenda->max_pending) return false;
     const bool evolved = s.evolution.has_value();
     if (s.production && (!s.commitments || s.organizations != 2)) return false;
     if (s.organizations > 2 || (s.organizations && s.agenda->storage != ArchiveStorage::autonomy)) return false;
@@ -556,14 +559,14 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
     if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = s.agenda->entry_bytes / (min_request + receipt_size);
-    if (s.pending.size() > max_records || s.terminal.size() > max_records - s.pending.size()) return false;
-    const auto count = s.pending.size() + s.terminal.size();
+    if (pending.size() > max_records || terminal.size() > max_records - pending.size()) return false;
+    const auto count = pending.size() + terminal.size();
     std::vector<const AgendaRecord*> by_id(count);
     std::vector<const AgendaRecord*> by_execution(0);
-    by_execution.reserve(s.terminal.size());
+    by_execution.reserve(terminal.size());
     std::optional<AgendaKey> next;
     std::uint64_t charged = 0;
-    const auto index = [&](const auto& records, bool pending) {
+    const auto index = [&](const auto& records, bool is_pending) {
         std::uint64_t previous = 0;
         for (const auto& record : records) {
             const auto& request = record.request;
@@ -576,7 +579,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
             const auto charge = request_size(request) + receipt_size;
             if (charge > s.agenda->entry_bytes - charged) return false;
             charged += charge;
-            if (pending) {
+            if (is_pending) {
                 if (record.receipt != AgendaReceipt{} || key.due < s.now ||
                     std::holds_alternative<AgendaTemporalCrossing>(request.payload) ||
                     (s.frontier && key <= *s.frontier)) return false;
@@ -588,7 +591,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         }
         return true;
     };
-    if (!index(s.pending, true) || !index(s.terminal, false)) return false;
+    if (!index(pending, true) || !index(terminal, false)) return false;
     const auto lookup = [&](std::uint64_t id) -> const AgendaRecord* {
         return id && id <= count ? by_id[id - 1] : nullptr;
     };
@@ -596,10 +599,10 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
     std::set<std::uint64_t> expiration_roots;
     for (const auto* record : by_id) {
         const auto& request = record->request;
-        const bool pending = record->receipt.state == TimedState::pending;
+        const bool is_pending = record->receipt.state == TimedState::pending;
         for (const auto& cause : request.causes) {
             const auto& parent = *lookup(cause.id);
-            if (parent.request.key >= request.key || (!pending && parent.receipt.state == TimedState::pending) ||
+            if (parent.request.key >= request.key || (!is_pending && parent.receipt.state == TimedState::pending) ||
                 (cause.kind == CauseKind::requires_success && std::holds_alternative<AgendaDecisionWake>(parent.request.payload)))
                 return false;
         }
@@ -663,6 +666,14 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
     return !s.continuation || (next && *next == s.continuation->next &&
         next->due <= s.continuation->horizon);
 }
+bool validate_agenda(const TimelineSnapshot& snapshot, std::uint64_t last, std::uint64_t revision, bool typed,
+                     const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+    if (pending && terminal)
+        return validate_agenda_records(snapshot, last, revision, typed,
+            std::views::values(*pending), std::views::values(*terminal));
+    return validate_agenda_records(snapshot, last, revision, typed, snapshot.pending, snapshot.terminal);
+}
+
 } // namespace detail
 
 std::uint32_t& Timeline::queue_position(AgendaKey key) noexcept {
@@ -805,7 +816,7 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(charged_bytes_, other.charged_bytes_);
 }
 
-void Timeline::rebuild(const TimelineSnapshot& snapshot) {
+void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
     state_.now = snapshot.now;
     state_.agenda = snapshot.agenda;
     state_.evolution = snapshot.evolution;
@@ -820,17 +831,20 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
             if (record.state == TimedState::pending)
                 queue_.push_back({record.action.due, AgendaClass::legacy, record.action.id});
     } else {
+        if (!records_decoded) {
+            for (const auto& record : snapshot.pending)
+                pending_.emplace_hint(pending_.end(), record.request.key.id, record);
+            for (const auto& record : snapshot.terminal)
+                terminal_.emplace_hint(terminal_.end(), record.request.key.id, record);
+        }
         const auto receipt_size = detail::agenda_receipt_size(state_.evolution.has_value());
-        queue_.reserve(snapshot.pending.size());
-        for (const auto& record : snapshot.pending) {
-            pending_.emplace_hint(pending_.end(), record.request.key.id, record);
+        queue_.reserve(pending_.size());
+        for (const auto& [id, record] : pending_) {
             queue_.push_back(record.request.key);
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
         }
-        for (const auto& record : snapshot.terminal) {
-            terminal_.emplace_hint(terminal_.end(), record.request.key.id, record);
+        for (const auto& [id, record] : terminal_)
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
-        }
         last_id_ = pending_.size() + terminal_.size();
         rebuild_temporal(snapshot);
         if (state_.evolution) {

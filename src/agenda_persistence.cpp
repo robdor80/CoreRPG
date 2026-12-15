@@ -367,7 +367,8 @@ void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
                          std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
-                         ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations, bool production_enabled) {
+                         ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations, bool production_enabled,
+                         AgendaRecordMap* pending_nodes, AgendaRecordMap* terminal_nodes) {
     s.production = production_enabled;
     s.organizations = organizations;
     s.commitments = commitments;
@@ -433,20 +434,33 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
     if (pending > reader.bytes.size() / min_record ||
         terminal > (reader.bytes.size() - pending * min_record) / (min_record + receipt_size))
         return AgendaDecode::size;
-    s.pending.reserve(static_cast<std::size_t>(pending));
-    s.terminal.reserve(static_cast<std::size_t>(terminal));
+    if (!pending_nodes) s.pending.reserve(static_cast<std::size_t>(pending));
+    if (!terminal_nodes) s.terminal.reserve(static_cast<std::size_t>(terminal));
     std::uint64_t charged = anchors * temporal_anchor_bytes;
     for (const bool is_terminal : {false, true}) {
         auto& records = is_terminal ? s.terminal : s.pending;
+        auto* nodes = is_terminal ? terminal_nodes : pending_nodes;
         const auto count = is_terminal ? terminal : pending;
+        std::uint64_t previous = 0;
         for (std::uint64_t i = 0; i < count; ++i) {
-            auto& record = records.emplace_back();
-            if (!reader.request(record.request, evolved, temporal, commitments, storage == ArchiveStorage::autonomy, organizations, production_enabled) || (is_terminal && !reader.receipt(record.receipt, evolved)))
-                return AgendaDecode::invalid;
-            const auto charge = request_size(record.request) + receipt_size;
+            AgendaRecord* record;
+            if (nodes) {
+                if (reader.bytes.size() < request_header) return AgendaDecode::invalid;
+                auto header = reader;
+                const auto id = header.get();
+                if (id <= previous || id > last_id) return AgendaDecode::invalid;
+                record = &nodes->try_emplace(nodes->end(), id)->second;
+                previous = id;
+            } else {
+                record = &records.emplace_back();
+            }
+            if (!reader.request(record->request, evolved, temporal, commitments,
+                                storage == ArchiveStorage::autonomy, organizations, production_enabled) ||
+                (is_terminal && !reader.receipt(record->receipt, evolved))) return AgendaDecode::invalid;
+            const auto charge = request_size(record->request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;
             charged += charge;
-            if (!is_terminal && (!next || record.request.key < *next)) next = record.request.key;
+            if (!is_terminal && (!next || record->request.key < *next)) next = record->request.key;
         }
     }
     if (flags == 3) {

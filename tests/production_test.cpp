@@ -188,6 +188,21 @@ TEST(Production, AnalyticalBalanceCapacityPrivacyAndDurableExactRetry) {
     corrupt[corrupt.size() / 2] ^= 0x80;
     const auto before = save(copy);
     EXPECT_NE(copy.restore(corrupt, schema, p, branch, config().limits), ok);
+    auto wrong_order = image;
+    U core_size{};
+    for (unsigned i = 0; i < 8; ++i) core_size |= U{image.at(24 + i)} << (8 * i);
+    const auto first_pending_id = 224 + core_size;
+    for (unsigned i = 0; i < 8; ++i)
+        wrong_order.at(first_pending_id + i) = image.at(56 + i);
+    std::uint32_t crc = 0xffffffffu;
+    for (const auto byte : std::span{wrong_order}.first(wrong_order.size() - 4)) {
+        crc ^= byte;
+        for (unsigned bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ ((crc & 1u) ? 0x82f63b78u : 0u);
+    }
+    for (unsigned i = 0; i < 4; ++i)
+        wrong_order.at(wrong_order.size() - 4 + i) = static_cast<std::uint8_t>(~crc >> (8 * i));
+    EXPECT_EQ(copy.restore(wrong_order, schema, p, branch, config().limits), CampaignArchiveStatus::invalid_timeline);
     auto wrong = p;
     wrong.production_manifest.back()++;
     EXPECT_NE(copy.restore(image, schema, wrong, branch, config().limits), ok);

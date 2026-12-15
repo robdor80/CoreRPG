@@ -162,14 +162,18 @@ Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLim
     const auto version = get(bytes, 8, 4);
     if (profile.save_budget.storage == ArchiveStorage::autonomy ? (version < 12 || version > 15) : version != 7)
         return Status::unsupported_version;
-    auto decoded = CampaignPersistence::decode(bytes, limits, &profile, true, personal);
+    // The continuity codec can decode directly to the new timeline's nodes.
+    // The old campaign and the decoded nodes remain separate until publication.
+    Timeline nodes;
+    auto *staged = personal ? &nodes : nullptr;
+    auto decoded = CampaignPersistence::decode(bytes, limits, &profile, true, personal, staged);
     if (decoded.status != Status::success)
         return decoded.status;
     // The decoded snapshot owns all records. Release the temporary core frame
     // before constructing the second timeline and its validation indexes.
     if (scratch) Bytes(0).swap(*scratch);
     return CampaignPersistence::restore_checked(*decoded.snapshot, world, rng, timeline, limits,
-        publication ? &publication->catalog : catalog, &profile, publication);
+        publication ? &publication->catalog : catalog, &profile, publication, staged);
 }
 
 CampaignArchiveBytes Root::encode_core(const CampaignArchiveSnapshot &snapshot, PersistenceLimits limits) {

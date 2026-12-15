@@ -159,6 +159,10 @@ struct AgendaRecord {
     [[nodiscard]] std::uint64_t fingerprint() const noexcept;
 };
 
+namespace detail {
+using AgendaRecordMap = std::map<std::uint64_t, AgendaRecord, std::less<std::uint64_t>>;
+}
+
 struct AgendaConfig {
     // Includes each record's eventual receipt. Actual bytes only are written.
     static constexpr std::uint64_t max_entry_bytes = 16 * 1024 * 1024;
@@ -382,7 +386,7 @@ private:
     [[nodiscard]] TimelineStatus execute_crossing(WorldState&, AgendaKey);
     [[nodiscard]] TimelineStatus apply_temporal_change(const AgendaRequest&, const AgendaTemporalChange&);
     void swap_queue_entries(std::size_t, std::size_t) noexcept;
-    void rebuild(const TimelineSnapshot&);
+    void rebuild(const TimelineSnapshot&, bool records_decoded = false);
     void swap(Timeline&) noexcept;
     [[nodiscard]] TimelineResult advance_extended(WorldState&, RandomStreams&, std::uint64_t,
                                                   AgendaWorkBudget, AgendaAuthorization, psych::Campaign* = nullptr) noexcept;
@@ -393,8 +397,8 @@ private:
     static constexpr std::uint32_t no_position = UINT32_MAX;
     std::vector<AgendaKey> queue_ = std::vector<AgendaKey>(0);
     std::vector<std::uint32_t> heap_positions_ = std::vector<std::uint32_t>(0);
-    std::map<std::uint64_t, AgendaRecord> pending_{std::less<std::uint64_t>{}};
-    std::map<std::uint64_t, AgendaRecord> terminal_{std::less<std::uint64_t>{}};
+    detail::AgendaRecordMap pending_{std::less<std::uint64_t>{}};
+    detail::AgendaRecordMap terminal_{std::less<std::uint64_t>{}};
     // Derived from terminal controls and admitted attempts.
     std::map<std::uint64_t, std::uint64_t> cancellations_{std::less<std::uint64_t>{}};
     using Grant = std::pair<std::uint64_t, std::uint64_t>;

@@ -64,8 +64,12 @@ private:
                                                     std::size_t extra_capacity = 0);
     static DecodedCampaignArchive decode(std::span<const std::uint8_t>, PersistenceLimits,
                                           const typed::Profile*, bool profiled = false,
-                                          std::span<const std::uint8_t>* personal = nullptr);
+                                          std::span<const std::uint8_t>* personal = nullptr,
+                                          Timeline* decoded_nodes = nullptr);
+    static CampaignArchiveStatus validate_records(const CampaignArchiveSnapshot&, PersistenceLimits,
+                                                   const Timeline* decoded_nodes);
     static CampaignArchiveStatus restore_checked(const CampaignArchiveSnapshot&,WorldState&,RandomStreams&,
-        Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*,const typed::AdmissionCatalog* = nullptr);
+        Timeline&,PersistenceLimits,const ContentCatalog*,const typed::Profile*,const typed::AdmissionCatalog* = nullptr,
+        Timeline* decoded_nodes = nullptr);
 };
 } // namespace corerpg

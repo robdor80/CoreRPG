@@ -207,7 +207,7 @@ bool Bodies::same(const Bodies& other) const noexcept {
     });
     return equal;
 }
-void Block::encode_bodies(Bytes& out) const {
+void Block::encode_bodies(Bytes& out, View *comparison) const {
     bodies.rows.each([&](EntityId id, const BodyPtr& p) {
         put(out, id.value(), 8);
         put(out, p->biology, 1);
@@ -219,6 +219,7 @@ void Block::encode_bodies(Bytes& out) const {
             put(out, static_cast<U>(c.rate), 4);
             put(out, c.cause, 8);
         }
+        verify_block_chunk(out, comparison);
     });
 }
 namespace {

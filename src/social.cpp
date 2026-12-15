@@ -259,7 +259,7 @@ bool Society::same(const Society &other) const {
     });
     return equal;
 }
-void Society::encode(Bytes &out) const {
+void Society::encode(Bytes &out, View *comparison) const {
     people.each([&](EntityId id, const auto &p) {
         for (const auto &e : p->edges) {
             put(out, id.value(), 8);
@@ -268,6 +268,7 @@ void Society::encode(Bytes &out) const {
             put(out, static_cast<U>(e.value), 2);
             put(out, e.event, 8);
         }
+        verify_block_chunk(out, comparison);
     });
     people.each([&](EntityId id, const auto &p) {
         for (const auto &row : p->goals) {
@@ -287,6 +288,7 @@ void Society::encode(Bytes &out) const {
                 put(out, g.links[i].key, 8);
             }
         }
+        verify_block_chunk(out, comparison);
     });
 }
 } // namespace corerpg::psych::detail

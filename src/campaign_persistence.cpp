@@ -8,6 +8,7 @@
 #include <array>
 #include <limits>
 #include <new>
+#include <ranges>
 
 namespace corerpg {
 namespace {
@@ -120,7 +121,13 @@ DecodedCampaignArchive CampaignPersistence::commitment_copy(const CampaignArchiv
 }
 
 CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapshot& s,PersistenceLimits limits) {
+    return validate_records(s, limits, nullptr);
+}
+CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiveSnapshot& s, PersistenceLimits limits,
+                                                             const Timeline* decoded_nodes) {
     if (s.timeline.agenda) {
+        if (decoded_nodes && (!s.timeline.pending.empty() || !s.timeline.terminal.empty()))
+            return CampaignArchiveStatus::invalid_timeline;
         const auto& config = *s.timeline.agenda;
         const bool typed = s.campaign.has_typed_profile();
         auto core_limits = detail::agenda_core_limits(config, s.timeline.evolution.has_value(), s.timeline.temporal_version != 0);
@@ -133,7 +140,9 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
             return CampaignArchiveStatus::limit_exceeded;
         if (Persistence::validate_profiled(s.campaign, *core_limits, config.storage) != PersistenceStatus::success)
             return CampaignArchiveStatus::core_rejected;
-        if (!detail::validate_agenda(s.timeline, s.campaign.last_entity_id, s.campaign.revision, typed))
+        const auto* pending = decoded_nodes ? &decoded_nodes->pending_ : nullptr;
+        const auto* terminal = decoded_nodes ? &decoded_nodes->terminal_ : nullptr;
+        if (!detail::validate_agenda(s.timeline, s.campaign.last_entity_id, s.campaign.revision, typed, pending, terminal))
             return CampaignArchiveStatus::invalid_timeline;
         if (typed) {
             const auto wrong_campaign = [&](const AgendaRecord& record) {
@@ -142,8 +151,12 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
                 if (step && step->effect()) transfer = step->effect();
                 return transfer && transfer->campaign != s.campaign.typed_->profile.campaign;
             };
-            if (std::ranges::any_of(s.timeline.pending, wrong_campaign) ||
-                std::ranges::any_of(s.timeline.terminal, wrong_campaign))
+            const bool mismatch = decoded_nodes
+                ? std::ranges::any_of(std::views::values(*pending), wrong_campaign) ||
+                  std::ranges::any_of(std::views::values(*terminal), wrong_campaign)
+                : std::ranges::any_of(s.timeline.pending, wrong_campaign) ||
+                  std::ranges::any_of(s.timeline.terminal, wrong_campaign);
+            if (mismatch)
                 return CampaignArchiveStatus::invalid_timeline;
         }
         return CampaignArchiveStatus::success;
@@ -233,7 +246,8 @@ DecodedCampaignArchive CampaignPersistence::deserialize_typed(std::span<const st
 }
 DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t> bytes,PersistenceLimits limits,
                                                     const typed::Profile* profile, bool profiled,
-                                                    std::span<const std::uint8_t>* personal) {
+                                                    std::span<const std::uint8_t>* personal,
+                                                    Timeline* decoded_nodes) {
     if (bytes.size()>limits.max_bytes) return {CampaignArchiveStatus::limit_exceeded,{}};
     if (bytes.size()<overhead) return {CampaignArchiveStatus::invalid_size,{}};
     if (!std::equal(magic.begin(),magic.end(),bytes.begin())) return {CampaignArchiveStatus::invalid_magic,{}};
@@ -260,7 +274,9 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         const auto organizations = static_cast<std::uint8_t>(expanded ? std::min<std::uint64_t>(2, version - 12) : 0);
         const bool production = version == 15;
         using enum detail::AgendaDecode;
-        switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments, storage, limits, organizations, production)) {
+        switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments, storage, limits, organizations, production,
+            decoded_nodes ? &decoded_nodes->pending_ : nullptr,
+            decoded_nodes ? &decoded_nodes->terminal_ : nullptr)) {
         case size: return {CampaignArchiveStatus::invalid_size, {}};
         case version: return {CampaignArchiveStatus::unsupported_version, {}};
         case limit: return {CampaignArchiveStatus::limit_exceeded, {}};
@@ -297,7 +313,7 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
             return {CampaignArchiveStatus::profile_incompatible, {}};
         if (decoded.status != PersistenceStatus::success) return {CampaignArchiveStatus::core_rejected, {}};
         s.campaign = std::move(*decoded.snapshot);
-        const auto status = validate(s, limits);
+        const auto status = validate_records(s, limits, decoded_nodes);
         if (status != CampaignArchiveStatus::success) return {status, {}};
         return result;
     }
@@ -357,14 +373,15 @@ CampaignArchiveStatus CampaignPersistence::restore_typed(const CampaignArchiveSn
 }
 CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchiveSnapshot& s,WorldState& w,RandomStreams& r,
         Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog,const typed::Profile* profile,
-        const typed::AdmissionCatalog* publication) {
+        const typed::AdmissionCatalog* publication, Timeline* decoded_nodes) {
     if (t.advancing_) return CampaignArchiveStatus::invalid_timeline;
     if (!profile && (w.typed_profile_active() || s.campaign.has_typed_profile()))
         return CampaignArchiveStatus::profile_incompatible;
-    const auto status=validate(s,limits);
-    if (status!=CampaignArchiveStatus::success) return status;
-    Timeline timeline;
-    timeline.rebuild(s.timeline); // Complete all allocating Timeline work before Core publishes.
+    const auto status = validate_records(s, limits, decoded_nodes);
+    if (status != CampaignArchiveStatus::success) return status;
+    Timeline empty;
+    auto& timeline = decoded_nodes ? *decoded_nodes : empty;
+    timeline.rebuild(s.timeline, decoded_nodes != nullptr);
     std::optional<typed::Profile> configured;
     std::optional<PersistenceLimits> legacy_guard;
     std::uint64_t stream_limit = UINT64_MAX;

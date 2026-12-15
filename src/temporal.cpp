@@ -126,7 +126,7 @@ bool validate_temporal(const TimelineSnapshot& s, std::uint64_t last, std::uint6
     std::map<TemporalIdentity, std::uint32_t> slots;
     std::multimap<std::uint64_t, std::uint32_t> openings;
     std::vector<History> histories(s.anchors.size());
-    std::size_t pending = s.pending.size();
+    std::size_t pending = by_id.size() - by_execution.size();
     std::optional<AgendaKey> last_wake;
     if (s.frontier && s.frontier->priority == AgendaClass::temporal_crossing) {
         const auto& crossing = std::get<AgendaTemporalCrossing>(by_id[s.frontier->id - 1]->request.payload);
