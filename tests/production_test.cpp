@@ -377,6 +377,8 @@ TEST(Production, ManualWorkKeepsItsPrefixAndResumesWithReplacement) {
         ASSERT_EQ(world.schedule(setup), completed);
         setup = gift(world.last_agenda_id() + 1, 2, 1, stranger, false);
         ASSERT_EQ(world.schedule(setup), completed);
+        setup = gift(world.last_agenda_id() + 1, 2, 1, witness, false);
+        ASSERT_EQ(world.schedule(setup), completed);
     }
     AgendaRequest capacity;
     capacity.key = {2, AgendaClass::autonomous, world.last_agenda_id() + 1};
@@ -392,6 +394,10 @@ TEST(Production, ManualWorkKeepsItsPrefixAndResumesWithReplacement) {
     for (auto actor : {helper, learner})
         ASSERT_EQ(world.wake(actor, world.last_agenda_id() + 1, 3, DecisionTrigger::opportunity, 0, 10), completed);
     until(world, 3);
+    const auto limited = world.decision_view(witness, witness);
+    ASSERT_TRUE(limited);
+    EXPECT_EQ(std::ranges::find(limited->options(), 10u, [](const auto &candidate) { return candidate.key.action; }),
+        limited->options().end());
     for (auto actor : {helper, learner, stranger})
         queue(world, 4, witness, {Op::affiliate, workshop_unit, actor, {}, 0, 0, 1});
     const auto appointment = queue(world, 4, witness, {Op::appoint, craft_lead, learner, {}, 0, 0, 0, {4, 25}});

@@ -161,6 +161,7 @@ struct Decision {
     bool changed() const noexcept { return physical || row || journal || portfolio; }
 };
 const autonomy::Procedure *method(const Policy &, U provenance) noexcept;
+bool knows_material_method(const Root &, EntityId, std::uint32_t action) noexcept;
 void describe_procedures(Bytes &, const Policy &);
 struct Occupation {
     U proposal{};

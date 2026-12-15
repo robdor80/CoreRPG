@@ -285,6 +285,14 @@ const autonomy::Procedure *detail::method(const Policy &policy, U provenance) no
     return it == methods.end() ? nullptr : &*it;
 }
 
+bool detail::knows_material_method(const Root &root, EntityId actor, std::uint32_t action) noexcept {
+    if (root.policy().production_manifest.empty()) return true;
+    const auto &methods = root.policy().autonomy_rules->procedures;
+    const auto recipe = std::ranges::lower_bound(methods, action, {}, &Procedure::action);
+    return recipe == methods.end() || recipe->action != action || !recipe->recipe_version ||
+        (!recipe->automated && access(root, actor, *recipe));
+}
+
 void detail::describe_procedures(Bytes &out, const Policy &policy) {
     const auto &rules = *policy.autonomy_rules;
     if (rules.procedures.empty()) return; // Exact G1 descriptor.
