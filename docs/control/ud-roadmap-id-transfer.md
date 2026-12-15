@@ -209,3 +209,15 @@ La [vertical organizativa](../phases/ud-03-06-i3-g3.md) y el [contrato I3](../ph
 | G8 | Certificación física acumulada en el ámbito autorizado para esa puerta. |
 
 La auditoría inicial o recurrente, la orden, el aviso, el compromiso, el recibo de formación, la acreditación, el parte de suficiencia y el relevo comparten causalidad y reloj. [Contrato ampliado](../phases/ud-03-06-i3-contrato.md) · [Expediente G3](../phases/ud-03-06-i3-g3.md)
+
+## UD-03.06 I4 · Transferencia a G4
+
+| Destino | Transferencia y condición |
+|---|---|
+| I5 | Reutilizar saldo tipado, reservas, solicitudes pendientes y actos materiales en la política de abastecimiento, transferencias, custodia logística y distribución. G5 conserva su propia autorización. |
+| I6 | Usar vectores experimentales, resultados negativos o inconclusos y revisiones como evidencia de proyectos. La aprobación de nuevas recetas necesita su autoridad y pruebas propias. |
+| UD-03.07 | D-06-STORE. Conservar causas, reservas pendientes y balances al estudiar retención, compactación y guardado segmentado. R5 permanece diagnóstico. |
+| Productos | Versionar recursos, unidades, tecnología, patrones, capacidad, consumo individual y reglas institucionales y monetarias. Cada producto fija su propia semántica. |
+| G8 | Repetir las verticales acumuladas y la continuidad en el ámbito autorizado para la certificación final. |
+
+[Contrato P19–P24](../phases/ud-03-06-i4-contrato.md) · [Matriz G4](../phases/ud-03-06-i4-g4.md)

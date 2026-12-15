@@ -313,3 +313,9 @@ Dirección Técnica autorizó P13–P18 desde el cierre de G2. El candidato 48cd
 ## UD-03.06 · Reapertura G3 · P14B, P16B y P17B
 
 La orden complementaria se tramita en la PR #75 desde `c32cd294d939b4c988c9aacdeffe85cf15294098`. Incluye auditoría preventiva de cobertura, expediente de subsanación, convocatoria, selección y formación efectiva, relevo ordinario y supervisado y escalada. Los mecanismos amplían el mismo escritor y agenda. La migración marcada SAVE12/CRPGTIME14 conserva el formato anterior en campañas sin la ampliación. El candidato `f4876664631606c8f06ddb1e98cb6efcc09173e9` superó [CI 6/6](https://github.com/robdor80/CoreRPG/actions/runs/49469575320) y 17 focales. R3 cumple C07 con 251,03 MiB incrementales, 4,97 MiB de margen y las 500 sesiones previas más nueve convocatorias correctoras. R5 conserva evidencia parcial y una incidencia diagnóstica en la modalidad de ingreso. El [expediente actualizado](../phases/ud-03-06-i3-g3.md#reapertura-de-g3--p14b-p16b-y-p17b) recoge la validación y la propuesta pendiente de Dirección Técnica. [Artefacto](https://github.com/robdor80/CoreRPG/actions/runs/49469567610/artifacts/16846442351)
+
+## UD-03.06 I4 · Candidato a G4
+
+I4 parte de la integración `c748d38c042575fa5ed61dc7d3a0ddcb5ec08b43` y de G3 ampliada ratificada. P19–P24 reúnen inventario tipado, reserva deducida de los recibos, checkpoints materiales compuestos, solicitudes institucionales, taller con relevo, automatización y ensayo con revisión. El perfil productivo añade CRPGTIME15 sobre SAVE12 con migración explícita de copia. [Contrato I4](../phases/ud-03-06-i4-contrato.md) · [Expediente G4 y matriz](../phases/ud-03-06-i4-g4.md)
+
+G4 requiere el dictamen de Dirección Técnica sobre la evidencia funcional y D05/C07. El objetivo obligatorio es R3 a 10.000 NPC y R5 se mantiene diagnóstico. La apertura de I5, la fusión y la certificación G8 conservan sus puertas.
