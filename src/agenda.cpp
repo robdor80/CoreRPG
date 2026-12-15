@@ -1,4 +1,5 @@
 #include "agenda_internal.hpp"
+#include <ranges>
 #include <corerpg/psychology.hpp>
 #include "timeline_internal.hpp"
 #include "typed_persistence_internal.hpp"
@@ -102,6 +103,22 @@ bool has_cause(const AgendaRequest& request, std::uint64_t id) noexcept {
     return std::ranges::any_of(request.causes, [id](const auto& cause) { return cause.id == id; });
 }
 
+std::span<const production::Movement> movements(const AgendaCommitmentStep& step) noexcept {
+    const auto* batch = step.batch();
+    return batch ? std::span<const production::Movement>{batch->movements}
+                 : std::span<const production::Movement>{};
+}
+
+std::optional<std::uint64_t> stock_amount(const WorldState& world, EntityId id) noexcept {
+    const auto read = typed::TypedState::property(world, id, typed::PropertyId{production::stock_property});
+    const auto* quantity = read.value ? std::get_if<typed::ScalarValue>(&*read.value) : nullptr;
+    if (!quantity) return {};
+    if (const auto* units = std::get_if<typed::UnsignedValue>(quantity)) return units->amount.value();
+    if (const auto* units = std::get_if<typed::FixedValue>(quantity); units && units->raw.value() >= 0)
+        return static_cast<std::uint64_t>(units->raw.value());
+    return {};
+}
+
 template<class Lookup>
 bool valid_commitment_references(const AgendaRequest& request, const AgendaCommitmentStep& step,
                                  const Lookup& find) noexcept {
@@ -119,13 +136,22 @@ bool valid_commitment_references(const AgendaRequest& request, const AgendaCommi
         if (!receipt || receipt->request.key >= request.key || !has_cause(request, id))
             return static_cast<const AgendaCommitment*>(nullptr);
         const auto* reserved = commitment_step(receipt->request);
-        return reserved && reserved->operation.operation == CommitmentOperation::reserve &&
+        return reserved && (reserved->operation.operation == CommitmentOperation::reserve ||
+             reserved->operation.operation == CommitmentOperation::reserve_stock) &&
             reserved->operation.commitment == op.commitment ? &reserved->operation : nullptr;
     };
     if (op.required_reservation && !reservation(op.required_reservation)) return false;
+    for (const auto& movement : movements(step)) {
+        if (!movement.reservation) continue;
+        const auto* reserved = reservation(movement.reservation);
+        if (!reserved || reserved->operation != CommitmentOperation::reserve_stock ||
+            reserved->resource != movement.stock || reserved->quantity != movement.quantity) return false;
+    }
     if (!op.reservation) return true;
     const auto* reserved = reservation(op.reservation);
-    return reserved && (!step.effect() || op.operation == CommitmentOperation::compensate ||
+    return reserved && (op.operation == CommitmentOperation::release ||
+        op.operation == CommitmentOperation::revoke_reservation ||
+        reserved->operation == CommitmentOperation::reserve) && (!step.effect() || op.operation == CommitmentOperation::compensate ||
         (step.effect()->source == reserved->resource && step.effect()->magnitude == reserved->quantity));
 }
 
@@ -197,6 +223,50 @@ typed::CompositeResult transfer(WorldState& world, const AgendaRequest& request,
         payload.provenance, revision, payload.action_kind, participants, reads, effects});
 }
 
+production::Outcome trial_outcome(const WorldState& world, const production::Batch& batch) noexcept {
+    const auto& trial = batch.trial;
+    if (!trial.measurement.is_valid()) return production::Outcome::ordinary;
+    const auto measured = stock_amount(world, trial.measurement);
+    if (!measured || !active_actor(world, trial.measurement)) return production::Outcome::inconclusive;
+    if (*measured < trial.unfavorable_below) return production::Outcome::unfavorable;
+    return *measured >= trial.favorable_from ? production::Outcome::favorable : production::Outcome::inconclusive;
+}
+
+typed::CompositeResult transform(WorldState& world, const AgendaRequest& request,
+                                 const AgendaCommitmentStep& step, production::Outcome outcome) noexcept {
+    const auto revision = world.revision();
+    std::array<typed::EntityTarget, production::max_movements + 1> participants;
+    std::array<typed::CompositeEffect, production::max_movements> effects;
+    std::size_t count = 0, selected = 1;
+    participants[0] = request.actor;
+    for (const auto& line : movements(step)) {
+        if (line.when != production::Outcome::ordinary && line.when != outcome) continue;
+        const auto entity = typed::TypedState::entity(world, line.stock);
+        if (!entity || entity->lifecycle != typed::Lifecycle::active || !stock_amount(world, line.stock))
+            return {{typed::StateStatus::invalid_property, revision, revision}};
+        if (line.stock != request.actor) participants[selected++] = line.stock;
+        effects[count++] = typed::EditEntity{line.stock, typed::AdjustProperty{
+            typed::PropertyId{production::stock_property}, line.quantity, line.reservation != 0}};
+    }
+    if (step.batch()->operation == production::Operation::move) {
+        const auto& lines = step.batch()->movements;
+        const auto& debit = lines[lines[0].reservation ? 0 : 1];
+        const auto& credit = lines[lines[0].reservation ? 1 : 0];
+        const auto source = typed::TypedState::entity(world, debit.stock);
+        const auto destination = typed::TypedState::entity(world, credit.stock);
+        if (source->type != destination->type)
+            return {{typed::StateStatus::invalid_property, revision, revision}};
+        effects[0] = typed::TransferProperty{debit.stock, typed::PropertyId{production::stock_property},
+            credit.stock, typed::PropertyId{production::stock_property}, debit.quantity};
+        count = 1;
+    }
+    const auto& op = step.operation;
+    return typed::TypedState::apply(world, typed::CompositeTransaction{
+        1, *typed::TypedState::campaign(world), request.key.id, op.principal, request.actor, op.authority,
+        op.provenance, revision, step.batch()->recipe, std::span{participants}.first(selected), {},
+        std::span{effects}.first(count)});
+}
+
 bool transfer_valid(const AgendaRequest& request, const AgendaTransfer& t, std::uint64_t last) noexcept {
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     const auto key = [](std::string_view value) {
@@ -212,11 +282,12 @@ bool transfer_valid(const AgendaRequest& request, const AgendaTransfer& t, std::
 }
 
 bool commitment_valid(const AgendaRequest& request, const AgendaCommitmentStep& step,
-                      std::uint64_t last, bool typed) noexcept {
+                      std::uint64_t last, bool typed, bool production_enabled) noexcept {
     using enum CommitmentOperation;
     const auto& op = step.operation;
     const auto kind = op.operation;
-    if (kind < propose || kind > compensate || op.commitment >= request.key.id ||
+    if (kind < propose || kind > reserve_stock || (kind == reserve_stock && !production_enabled) ||
+        op.commitment >= request.key.id ||
         op.reservation >= request.key.id || op.required_reservation >= request.key.id || op.participant.value() > last || op.resource.value() > last)
         return false;
     const bool system = kind == expire;
@@ -230,7 +301,7 @@ bool commitment_valid(const AgendaRequest& request, const AgendaCommitmentStep& 
         if (op.window.begin >= op.window.end || request.key.due >= op.window.end || !op.cursor) return false;
     } else if (op.window != CommitmentWindow{}) return false;
     if (op.participant.is_valid() != (kind == propose || kind == handoff) ||
-        op.resource.is_valid() != (kind == register_resource || kind == reserve) ||
+        op.resource.is_valid() != (kind == register_resource || kind == reserve || kind == reserve_stock) ||
         (op.quantity != 0) != op.resource.is_valid()) return false;
     if (kind == release || kind == revoke_reservation || kind == compensate) {
         if (!op.reservation) return false;
@@ -242,6 +313,38 @@ bool commitment_valid(const AgendaRequest& request, const AgendaCommitmentStep& 
         kind == handoff || kind == complete;
     if ((op.generation != 0) != fenced || (!fenced && kind != propose && op.cursor)) return false;
     if (typed && (kind == checkpoint || kind == compensate) && op.reservation && !step.effect()) return false;
+    if (production_enabled && step.effect() && (step.effect()->debit == production::stock_property ||
+        step.effect()->credit == production::stock_property)) return false;
+    if (const auto* batch = step.batch()) {
+        if (!typed || !production_enabled || kind != checkpoint || op.reservation || !batch->recipe ||
+            !batch->version || batch->trial.measurement.value() > last ||
+            (batch->trial.measurement.is_valid() ? batch->trial.unfavorable_below > batch->trial.favorable_from :
+                batch->trial.unfavorable_below || batch->trial.favorable_from) ||
+            batch->operation > production::Operation::sink ||
+            batch->movements.empty() || batch->movements.size() > production::max_movements)
+            return false;
+        if (batch->operation == production::Operation::move &&
+            (batch->movements.size() != 2 || batch->movements[0].quantity != batch->movements[1].quantity ||
+             bool(batch->movements[0].reservation) == bool(batch->movements[1].reservation))) return false;
+        EntityId previous;
+        std::size_t debits = 0;
+        for (const auto& movement : batch->movements) {
+            if (movement.stock <= previous || movement.stock.value() > last || !movement.quantity ||
+                movement.reservation >= request.key.id ||
+                movement.when > production::Outcome::inconclusive ||
+                (movement.when != production::Outcome::ordinary &&
+                    (!batch->trial.measurement.is_valid() || movement.reservation ||
+                     batch->operation == production::Operation::move ||
+                     batch->operation == production::Operation::source)) ||
+                (movement.reservation && movement.reservation == op.required_reservation)) return false;
+            previous = movement.stock;
+            debits += movement.reservation != 0;
+        }
+        const auto credits = batch->movements.size() - debits;
+        if ((batch->operation == production::Operation::source && debits) ||
+            (batch->operation == production::Operation::sink && credits) ||
+            (batch->operation == production::Operation::transform && (!debits || !credits))) return false;
+    }
     return !step.effect() || (typed && (kind == checkpoint || kind == compensate) &&
         step.effect()->principal == op.principal && step.effect()->authority == op.authority &&
         step.effect()->provenance == op.provenance && transfer_valid(request, *step.effect(), last));
@@ -250,12 +353,18 @@ bool commitment_valid(const AgendaRequest& request, const AgendaCommitmentStep& 
 bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool typed, bool blocked,
                    std::uint64_t prevention) noexcept {
     const auto& r = record.receipt;
+    const auto* material = commitment_step(record.request);
+    const bool reviewed_trial = material && material->batch() && material->batch()->trial.measurement.is_valid() &&
+        !prevention && !blocked && r.state == TimedState::accepted;
     if (r.state == TimedState::pending || r.state > TimedState::expired ||
         r.revision_before > r.revision_after || r.revision_after > revision ||
         r.rejection > ActionRejection::invalid_operation ||
         r.typed_status > typed::StateStatus::incompatible_catalog ||
         (r.intervention != prevention &&
-         (!std::holds_alternative<organization::Payload>(record.request.payload) || prevention || blocked))) return false;
+         (!std::holds_alternative<organization::Payload>(record.request.payload) || prevention || blocked) &&
+         !reviewed_trial)) return false;
+    if (reviewed_trial && (r.intervention < static_cast<unsigned>(production::Outcome::favorable) ||
+        r.intervention > static_cast<unsigned>(production::Outcome::inconclusive))) return false;
     const auto delta = r.revision_after - r.revision_before;
     const auto neutral = !delta && !r.roll && r.rejection == ActionRejection::none &&
         r.typed_status == typed::StateStatus::ok;
@@ -267,7 +376,8 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
                 : r.state == TimedState::accepted && r.rejection == ActionRejection::none &&
                   (act.operation == organization::Operation::review ||
                    act.operation == organization::Operation::audit_staff ||
-                   act.operation == organization::Operation::evaluate_course || !r.intervention));
+                   act.operation == organization::Operation::evaluate_course ||
+                   act.operation == organization::Operation::review_experiment || !r.intervention));
     }
     if (prevention) return neutral && r.state == TimedState::cancelled;
     if (expired(record.request)) return neutral && r.state == TimedState::expired;
@@ -280,14 +390,14 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
     if (const auto* step = commitment_step(record.request)) {
         if (r.roll || r.state == TimedState::no_change) return false;
         if (r.state == TimedState::accepted) {
-            if (!step->effect()) return neutral;
-            const auto expected = step->effect()->expected_revision;
-            return delta == 1 && r.rejection == ActionRejection::none &&
-                r.typed_status == typed::StateStatus::ok && (!expected || *expected == r.revision_before);
+            if (!step->effect() && !step->batch()) return neutral;
+            const auto* effect = step->effect();
+            return delta == 1 && r.rejection == ActionRejection::none && r.typed_status == typed::StateStatus::ok &&
+                (!effect || !effect->expected_revision || *effect->expected_revision == r.revision_before);
         }
         if (delta) return false;
         if (r.rejection == ActionRejection::precondition_failed) return r.typed_status == typed::StateStatus::ok;
-        return step->effect() && r.rejection == ActionRejection::none &&
+        return (step->effect() || step->batch()) && r.rejection == ActionRejection::none &&
             r.typed_status != typed::StateStatus::ok && r.typed_status != typed::StateStatus::allocation_failure &&
             r.typed_status != typed::StateStatus::limit_exceeded;
     }
@@ -330,6 +440,10 @@ std::uint64_t request_size(const AgendaRequest& request) noexcept {
     else if (const auto* step = commitment_step(request)) {
         bytes += commitment_payload;
         if (step->effect()) bytes += transfer_header + step->effect()->debit.size() + step->effect()->credit.size();
+        if (step->batch()) {
+            bytes += batch_header + movement_bytes * step->batch()->movements.size();
+            if (step->batch()->trial.measurement.is_valid()) bytes += trial_bytes;
+        }
     } else if (std::holds_alternative<organization::Payload>(request.payload))
         bytes += organization_payload;
     else bytes += legacy_payload;
@@ -370,7 +484,7 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
     return limits;
 }
 
-bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations) noexcept {
+bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled) noexcept {
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;
@@ -385,10 +499,12 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
     if (const auto* legacy = std::get_if<ActionOperation>(&request.payload)) {
         if (typed || request.key.priority != AgendaClass::legacy || !timed_operation_valid(*legacy, last)) return false;
     } else if (const auto* transfer = std::get_if<AgendaTransfer>(&request.payload)) {
+        if (production_enabled && (transfer->debit == production::stock_property ||
+            transfer->credit == production::stock_property)) return false;
         if (!typed || (request.key.priority != AgendaClass::legacy && request.key.priority != AgendaClass::autonomous) ||
             !transfer_valid(request, *transfer, last)) return false;
     } else if (const auto* step = commitment_step(request)) {
-        if (!commitments || !commitment_valid(request, *step, last, typed)) return false;
+        if (!commitments || !commitment_valid(request, *step, last, typed, production_enabled)) return false;
     } else if (const auto* change = std::get_if<AgendaTemporalChange>(&request.payload)) {
         if (!temporal || request.key.priority != AgendaClass::temporal_change || !change_valid(*change, last))
             return false;
@@ -409,7 +525,8 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
             (act.target.is_valid() && !entity(act.target)) || act.basis >= request.key.id ||
             act.grant >= request.key.id || request.causes.size() > 2 ||
             act.operation < organization::Operation::affiliate ||
-            act.operation > organization::Operation::defer_secondary ||
+            act.operation > (production_enabled ? organization::Operation::review_experiment :
+                                                  organization::Operation::defer_secondary) ||
             (organizations < 2 && act.operation > organization::Operation::require_declaration))
             return false;
     } else {
@@ -430,36 +547,39 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
     return true;
 }
 
-bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_t revision, bool typed) {
+template<class Pending, class Terminal>
+bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std::uint64_t revision, bool typed,
+                             const Pending& pending, const Terminal& terminal) {
     if (!s.agenda || !config_valid(*s.agenda) || !s.records.empty() ||
-        s.pending.size() > s.agenda->max_pending) return false;
+        pending.size() > s.agenda->max_pending) return false;
     const bool evolved = s.evolution.has_value();
+    if (s.production && (!s.commitments || s.organizations != 2)) return false;
     if (s.organizations > 2 || (s.organizations && s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
     if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = s.agenda->entry_bytes / (min_request + receipt_size);
-    if (s.pending.size() > max_records || s.terminal.size() > max_records - s.pending.size()) return false;
-    const auto count = s.pending.size() + s.terminal.size();
+    if (pending.size() > max_records || terminal.size() > max_records - pending.size()) return false;
+    const auto count = pending.size() + terminal.size();
     std::vector<const AgendaRecord*> by_id(count);
     std::vector<const AgendaRecord*> by_execution(0);
-    by_execution.reserve(s.terminal.size());
+    by_execution.reserve(terminal.size());
     std::optional<AgendaKey> next;
     std::uint64_t charged = 0;
-    const auto index = [&](const auto& records, bool pending) {
+    const auto index = [&](const auto& records, bool is_pending) {
         std::uint64_t previous = 0;
         for (const auto& record : records) {
             const auto& request = record.request;
             const auto& key = request.key;
             if (key.id <= previous || key.id > count || by_id[key.id - 1] ||
                 !request_valid(request, last, typed, evolved, s.temporal_version != 0, s.commitments,
-                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations)) return false;
+                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production)) return false;
             previous = key.id;
             by_id[key.id - 1] = &record;
             const auto charge = request_size(request) + receipt_size;
             if (charge > s.agenda->entry_bytes - charged) return false;
             charged += charge;
-            if (pending) {
+            if (is_pending) {
                 if (record.receipt != AgendaReceipt{} || key.due < s.now ||
                     std::holds_alternative<AgendaTemporalCrossing>(request.payload) ||
                     (s.frontier && key <= *s.frontier)) return false;
@@ -471,7 +591,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
         }
         return true;
     };
-    if (!index(s.pending, true) || !index(s.terminal, false)) return false;
+    if (!index(pending, true) || !index(terminal, false)) return false;
     const auto lookup = [&](std::uint64_t id) -> const AgendaRecord* {
         return id && id <= count ? by_id[id - 1] : nullptr;
     };
@@ -479,10 +599,10 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
     std::set<std::uint64_t> expiration_roots;
     for (const auto* record : by_id) {
         const auto& request = record->request;
-        const bool pending = record->receipt.state == TimedState::pending;
+        const bool is_pending = record->receipt.state == TimedState::pending;
         for (const auto& cause : request.causes) {
             const auto& parent = *lookup(cause.id);
-            if (parent.request.key >= request.key || (!pending && parent.receipt.state == TimedState::pending) ||
+            if (parent.request.key >= request.key || (!is_pending && parent.receipt.state == TimedState::pending) ||
                 (cause.kind == CauseKind::requires_success && std::holds_alternative<AgendaDecisionWake>(parent.request.payload)))
                 return false;
         }
@@ -519,7 +639,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
             const auto& op = step->operation;
             if ((op.operation == CommitmentOperation::propose && !expiration_roots.contains(request.key.id)) ||
                 !valid_commitment_prefix(request, commitments, *step, lookup) ||
-                !commitments.apply(op, request.key.id, request.key.due, request.actor)) return false;
+                !commitments.apply(op, request.key.id, request.key.due, request.actor, true, movements(*step))) return false;
         }
         if (step && is_expiration(request) && record.receipt.state == TimedState::rejected) {
             const auto commitment = commitments.commitments.find(step->operation.commitment);
@@ -546,6 +666,14 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
     return !s.continuation || (next && *next == s.continuation->next &&
         next->due <= s.continuation->horizon);
 }
+bool validate_agenda(const TimelineSnapshot& snapshot, std::uint64_t last, std::uint64_t revision, bool typed,
+                     const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+    if (pending && terminal)
+        return validate_agenda_records(snapshot, last, revision, typed,
+            std::views::values(*pending), std::views::values(*terminal));
+    return validate_agenda_records(snapshot, last, revision, typed, snapshot.pending, snapshot.terminal);
+}
+
 } // namespace detail
 
 std::uint32_t& Timeline::queue_position(AgendaKey key) noexcept {
@@ -635,6 +763,16 @@ const ReservationCapacity* Timeline::reservation_capacity(EntityId resource) con
     return found == commitments_.resources.end() ? nullptr : &found->second;
 }
 
+std::optional<ReservationCapacity> Timeline::stock(const WorldState& world, EntityId id) const noexcept {
+    if (!state_.production || !bound_to(world)) return {};
+    const auto amount = stock_amount(world, id);
+    if (!amount) return {};
+    const auto held = commitments_.held_stock.find(id);
+    const auto reserved = held == commitments_.held_stock.end() ? 0 : held->second;
+    if (reserved > *amount) return {};
+    return ReservationCapacity{*amount, reserved};
+}
+
 TimelineSnapshot Timeline::snapshot() const {
     if (advancing_) throw std::logic_error("campaign snapshot during agenda execution");
     auto snapshot = state_;
@@ -656,6 +794,7 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(state_.temporal_version, other.state_.temporal_version);
     swap(state_.commitments, other.state_.commitments);
     swap(state_.organizations, other.state_.organizations);
+    swap(state_.production, other.state_.production);
     commitments_.swap(other.commitments_);
     expirations_.swap(other.expirations_);
     state_.anchors.swap(other.state_.anchors);
@@ -677,12 +816,13 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(charged_bytes_, other.charged_bytes_);
 }
 
-void Timeline::rebuild(const TimelineSnapshot& snapshot) {
+void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
     state_.now = snapshot.now;
     state_.agenda = snapshot.agenda;
     state_.evolution = snapshot.evolution;
     state_.commitments = snapshot.commitments;
     state_.organizations = snapshot.organizations;
+    state_.production = snapshot.production;
     state_.frontier = snapshot.frontier;
     state_.continuation = snapshot.continuation;
     if (!extended()) {
@@ -691,17 +831,20 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
             if (record.state == TimedState::pending)
                 queue_.push_back({record.action.due, AgendaClass::legacy, record.action.id});
     } else {
+        if (!records_decoded) {
+            for (const auto& record : snapshot.pending)
+                pending_.emplace_hint(pending_.end(), record.request.key.id, record);
+            for (const auto& record : snapshot.terminal)
+                terminal_.emplace_hint(terminal_.end(), record.request.key.id, record);
+        }
         const auto receipt_size = detail::agenda_receipt_size(state_.evolution.has_value());
-        queue_.reserve(snapshot.pending.size());
-        for (const auto& record : snapshot.pending) {
-            pending_.emplace_hint(pending_.end(), record.request.key.id, record);
+        queue_.reserve(pending_.size());
+        for (const auto& [id, record] : pending_) {
             queue_.push_back(record.request.key);
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
         }
-        for (const auto& record : snapshot.terminal) {
-            terminal_.emplace_hint(terminal_.end(), record.request.key.id, record);
+        for (const auto& [id, record] : terminal_)
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
-        }
         last_id_ = pending_.size() + terminal_.size();
         rebuild_temporal(snapshot);
         if (state_.evolution) {
@@ -729,7 +872,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot) {
                 const auto& record = terminal_.find(key.id)->second;
                 if (const auto* step = commitment_step(record.request);
                     step && record.receipt.state == TimedState::accepted)
-                    commitments_.apply(step->operation, key.id, key.due, record.request.actor);
+                    commitments_.apply(step->operation, key.id, key.due, record.request.actor, true, movements(*step));
                 const auto* control = std::get_if<AgendaControl>(&record.request.payload);
                 if (!control || record.receipt.state != TimedState::accepted) continue;
                 if (control->kind == AgendaControlKind::revoke) {
@@ -770,7 +913,7 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
     const bool evolved = state_.evolution.has_value();
     if (!detail::request_valid(request, world.entity_count(), world.typed_profile_active(), evolved,
                                state_.temporal_version != 0, state_.commitments,
-                               state_.agenda->storage == ArchiveStorage::autonomy, state_.organizations))
+                               state_.agenda->storage == ArchiveStorage::autonomy, state_.organizations, state_.production))
         return TimelineStatus::invalid_request;
     const auto* step = commitment_step(request);
     const auto* transfer = std::get_if<AgendaTransfer>(&request.payload);
@@ -930,7 +1073,9 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const bool permitted = eligible && (!(control || change || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
-        if (permitted && !control && !wake && effects == budget.effects) return pause(TimelineStatus::effect_limit);
+        const auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
+        if (permitted && !control && !wake && step_cost > budget.effects - effects)
+            return pause(TimelineStatus::effect_limit);
         if (prevention) {
             receipt.state = TimedState::cancelled;
             receipt.intervention = prevention;
@@ -975,10 +1120,14 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                     const auto* required = reservation(op.required_reservation);
                     valid = required && active_actor(world, required->resource);
                 }
-                if (valid && step->effect()) {
-                    valid = commitments_.apply(op, key.id, key.due, request.actor, false);
+                const auto lines = movements(*step);
+                if (valid && (step->effect() || step->batch())) {
+                    valid = commitments_.apply(op, key.id, key.due, request.actor, false, lines);
                     if (valid) {
-                        const auto result = transfer(world, request, *step->effect());
+                        const auto outcome = step->batch() ? trial_outcome(world, *step->batch()) :
+                            production::Outcome::ordinary;
+                        const auto result = step->batch() ? transform(world, request, *step, outcome) :
+                            transfer(world, request, *step->effect());
                         if (result.status == typed::StateStatus::allocation_failure)
                             return pause(TimelineStatus::allocation_failure);
                         if (result.status == typed::StateStatus::limit_exceeded)
@@ -986,9 +1135,12 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                         receipt.typed_status = result.status;
                         receipt.revision_after = result.revision_after;
                         valid = result.status == typed::StateStatus::ok;
+                        if (valid) receipt.intervention = static_cast<unsigned>(outcome);
                     }
                 }
-                if (valid && commitments_.apply(op, key.id, key.due, request.actor))
+                const auto amount = op.operation == CommitmentOperation::reserve_stock
+                    ? stock_amount(world, op.resource) : std::optional<std::uint64_t>{UINT64_MAX};
+                if (valid && amount && commitments_.apply(op, key.id, key.due, request.actor, true, lines, *amount))
                     receipt.state = TimedState::accepted;
                 else {
                     receipt.state = TimedState::rejected;
@@ -1000,7 +1152,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             } catch (const std::length_error&) {
                 return pause(TimelineStatus::capacity_failure);
             }
-            ++effects;
+            effects += step_cost;
         } else if (permitted && org) {
             try {
                 const auto status = campaign->execute_organization(request, receipt);

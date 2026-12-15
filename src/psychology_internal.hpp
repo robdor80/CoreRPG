@@ -16,6 +16,15 @@ inline void require(bool test) {
     if (!test)
         throw Invalid{};
 }
+// Compare complete records in canonical order without buffering an entire table.
+inline void verify_block_chunk(Bytes &bytes, View *expected, bool flush = false) {
+    constexpr std::size_t chunk_bytes = 16 * 1024;
+    if (!expected || (!flush && bytes.size() < chunk_bytes)) return;
+    require(bytes.size() <= expected->size() && std::ranges::equal(bytes, expected->first(bytes.size())));
+    *expected = expected->subspan(bytes.size());
+    bytes.clear();
+}
+
 using Shelf = std::pair<EntityId, memory::Access>;
 inline constexpr U episode_bytes = 111;
 inline constexpr unsigned depth = 128;
@@ -40,7 +49,7 @@ struct Memory {
     void record(Shelf, std::shared_ptr<const Journal>);
     std::shared_ptr<const Journal> prepare(Shelf, U, U, const memory::Observation &, const State &,
                                            const memory::Rules &, bool replay) const;
-    void encode(Bytes &) const;
+    void encode(Bytes &, View *) const;
     bool same(const Memory &) const noexcept;
 };
 struct Edge {
@@ -74,7 +83,7 @@ struct Society {
     std::optional<Pressure> pressure(EntityId, social::Plan, unsigned extra = 0) const noexcept;
     bool reserve(EntityId, social::Plan);
     U record(EntityId, social::Plan, PortfolioPtr, bool);
-    void encode(Bytes &) const;
+    void encode(Bytes &, View *) const;
     bool same(const Society &) const;
 };
 U growth(social::Plan) noexcept;
@@ -117,7 +126,7 @@ struct Block {
     void reserve_body(const AgendaRequest &, EntityId);
     Decision physical(Decision, const AgendaRecord &, EntityId) const;
     void finish_body(const AgendaRequest &, EntityId, const Decision &);
-    void encode_bodies(Bytes &) const;
+    void encode_bodies(Bytes &, View *) const;
     Society society;
     social::Plan plan(const AgendaRequest &, EntityId) const noexcept;
     bool prepare_social(Decision &, const AgendaRequest &, EntityId) const;
@@ -161,6 +170,7 @@ struct Decision {
     bool changed() const noexcept { return physical || row || journal || portfolio; }
 };
 const autonomy::Procedure *method(const Policy &, U provenance) noexcept;
+bool knows_material_method(const Root &, EntityId, std::uint32_t action) noexcept;
 void describe_procedures(Bytes &, const Policy &);
 struct Occupation {
     U proposal{};

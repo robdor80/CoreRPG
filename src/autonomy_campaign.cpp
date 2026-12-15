@@ -160,7 +160,7 @@ autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32
     const auto busy = root->busy(actor);
     for (const auto &rule : policy.autonomy_rules->catalog) {
         if ((requested && requested != rule.action) || !recognized(facts, actor, rule.destination) ||
-            !recognized(facts, actor, rule.resource))
+            !recognized(facts, actor, rule.resource) || !knows_material_method(*root, actor, rule.action))
             continue;
         const auto *goal = objective(*root, actor, rule, facts);
         if (rule.objective && !goal)

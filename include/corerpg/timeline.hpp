@@ -91,7 +91,7 @@ public:
     AgendaCommitmentStep() = default;
     explicit AgendaCommitmentStep(const AgendaCommitment& operation) : operation{operation} {}
     AgendaCommitmentStep(const AgendaCommitmentStep& other) : operation{other.operation} {
-        if (other.effect_) set_effect(*other.effect_);
+        if (other.effect_) effect_ = std::make_unique<const Effect>(*other.effect_);
     }
     AgendaCommitmentStep(AgendaCommitmentStep&&) noexcept = default;
     AgendaCommitmentStep& operator=(AgendaCommitmentStep&&) noexcept = default;
@@ -99,14 +99,21 @@ public:
         if (this != &other) *this = AgendaCommitmentStep{other};
         return *this;
     }
-    void set_effect(const AgendaTransfer& effect) { effect_ = std::make_unique<const AgendaTransfer>(effect); }
-    [[nodiscard]] const AgendaTransfer* effect() const noexcept { return effect_.get(); }
+    void set_effect(const AgendaTransfer& effect) { effect_ = std::make_unique<const Effect>(effect); }
+    void set_batch(production::Batch batch) { effect_ = std::make_unique<const Effect>(std::move(batch)); }
+    [[nodiscard]] const AgendaTransfer* effect() const noexcept {
+        return effect_ ? std::get_if<AgendaTransfer>(effect_.get()) : nullptr;
+    }
+    [[nodiscard]] const production::Batch* batch() const noexcept {
+        return effect_ ? std::get_if<production::Batch>(effect_.get()) : nullptr;
+    }
     bool operator==(const AgendaCommitmentStep& other) const noexcept {
         return operation == other.operation && (effect_ && other.effect_
             ? *effect_ == *other.effect_ : effect_.get() == other.effect_.get());
     }
 private:
-    std::unique_ptr<const AgendaTransfer> effect_;
+    using Effect = std::variant<AgendaTransfer, production::Batch>;
+    std::unique_ptr<const Effect> effect_;
 };
 
 enum class DecisionTrigger : std::uint8_t { enrollment = 1, need, opportunity, commitment, permission, boundary };
@@ -152,6 +159,10 @@ struct AgendaRecord {
     [[nodiscard]] std::uint64_t fingerprint() const noexcept;
 };
 
+namespace detail {
+using AgendaRecordMap = std::map<std::uint64_t, AgendaRecord, std::less<std::uint64_t>>;
+}
+
 struct AgendaConfig {
     // Includes each record's eventual receipt. Actual bytes only are written.
     static constexpr std::uint64_t max_entry_bytes = 16 * 1024 * 1024;
@@ -194,6 +205,7 @@ struct TimelineSnapshot final {
     std::uint32_t temporal_version{};
     bool commitments{};
     std::uint8_t organizations{};
+    bool production{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
@@ -204,7 +216,7 @@ struct TimelineSnapshot final {
     TimelineSnapshot(TimelineSnapshot&& other)
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
           continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version},
-          commitments{other.commitments}, organizations{other.organizations} {
+          commitments{other.commitments}, organizations{other.organizations}, production{other.production} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);
@@ -316,6 +328,7 @@ public:
     [[nodiscard]] const CommitmentProgress* commitment(std::uint64_t id) const noexcept;
     [[nodiscard]] const ReservationProgress* reservation(std::uint64_t id) const noexcept;
     [[nodiscard]] const ReservationCapacity* reservation_capacity(EntityId) const noexcept;
+    [[nodiscard]] std::optional<ReservationCapacity> stock(const WorldState&, EntityId) const noexcept;
     [[nodiscard]] std::size_t pending_count() const noexcept { return queue_.size(); }
     [[nodiscard]] std::size_t terminal_count() const noexcept {
         return extended() ? terminal_.size() : state_.records.size() - queue_.size();
@@ -373,7 +386,7 @@ private:
     [[nodiscard]] TimelineStatus execute_crossing(WorldState&, AgendaKey);
     [[nodiscard]] TimelineStatus apply_temporal_change(const AgendaRequest&, const AgendaTemporalChange&);
     void swap_queue_entries(std::size_t, std::size_t) noexcept;
-    void rebuild(const TimelineSnapshot&);
+    void rebuild(const TimelineSnapshot&, bool records_decoded = false);
     void swap(Timeline&) noexcept;
     [[nodiscard]] TimelineResult advance_extended(WorldState&, RandomStreams&, std::uint64_t,
                                                   AgendaWorkBudget, AgendaAuthorization, psych::Campaign* = nullptr) noexcept;
@@ -384,8 +397,8 @@ private:
     static constexpr std::uint32_t no_position = UINT32_MAX;
     std::vector<AgendaKey> queue_ = std::vector<AgendaKey>(0);
     std::vector<std::uint32_t> heap_positions_ = std::vector<std::uint32_t>(0);
-    std::map<std::uint64_t, AgendaRecord> pending_{std::less<std::uint64_t>{}};
-    std::map<std::uint64_t, AgendaRecord> terminal_{std::less<std::uint64_t>{}};
+    detail::AgendaRecordMap pending_{std::less<std::uint64_t>{}};
+    detail::AgendaRecordMap terminal_{std::less<std::uint64_t>{}};
     // Derived from terminal controls and admitted attempts.
     std::map<std::uint64_t, std::uint64_t> cancellations_{std::less<std::uint64_t>{}};
     using Grant = std::pair<std::uint64_t, std::uint64_t>;

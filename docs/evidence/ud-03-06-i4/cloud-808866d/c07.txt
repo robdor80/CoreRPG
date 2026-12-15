@@ -1,0 +1,2 @@
+1000 samples 356 activity 278 peak i3_bind 0 p95_ns=143421 p99_ns=240153 activity_p95_ns=149688 activity_p99_ns=443519 rss_kib=66168 archive_bytes=8498137 save_p95_ns=66655085 restore_p95_ns=134390004 training_save_p95_ns=75466241 training_restore_p95_ns=149899417 over []
+10000 samples 3400 activity 2632 peak i3b_durable 0 p95_ns=228756 p99_ns=434914 activity_p95_ns=241405 activity_p99_ns=446106 rss_kib=264580 archive_bytes=30478899 save_p95_ns=361691080 restore_p95_ns=658915340 training_save_p95_ns=436991152 training_restore_p95_ns=876894937 over ['rss_kib']

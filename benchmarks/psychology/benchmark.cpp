@@ -1,6 +1,7 @@
 #include "../../src/psychology_internal.hpp"
 #include "../../tests/fixtures/memory_fixture.hpp"
 #include "../../tests/fixtures/physiology/pack.hpp"
+#include "../../tests/fixtures/production_fixture.hpp"
 #include "metrics.hpp"
 #include <chrono>
 #include <source_location>
@@ -19,6 +20,14 @@ void print_digest(const char* label, const Bytes& bytes) {
         std::cerr << hex[byte >> 4] << hex[byte & 15];
     std::cerr << " bytes " << bytes.size() << '\n';
 }
+void report_material(U checkpoint, const MaterialReceipt &event) {
+    for (const auto &line : event.batch.movements) {
+        if (line.when == production::Outcome::ordinary || static_cast<U>(line.when) == event.receipt.intervention)
+            std::cerr << "I4 material " << checkpoint << ' ' << event.batch.recipe << ' ' << event.batch.version
+                      << ' ' << event.receipt.intervention << ' ' << line.stock.value() << ' '
+                      << line.quantity << ' ' << line.reservation << '\n';
+    }
+}
 void check(bool b, std::source_location where = std::source_location::current()) {
     if (!b)
         throw std::runtime_error("benchmark invariant at " + std::to_string(where.line()));
@@ -31,6 +40,9 @@ namespace org = corerpg::organization;
 constexpr EntityId enterprise{2}, operations{3}, reserve_holder{4};
 constexpr RelationKind organizational_affiliation{61};
 constexpr EntityId academy{5}, bulletin{6};
+namespace product = production_fixture;
+constexpr EntityId feed_stock{50}, energy_stock{51}, products{52}, byproducts{53};
+constexpr std::array machines{EntityId{60}, EntityId{61}, EntityId{62}, EntityId{63}, EntityId{64}, EntityId{65}};
 constexpr U training_tick = 1'000'000, skill = 71, provisional_skill = 72;
 U corrective_cases(U n) { return std::max<U>(3, n / 1000); }
 EntityId corrective_seat(U i) { return EntityId{10 + i}; }
@@ -41,7 +53,7 @@ U professional_participants(U n) { return 20 * std::max<U>(1, (activity_wave(n) 
 bool professional(U n, U i) { return (i - 1) % activity_wave(n) < professional_participants(n); }
 EntityId seat(U i) { return EntityId{resident(i).value() - 1}; }
 
-Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective) {
+Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective, bool productive) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -53,6 +65,21 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bo
         people.push_back({resident(i), person, typed::Lifecycle::active, props});
         if (i)
             check(w.place_entity(resident(i), donor) == ContainmentChange::applied);
+    }
+    const std::array feed{product::amount(500, product::mass)};
+    const std::array energy{product::amount(500, product::energy)};
+    const std::array goods{product::amount(0, product::pieces)};
+    const std::array residue{product::amount(0, product::mass)};
+    if (productive) {
+        people.insert(people.end(), {{feed_stock, product::feed_type, typed::Lifecycle::active, feed},
+            {energy_stock, product::energy_type, typed::Lifecycle::active, energy},
+            {products, product::goods_type, typed::Lifecycle::active, goods},
+            {byproducts, product::residue_type, typed::Lifecycle::active, residue}});
+        for (const auto machine : machines)
+            people.push_back({machine, person, typed::Lifecycle::active, props});
+        for (const auto worker : {resident(n - 1), resident(n)})
+            for (const auto known : {feed_stock, energy_stock, products, byproducts, resident(n - 1), resident(n)})
+                if (known != worker) (void)w.learn_fact(worker, FactKey{known});
     }
     if (organizations) {
         for (auto entity : {enterprise, operations, reserve_holder})
@@ -208,7 +235,8 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool corrective = argc == 3 && std::string_view(argv[2]) == "i3b-active";
+    const bool productive = argc == 3 && std::string_view(argv[2]) == "i4-active";
+    const bool corrective = productive || (argc == 3 && std::string_view(argv[2]) == "i3b-active");
     const bool organizations = corrective || (argc == 3 && std::string_view(argv[2]) == "i3-active");
     const bool activities = organizations || (argc == 3 && std::string_view(argv[2]) == "i2-active");
     const bool autonomous = activities || (argc == 3 && std::string_view(argv[2]) == "i1-active");
@@ -222,9 +250,10 @@ int main(int argc, char **argv) {
         return 1;
     const auto initial = metrics::memory();
     auto s = schema(true);
+    if (productive) s = product::accounts(s);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f, organizations, corrective);
+    const auto v7 = base(n, s, f, organizations, corrective, productive);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -240,7 +269,7 @@ int main(int argc, char **argv) {
         for (unsigned i = 0; i < 5; ++i)
             profile.topics.push_back("test.pack:plot" + std::to_string(i));
         p.propose = [](const Input &in, Proposal &q) noexcept {
-            if (transfer(in.terminal.request)->action_kind == 3)
+            if (const auto *effect = transfer(in.terminal.request); effect && effect->action_kind == 3)
                 return true;
             if (!practice_credit(in, q))
                 return false;
@@ -257,7 +286,8 @@ int main(int argc, char **argv) {
         using namespace psych::memory;
         if (n != 1000)
             p.propose = [](const Input &in, Proposal &q) noexcept {
-                return transfer(in.terminal.request)->action_kind == 3 || practice_credit(in, q);
+                const auto *effect = transfer(in.terminal.request);
+                return (effect && effect->action_kind == 3) || practice_credit(in, q);
             };
         p.memory_rules = memory_fixture::remembered().memory_rules;
         p.memory_rules->manifest = {'B'};
@@ -841,6 +871,63 @@ int main(int argc, char **argv) {
                 check(c.enable_organizations(historical, profile, p, branch, report, cfg.limits, &trusted) == ok);
             });
         }
+        if (productive) {
+            const auto prior = p;
+            p.production_manifest = {'I', '4', 'R', '3', 1};
+            auto &recipes = p.autonomy_rules->procedures;
+            for (std::size_t i = 0; i < machines.size(); ++i) {
+                const auto trial = i < 2 ? production::Trial{energy_stock, 500, 500} : production::Trial{};
+                std::vector<product::ai::StageMaterial> lines{{feed_stock, 4, true}, {energy_stock, 3, true},
+                    {byproducts, 1, false}};
+                if (i != 1) lines.push_back({products, 2, false});
+                recipes.push_back(product::automatic(static_cast<std::uint32_t>(7 + i), machines[i], 2,
+                    std::move(lines), 8, trial));
+            }
+            auto &catalog = p.autonomy_rules->catalog;
+            product::ai::Rule manual;
+            manual.action = 13;
+            manual.version = 1;
+            manual.begin = training_tick + 30;
+            manual.end = training_tick + 45;
+            auto remaining = manual;
+            remaining.action = 14;
+            catalog.insert(catalog.end(), {manual, remaining});
+            product::ai::Procedure craft{13, 12, 7, 113, product::ai::Contact::cooperation,
+                2, {}, donor, {}, 0, 1, {}, 1};
+            product::ai::Stage stage;
+            stage.duration = 2;
+            stage.kind = 2;
+            stage.materials = {{feed_stock, 4, true}, {products, 2, false}};
+            craft.stages.push_back(stage);
+            stage.duration = 4;
+            stage.materials = {{energy_stock, 3, true}, {byproducts, 1, false}};
+            craft.stages.push_back(stage);
+            auto suffix = craft;
+            suffix.action = 14;
+            suffix.provenance = 114;
+            suffix.stages.erase(suffix.stages.begin());
+            recipes.insert(recipes.end(), {craft, suffix});
+            p.memory_rules->partition = [](const AgendaRequest &request, EntityId) noexcept {
+                return transfer(request) ? memory::Access::personal : memory::Access{};
+            };
+            p.body_rules->enroll = [](const AgendaRequest &request, EntityId) noexcept -> body::Key {
+                const auto *effect = transfer(request);
+                return effect && effect->action_kind == 1;
+            };
+            p.body_rules->apply = [](const AgendaRecord &event, EntityId who, body::Key, body::Effects &change) noexcept {
+                const auto *effect = transfer(event.request);
+                if (effect && who == effect->target && effect->action_kind == 2 && effect->magnitude == 1) {
+                    change.entries[change.count++] = {1, -40};
+                    change.entries[change.count++] = {4, 10, -2};
+                }
+                return true;
+            };
+            measure("i4_bind", 0, n, [&] {
+                const auto historic = c.serialize_once();
+                check(c.enable_production(historic, profile, p, branch, report, cfg.limits,
+                    &trusted, nullptr, &prior) == ok);
+            });
+        }
         const auto initial_receipts = c.usage().receipts;
         const auto initial_episodes = c.usage().episodes;
         auto run_to = [&](U horizon) {
@@ -1025,7 +1112,33 @@ int main(int argc, char **argv) {
                 schedule(training_tick + 1, specialist(0, 0), {org::Operation::absence, operations,
                     specialist(0, 0), {}, 0, 0, static_cast<U>(org::Absence::unexpected),
                     {training_tick + 1, training_tick + 16}});
+                std::array<U, machines.size() + 1> requests{};
+                if (productive) {
+                    for (std::size_t i = 0; i < machines.size(); ++i) {
+                        AgendaRequest registration;
+                        registration.key = {setup, AgendaClass::autonomous, c.last_agenda_id() + 1};
+                        registration.actor = donor;
+                        auto &op = registration.payload.emplace<AgendaCommitmentStep>().operation;
+                        op.operation = CommitmentOperation::register_resource;
+                        op.principal = 12;
+                        op.authority = 7;
+                        op.provenance = 90;
+                        op.resource = machines[i];
+                        op.quantity = 1;
+                        check(c.schedule(registration) == completed);
+                        requests[i] = schedule(training_tick + 5, donor,
+                            {org::Operation::request_production, operations, i == 1 ? byproducts : products,
+                             machines[i], 0, 0, 7 + i, {training_tick + 5, training_tick + 26}});
+                    }
+                    requests.back() = schedule(training_tick + 5, donor,
+                        {org::Operation::request_production, operations, products, machines.front(),
+                         0, 0, 7, {training_tick + 5, training_tick + 26}});
+                }
                 run_to(training_tick + 6);
+                if (productive) {
+                    const auto feed = c.stock(donor, feed_stock);
+                    check(feed && feed->remaining == 500 && feed->reserved == machines.size() * 4);
+                }
                 check(c.coverage(donor, corrective_seat(0))->on_duty == specialist(0, 1));
                 const auto active_case = c.staffing_report(donor, corrective_seat(1));
                 check(active_case && active_case->call);
@@ -1033,6 +1146,64 @@ int main(int argc, char **argv) {
                 check(coursework && coursework->procedure && coursework->outcome == org::CourseOutcome::pending);
                 persistence_samples("i3b_durable", "i3b_restore");
                 run_to(training_tick + 28);
+                if (productive) {
+                    const std::array stock_ids{feed_stock, energy_stock, products, byproducts};
+                    std::array<U, 4> balance{500, 500, 0, 0};
+                    std::array<U, 2> reviews{};
+                    for (std::size_t i = 0; i < machines.size(); ++i) {
+                        const auto job = c.organizational_work(donor, requests[i]);
+                        check(job && job->state == CommitmentState::completed);
+                        const auto receipt = c.material_receipt(donor, job->checkpoint);
+                        check(receipt && receipt->receipt.state == TimedState::accepted);
+                        report_material(job->checkpoint, *receipt);
+                        for (const auto &line : receipt->batch.movements) {
+                            if (line.when != production::Outcome::ordinary &&
+                                static_cast<U>(line.when) != receipt->receipt.intervention) continue;
+                            const auto index = std::ranges::find(stock_ids, line.stock) - stock_ids.begin();
+                            if (line.reservation) balance.at(index) -= line.quantity;
+                            else balance.at(index) += line.quantity;
+                        }
+                        if (i < reviews.size())
+                            reviews[i] = schedule(training_tick + 29, donor,
+                                {org::Operation::review_experiment, operations, {}, {}, job->checkpoint});
+                    }
+                    check(c.organizational_work(donor, requests.back())->state == CommitmentState::expired);
+                    check(balance == std::array<U, 4>{476, 482, 10, 6});
+                    for (std::size_t i = 0; i < stock_ids.size(); ++i) {
+                        const auto stock = c.stock(donor, stock_ids[i]);
+                        check(stock && stock->reserved == 0 && stock->remaining == balance[i]);
+                    }
+                    run_to(training_tick + 29);
+                    check(c.experiment_result(donor, reviews[0]) == production::Outcome::favorable);
+                    check(c.experiment_result(donor, reviews[1]) == production::Outcome::unfavorable);
+                    std::cerr << "I4 demand 7 completed 6 deferred 1 trials 2 balance 476 482 10 6\n";
+                    const std::array crew{resident(n - 1), resident(n)};
+                    const auto work = [&](U at, std::uint32_t method, U cause = 0) {
+                        for (const auto person : crew)
+                            check(c.wake(person, c.last_agenda_id() + 1, at, DecisionTrigger::opportunity,
+                                cause, method) == completed);
+                        run_to(at);
+                        check(c.undertake(c.last_agenda_id() + 1, crew.front(), crew) == completed);
+                    };
+                    work(training_tick + 30, 13);
+                    run_to(training_tick + 33);
+                    const auto prefix = c.activity(crew.front(), crew.front());
+                    check(prefix && prefix->cursor == 1 && c.stock(donor, feed_stock)->remaining == 472);
+                    report_material(prefix->checkpoint, *c.material_receipt(donor, prefix->checkpoint));
+                    check(c.withdraw(c.last_agenda_id() + 1, crew.front()) == completed);
+                    run_to(training_tick + 34);
+                    check(c.activity(crew.front(), crew.front())->state == CommitmentState::cancelled &&
+                        c.stock(donor, energy_stock)->reserved == 0);
+                    work(training_tick + 37, 14, prefix->checkpoint);
+                    run_to(training_tick + 43);
+                    const auto closed = c.activity(crew.front(), crew.front());
+                    check(closed && closed->state == CommitmentState::completed &&
+                        c.stock(donor, feed_stock)->remaining == 472 &&
+                        c.stock(donor, energy_stock)->remaining == 479 && c.stock(donor, products)->remaining == 12 &&
+                        c.stock(donor, byproducts)->remaining == 7);
+                    report_material(closed->checkpoint, *c.material_receipt(donor, closed->checkpoint));
+                    std::cerr << "I4 manual 2 workers, interrupted prefix and suffix, balance 472 479 12 7\n";
+                }
                 check(c.coverage(donor, corrective_seat(0))->on_duty == specialist(0, 0));
                 U completed_courses = 0, volunteer = 0, mandatory = 0;
                 for (U i = 1; i < corrective_cases(n); ++i) {

@@ -1,0 +1,52 @@
+Running main() from /workspace/CoreRPG-I4/build/i4/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Production.*:Organization*
+[==========] Running 18 tests from 3 test suites.
+[----------] Global test environment set-up.
+[----------] 6 tests from Organization
+[ RUN      ] Organization.VerticalWorkDelegationHandoffCareerAndRestoration
+[       OK ] Organization.VerticalWorkDelegationHandoffCareerAndRestoration (0 ms)
+[ RUN      ] Organization.CoverageDeficitRevocationAndReturn
+[       OK ] Organization.CoverageDeficitRevocationAndReturn (0 ms)
+[ RUN      ] Organization.PrivateRegistryIndependentConsentAndConflict
+[       OK ] Organization.PrivateRegistryIndependentConsentAndConflict (0 ms)
+[ RUN      ] Organization.HierarchiesAndExplicitMigration
+[       OK ] Organization.HierarchiesAndExplicitMigration (3 ms)
+[ RUN      ] Organization.InterruptedTeamResumesOnlyTheUnconfirmedStages
+[       OK ] Organization.InterruptedTeamResumesOnlyTheUnconfirmedStages (25 ms)
+[ RUN      ] Organization.AutonomousWorkAndConflictingAppointments
+[       OK ] Organization.AutonomousWorkAndConflictingAppointments (7 ms)
+[----------] 6 tests from Organization (38 ms total)
+
+[----------] 5 tests from OrganizationContinuity
+[ RUN      ] OrganizationContinuity.AutonomousCorrectionAndContinuity
+[       OK ] OrganizationContinuity.AutonomousCorrectionAndContinuity (15 ms)
+[ RUN      ] OrganizationContinuity.RankingMandatoryFailureAndUnstaffedEscalation
+[       OK ] OrganizationContinuity.RankingMandatoryFailureAndUnstaffedEscalation (3 ms)
+[ RUN      ] OrganizationContinuity.MigrationAndRestrictedSupervisedWork
+[       OK ] OrganizationContinuity.MigrationAndRestrictedSupervisedWork (4 ms)
+[ RUN      ] OrganizationContinuity.ProjectedAvailabilityAndRedeployment
+[       OK ] OrganizationContinuity.ProjectedAvailabilityAndRedeployment (0 ms)
+[ RUN      ] OrganizationContinuity.CredentialsForecastAndRevocationReopenTheCase
+[       OK ] OrganizationContinuity.CredentialsForecastAndRevocationReopenTheCase (0 ms)
+[----------] 5 tests from OrganizationContinuity (24 ms total)
+
+[----------] 7 tests from Production
+[ RUN      ] Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry
+[       OK ] Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry (1 ms)
+[ RUN      ] Production.ConcurrentRequestsAndUnauthorizedOrder
+[       OK ] Production.ConcurrentRequestsAndUnauthorizedOrder (0 ms)
+[ RUN      ] Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed
+[       OK ] Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed (0 ms)
+[ RUN      ] Production.PatternAndInstallationLossPreserveThePendingDemand
+[       OK ] Production.PatternAndInstallationLossPreserveThePendingDemand (0 ms)
+[ RUN      ] Production.AllocationFailurePreservesStockAndResumesExactly
+[       OK ] Production.AllocationFailurePreservesStockAndResumesExactly (0 ms)
+[ RUN      ] Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits
+[       OK ] Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits (0 ms)
+[ RUN      ] Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement
+[       OK ] Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement (0 ms)
+[----------] 7 tests from Production (5 ms total)
+
+[----------] Global test environment tear-down
+[==========] 18 tests from 3 test suites ran. (68 ms total)
+[  PASSED  ] 18 tests.

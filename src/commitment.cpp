@@ -14,11 +14,13 @@ void CommitmentLedger::swap(CommitmentLedger& other) noexcept {
     commitments.swap(other.commitments);
     reservations.swap(other.reservations);
     resources.swap(other.resources);
+    held_stock.swap(other.held_stock);
     active_participants.swap(other.active_participants);
 }
 
 bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::uint64_t tick,
-                             EntityId actor, bool publish_effect) {
+                             EntityId actor, bool publish_effect, std::span<const production::Movement> movements,
+                             std::uint64_t stock) {
     using enum CommitmentOperation;
     if (op.operation == propose) {
         CommitmentProgress initial;
@@ -36,7 +38,7 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
     if (op.operation == compensate) {
         const auto row = reservations.find(op.reservation);
         if (row == reservations.end() || row->second.commitment != op.commitment ||
-            row->second.state != ReservationState::consumed) return false;
+            row->second.state != ReservationState::consumed || row->second.material) return false;
         if (publish_effect) {
             auto& reservation = row->second;
             resources.find(reservation.resource)->second.remaining += reservation.quantity;
@@ -55,9 +57,15 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
     }
 
     const auto drop = [&](ReservationProgress& reservation, ReservationState state) noexcept {
-        auto& balance = resources.find(reservation.resource)->second;
-        balance.reserved -= reservation.quantity;
-        if (state == ReservationState::consumed) balance.remaining -= reservation.quantity;
+        if (reservation.material) {
+            const auto held = held_stock.find(reservation.resource);
+            held->second -= reservation.quantity;
+            if (!held->second) held_stock.erase(held);
+        } else {
+            auto& balance = resources.find(reservation.resource)->second;
+            balance.reserved -= reservation.quantity;
+            if (state == ReservationState::consumed) balance.remaining -= reservation.quantity;
+        }
         reservation.state = state;
     };
     const auto release_participant = [&]() noexcept {
@@ -137,9 +145,22 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
         if (op.reservation) {
             const auto reservation = reservations.find(op.reservation);
             if (reservation == reservations.end() || reservation->second.commitment != op.commitment ||
-                reservation->second.state != ReservationState::held) return false;
+                reservation->second.state != ReservationState::held || reservation->second.material) return false;
+        }
+        for (const auto& movement : movements) {
+            if (!movement.reservation) continue;
+            const auto row = reservations.find(movement.reservation);
+            if (row == reservations.end() || row->second.commitment != op.commitment ||
+                !row->second.material || row->second.state != ReservationState::held ||
+                row->second.resource != movement.stock || row->second.quantity != movement.quantity)
+                return false;
         }
         if (!publish_effect) return true;
+        for (const auto& movement : movements) {
+            if (!movement.reservation) continue;
+            release_one(movement.reservation, ReservationState::consumed);
+            reservations.find(movement.reservation)->second.consumption = id;
+        }
         if (op.reservation) {
             release_one(op.reservation, ReservationState::consumed);
             reservations.find(op.reservation)->second.consumption = id;
@@ -166,6 +187,27 @@ bool CommitmentLedger::apply(const AgendaCommitment& op, std::uint64_t id, std::
         if (tick != progress.window.end) return false;
         close(CommitmentState::expired);
         break;
+    case reserve_stock: {
+        if (progress.state == CommitmentState::proposed || progress.held == progress.reservations.size())
+            return false;
+        const auto existing = held_stock.find(op.resource);
+        const auto reserved = existing == held_stock.end() ? 0 : existing->second;
+        if (reserved > stock || op.quantity > stock - reserved) return false;
+        auto [balance, added] = held_stock.try_emplace(op.resource, reserved);
+        try {
+            if (!reservations.try_emplace(id, ReservationProgress{op.commitment, op.resource, op.quantity,
+                    ReservationState::held, true}).second) {
+                if (added) held_stock.erase(balance);
+                return false;
+            }
+        } catch (...) {
+            if (added) held_stock.erase(balance);
+            throw;
+        }
+        balance->second += op.quantity;
+        progress.reservations[progress.held++] = id;
+        break;
+    }
     case reserve: {
         const auto resource = resources.find(op.resource);
         if (progress.state == CommitmentState::proposed || progress.held == progress.reservations.size() ||

@@ -20,7 +20,8 @@ enum class Operation : std::uint8_t {
     register_relationship, end_registration, resolve_conflict, resume_work, require_declaration,
     audit_unit, audit_staff, correct_staff, publish_course, consider_course,
     apply_course, resolve_course, select_course, run_course, evaluate_course,
-    close_shortage, emergency_coverage, escalate_staff, contingency, redeploy_staff, supervised_work, defer_secondary
+    close_shortage, emergency_coverage, escalate_staff, contingency, redeploy_staff, supervised_work, defer_secondary,
+    request_production, authorize_production, review_experiment
 };
 
 // All IDs of acts refer to the one campaign agenda. A window is half-open.

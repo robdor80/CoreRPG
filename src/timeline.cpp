@@ -83,7 +83,7 @@ TimelineResult Timeline::advance(WorldState& world, RandomStreams& random, std::
 }
 
 bool Timeline::validate(const TimelineSnapshot& snapshot,std::uint64_t last,std::uint64_t revision) noexcept {
-    if (snapshot.agenda || snapshot.organizations || snapshot.commitments || snapshot.evolution || snapshot.temporal_version || !snapshot.anchors.empty() || snapshot.records.size()>max_records) return false;
+    if (snapshot.agenda || snapshot.production || snapshot.organizations || snapshot.commitments || snapshot.evolution || snapshot.temporal_version || !snapshot.anchors.empty() || snapshot.records.size()>max_records) return false;
     const TimedRecord* last_completed=nullptr;
     for (std::size_t i=0;i<snapshot.records.size();++i) {
         const auto& r=snapshot.records[i]; const auto& a=r.action;

@@ -1,0 +1,4 @@
+Run 49519024081, commit 808866d7debc041f6f5aae27c1b3bd90f828f690
+Artifact 16868093042 sha256 7c339a425118c32b7713765148902becf65e3c49ffbd4be82aaa7aba7ca789f0
+1000 samples 356 activity 278 peak i3_bind 0 p95_ns=112916 p99_ns=165547 activity_p95_ns=123171 activity_p99_ns=184438 rss_kib=66572 archive_bytes=8498137 save_p95_ns=56552831 restore_p95_ns=105716808 training_save_p95_ns=58713644 training_restore_p95_ns=115073709 over []
+10000 samples 3400 activity 2632 peak i3b_durable -1 p95_ns=191712 p99_ns=259132 activity_p95_ns=205627 activity_p99_ns=268399 rss_kib=265328 archive_bytes=30478899 save_p95_ns=255661568 restore_p95_ns=661451359 training_save_p95_ns=275765296 training_restore_p95_ns=713293295 over ['rss_kib']
