@@ -81,8 +81,22 @@ struct Writer {
             put(op.window.begin); put(op.window.end); put(op.quantity);
             put(op.cursor, 4); put(op.generation, 4);
             put(op.principal); put(op.authority); put(op.provenance);
-            put(commitment->effect() != nullptr, 1);
+            put(commitment->batch() ? 2 : commitment->effect() ? 1 : 0, 1);
             if (commitment->effect()) transfer(*commitment->effect());
+            if (const auto* batch = commitment->batch()) {
+                put(batch->recipe); put(batch->version, 4);
+                put(static_cast<unsigned>(batch->operation), 1);
+                put(batch->trial.measurement.is_valid(), 1);
+                put(batch->movements.size(), 1);
+                if (batch->trial.measurement.is_valid()) {
+                    put(batch->trial.measurement.value());
+                    put(batch->trial.unfavorable_below); put(batch->trial.favorable_from);
+                }
+                for (const auto& movement : batch->movements) {
+                    put(movement.stock.value()); put(movement.quantity); put(movement.reservation);
+                    put(static_cast<unsigned>(movement.when), 1);
+                }
+            }
         } else if (org) {
             const auto &act = org->act();
             put(static_cast<unsigned>(act.operation), 1);
@@ -168,7 +182,7 @@ struct Reader {
         return true;
     }
 
-    bool request(AgendaRequest& r, bool evolved, bool temporal, bool commitments, bool autonomy, bool organizations) {
+    bool request(AgendaRequest& r, bool evolved, bool temporal, bool commitments, bool autonomy, bool organizations, bool production_enabled) {
         if (bytes.size() < request_header) return false;
         r.key.id = get(); r.key.due = get(); r.actor = EntityId{get()};
         r.key.priority = static_cast<AgendaClass>(get(1));
@@ -222,11 +236,35 @@ struct Reader {
             op.generation = static_cast<std::uint32_t>(get(4));
             op.principal = get(); op.authority = get(); op.provenance = get();
             const auto effect = get(1);
-            if (effect > 1) return false;
-            if (effect) {
+            if (effect > (production_enabled ? 2U : 1U)) return false;
+            if (effect == 1) {
                 AgendaTransfer decoded;
                 if (!transfer(decoded)) return false;
                 step.set_effect(decoded);
+            }
+            if (effect == 2) {
+                if (bytes.size() < batch_header) return false;
+                production::Batch batch;
+                batch.recipe = get();
+                batch.version = static_cast<std::uint32_t>(get(4));
+                batch.operation = static_cast<production::Operation>(get(1));
+                const auto experimental = get(1), count = get(1);
+                if (experimental > 1 || (experimental && bytes.size() < trial_bytes)) return false;
+                if (experimental) {
+                    batch.trial.measurement = EntityId{get()};
+                    if (!batch.trial.measurement.is_valid()) return false;
+                    batch.trial.unfavorable_below = get();
+                    batch.trial.favorable_from = get();
+                }
+                if (!count || count > production::max_movements || count > bytes.size() / movement_bytes)
+                    return false;
+                batch.movements.reserve(static_cast<std::size_t>(count));
+                for (std::size_t i = 0; i < count; ++i) {
+                    const EntityId stock{get()};
+                    const auto quantity = get(), reservation = get();
+                    batch.movements.push_back({stock, quantity, reservation, static_cast<production::Outcome>(get(1))});
+                }
+                step.set_batch(std::move(batch));
             }
         } else if (tag == 8 && organizations) {
             if (bytes.size() < organization_payload) return false;
@@ -287,7 +325,7 @@ void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapsh
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
-    writer.put(s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
+    writer.put(s.production ? 15 : s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
                s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
@@ -329,7 +367,8 @@ void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
                          std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
-                         ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations) {
+                         ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations, bool production_enabled) {
+    s.production = production_enabled;
     s.organizations = organizations;
     s.commitments = commitments;
     if (bytes.size() < archive_overhead(evolved, temporal)) return AgendaDecode::size;
@@ -402,7 +441,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
         const auto count = is_terminal ? terminal : pending;
         for (std::uint64_t i = 0; i < count; ++i) {
             auto& record = records.emplace_back();
-            if (!reader.request(record.request, evolved, temporal, commitments, storage == ArchiveStorage::autonomy, organizations) || (is_terminal && !reader.receipt(record.receipt, evolved)))
+            if (!reader.request(record.request, evolved, temporal, commitments, storage == ArchiveStorage::autonomy, organizations, production_enabled) || (is_terminal && !reader.receipt(record.receipt, evolved)))
                 return AgendaDecode::invalid;
             const auto charge = request_size(record.request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;

@@ -78,7 +78,8 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
     }
     const auto new_size = writing ? n + 8 + block_size + (version == 4 ? 8 : 0)
                                   : n - (typed - core) - (origins ? 0 : 8);
-    const auto outer_version = writing ? time_version : schema >= 5 ? time_version : 7U;
+    const auto outer_version = writing && time_version == 14 && get(source, 8, 4) == 15 ? 15U
+        : writing || schema >= 5 ? time_version : 7U;
     if (mutable_frame) {
         auto &frame = *mutable_frame;
         const auto typed_start = header + pos + (version == 4 ? 8 : 0);
@@ -138,6 +139,14 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
 #endif
 }
 
+void describe_production(Bytes &out, const Policy &p) {
+    if (p.production_manifest.empty()) return;
+    require(p.production_manifest.size() <= 4096);
+    put(out, 1, 4);
+    put(out, p.production_manifest.size(), 4);
+    append(out, p.production_manifest);
+}
+
 void check_request(const Block &b, const AgendaRequest &r) {
     require(!r.lifecycle || !r.lifecycle->expires_at || r.key.due < *r.lifecycle->expires_at);
     for (auto id : audience(r)) {
@@ -151,7 +160,7 @@ void check_request(const Block &b, const AgendaRequest &r) {
 Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLimits limits,
                        const typed::AdmissionCatalog *publication, const ContentCatalog *catalog, Bytes *scratch, View *personal) {
     const auto version = get(bytes, 8, 4);
-    if (profile.save_budget.storage == ArchiveStorage::autonomy ? (version < 12 || version > 14) : version != 7)
+    if (profile.save_budget.storage == ArchiveStorage::autonomy ? (version < 12 || version > 15) : version != 7)
         return Status::unsupported_version;
     auto decoded = CampaignPersistence::decode(bytes, limits, &profile, true, personal);
     if (decoded.status != Status::success)
@@ -171,7 +180,8 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     const bool expanded = state().profile.save_budget.storage == ArchiveStorage::autonomy;
     if ((expanded && !p.body_rules) || (p.organization_rules ? (p.organization_rules->continuity.empty() ? 1 : 2) : 0) !=
         timeline.state_.organizations ||
-        (p.organization_rules && (!expanded || !p.autonomy_rules)))
+        (p.organization_rules && (!expanded || !p.autonomy_rules)) ||
+        (!p.production_manifest.empty() != timeline.state_.production))
         throw Status::profile_incompatible;
     require(lineage != Lineage{});
     auto b = std::make_shared<Block>();
@@ -179,7 +189,10 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     auto encoded = describe(p, state().profile);
     if (expanded) describe_autonomy(encoded, p);
     describe_organizations(encoded, p);
+    describe_production(encoded, p);
     descriptor->swap(encoded);
+    for (const auto &row : timeline.commitments_.held_stock)
+        require(timeline.stock(world, row.first).has_value());
     b->descriptor = descriptor;
     b->policy = std::make_shared<Policy>(p);
     b->expanded = expanded;
@@ -448,7 +461,7 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
     const auto version = get(v8, 8, 4);
     if (version >= 12 && storage != ArchiveStorage::autonomy)
         throw Status::unsupported_version;
-    if ((version < 12 || version > 14) && storage == ArchiveStorage::autonomy)
+    if ((version < 12 || version > 15) && storage == ArchiveStorage::autonomy)
         throw Status::profile_incompatible;
     const auto ceiling = archive_ceilings(storage);
     if (v8.size() > std::min(limits.max_bytes, ceiling.root_bytes))
@@ -458,7 +471,7 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
          get(v8, 120) > profile.save_budget.limits.max_bytes || v8.size() > get(v8, 120)))
         throw Status::limit_exceeded;
     View data;
-    if (version == 14) {
+    if (version == 14 || version == 15) {
         // Read structural and personal sections from the checked input in
         // place. Restore still stages the complete new root before publishing.
         const auto status = load_core(v8, profile, limits, publication, catalog, nullptr, &data);
@@ -548,6 +561,7 @@ Status Campaign::create(const CampaignSnapshot &core, const AgendaConfig &config
         source.timeline.temporal_version = 1;
         source.timeline.commitments = true;
         source.timeline.organizations = policy.organization_rules ? (policy.organization_rules->continuity.empty() ? 1 : 2) : 0;
+        source.timeline.production = !policy.production_manifest.empty();
         if (config.storage != profile.save_budget.storage)
             return Status::profile_incompatible;
         const auto bytes = Root::encode_core(source, profile.save_budget.limits);
@@ -631,7 +645,8 @@ Status Campaign::expand_storage(View original, const AgendaConfig &config, const
 Status Campaign::enable_organizations(View original, const typed::Profile &profile, const Policy &policy,
                                      Lineage lineage, Migration &report, PersistenceLimits limits,
                                      const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
-    if (!policy.organization_rules || profile.save_budget.storage != ArchiveStorage::autonomy)
+    if (!policy.organization_rules || !policy.production_manifest.empty() ||
+        profile.save_budget.storage != ArchiveStorage::autonomy)
         return Status::profile_incompatible;
     try {
         const auto version = get(original, 8, 4);
@@ -673,6 +688,47 @@ Status Campaign::enable_organizations(View original, const typed::Profile &profi
         return Status::allocation_failure;
     }
 }
+Status Campaign::enable_production(View original, const typed::Profile &profile, const Policy &policy,
+                                   Lineage lineage, Migration &report, PersistenceLimits limits,
+                                   const typed::AdmissionCatalog *publication, const ContentCatalog *catalog,
+                                   const Policy *previous_policy) {
+    if (policy.production_manifest.empty() || !policy.organization_rules ||
+        policy.organization_rules->continuity.empty() || profile.save_budget.storage != ArchiveStorage::autonomy)
+        return Status::profile_incompatible;
+    try {
+        if (get(original, 8, 4) != 14) return Status::unsupported_version;
+        Policy previous = previous_policy ? *previous_policy : policy;
+        previous.production_manifest.clear();
+        Campaign copy;
+        const auto status = copy.restore(original, profile, previous, lineage, limits, publication, catalog);
+        if (status != Status::success) return status;
+        auto block = std::make_shared<Block>(copy.root->block());
+        auto descriptor = std::make_shared<Bytes>(describe(policy, copy.root->state().profile));
+        describe_autonomy(*descriptor, policy);
+        describe_organizations(*descriptor, policy);
+        describe_production(*descriptor, policy);
+        block->bytes = block->bytes - block->descriptor->size() + descriptor->size();
+        block->descriptor = std::move(descriptor);
+        block->policy = std::make_shared<Policy>(policy);
+        if (!block->fits(copy.root->state())) return Status::limit_exceeded;
+        copy.root->timeline.state_.production = true;
+        attach(*copy.root, std::move(block));
+        const auto image = copy.serialize_once();
+        const Migration comparison{original.size(), image.size(), copy.last_agenda_id(),
+            HistoryPersistence::hash(original), HistoryPersistence::hash(image)};
+        copy.root.reset();
+        const auto result = restore(image, profile, policy, lineage, limits, publication, catalog);
+        if (result == Status::success) report = comparison;
+        return result;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+
 Status Campaign::fork(Lineage lineage) {
     if (!root || lineage == Lineage{} || root->block().lineage == lineage)
         return Status::profile_incompatible;

@@ -9,6 +9,10 @@ using namespace autonomy;
 using enum TimelineStatus;
 using Op = CommitmentOperation;
 using Group = std::span<const EntityId>;
+// Proposal, acceptance, schedule, start, completion and expiry, plus transit,
+// up to eight stages, all live reservations and one wake per worker.
+constexpr U max_plan = 6 + 1 + 8 + CommitmentProgress::max_live_reservations + autonomy::max_candidates;
+
 
 U duration(const Procedure &p) noexcept {
     U n = p.transit;
@@ -125,7 +129,7 @@ std::size_t credit_roles(const Policy &policy, const Timeline &timeline, const O
 void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, EntityId actor,
              Group members, const std::vector<AgendaCause> &causes, std::vector<AgendaRequest> &plan,
              std::span<const CreditRole> roles = {}) {
-    require(begin && id <= UINT64_MAX - 100 && begin <= UINT64_MAX - duration(p) - p.retry);
+    require(begin && id <= UINT64_MAX - max_plan && begin <= UINT64_MAX - duration(p) - p.retry);
     const auto finish = begin + duration(p);
     plan.reserve(12 + p.stages.size() + members.size());
     const auto add = [&](Op kind, U due) -> AgendaCommitment & {
@@ -154,18 +158,24 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
     proposal.cursor = static_cast<std::uint32_t>(p.stages.size() + (p.transit != 0));
     plan.front().causes = causes;
     add(Op::accept, begin);
-    const auto reserve = [&](EntityId resource, U amount) -> U {
+    const auto reserve = [&](EntityId resource, U amount, Op kind = Op::reserve) -> U {
         if (!resource.is_valid()) return 0;
-        auto &op = add(Op::reserve, begin);
+        auto &op = add(kind, begin);
         op.resource = resource;
         op.quantity = amount;
         return plan.back().key.id;
     };
-    const auto site = reserve(p.site, members.size());
+    const auto site = reserve(p.site, p.automated ? 1 : members.size());
     const auto tool = reserve(p.equipment, 1);
     U stock = 0;
-    for (const auto &s : p.stages)
+    std::array<std::array<U, production::max_movements>, 8> reserved{};
+    for (std::size_t stage = 0; stage < p.stages.size(); ++stage) {
+        const auto &s = p.stages[stage];
         if (s.consume) stock = reserve(s.counterparty, s.amount);
+        for (std::size_t i = 0; i < s.materials.size(); ++i)
+            if (s.materials[i].input)
+                reserved[stage][i] = reserve(s.materials[i].stock, s.materials[i].quantity, Op::reserve_stock);
+    }
     add(Op::schedule, begin);
     auto link = [&](U key) {
         auto &edges = plan.back().causes;
@@ -206,7 +216,18 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
             if (s.outbound) std::swap(t.source, t.target);
             std::get<AgendaCommitmentStep>(r.payload).set_effect(t);
         }
-        if (roles.empty()) r.lifecycle.emplace().recipients.assign(members.begin(), members.end());
+        if (!s.materials.empty()) {
+            production::Batch batch{s.kind, p.recipe_version, {}, s.trial, s.operation};
+            batch.movements.reserve(s.materials.size());
+            for (std::size_t i = 0; i < s.materials.size(); ++i) {
+                const auto &line = s.materials[i];
+                const auto hold = reserved[stage][i];
+                batch.movements.push_back({line.stock, line.quantity, hold, line.when});
+                link(hold);
+            }
+            std::get<AgendaCommitmentStep>(r.payload).set_batch(std::move(batch));
+        }
+        if (roles.empty() && !members.empty()) r.lifecycle.emplace().recipients.assign(members.begin(), members.end());
         else for (const auto member : members) {
             const auto role = std::ranges::find(roles, member, &CreditRole::first);
             require(role != roles.end());
@@ -247,9 +268,12 @@ bool contact(const Root &r, EntityId owner, EntityId peer) {
 
 bool access(const Root &r, EntityId actor, const Procedure &p) {
     if (!recognized(r, actor, p.origin) || !recognized(r, actor, p.site) ||
-        !recognized(r, actor, p.equipment)) return false;
-    for (const auto &stage : p.stages)
-        if (!recognized(r, actor, stage.counterparty)) return false;
+        !recognized(r, actor, p.equipment) || !recognized(r, actor, p.pattern)) return false;
+    for (const auto &stage : p.stages) {
+        if (!recognized(r, actor, stage.counterparty) || !recognized(r, actor, stage.trial.measurement)) return false;
+        for (const auto &line : stage.materials)
+            if (!recognized(r, actor, line.stock)) return false;
+    }
     return true;
 }
 } // namespace
@@ -269,13 +293,13 @@ void detail::describe_procedures(Bytes &out, const Policy &policy) {
     put(out, rules.procedures.size(), 1);
     U last = 0;
     for (const auto &p : rules.procedures) {
-        const auto &r = rule(policy, p);
         require(p.principal && p.authority && p.provenance && method(policy, p.provenance) == &p &&
                 p.action > last && p.retry && !p.stages.empty() && p.stages.size() <= 8 &&
                 p.participants && p.participants <= 32 && p.contact <= Contact::cooperation &&
                 (p.contact == Contact::individual ? p.participants == 1 : p.participants > 1 && rules.consent) &&
                 (!p.transit || (p.site.is_valid() && p.origin.is_valid() && p.origin != p.site)) &&
-                (!p.equipment.is_valid() || p.equipment != p.site) && !r.during_commitment);
+                (!p.equipment.is_valid() || p.equipment != p.site) &&
+                (p.automated || !rule(policy, p).during_commitment));
         last = p.action;
         for (auto word : {p.principal, p.authority, p.provenance, p.origin.value(), p.site.value(),
                           p.equipment.value()}) put(out, word, 8);
@@ -285,7 +309,17 @@ void detail::describe_procedures(Bytes &out, const Policy &policy) {
         put(out, static_cast<unsigned>(p.contact), 1);
         put(out, p.participants, 1);
         put(out, p.stages.size(), 1);
-        unsigned consumed = 0;
+        unsigned consumed = 0, stock_inputs = 0;
+        bool material = false;
+        if (!policy.production_manifest.empty()) {
+            put(out, p.recipe_version, 4);
+            put(out, p.automated, 1);
+            put(out, p.reorder_below, 8);
+            put(out, p.pattern.value(), 8);
+        }
+        require((!p.pattern.is_valid() || p.recipe_version) &&
+            (!p.automated || (p.site.is_valid() && !p.transit && p.contact == Contact::individual &&
+            p.recipe_version)) && (!p.reorder_below || p.automated));
         for (const auto &s : p.stages) {
             require(s.duration && s.kind && std::ranges::binary_search(policy.descriptor.kinds, s.kind) &&
                     s.counterparty.is_valid() == (s.amount != 0) &&
@@ -301,7 +335,45 @@ void detail::describe_procedures(Bytes &out, const Policy &policy) {
                 put(out, key->size(), 1);
                 out.insert(out.end(), key->begin(), key->end());
             }
+            if (!policy.production_manifest.empty()) {
+                require(s.materials.size() <= production::max_movements && (s.materials.empty() || !s.amount));
+                put(out, s.materials.size(), 1);
+                put(out, static_cast<unsigned>(s.operation), 1);
+                put(out, s.trial.measurement.value(), 8);
+                put(out, s.trial.unfavorable_below, 8);
+                put(out, s.trial.favorable_from, 8);
+            }
+            require(s.operation <= production::Operation::sink &&
+                (s.trial.measurement.is_valid() ? (s.trial.unfavorable_below <= s.trial.favorable_from &&
+                    !s.materials.empty()) : (!s.trial.unfavorable_below && !s.trial.favorable_from)) &&
+                (!s.materials.empty() || s.operation == production::Operation::transform));
+            if (s.operation == production::Operation::move)
+                require(s.materials.size() == 2 && s.materials[0].input != s.materials[1].input &&
+                    s.materials[0].quantity == s.materials[1].quantity);
+            const auto inputs = std::ranges::count_if(s.materials, &autonomy::StageMaterial::input);
+            const auto outputs = s.materials.size() - static_cast<std::size_t>(inputs);
+            require((s.operation != production::Operation::source || !inputs) &&
+                (s.operation != production::Operation::sink || !outputs) &&
+                (s.operation != production::Operation::transform || s.materials.empty() || (inputs && outputs)));
+            EntityId previous;
+            for (const auto &line : s.materials) {
+                require(!policy.production_manifest.empty() && line.stock > previous && line.quantity &&
+                    line.when <= production::Outcome::inconclusive &&
+                    (line.when == production::Outcome::ordinary || (s.trial.measurement.is_valid() &&
+                     !line.input && s.operation != production::Operation::move &&
+                     s.operation != production::Operation::source)));
+                previous = line.stock;
+                material = true;
+                stock_inputs += line.input;
+                put(out, line.stock.value(), 8);
+                put(out, line.quantity, 8);
+                put(out, line.input, 1);
+                put(out, static_cast<unsigned>(line.when), 1);
+            }
         }
+        require(material == (p.recipe_version != 0));
+        require(stock_inputs + consumed + p.site.is_valid() + p.equipment.is_valid() <=
+            CommitmentProgress::max_live_reservations);
     }
 }
 
@@ -349,7 +421,7 @@ std::optional<ReservationCapacity> Campaign::availability(EntityId resource) con
 }
 
 bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
-    if (now() >= end || end - now() <= duration(p) + 1 || !access(*root, actor, p)) return false;
+    if (p.automated || now() >= end || end - now() <= duration(p) + 1 || !access(*root, actor, p)) return false;
     const auto it = root->occupations.find(actor);
     EntityId position;
     if (it != root->occupations.end()) position = it->second.location;
@@ -362,8 +434,14 @@ bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
     };
     if ((p.site.is_valid() && !available(p.site, 1)) ||
         (p.equipment.is_valid() && !available(p.equipment, 1))) return false;
-    for (const auto &stage : p.stages)
+    for (const auto &stage : p.stages) {
         if (stage.consume && !available(stage.counterparty, stage.amount)) return false;
+        for (const auto &line : stage.materials) {
+            if (!line.input) continue;
+            const auto stock = root->timeline.stock(root->world, line.stock);
+            if (!stock || stock->available() < line.quantity) return false;
+        }
+    }
     return true;
 }
 
@@ -411,7 +489,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
     const auto &policy = root->policy();
     const auto &rules = *policy.autonomy_rules;
     const auto found = std::ranges::find(rules.procedures, intent.key.action, &Procedure::action);
-    if (found == rules.procedures.end() || members.size() > found->participants ||
+    if (found == rules.procedures.end() || found->automated || members.size() > found->participants ||
         (found->contact != Contact::individual && members.size() < 2)) return invalid_request;
     const auto &p = *found;
     auto &t = root->timeline;
@@ -421,7 +499,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             [&](const auto &configured) { return configured.training_action == p.action || configured.supervised_action == p.action; }))
         return authorization_required;
     if (id != t.last_agenda_id() + 1 || !id) return invalid_request;
-    if (now() >= UINT64_MAX - duration(p) - p.retry || id > UINT64_MAX - 100) return limit_exceeded;
+    if (now() >= UINT64_MAX - duration(p) - p.retry || id > UINT64_MAX - max_plan) return limit_exceeded;
     const auto begin = now() + 1;
     try {
         // Debug MSVC allocates proxies even on empty vector construction
@@ -483,6 +561,10 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
                 const auto *balance = t.reservation_capacity(op->resource);
                 if (!balance || balance->available() < op->quantity) return authorization_required;
             }
+            if (op->operation == Op::reserve_stock) {
+                const auto balance = t.stock(root->world, op->resource);
+                if (!balance || balance->available() < op->quantity) return authorization_required;
+            }
             if (!r.lifecycle) continue;
             if (!staged->selected(r)) return invalid_request;
             for (auto member : audience(r)) {
@@ -521,6 +603,37 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
     } catch (const std::bad_alloc &) {
         return allocation_failure;
     }
+}
+
+TimelineStatus Campaign::admit_automatic(const AgendaRecord &order, const Procedure &p) {
+    auto &t = root->timeline;
+    const auto &act = std::get<organization::Payload>(order.request.payload).act();
+    const auto previous = root->organization.jobs.get(act.basis);
+    if (previous) {
+        const auto *progress = t.commitment(*previous);
+        if (progress ? progress->state <= CommitmentState::completed :
+            t.find(*previous)->receipt.state == TimedState::pending) return completed;
+    }
+    const auto id = t.last_agenda_id() + 1;
+    if (id > UINT64_MAX - max_plan || !id || now() >= UINT64_MAX - duration(p) - p.retry)
+        return limit_exceeded;
+    if (now() + 1 + duration(p) >= act.window.end) return completed;
+    const std::vector<AgendaCause> causes{{order.request.key.id, CauseKind::requires_success}};
+    std::vector<AgendaRequest> plan(0);
+    compile(p, root->state().profile.campaign, id, now() + 1, p.site, {}, causes, plan);
+    auto jobs = root->organization.jobs;
+    jobs.put(act.basis, id);
+    jobs.put(order.request.key.id, id);
+    const auto saved = t.state_.continuation;
+    for (const auto &request : plan) {
+        const auto status = t.schedule(root->world, request);
+        if (status != completed) {
+            t.discard_appended(id, saved);
+            return status;
+        }
+    }
+    root->organization.jobs = std::move(jobs);
+    return completed;
 }
 
 TimelineStatus Campaign::withdraw(U id, EntityId participant) {
@@ -573,11 +686,19 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
     const auto &rules = *root->policy().autonomy_rules;
     const auto *progress = t.commitment(op->commitment);
     if (!progress) return false;
+    bool site = !p->site.is_valid(), equipment = !p->equipment.is_valid();
     for (std::size_t n = 0; n < progress->held; ++n) {
         const auto *held = t.reservation(progress->reservations[n]);
         const auto resource = typed::TypedState::entity(root->world, held->resource);
         if (!resource || resource->lifecycle != typed::Lifecycle::active) return false;
+        if (!held->material) {
+            site |= held->resource == p->site;
+            equipment |= held->resource == p->equipment;
+        }
     }
+    if (!site || !equipment ||
+        (p->pattern.is_valid() && !organizational::active(root->world, p->pattern))) return false;
+    if (p->automated) return true;
     const auto *course = assigned_course(t, proposal);
     const auto permitted = [&](EntityId actor) {
         const auto profile = typed::TypedState::entity(root->world, actor);
@@ -630,6 +751,8 @@ void detail::Root::rebuild_activities(const Block &b) {
         if (!op) continue;
         const auto *p = method(*b.policy, op->provenance);
         if (!p) {
+            const auto &step = std::get<AgendaCommitmentStep>(r.payload);
+            require(!step.batch() && op->operation != Op::reserve_stock);
             if (op->commitment) {
                 const auto *parent = operation(timeline.find(op->commitment)->request);
                 require(parent && !method(*b.policy, parent->provenance));
@@ -647,6 +770,38 @@ void detail::Root::rebuild_activities(const Block &b) {
             continue;
         }
         require(op->operation == Op::propose && !r.causes.empty());
+        if (p->automated) {
+            using OrgOp = organization::Operation;
+            require(r.causes.size() == 1 && r.causes.front().kind == CauseKind::requires_success);
+            const auto order_id = r.causes.front().id;
+            const auto *order = organizational::accepted(timeline, order_id, OrgOp::authorize_production);
+            require(order && r.actor == p->site && !organization.jobs.get(order_id));
+            const auto *need = organizational::accepted(timeline, order->basis, OrgOp::request_production);
+            require(need && need->value == p->action && need->target == p->site);
+            const auto previous = organization.jobs.get(order->basis);
+            if (previous) {
+                const auto *prior = timeline.commitment(*previous);
+                if (prior)
+                    require(prior->state > CommitmentState::completed &&
+                        timeline.find(prior->continuation)->request.key < r.key);
+                else {
+                    const auto *rejected = timeline.find(*previous);
+                    require(rejected->receipt.state != TimedState::pending && rejected->request.key < r.key);
+                }
+            }
+            std::vector<AgendaRequest> plan(0);
+            compile(*p, state().profile.campaign, id, r.key.due, r.actor, {}, r.causes, plan);
+            require(r.key.due == timeline.find(order_id)->request.key.due + 1 &&
+                r.key.due + duration(*p) < order->window.end);
+            for (const auto &expected : plan) {
+                const auto *actual = timeline.find(expected.key.id);
+                require(actual && corerpg::detail::same_request(expected, actual->request));
+            }
+            organization.jobs.put(order->basis, id);
+            organization.jobs.put(order_id, id);
+            id += plan.size() - 1;
+            continue;
+        }
         std::vector<EntityId> members(0);
         if (const auto *course = assigned_course(timeline, r)) {
             members.push_back(course->subject);

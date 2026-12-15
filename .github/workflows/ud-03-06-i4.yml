@@ -1,0 +1,46 @@
+name: UD-03.06 I4 evidence
+on:
+  push:
+    branches: [ud-03-06-i4]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'tests/**'
+      - 'benchmarks/psychology/**'
+      - '.github/workflows/ud-03-06-i4.yml'
+permissions:
+  contents: read
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build/i4 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/i4 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark
+      - name: Production fixtures, accumulated R1 and R3
+        shell: bash
+        run: |
+          mkdir -p build/i4/evidence
+          git rev-parse HEAD > build/i4/evidence/commit
+          uname -a > build/i4/evidence/environment.log
+          g++ --version >> build/i4/evidence/environment.log
+          lscpu >> build/i4/evidence/environment.log
+          ctest --test-dir build/i4 -R 'Production\.' --verbose --output-on-failure --no-tests=error | tee build/i4/evidence/tests.log
+          for n in 1000 10000; do
+            build/i4/tests/corerpg_psychology_benchmark "$n" i4-active > "build/i4/evidence/$n.csv" 2> "build/i4/evidence/$n.log"
+            cat "build/i4/evidence/$n.log"
+          done
+          python3 benchmarks/psychology/production_report.py build/i4/evidence/[13]*.log | tee build/i4/evidence/material.txt
+          python3 benchmarks/psychology/activity_report.py build/i4/evidence/[13]*.csv | tee build/i4/evidence/c07.txt
+      - name: Archive evidence
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p build/i4/evidence
+          cd build/i4/evidence
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-06-i4-active
+          path: build/i4/evidence

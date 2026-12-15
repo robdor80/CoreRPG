@@ -61,6 +61,9 @@ bool shape(const Act &a, U tick) noexcept {
     case Op::revoke: required = basis; allowed = required | grant; break;
     case Op::order: required = subject | value | window; allowed = required | grant; break;
     case Op::request: required = subject | value | window; allowed = required; break;
+    case Op::request_production: required = subject | target | value | window; allowed = required; break;
+    case Op::authorize_production: required = basis | window; allowed = required | grant; break;
+    case Op::review_experiment: required = basis; allowed = required | grant; break;
     case Op::authorize: required = basis; allowed = required | grant; break;
     case Op::appoint: required = subject | window; allowed = required | grant; break;
     case Op::release: required = basis; allowed = required | grant; break;
@@ -303,6 +306,54 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         return available(person, p, end) && (!during(existing.window, tick) || !held ||
             held->scope == p.id || get(state.appointments, held->scope) != existing.event);
     };
+    if (a.operation >= Op::request_production) {
+        if (position || b.policy->production_manifest.empty()) return {};
+        if (a.operation == Op::request_production) {
+            if ((!enrolled(actor) && !can(OrgPermission::command)) || a.window.begin != tick) return {};
+            const auto &methods = b.policy->autonomy_rules->procedures;
+            const auto recipe = std::ranges::find(methods, a.value, &autonomy::Procedure::action);
+            if (recipe == methods.end() || !recipe->automated || recipe->site != a.target ||
+                !std::ranges::any_of(recipe->stages, [&](const auto &stage) {
+                    return std::ranges::any_of(stage.materials, [&](const auto &line) {
+                        return line.stock == a.subject && !line.input;
+                    });
+                })) return {};
+            if (!replay) {
+                if (!b.policy->visible(world, actor, a.subject, Purpose::inspection)) return {};
+                const auto balance = timeline.stock(world, a.subject);
+                if (!balance || (recipe->reorder_below && balance->available() >= recipe->reorder_below))
+                    return {};
+            }
+            return 0;
+        }
+        if (a.operation == Op::authorize_production) {
+            const auto *need = known(a.basis, Op::request_production);
+            if (!need || need->scope != where || !can(OrgPermission::command, need->target) ||
+                a.window.begin != tick || !during(need->window, tick) || a.window.end > need->window.end ||
+                !std::ranges::any_of(request.causes, [&](const auto &cause) {
+                    return cause.id == a.basis && cause.kind == CauseKind::requires_success;
+                })) return {};
+            return 0;
+        }
+        const auto *checkpoint = timeline.find(a.basis);
+        const auto *step = checkpoint ? std::get_if<AgendaCommitmentStep>(&checkpoint->request.payload) : nullptr;
+        if (!step || !step->batch() || !step->batch()->trial.measurement.is_valid() ||
+            checkpoint->receipt.state != TimedState::accepted || checkpoint->request.key >= request.key ||
+            get(state.closed, a.basis)) return {};
+        const auto *proposal = timeline.find(step->operation.commitment);
+        const bool same_unit = std::ranges::any_of(proposal->request.causes, [&](const auto &cause) {
+            const auto *order = act_of(timeline.find(cause.id));
+            if (!order || cause.kind != CauseKind::requires_success) return false;
+            if (order->operation == Op::authorize_production) return order->scope == where;
+            if (order->operation != Op::order && order->operation != Op::authorize &&
+                order->operation != Op::resume_work) return false;
+            const auto *seat = post(rules, order->scope);
+            return seat && seat->unit == where;
+        });
+        if (!same_unit || !can(OrgPermission::command, checkpoint->request.actor)) return {};
+        close(a.basis);
+        return checkpoint->receipt.intervention;
+    }
     if (a.operation >= Op::audit_unit)
         return continuity_transition(b, state, request, replay);
     switch (a.operation) {
@@ -412,6 +463,7 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         const auto &methods = b.policy->autonomy_rules->procedures;
         const auto continuation = std::ranges::find(methods, a.value, &autonomy::Procedure::action);
         if (!method || continuation == methods.end() || continuation->transit ||
+            continuation->recipe_version != method->recipe_version || continuation->pattern != method->pattern ||
             prefix->cursor < unsigned(method->transit != 0) || prefix->cursor >= prefix->stages ||
             continuation->site != method->site || continuation->equipment != method->equipment ||
             continuation->contact != method->contact || continuation->participants != method->participants ||
@@ -619,6 +671,7 @@ TimelineStatus Campaign::organize(U id, U due, EntityId actor, const Act &act, U
     if (!root || !root->policy().organization_rules || !shape(act, due)) return invalid_request;
     const auto &rules = *root->policy().organization_rules;
     if (!unit(rules, act.scope) && !post(rules, act.scope)) return invalid_request;
+    if (act.operation >= Op::request_production && root->policy().production_manifest.empty()) return invalid_request;
     if (act.operation >= Op::audit_unit && rules.continuity.empty()) return invalid_request;
     if (act.operation == Op::consider_course || act.operation == Op::select_course ||
         act.operation == Op::run_course || act.operation == Op::evaluate_course ||
@@ -641,7 +694,8 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
     using enum TimelineStatus;
     if (record.receipt.state != TimedState::accepted) return completed;
     const auto &a = *act_of(&record);
-    if (a.operation >= Op::audit_unit) return dispatch_continuity(record);
+    if (a.operation >= Op::audit_unit && a.operation < Op::request_production)
+        return dispatch_continuity(record);
     const auto &rules = *root->policy().organization_rules;
     auto &timeline = root->timeline;
     const auto id = record.request.key.id;
@@ -653,6 +707,16 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
         next.causes.push_back({id, CauseKind::requires_success});
         return timeline.schedule(root->world, next);
     };
+    if (a.operation == Op::request_production)
+        return schedule_child(now(), unit(rules, a.scope)->steward,
+                              {Op::authorize_production, a.scope, {}, {}, id, 0, 0, a.window});
+    if (a.operation == Op::authorize_production) {
+        const auto *need = accepted(timeline, a.basis, Op::request_production);
+        const auto &methods = root->policy().autonomy_rules->procedures;
+        const auto recipe = std::ranges::find(methods, need->value, &autonomy::Procedure::action);
+        if (recipe->pattern.is_valid() && !active(root->world, recipe->pattern)) return completed;
+        return admit_automatic(record, *recipe);
+    }
     if (a.operation == Op::absence || a.operation == Op::return_to_duty) {
         const auto existing = duty(timeline, get(root->organization.duties, a.subject));
         const auto *assignment = act_of(timeline.find(existing.event));
@@ -755,6 +819,13 @@ bool Campaign::professional_stage(const AgendaRequest &request) const {
         const auto *order = timeline.find(cause.id);
         const auto *a = act_of(order);
         if (!a || a->operation == Op::review) continue;
+        if (a->operation == Op::authorize_production) {
+            const auto *need = accepted(timeline, a->basis, Op::request_production);
+            return need && during(a->window, now()) && active(root->world, order->request.actor) &&
+                root->has_organization_authority(root->block(), root->organization, order->request.actor,
+                    a->scope, OrgPermission::command, a->grant, now(), need->target) &&
+                rules.policy(root->world, order->request.actor, *a, now());
+        }
         if (a->operation == Op::run_course || a->operation == Op::supervised_work) {
             const auto *seat = post(rules, a->scope);
             const bool available = a->operation == Op::run_course ? course_operational(*root, *a, now(), false) :
@@ -795,6 +866,14 @@ std::optional<TimedState> Campaign::organization_result(EntityId principal, U id
     if (!root || !root->policy().organization_rules || root->partial()) return {};
     const auto *r = root->timeline.find(id);
     return act_of(r) && r->request.actor == principal ? std::optional{r->receipt.state} : std::nullopt;
+}
+
+std::optional<production::Outcome> Campaign::experiment_result(EntityId principal, U review) const {
+    if (organization_result(principal, review) != TimedState::accepted) return {};
+    const auto *record = root->timeline.find(review);
+    const auto *act = act_of(record);
+    if (!act || act->operation != Op::review_experiment) return {};
+    return static_cast<production::Outcome>(record->receipt.intervention);
 }
 
 std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) const {

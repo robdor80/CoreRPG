@@ -1,4 +1,5 @@
 #pragma once
+#include <corerpg/commitment.hpp>
 #include <corerpg/memory.hpp>
 #include <corerpg/knowledge.hpp>
 
@@ -79,6 +80,14 @@ struct Rule {
     std::int16_t cost{};
 };
 
+struct StageMaterial {
+    EntityId stock;
+    std::uint64_t quantity{};
+    bool input{};
+    production::Outcome when{};
+    bool operator==(const StageMaterial &) const = default;
+};
+
 // One real, interruptible stage. A missing counterparty means a purely
 // personal checkpoint. A transfer always involves the session initiator.
 struct Stage {
@@ -89,6 +98,9 @@ struct Stage {
     std::string debit, credit;
     bool outbound{};
     bool consume{}; // Debit the matching quantitative reservation.
+    std::vector<StageMaterial> materials{};
+    production::Trial trial{};
+    production::Operation operation{};
     bool operator==(const Stage &) const = default;
 };
 
@@ -102,6 +114,10 @@ struct Procedure {
     EntityId origin, site, equipment;
     std::uint32_t transit{}, retry{1};
     std::vector<Stage> stages;
+    std::uint32_t recipe_version{};
+    bool automated{};
+    std::uint64_t reorder_below{};
+    EntityId pattern{};
 };
 
 struct Rules {

@@ -135,7 +135,23 @@ struct Policy {
     std::optional<body::Rules> body_rules{};
     std::optional<autonomy::Rules> autonomy_rules{};
     std::optional<organization::Rules> organization_rules{};
+    // Versioned material catalog identity bound to TIME15. The agenda
+    // authorization policy validates the recipe and scope at execution.
+    std::vector<std::uint8_t> production_manifest{};
 };
+struct Inventory {
+    EntityId account, owner, custodian;
+    std::string resource, unit;
+    std::uint8_t scale{};
+    std::uint64_t capacity{};
+    ReservationCapacity quantities;
+};
+
+struct MaterialReceipt {
+    production::Batch batch;
+    AgendaReceipt receipt;
+};
+
 struct Receipt {
     std::uint64_t revision_before;
     Outcome outcome;
@@ -236,6 +252,7 @@ class Campaign final {
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus dispatch_organization(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus admit_automatic(const AgendaRecord &, const autonomy::Procedure &);
     [[nodiscard]] TimelineStatus dispatch_continuity(const AgendaRecord &);
     [[nodiscard]] TimelineStatus staffing_changes(const AgendaRecord &);
     [[nodiscard]] bool professional_stage(const AgendaRequest &) const;
@@ -275,6 +292,10 @@ class Campaign final {
     [[nodiscard]] CampaignArchiveStatus enable_organizations(std::span<const std::uint8_t>,
         const typed::Profile &, const Policy &, Lineage, Migration &, PersistenceLimits = {},
         const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    [[nodiscard]] CampaignArchiveStatus enable_production(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, Lineage, Migration &, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr,
+        const Policy *previous_policy = nullptr);
     // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
@@ -337,6 +358,11 @@ class Campaign final {
     [[nodiscard]] std::optional<EntityId> location(EntityId principal, EntityId actor) const;
     [[nodiscard]] std::optional<CommitmentProgress> activity(EntityId principal, EntityId actor) const;
     [[nodiscard]] std::optional<ReservationCapacity> availability(EntityId resource) const;
+    [[nodiscard]] std::optional<ReservationCapacity> stock(EntityId principal, EntityId account) const;
+    [[nodiscard]] std::optional<Inventory> inventory(EntityId principal, EntityId account) const;
+    [[nodiscard]] std::optional<MaterialReceipt> material_receipt(EntityId principal, std::uint64_t stage) const;
+    [[nodiscard]] std::optional<production::Outcome> experiment_result(EntityId principal,
+                                                                        std::uint64_t review) const;
     [[nodiscard]] TimelineResult advance(std::uint64_t horizon, AgendaWorkBudget = {});
     [[nodiscard]] std::optional<Evidence> pending() const;
     // Privileged dispatcher only. Evidence is not a public grant or an observation receipt.

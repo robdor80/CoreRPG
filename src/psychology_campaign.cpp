@@ -188,6 +188,8 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
         return invalid_request;
     if (root->block().expanded) {
         if (const auto *step = std::get_if<AgendaCommitmentStep>(&r.payload)) {
+            if (step->batch() || step->operation.operation == CommitmentOperation::reserve_stock)
+                return invalid_request;
             const auto *parent = t.find(step->operation.commitment);
             const auto *source = parent ? std::get_if<AgendaCommitmentStep>(&parent->request.payload) : nullptr;
             if (method(root->policy(), step->operation.provenance) ||
@@ -441,7 +443,8 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         const U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
         auto authorize = root->policy().authorize;
         if (!t.queue_.empty() && t.queue_.front().due <= horizon && out.processed < budget.actions &&
-            t.queue_.front().priority != AgendaClass::temporal_crossing && !root->occupations.empty()) {
+            t.queue_.front().priority != AgendaClass::temporal_crossing &&
+            (t.state_.production || !root->occupations.empty())) {
             const auto &next = t.find(t.queue_.front().id)->request;
             // Pure policy projection at the proposed key. Do not advance the
             // watermark if the transaction or its work budget later fails.
@@ -471,16 +474,107 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             return finish(result.status);
     }
 }
+namespace {
+bool protected_inventory_field(typed::PropertyId key) noexcept {
+    return key == typed::PropertyId{production::stock_property} ||
+           key == typed::PropertyId{production::owner_property} ||
+           key == typed::PropertyId{production::custodian_property};
+}
+
+bool initial_stock(typed::PropertyId key, const typed::ScalarValue *value) noexcept {
+    if (key != typed::PropertyId{production::stock_property}) return true;
+    if (!value) return false;
+    if (const auto *units = std::get_if<typed::UnsignedValue>(value)) return units->amount.value() == 0;
+    const auto *units = std::get_if<typed::FixedValue>(value);
+    return units && units->raw.value() == 0;
+}
+
+bool writes_inventory(const typed::CompositeEffect &effect) noexcept {
+    if (const auto *edit = std::get_if<typed::EditEntity>(&effect))
+        return std::visit([](const auto &operation) {
+            if constexpr (requires { operation.id; }) return protected_inventory_field(operation.id);
+            return false;
+        }, edit->operation);
+    if (const auto *move = std::get_if<typed::TransferProperty>(&effect))
+        return protected_inventory_field(move->debit) || protected_inventory_field(move->credit);
+    if (const auto *create = std::get_if<typed::CreateEntity>(&effect))
+        return std::ranges::any_of(create->properties, [](const auto &property) {
+            const auto *atom = std::get_if<typed::CompositeScalar>(&property.value);
+            return !initial_stock(property.id, atom ? std::get_if<typed::ScalarValue>(atom) : nullptr);
+        });
+    return false;
+}
+} // namespace
+
 typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
                                        const typed::AdmissionCatalog &catalog) {
     if (!root || root->partial())
         return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
+    if (root->timeline.state_.production)
+        for (const auto &candidate : request.candidates)
+            for (const auto &property : candidate.properties) {
+                const auto *atom = std::get_if<typed::AdmissionScalar>(&property.value);
+                if (!initial_stock(property.id, atom ? std::get_if<typed::ScalarValue>(atom) : nullptr))
+                    return {{typed::StateStatus::read_only, revision(), revision()}};
+            }
     return typed::TypedState::admit(root->world, request, catalog);
 }
+
 typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
     if (!root || root->partial())
         return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
+    if (root->timeline.state_.production && std::ranges::any_of(tx.effects, writes_inventory))
+        return {{typed::StateStatus::read_only, revision(), revision()}};
     return typed::TypedState::apply(root->world, tx);
+}
+
+std::optional<ReservationCapacity> Campaign::stock(EntityId principal, EntityId account) const {
+    if (!root || !principal.is_valid() || root->partial() ||
+        !root->policy().visible(root->world, principal, account, Purpose::inspection)) return {};
+    return root->timeline.stock(root->world, account);
+}
+std::optional<Inventory> Campaign::inventory(EntityId principal, EntityId account) const {
+    const auto balance = stock(principal, account);
+    if (!balance) return {};
+    const auto type = typed::TypedState::entity(root->world, account)->type;
+    const auto *property = root->state().profile.schema.find_property({type, typed::PropertyId{production::stock_property}});
+    const auto &spec = std::get<typed::ScalarSpec>(property->value);
+    Inventory result;
+    result.account = account;
+    result.resource = type.value();
+    result.quantities = *balance;
+    if (const auto *units = std::get_if<typed::UnsignedSpec>(&spec)) {
+        result.unit = units->unit.value();
+        result.capacity = units->max.value();
+    } else {
+        const auto &fixed = std::get<typed::FixedSpec>(spec);
+        result.unit = fixed.unit.value();
+        result.scale = static_cast<std::uint8_t>(fixed.scale);
+        result.capacity = static_cast<U>(fixed.max.value());
+    }
+    const auto visible_reference = [&](typed::PropertyId key) {
+        const auto row = typed::TypedState::property(root->world, account, key);
+        const auto *scalar = row.value ? std::get_if<typed::ScalarValue>(&*row.value) : nullptr;
+        const auto *ref = scalar ? std::get_if<typed::ReferenceValue>(scalar) : nullptr;
+        return ref && root->policy().visible(root->world, principal, ref->entity, Purpose::inspection)
+            ? ref->entity : EntityId{};
+    };
+    result.owner = visible_reference(typed::PropertyId{production::owner_property});
+    result.custodian = visible_reference(typed::PropertyId{production::custodian_property});
+    return result;
+}
+
+std::optional<MaterialReceipt> Campaign::material_receipt(EntityId principal, U stage) const {
+    if (!root || !principal.is_valid() || root->partial()) return {};
+    const auto *event = root->timeline.find(stage);
+    const auto *step = event ? std::get_if<AgendaCommitmentStep>(&event->request.payload) : nullptr;
+    if (!step || !step->batch() || event->receipt.state == TimedState::pending) return {};
+    const auto measurement = step->batch()->trial.measurement;
+    if (measurement.is_valid() &&
+        !root->policy().visible(root->world, principal, measurement, Purpose::inspection)) return {};
+    for (const auto &line : step->batch()->movements)
+        if (!root->policy().visible(root->world, principal, line.stock, Purpose::inspection)) return {};
+    return MaterialReceipt{*step->batch(), event->receipt};
 }
 std::optional<Row> Campaign::inspect(EntityId principal, EntityId owner) const {
     if (!root || !principal.is_valid() || root->partial() ||
