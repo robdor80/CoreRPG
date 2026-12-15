@@ -1,0 +1,22 @@
+Run 49520134862, job 152457138106
+Commit 9296b878c9fdb6418c2f9490755d614d1e786159
+Artifact 16869151253 sha256:9ac492d8986cfa97a99d30acf0d896c53ce9095e3c1585eab07779a81019268f
+2026-12-15T10:36:45.4936564Z The following tests passed:
+2026-12-15T10:36:45.4941182Z 100% tests passed out of 7
+2026-12-15T10:37:09.1446477Z source sha256 6ec8c8a7bddf96f8a4d5f65900e50afb4f3ef84f0c40d830a47ad9230680c91a bytes 7606563
+2026-12-15T10:37:09.1448277Z intentions sha256 24e79ef5c9eeff1bb9a933c359dfe721fb2ce9ff3dd6edf1fe2294f948bfe4f1 bytes 7973469
+2026-12-15T10:37:09.1464276Z I4 demand 7 completed 6 deferred 1 trials 2 balance 476 482 10 6
+2026-12-15T10:37:09.1466130Z I4 manual 2 workers, interrupted prefix and suffix, balance 472 479 12 7
+2026-12-15T10:37:09.1467505Z drained sha256 1c75a83baea845669d5fd60e45a77941d2a18e988089c28f5b61b9d11c3e2b19 bytes 8498137
+2026-12-15T10:37:09.1468239Z I3 decisions 5488 sessions 50 participants credited 1000 effects 10110 events 6281
+2026-12-15T10:39:44.0539028Z source sha256 3f1017e4d1761befac34dd40a70a942879eebf387ecc912a1dbebbfec2a22324 bytes 21784893
+2026-12-15T10:39:44.0541990Z intentions sha256 bf79510c9a8b5453e6e51d8c03f4c0b9e939a938dbdcc48494b82407f2ea0ae1 bytes 25442199
+2026-12-15T10:39:44.0547688Z I4 demand 7 completed 6 deferred 1 trials 2 balance 476 482 10 6
+2026-12-15T10:39:44.0548812Z I4 manual 2 workers, interrupted prefix and suffix, balance 472 479 12 7
+2026-12-15T10:39:44.0549705Z drained sha256 2e198a4a4df3d9e136160d7ce2e70bc782ff3be62d8fd38fa811083366a42207 bytes 30478899
+2026-12-15T10:39:44.0550171Z I3 decisions 54608 sessions 500 participants credited 10000 effects 98548 events 61139
+2026-12-15T10:39:44.0713599Z build/i4/evidence/1000.log checkpoints 8 reservations consumed 14 balances {50: 472, 51: 479, 52: 12, 53: 7}
+2026-12-15T10:39:44.0714365Z build/i4/evidence/10000.log checkpoints 8 reservations consumed 14 balances {50: 472, 51: 479, 52: 12, 53: 7}
+2026-12-15T10:39:44.1471767Z 1000 samples 356 activity 278 peak i3_bind 0 p95_ns=150264 p99_ns=230814 activity_p95_ns=167410 activity_p99_ns=232997 rss_kib=66572 archive_bytes=8498137 save_p95_ns=191628133 restore_p95_ns=114821067 training_save_p95_ns=108955858 training_restore_p95_ns=127165384 over []
+2026-12-15T10:39:44.1473178Z 10000 samples 3400 activity 2632 peak i2_final 0 p95_ns=269521 p99_ns=318685 activity_p95_ns=274108 activity_p99_ns=323130 rss_kib=239092 archive_bytes=30478899 save_p95_ns=375205404 restore_p95_ns=694831048 training_save_p95_ns=411678133 training_restore_p95_ns=729454689 over []
+2026-12-15T10:39:45.7875575Z Artifact ud-03-06-i4-active has been successfully uploaded! Final size is 324638 bytes. Artifact ID is 16869151253

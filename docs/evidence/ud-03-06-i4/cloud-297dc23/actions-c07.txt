@@ -1,0 +1,5 @@
+Run 49478754622, job 152316726076
+Commit 297dc230a625a43fabfcb3f537614ede73499b4b
+Artifact 16851285768 sha256 78fa413ea71f95b6e6b1298be539cde50e811e8ca0559071768d645935cdede5
+1000 samples 356 activity 278 peak i1_expand 0 p95_ns=135594 p99_ns=199831 activity_p95_ns=143467 activity_p99_ns=211719 rss_kib=69524 archive_bytes=8498137 save_p95_ns=103539462 restore_p95_ns=117395506 training_save_p95_ns=90640851 training_restore_p95_ns=122379717 over []
+10000 samples 3400 activity 2632 peak i3b_restore -1 p95_ns=252450 p99_ns=303438 activity_p95_ns=261925 activity_p99_ns=308365 rss_kib=290172 archive_bytes=30478899 save_p95_ns=341568714 restore_p95_ns=580250207 training_save_p95_ns=378947016 training_restore_p95_ns=626637343 over ['rss_kib']

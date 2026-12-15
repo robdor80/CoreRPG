@@ -1,0 +1,22 @@
+9296b878c9fdb6418c2f9490755d614d1e786159
+Linux 6.18.64 x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Copyright (C) 2024 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+cmake version 3.31.6
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+BUILD_TESTING:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_FLAGS:STRING=
+CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG
+CORERPG_BUILD_CONTENT_JSON:BOOL=OFF
+CORERPG_BUILD_PSYCHOLOGY_BENCHMARK:BOOL=ON
+Architecture:                            x86_64
+CPU(s):                                  3
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+200000 100000
+cb897c254c1bd5323636a3ee2f2a45df9b5cf5f127ebc5a9579e2c5d48a0500c  build/i4/tests/corerpg_psychology_benchmark
+a81fef3ea876673334cf21b7289cf901ed96df2106c100b700876e7d11f34c32  build/i4/tests/corerpg_physiology_tests

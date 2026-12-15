@@ -1,0 +1,2 @@
+/tmp/corerpg-i4-restore/1000.log checkpoints 8 reservations consumed 14 balances {50: 472, 51: 479, 52: 12, 53: 7}
+/tmp/corerpg-i4-restore/10000.log checkpoints 8 reservations consumed 14 balances {50: 472, 51: 479, 52: 12, 53: 7}
