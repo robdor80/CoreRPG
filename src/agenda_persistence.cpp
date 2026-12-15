@@ -282,17 +282,17 @@ struct Reader {
 };
 } // namespace
 
-void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
-                   std::span<const std::uint8_t> core) {
+void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
+                          std::size_t core_size) {
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
-    writer.put(s.organizations ? 13 : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
+    writer.put(s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
                s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
     writer.put(1, 4); // tick policy
-    writer.put(core.size()); writer.put(s.now);
+    writer.put(core_size); writer.put(s.now);
     writer.put(s.pending.size()); writer.put(s.terminal.size());
     writer.put(s.pending.size() + s.terminal.size());
     const auto frontier = s.frontier.value_or(AgendaKey{0, static_cast<AgendaClass>(0), 0});
@@ -313,7 +313,11 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
         writer.put(s.temporal_version, 4);
         writer.put(s.anchors.size(), 4);
     }
-    bytes.insert(bytes.end(), core.begin(), core.end());
+}
+
+void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s) {
+    Writer writer{bytes};
+    const bool evolved = s.evolution.has_value();
     for (const auto& anchor : s.anchors) writer.anchor(anchor);
     for (const auto& record : s.pending) writer.request(record.request);
     for (const auto& record : s.terminal) {
@@ -325,7 +329,7 @@ void append_agenda(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
                          std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
-                         ArchiveStorage storage, PersistenceLimits caller, bool organizations) {
+                         ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations) {
     s.organizations = organizations;
     s.commitments = commitments;
     if (bytes.size() < archive_overhead(evolved, temporal)) return AgendaDecode::size;

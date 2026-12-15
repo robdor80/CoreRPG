@@ -192,7 +192,8 @@ struct TimelineSnapshot final {
     std::vector<AgendaRecord> terminal = std::vector<AgendaRecord>(0);
     std::optional<AgendaEvolution> evolution;
     std::uint32_t temporal_version{};
-    bool commitments{}, organizations{};
+    bool commitments{};
+    std::uint8_t organizations{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;

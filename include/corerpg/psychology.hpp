@@ -94,6 +94,7 @@ struct Input {
     const ProceduralKey *origin;
     std::uint32_t recipe_version;
     std::uint64_t seed;
+    std::optional<organization::SelectionMode> training_mode{};
     // Derived independently per purpose. No access to live streams.
     std::optional<std::uint64_t> derive(std::string_view purpose) const noexcept;
 };
@@ -235,6 +236,8 @@ class Campaign final {
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus dispatch_organization(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus dispatch_continuity(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus staffing_changes(const AgendaRecord &);
     [[nodiscard]] bool professional_stage(const AgendaRequest &) const;
     [[nodiscard]] TimelineStatus resolve_decision(const AgendaRecord &);
     [[nodiscard]] TimelineStatus wake_after(EntityId, const AgendaRecord &, DecisionTrigger);
@@ -293,6 +296,8 @@ class Campaign final {
     [[nodiscard]] std::optional<body::Reading> condition(EntityId principal, EntityId owner,
         std::string_view measure, body::Use = body::Use::self) const;
     [[nodiscard]] Snapshot capture() const;
+    // Synchronous save with optional disposable output capacity.
+    [[nodiscard]] Bytes serialize_once(Bytes *scratch = nullptr) const;
     [[nodiscard]] Usage usage() const;
     [[nodiscard]] std::uint64_t revision() const;
     [[nodiscard]] std::uint64_t now() const;
@@ -320,6 +325,14 @@ class Campaign final {
     [[nodiscard]] std::optional<CommitmentProgress> organizational_work(EntityId principal, std::uint64_t order) const;
     [[nodiscard]] std::optional<organization::Registration> registration(EntityId principal, std::uint64_t id,
         std::uint64_t grant = 0) const;
+    [[nodiscard]] std::optional<organization::StaffingReport> staffing_report(EntityId principal,
+        EntityId post, std::uint64_t grant = 0) const;
+    [[nodiscard]] std::optional<organization::CourseNotice> course_notice(EntityId principal,
+        std::uint64_t call, std::uint64_t grant = 0) const;
+    [[nodiscard]] std::vector<organization::CourseNotice> course_notices(EntityId principal,
+        EntityId unit, std::uint64_t after = 0, std::uint64_t grant = 0) const;
+    [[nodiscard]] std::optional<organization::TrainingRecord> training_record(EntityId principal,
+        std::uint64_t call, EntityId trainee, std::uint64_t grant = 0) const;
     [[nodiscard]] TimelineStatus withdraw(std::uint64_t id, EntityId participant);
     [[nodiscard]] std::optional<EntityId> location(EntityId principal, EntityId actor) const;
     [[nodiscard]] std::optional<CommitmentProgress> activity(EntityId principal, EntityId actor) const;

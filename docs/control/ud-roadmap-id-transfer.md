@@ -197,3 +197,15 @@ La [vertical organizativa](../phases/ud-03-06-i3-g3.md) y el [contrato I3](../ph
 | .06 G8 | Repetir verticales acumuladas de trabajo, autorización, ausencia, registro protegido, reversión y continuidad entre procesos. La ejecución física sigue bajo su orden específica. |
 | .07 | D-06-STORE. Preservar actos de nombramiento, turnos, delegación, relevo, trayectorias profesionales y registro con sus causas al estudiar historia, cuota y persistencia segmentada. |
 | .08, HOST y productos | Proyectar cargos efectivos, expedientes y acceso por principal. Aplicar S05 y S22 en el pack sobre sus propios turnos, plazos, autoridades y consecuencias. |
+
+## UD-03.06 I3 · Transferencia de la ampliación G3
+
+| Destino | Responsabilidad |
+|---|---|
+| S05 | Configurar supervisión de suficiencia general por Primer Oficial, mínimos por puesto, dotación permanente, calendarios, previsión de ausencias, reasignaciones y medidas de continuidad. Usar ambos recuentos del parte al validar redundancia y cobertura. |
+| S22 | Determinar atribuciones, plazos, voluntariedad y obligatoriedad, reglas de selección y formación, acreditación, restricciones y criterios excepcionales. Especificar escalada, garantías y acceso legítimo a expedientes. |
+| Producto y HOST, en su fase | Proyectar convocatorias, resoluciones y notificaciones desde la vista autenticada de Core a boletines oficiales, terminales y expedientes del juego. Las proyecciones individuales aplican permisos diferentes de los avisos institucionales. |
+| UD-03.07 | D-06-STORE. Mantener el análisis de retención, escalabilidad y persistencia segmentada. El diagnóstico R5 conserva su función de referencia. |
+| G8 | Certificación física acumulada en el ámbito autorizado para esa puerta. |
+
+La auditoría inicial o recurrente, la orden, el aviso, el compromiso, el recibo de formación, la acreditación, el parte de suficiencia y el relevo comparten causalidad y reloj. [Contrato ampliado](../phases/ud-03-06-i3-contrato.md) · [Expediente G3](../phases/ud-03-06-i3-g3.md)

@@ -1,5 +1,5 @@
 #include "persistence_internal.hpp"
-#include "psychology_internal.hpp"
+#include "organization_internal.hpp"
 #include <corerpg/definition_id.hpp>
 #include <corerpg/history.hpp>
 
@@ -258,7 +258,7 @@ bool Block::same(const Block &other) const noexcept {
     return equal;
 }
 unsigned Block::schema() const noexcept {
-    return expanded ? (policy->organization_rules ? 6 : 5) : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1;
+    return expanded ? (policy->organization_rules ? (policy->organization_rules->continuity.empty() ? 6 : 7) : 5) : policy->body_rules ? 4 : policy->social_rules ? 3 : policy->memory_rules ? 2 : 1;
 }
 
 // A snapshot writes directly into its outer frame. During replay compare
@@ -382,9 +382,20 @@ Decision Root::personality(const Block &b, const AgendaRecord &event, EntityId o
     }
     const auto *old = b.row(owner);
     const auto *origin = state().origins ? state().origins->find(owner) : nullptr;
+    std::optional<organization::SelectionMode> training_mode;
+    if (b.policy->organization_rules && !b.policy->organization_rules->continuity.empty())
+        if (const auto *step = std::get_if<AgendaCommitmentStep>(&req.payload))
+            if (const auto *parent = timeline.find(step->operation.commitment))
+                for (const auto &edge : parent->request.causes) {
+                    const auto *run = organizational::accepted(timeline, edge.id, organization::Operation::run_course);
+                    if (!run || run->subject != owner) continue;
+                    const auto *selection = organizational::accepted(timeline, run->basis, organization::Operation::select_course);
+                    require(selection != nullptr);
+                    training_mode = static_cast<organization::SelectionMode>(selection->value);
+                }
     Proposal proposal{};
     require(b.policy->propose({event, owner, old, origin ? &origin->key : nullptr,
-                               origin ? origin->recipe->version() : 0, rng.master_seed()},
+                               origin ? origin->recipe->version() : 0, rng.master_seed(), training_mode},
                               proposal));
     const auto &q = proposal;
     require(q.count <= 64 && q.scores <= 64 &&

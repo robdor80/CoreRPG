@@ -451,7 +451,7 @@ set_tests_properties(Social.P17.Counterfactual_write PROPERTIES FIXTURES_SETUP s
 set_tests_properties(Social.P17.Counterfactual_read PROPERTIES FIXTURES_REQUIRED social)
 add_test(NAME Social.P18.Allocation COMMAND corerpg_psychology_allocation social)
 
-add_executable(corerpg_physiology_tests physiology_test.cpp activity_test.cpp organization_test.cpp)
+add_executable(corerpg_physiology_tests physiology_test.cpp activity_test.cpp organization_test.cpp continuity_test.cpp)
 target_link_libraries(corerpg_physiology_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
 target_compile_features(corerpg_physiology_tests PRIVATE cxx_std_20)
 target_compile_definitions(corerpg_physiology_tests PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -488,3 +488,11 @@ foreach(mode write read)
 endforeach()
 set_tests_properties(Organization.Process_write PROPERTIES FIXTURES_SETUP organization_io)
 set_tests_properties(Organization.Process_read PROPERTIES FIXTURES_REQUIRED organization_io)
+
+add_test(NAME OrganizationContinuity.Allocation COMMAND corerpg_psychology_allocation continuity)
+foreach(mode write read)
+    add_test(NAME OrganizationContinuity.Process_${mode} COMMAND corerpg_social_process ${mode}
+        "${CMAKE_CURRENT_BINARY_DIR}/continuity-${history_run}.bin" continuity)
+endforeach()
+set_tests_properties(OrganizationContinuity.Process_write PROPERTIES FIXTURES_SETUP continuity_io)
+set_tests_properties(OrganizationContinuity.Process_read PROPERTIES FIXTURES_REQUIRED continuity_io)

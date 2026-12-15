@@ -1,4 +1,4 @@
-#include "fixtures/organization_fixture.hpp"
+#include "fixtures/continuity_fixture.hpp"
 #include "fixtures/social/domains.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <iostream>
@@ -42,6 +42,40 @@ Decision choose(const Controls &fixed, std::span<const Recollection> evidence) {
 }
 } // namespace
 int main(int argc, char **argv) {
+    if (argc == 4 && std::string_view(argv[3]) == "continuity") {
+        namespace cf = continuity_fixture;
+        const auto policy = cf::training();
+        const auto path = std::string(argv[2]);
+        const bool write = std::string_view(argv[1]) == "write";
+        Campaign c;
+        if (write) {
+            cf::seed(c, policy);
+            cf::queue(c, 4, cf::reporter, {cf::Op::audit_staff, cf::lead_post});
+            cf::until(c, 10);
+            const auto before = save(c);
+            std::ofstream out(path, std::ios::binary);
+            out.write(reinterpret_cast<const char *>(before.data()), static_cast<std::streamsize>(before.size()));
+            if (!out) return 71;
+            cf::until(c, 25);
+        } else {
+            std::ifstream in(path, std::ios::binary);
+            const Bytes before{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+            if (c.restore(before, cf::profile(), policy, branch, cf::config().limits) != ok ||
+                save(c) != before) return 73;
+            for (U tick = 11; tick <= 25; ++tick) cf::until(c, tick, 1 + (tick % 7));
+        }
+        const auto report = c.staffing_report(reporter, cf::lead_post);
+        if (!report || report->qualified != 3 || !report->closure) return 75;
+        const auto after = save(c);
+        if (write) {
+            std::ofstream out(path + ".expected", std::ios::binary);
+            out.write(reinterpret_cast<const char *>(after.data()), static_cast<std::streamsize>(after.size()));
+            return out ? 0 : 76;
+        }
+        std::ifstream in(path + ".expected", std::ios::binary);
+        const Bytes reference{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+        return reference == after ? 0 : 77;
+    }
     if (argc == 4 && std::string_view(argv[3]) == "organization") {
         namespace of = organization_fixture;
         const auto policy = of::cooperative();

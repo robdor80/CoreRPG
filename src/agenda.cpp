@@ -265,7 +265,9 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
             (r.state == TimedState::rejected
                 ? r.rejection == ActionRejection::precondition_failed && !r.intervention
                 : r.state == TimedState::accepted && r.rejection == ActionRejection::none &&
-                  (act.operation == organization::Operation::review || !r.intervention));
+                  (act.operation == organization::Operation::review ||
+                   act.operation == organization::Operation::audit_staff ||
+                   act.operation == organization::Operation::evaluate_course || !r.intervention));
     }
     if (prevention) return neutral && r.state == TimedState::cancelled;
     if (expired(record.request)) return neutral && r.state == TimedState::expired;
@@ -368,7 +370,7 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
     return limits;
 }
 
-bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, bool organizations) noexcept {
+bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations) noexcept {
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;
@@ -407,7 +409,8 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
             (act.target.is_valid() && !entity(act.target)) || act.basis >= request.key.id ||
             act.grant >= request.key.id || request.causes.size() > 2 ||
             act.operation < organization::Operation::affiliate ||
-            act.operation > organization::Operation::require_declaration)
+            act.operation > organization::Operation::defer_secondary ||
+            (organizations < 2 && act.operation > organization::Operation::require_declaration))
             return false;
     } else {
         const auto& control = std::get<AgendaControl>(request.payload);
@@ -431,7 +434,7 @@ bool validate_agenda(const TimelineSnapshot& s, std::uint64_t last, std::uint64_
     if (!s.agenda || !config_valid(*s.agenda) || !s.records.empty() ||
         s.pending.size() > s.agenda->max_pending) return false;
     const bool evolved = s.evolution.has_value();
-    if (s.organizations && s.agenda->storage != ArchiveStorage::autonomy) return false;
+    if (s.organizations > 2 || (s.organizations && s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
     if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);

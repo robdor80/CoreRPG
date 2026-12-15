@@ -358,12 +358,23 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             continue;
         }
         if (const auto *event = root->current(); event && std::holds_alternative<organization::Payload>(event->request.payload)) {
-            if (out.processed == budget.actions) return finish(action_limit);
+            const auto decision = std::get<organization::Payload>(event->request.payload).act().operation ==
+                organization::Operation::consider_course && event->receipt.state == TimedState::accepted;
+            if (out.processed == budget.actions || (decision && out.decisions == budget.decisions))
+                return finish(action_limit);
+            const auto first = t.last_agenda_id() + 1;
+            const auto previous = t.state_.continuation;
             try {
-                const auto status = dispatch_organization(*event);
-                if (status != completed && status != no_change) return finish(status);
+                auto status = staffing_changes(*event);
+                if (status == completed) status = dispatch_organization(*event);
+                if (status != completed && status != no_change) {
+                    t.discard_appended(first, previous);
+                    return finish(status);
+                }
                 out.processed += t.poll_propagation(1).examined;
+                out.decisions += decision;
             } catch (const std::bad_alloc &) {
+                t.discard_appended(first, previous);
                 return finish(allocation_failure);
             }
             continue;

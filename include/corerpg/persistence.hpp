@@ -183,10 +183,13 @@ private:
     friend class CampaignPersistence;
     template<bool typed_save>
     static DecodedSnapshot decode(std::span<const std::uint8_t>, PersistenceLimits, const typed::Profile*,
-                                  ArchiveStorage = ArchiveStorage::historical);
+                                  ArchiveStorage = ArchiveStorage::historical,
+                                  std::span<const std::uint8_t>* personal = nullptr);
     static DecodedSnapshot deserialize_profiled(std::span<const std::uint8_t>, const typed::Profile&,
-                                                 PersistenceLimits, ArchiveStorage);
+                                                 PersistenceLimits, ArchiveStorage,
+                                                 std::span<const std::uint8_t>* personal = nullptr);
     static PersistenceStatus validate_profiled(const CampaignSnapshot&, PersistenceLimits, ArchiveStorage);
+    static void append_validated(std::vector<std::uint8_t>&, const CampaignSnapshot&);
     static SerializedSnapshot serialize_profiled(const CampaignSnapshot&, PersistenceLimits, ArchiveStorage);
     static PersistenceStatus restore_checked(const CampaignSnapshot&, WorldState&, RandomStreams&,
                                               PersistenceLimits, const ContentCatalog*, const typed::Profile*,
