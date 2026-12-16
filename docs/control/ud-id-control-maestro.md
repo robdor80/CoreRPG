@@ -1,5 +1,8 @@
 # Control maestro — CoreRPG / I+D / Universo Dinámico
 
+> **Auditoría delegada — PGAD v1.0 (16/12/2026):** al publicar un incremento que requiera auditoría, aplicar el [protocolo maestro Control Maestro / DOT](https://github.com/robdor80/Videojuego_StarTrek/blob/main/proyecto/docs/PROTOCOLO_GENERAL_AUDITORIA_DOT.md). Encargos desde `rob.dor.80@gmail.com` a `robdor@dotmail.com`, con cabecera normalizada, PR, fase, revisión, SHA y evidencias. El DOT dictamina; Control Maestro competente ratifica y conserva las puertas y delegaciones CoreRPG existentes. El propietario solicita recuperación del informe tras recibir su notificación Gmail. No se crea un segundo protocolo ni una automatización horaria; no se modifican contratos ni arquitectura.
+
+
 Última actualización: 2026-12-14. Responsable de coordinación técnica: ChatGPT en la conversación CoreRPG UD-03.02, por delegación del propietario. Este registro vivo centraliza el seguimiento de UD e I+D; no reemplaza contratos normativos ni certificaciones ni el roadmap histórico. Las conversaciones de control son vistas de este registro, no autoridades independientes. Los demás frentes HOST, Star Trek y Nimroel conservan sus propios controles de producto; aquí se registran sus dependencias de UD.
 
 ## 1. Mando y procedimiento
