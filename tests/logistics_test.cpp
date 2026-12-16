@@ -1,96 +1,14 @@
-#include "fixtures/continuity_fixture.hpp"
-#include "fixtures/production_fixture.hpp"
+#include "fixtures/logistics_fixture.hpp"
 
 #include <gtest/gtest.h>
 
 namespace {
-using namespace continuity_fixture;
-namespace freight = corerpg::logistics;
-namespace products = production_fixture;
+using namespace logistics_fixture;
 using enum freight::Operation;
 
-constexpr EntityId origin{15}, destination{16}, cargo{17}, alternate_cargo{18},
-                   seller_money{19}, buyer_money{20}, second_source{21};
-constexpr EntityId seller = reporter, buyer = witness, carrier = helper, substitute = learner;
-constexpr EntityId market = workshop_unit;
-constexpr EntityId individual_item = reserve_supervisor;
-
-bool fail_commit = false;
-bool route_open = true;
-bool buyer_permission = true;
-
-typed::Profile inventory_profile() {
-    auto result = products::accounts(profile(), 100, true);
-    result.composite_validator = [](const typed::CompositeValidation &) {
-        if (fail_commit) throw std::bad_alloc{};
-        return true;
-    };
-    return result;
-}
-
-Policy rules() {
-    auto result = training();
-    result.production_manifest = {'I', '4', 1};
-    result.logistics_rules = freight::Rules{{'I', '5', 1},
-        [](const WorldState &, EntityId principal, EntityId object, freight::Access access, U terms, U) noexcept {
-            using enum freight::Access;
-            if (principal != seller && principal != buyer && principal != carrier && principal != substitute) return false;
-            if (principal == buyer && !buyer_permission && (access == debit || access == receive)) return false;
-            if (access == inspect || access == dispatch || access == route) return true;
-            if (access == loss) return principal == carrier && terms == 9;
-            if (access == debit && (object == origin || object == second_source)) return principal == seller;
-            if (access == debit && object == buyer_money) return principal == buyer;
-            if (access == debit && object == seller_money) return principal == seller;
-            return true;
-        },
-        [](const WorldState &, EntityId account) noexcept { return account == cargo || account == alternate_cargo; },
-        [](const WorldState &, EntityId, const freight::Leg &, U, U) noexcept { return route_open; },
-        [](const WorldState &, EntityId entity) noexcept { return entity == individual_item; },
-        [](const WorldState &, const freight::Line &input, U output, U terms) noexcept {
-            return terms == 9 && input.quantity == 2 && output == 1;
-        }};
-    result.visible = [](const WorldState &, EntityId actor, EntityId owner, Purpose purpose) noexcept {
-        if (purpose == Purpose::self) return actor == owner;
-        return actor == buyer || actor == seller || actor == carrier || actor == substitute;
-    };
-    return result;
-}
-
 void setup(Campaign &campaign, const Policy &policy, U destination_stock = 0, U wallet = 8, U seller_wallet = 0,
-           bool individual = false) {
-    WorldState world;
-    Timeline timeline;
-    RandomStreams rng{3505};
-    const std::array resident_properties{typed::InitialProperty{stock, amount(1000)}};
-    std::vector<typed::EntityEnrollment> residents;
-    for (U i = 1; i < origin.value(); ++i)
-        residents.push_back({world.create_entity(), person, typed::Lifecycle::active, resident_properties});
-    const std::array initial{products::amount(10, products::pieces), products::amount(destination_stock, products::pieces),
-        products::amount(0, products::pieces), products::amount(0, products::pieces),
-        products::amount(seller_wallet, products::energy), products::amount(wallet, products::energy),
-        products::amount(10, products::pieces)};
-    const std::array cargo_properties{products::custodian(carrier), initial[2]};
-    const std::array alternate_properties{products::custodian(substitute), initial[3]};
-    for (std::size_t i = 0; i < initial.size(); ++i) {
-        const auto id = world.create_entity();
-        std::span<const typed::InitialProperty> properties = std::span{initial}.subspan(i, 1);
-        if (id == cargo) properties = cargo_properties;
-        if (id == alternate_cargo) properties = alternate_properties;
-        residents.push_back({id, id == seller_money || id == buyer_money ? products::energy_type : products::goods_type,
-                             typed::Lifecycle::active, properties});
-    }
-    if (individual) ASSERT_EQ(world.place_entity(individual_item, origin), ContainmentChange::applied);
-    const auto schema = inventory_profile();
-    ASSERT_EQ(typed::TypedState::activate(world, timeline, schema, residents), typed::StateStatus::ok);
-    ASSERT_EQ(campaign.create(Persistence::capture(world, rng), config(), schema, policy, branch), ok);
-}
-
-freight::Act operation(freight::Operation kind, U root = 0, U previous = 0) {
-    freight::Act act;
-    act.operation = kind;
-    act.root = root;
-    act.previous = previous;
-    return act;
+           bool individual = false, Placement placement = {}) {
+    ASSERT_TRUE(seed_inventory(campaign, policy, destination_stock, wallet, seller_wallet, individual, placement));
 }
 
 U plan(Campaign &campaign, U tick, EntityId actor, const freight::Act &act) {
@@ -252,7 +170,7 @@ TEST(Logistics, RouteFailurePreservesCargoAndMigratesFromTime15) {
     auto historical = policy;
     historical.logistics_rules.reset();
     Campaign campaign;
-    setup(campaign, historical);
+    setup(campaign, historical, 0, 8, 0, false, {support_unit, support_unit, {}, {}, {}});
     const auto before = campaign.serialize_once();
     ASSERT_EQ(before.at(8), 15);
     Migration migration;
@@ -290,6 +208,109 @@ TEST(Logistics, RouteFailurePreservesCargoAndMigratesFromTime15) {
     EXPECT_EQ(campaign.serialize_once(), image);
     EXPECT_EQ(campaign.restore(image, inventory_profile(), historical, branch, config().limits), CampaignArchiveStatus::profile_incompatible);
     EXPECT_EQ(campaign.serialize_once(), image);
+}
+
+TEST(Logistics, CustodyUsesTheAccreditedSiteForBothMediaAndAccounts) {
+    struct Case { const char *description; Placement placement; bool allowed; };
+    for (const auto &test : std::array{
+            Case{"incompatible media", {support_unit, enterprise, {}, {}, {}}, false},
+            Case{"missing position", {support_unit, {}, {}, {}, {}}, false},
+            Case{"outgoing account elsewhere", {support_unit, support_unit, enterprise, support_unit, {}}, false},
+            Case{"incoming account elsewhere", {support_unit, support_unit, support_unit, enterprise, {}}, false},
+            Case{"co-located accounts", {support_unit, support_unit, support_unit, support_unit, {}}, true},
+            Case{"unplaced accounts attached by typed custodian", {support_unit, support_unit, {}, {}, {}}, true}}) {
+        SCOPED_TRACE(test.description);
+        const auto policy = rules();
+        Campaign world;
+        setup(world, policy, 0, 0, 0, true, test.placement);
+        auto ship = order();
+        ship.lines = {{origin, destination, cargo, 1, false, individual_item}};
+        const auto shipment = run(world, 1, seller, ship);
+        run(world, 2, carrier, operation(load, shipment, shipment));
+        until(world, 7);
+        const auto arrival = world.logistics_progress(carrier, shipment);
+        ASSERT_TRUE(arrival);
+        auto change = operation(transfer_custody, shipment, arrival->latest);
+        change.peer = substitute;
+        change.lines = {{cargo, alternate_cargo, {}, 1, false, individual_item}};
+        const auto revision = world.revision();
+        const auto receipt = run(world, 8, carrier, change, test.allowed ? TimedState::accepted : TimedState::rejected);
+        EXPECT_EQ(world.revision(), revision + test.allowed);
+        EXPECT_EQ(world.stock(seller, origin)->remaining, 9u);
+        EXPECT_EQ(world.stock(buyer, destination)->remaining, 0u);
+        const auto progress = world.logistics_progress(carrier, shipment);
+        ASSERT_TRUE(progress);
+        EXPECT_EQ(progress->custodian, test.allowed ? substitute : carrier);
+        EXPECT_EQ(progress->cargo, std::vector<U>{1});
+        if (!test.allowed) continue;
+
+        // Historical replay keeps the confirmed handover even if the new medium has moved since then.
+        const std::array<typed::EntityTarget, 4> participants{seller, substitute, support_unit, enterprise};
+        const std::array<typed::CompositeEffect, 1> move{typed::SetContainment{substitute, enterprise}};
+        ASSERT_EQ(world.apply({1, inventory_profile().campaign, 1, seller.value(), seller, 7, 1,
+                               world.revision(), 1, participants, {}, move}).status, typed::StateStatus::ok);
+        const auto image = world.serialize_once();
+        Campaign restored;
+        ASSERT_EQ(restored.restore(image, inventory_profile(), policy, branch, config().limits), ok);
+        EXPECT_EQ(restored.serialize_once(), image);
+        EXPECT_EQ(restored.provision(receipt, 8, carrier, change), no_change);
+        const std::array<typed::CompositeEffect, 1> return_to_site{typed::SetContainment{substitute, support_unit}};
+        ASSERT_EQ(restored.apply({1, inventory_profile().campaign, 2, seller.value(), seller, 7, 1,
+                                  restored.revision(), 1, participants, {}, return_to_site}).status, typed::StateStatus::ok);
+        auto unload = operation(receive, shipment, receipt);
+        unload.lines = {{alternate_cargo, destination, {}, 1, false, individual_item}};
+        run(restored, 9, substitute, unload);
+        EXPECT_EQ(restored.stock(buyer, destination)->remaining, 1u);
+        EXPECT_EQ(restored.logistics_progress(substitute, shipment)->cargo, std::vector<U>{0});
+    }
+}
+
+TEST(Logistics, CustodyRejectsRevocationAndLateCapacityFailureWithoutPartialEffects) {
+    const auto policy = rules();
+    Campaign world;
+    ASSERT_TRUE(seed_inventory(world, policy, 0, 0, 0, true, {support_unit, support_unit, {}, {}, {}}, 100));
+    auto other = order();
+    other.peer = substitute;
+    other.lines = {{second_source, destination, second_alternate_cargo, 97}};
+    const auto occupied = run(world, 1, seller, other);
+    run(world, 2, substitute, operation(load, occupied, occupied));
+    auto ship = order();
+    ship.lines = {{origin, destination, cargo, 1, false, individual_item}, {origin, destination, second_cargo, 2}};
+    const auto shipment = run(world, 3, seller, ship);
+    run(world, 4, carrier, operation(load, shipment, shipment));
+    until(world, 9);
+    const auto arrival = world.logistics_progress(carrier, shipment);
+    ASSERT_TRUE(arrival);
+    auto change = operation(transfer_custody, shipment, arrival->latest);
+    change.peer = substitute;
+    change.lines = {{cargo, alternate_cargo, {}, 1, false, individual_item}, {second_cargo, second_alternate_cargo, {}, 2}};
+    const auto denied = plan(world, 10, carrier, change);
+    custody_permission = false;
+    until(world, 10);
+    custody_permission = true;
+    EXPECT_EQ(world.logistics_result(carrier, denied), TimedState::rejected);
+    // The competing shipment occupies 97 units. Retain another two units of the same receiving account.
+    auto occupying = other;
+    occupying.lines.front().quantity = 2;
+    // Free ordinary destination capacity without changing the competing cargo.
+    const auto waiting = world.logistics_progress(substitute, occupied);
+    ASSERT_TRUE(waiting);
+    run(world, 11, buyer, operation(reject_cargo, occupied, waiting->latest));
+    run(world, 12, seller, occupying);
+    const auto revision = world.revision();
+    run(world, 13, carrier, change, TimedState::rejected);
+    EXPECT_EQ(world.revision(), revision);
+    EXPECT_EQ(world.logistics_progress(carrier, shipment)->custodian, carrier);
+    EXPECT_EQ(world.logistics_progress(carrier, shipment)->cargo, (std::vector<U>{1, 2}));
+    EXPECT_EQ(world.logistics_progress(substitute, occupied)->cargo, std::vector<U>{97});
+    EXPECT_EQ(world.stock(seller, origin)->remaining, 7u);
+    EXPECT_EQ(world.stock(buyer, destination)->remaining, 0u);
+    const auto image = world.serialize_once();
+    ASSERT_EQ(world.restore(image, inventory_profile(), policy, branch, config().limits), ok);
+    auto unload = operation(receive, shipment, arrival->latest);
+    unload.lines = {{cargo, destination, {}, 1, false, individual_item}, {second_cargo, destination, {}, 2}};
+    run(world, 14, carrier, unload);
+    EXPECT_EQ(world.stock(buyer, destination)->remaining, 3u);
 }
 
 TEST(Logistics, LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand) {
@@ -400,6 +421,102 @@ TEST(Logistics, EscrowReleasesGoodsOnlyWhenTheCounterpartyPays) {
     EXPECT_EQ(campaign.logistics_progress(carrier, shipment)->state, freight::State::closed);
     const auto image = campaign.serialize_once();
     ASSERT_EQ(campaign.restore(image, inventory_profile(), policy, branch, config().limits), ok);
+    EXPECT_EQ(campaign.serialize_once(), image);
+}
+
+TEST(Logistics, EscrowRequiresABijectionBeforePublishingAnyHold) {
+    Campaign campaign;
+    const auto policy = rules();
+    setup(campaign, policy, 0, 8, 0, true);
+    auto terms = operation(offer);
+    terms.scope = market;
+    terms.peer = buyer;
+    terms.expires = 25;
+    terms.terms = 6;
+    terms.lines = {{origin, destination, {}, 2},
+                   {origin, destination, {}, 1, false, individual_item},
+                   {buyer_money, seller_money, {}, 3, true}};
+    const auto sale = run(campaign, 1, seller, terms);
+    auto agreement = operation(accept, sale, sale);
+    agreement.terms = terms.terms;
+    const auto approval = run(campaign, 2, buyer, agreement);
+    auto shipment = order();
+    shipment.prerequisite = approval;
+    shipment.lines = {{origin, destination, cargo, 2},
+                      {origin, destination, second_cargo, 1, false, individual_item}};
+    auto duplicate = shipment.lines.front();
+    duplicate.cargo = second_cargo;
+    const std::array invalid{
+        duplicate, freight::Line{origin, destination, second_cargo, 1},
+        freight::Line{origin, second_source, second_cargo, 1, false, individual_item},
+        freight::Line{second_source, destination, second_cargo, 1, false, individual_item},
+        freight::Line{origin, destination, second_cargo, 3},
+        freight::Line{buyer_money, seller_money, second_cargo, 3},
+        freight::Line{origin, destination, second_cargo, 1, true, individual_item}};
+    for (const auto &line : invalid) {
+        auto wrong = shipment;
+        wrong.lines.back() = line;
+        const auto revision = campaign.revision();
+        const auto failed = run(campaign, 3, seller, wrong, TimedState::rejected);
+        EXPECT_EQ(campaign.revision(), revision);
+        EXPECT_FALSE(campaign.logistics_progress(seller, failed));
+        EXPECT_EQ(campaign.stock(seller, origin)->remaining, 10u);
+        EXPECT_EQ(campaign.stock(seller, origin)->reserved, 0u);
+        EXPECT_EQ(campaign.stock(buyer, destination)->remaining, 0u);
+        ASSERT_EQ(campaign.logistics_result(seller, failed), TimedState::rejected);
+    }
+    std::ranges::reverse(shipment.lines);
+    const auto reserved = run(campaign, 4, seller, shipment);
+    EXPECT_EQ(campaign.stock(seller, origin)->reserved, 3u);
+    run(campaign, 5, carrier, operation(load, reserved, reserved));
+    until(campaign, 10);
+    auto finish = operation(settle, sale, approval);
+    finish.terms = terms.terms;
+    finish.prerequisite = reserved;
+    const auto settled = run(campaign, 11, buyer, finish);
+    EXPECT_EQ(campaign.stock(seller, origin)->remaining, 7u);
+    EXPECT_EQ(campaign.stock(buyer, destination)->remaining, 3u);
+    EXPECT_EQ(campaign.stock(buyer, buyer_money)->remaining, 5u);
+    EXPECT_EQ(campaign.stock(seller, seller_money)->remaining, 3u);
+    const auto image = campaign.serialize_once();
+    ASSERT_EQ(campaign.restore(image, inventory_profile(), policy, branch, config().limits), ok);
+    EXPECT_EQ(campaign.provision(settled, 11, buyer, finish), no_change);
+    EXPECT_EQ(campaign.serialize_once(), image);
+}
+
+TEST(Logistics, EscrowConsumesLegitimateMultiplicitiesExactlyOnce) {
+    Campaign campaign;
+    const auto policy = rules();
+    setup(campaign, policy);
+    auto terms = operation(offer);
+    terms.scope = market;
+    terms.peer = buyer;
+    terms.expires = 25;
+    terms.terms = 6;
+    terms.lines = {{origin, destination, {}, 2}, {origin, destination, {}, 2}, {buyer_money, seller_money, {}, 3, true}};
+    const auto sale = run(campaign, 1, seller, terms);
+    auto agreement = operation(accept, sale, sale);
+    agreement.terms = terms.terms;
+    const auto approval = run(campaign, 2, buyer, agreement);
+    auto ship = order();
+    ship.prerequisite = approval;
+    ship.lines = {{origin, destination, cargo, 2}, {origin, destination, second_cargo, 2}};
+    const auto reserved = run(campaign, 3, seller, ship);
+    ASSERT_EQ(campaign.logistics_result(seller, reserved), TimedState::accepted);
+    run(campaign, 4, carrier, operation(load, reserved, reserved));
+    until(campaign, 9);
+    auto finish = operation(settle, sale, approval);
+    finish.terms = terms.terms;
+    finish.prerequisite = reserved;
+    const auto settled = run(campaign, 10, buyer, finish);
+    EXPECT_EQ(campaign.stock(seller, origin)->remaining, 6u);
+    EXPECT_EQ(campaign.stock(buyer, destination)->remaining, 4u);
+    EXPECT_EQ(campaign.stock(buyer, buyer_money)->remaining, 5u);
+    EXPECT_EQ(campaign.stock(seller, seller_money)->remaining, 3u);
+    EXPECT_EQ(campaign.logistics_progress(carrier, reserved)->cargo, (std::vector<U>{0, 0}));
+    const auto image = campaign.serialize_once();
+    ASSERT_EQ(campaign.restore(image, inventory_profile(), policy, branch, config().limits), ok);
+    EXPECT_EQ(campaign.provision(settled, 10, buyer, finish), no_change);
     EXPECT_EQ(campaign.serialize_once(), image);
 }
 

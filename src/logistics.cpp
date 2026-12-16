@@ -121,6 +121,26 @@ bool at_site(const WorldState &world, EntityId account, EntityId site) {
     return false;
 }
 
+bool same_goods(const Line &term, const Line &cargo) noexcept {
+    return !term.consideration && !cargo.consideration && term.source == cargo.source &&
+           term.destination == cargo.destination && term.quantity == cargo.quantity && term.asset == cargo.asset;
+}
+
+// Match each term to a different line. The agenda has already bounded the manifest.
+bool matches_offer(std::span<const Line> terms, std::span<const Line> manifest) noexcept {
+    std::array<bool, max_lines> matched{};
+    std::size_t count = 0;
+    for (const auto &term : terms) {
+        if (term.consideration) continue;
+        std::size_t i = 0;
+        while (i < manifest.size() && (matched[i] || !same_goods(term, manifest[i]))) ++i;
+        if (i == manifest.size()) return false;
+        matched[i] = true;
+        ++count;
+    }
+    return count == manifest.size();
+}
+
 const Act* act_for(const Timeline &timeline, U id) {
     const auto *record = timeline.find(id);
     if (!record) return nullptr;
@@ -531,18 +551,18 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
             if (!line.consideration && demand && (line.destination != demand->account || !add(delivered, line.quantity)))
                 return reject();
             if (!line.consideration && escrow) {
-                const auto cargo = std::ranges::find_if(linked_update->manifest, [&](const auto &row) {
-                    return row.source == line.source && row.destination == line.destination && row.quantity == line.quantity &&
-                        row.asset == line.asset;
-                });
-                if (cargo == linked_update->manifest.end()) return reject();
-                auto &remaining = linked_update->progress.cargo[static_cast<std::size_t>(cargo - linked_update->manifest.begin())];
-                if (remaining != line.quantity || (!replay && !at_site(world, line.destination, linked_update->progress.location)) ||
-                    !move(cargo->cargo, line.destination, line.quantity) ||
-                    !move_asset(line.asset, cargo->cargo, line.destination) ||
-                    !add(changes[cargo->cargo].cargo.remove, line.quantity) ||
+                const auto &manifest = linked_update->manifest;
+                auto &stock = linked_update->progress.cargo;
+                std::size_t i = 0;
+                while (i < manifest.size() && (stock[i] != line.quantity || !same_goods(line, manifest[i]))) ++i;
+                if (i == manifest.size()) return reject();
+                const auto cargo = manifest[i].cargo;
+                if ((!replay && !at_site(world, line.destination, linked_update->progress.location)) ||
+                    !move(cargo, line.destination, line.quantity) ||
+                    !move_asset(line.asset, cargo, line.destination) ||
+                    !add(changes[cargo].cargo.remove, line.quantity) ||
                     !add(changes[line.destination].inbound.remove, line.quantity)) return reject();
-                remaining = 0;
+                stock[i] = 0;
             } else if (!colocated(line) || !move(line.source, line.destination, line.quantity) ||
                        !move_asset(line.asset, line.source, line.destination)) return reject();
         }
@@ -577,15 +597,7 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
                 const auto trade = logistics.rows.find(row.settlement);
                 const auto *terms = act_for(timeline, row.settlement);
                 if (trade == logistics.rows.end() || trade->second.assigned || trade->second.progress.state != LState::accepted ||
-                    !terms || tick >= terms->expires ||
-                    std::ranges::count_if(terms->lines, [](const auto &line) { return !line.consideration; }) !=
-                        static_cast<std::ptrdiff_t>(act.lines.size()) ||
-                    !std::ranges::all_of(act.lines, [&](const auto &cargo) {
-                        return std::ranges::count_if(terms->lines, [&](const auto &line) {
-                            return !line.consideration && cargo.source == line.source &&
-                                   cargo.destination == line.destination && cargo.quantity == line.quantity && cargo.asset == line.asset;
-                        }) == 1;
-                    })) return reject();
+                    !terms || tick >= terms->expires || !matches_offer(terms->lines, act.lines)) return reject();
                 linked = &trade->second;
                 linked_update.emplace(*linked);
                 linked_update->assigned = id;
@@ -744,18 +756,34 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
             act.peer == view.executor || !can_dispatch() || !permit(act.peer, origin->scope, Access::dispatch)) return reject();
         view.executor = act.peer;
         break;
-    case transfer_custody:
+    case transfer_custody: {
         if (origin->operation != reserve || !can_manage() || act.peer == view.custodian ||
             (view.state != LState::arrived && !(view.state == LState::paused && !row.remaining_ticks)) ||
             !permit(act.peer, view.location, Access::route) || !permit(view.custodian, view.location, Access::route) ||
             act.lines.size() != row.manifest.size()) return reject();
+        const auto medium_present = [&](EntityId medium) {
+            if (const auto occupation = occupations.find(medium);
+                occupation != occupations.end() && occupation->second.location.is_valid()) {
+                const auto site = confirmed_location(block, occupation->second);
+                return site == view.location || (world.container_of(site).container.is_valid() && at_site(world, site, view.location));
+            }
+            return medium == view.location || (world.container_of(medium).container.is_valid() && at_site(world, medium, view.location));
+        };
+        // An unplaced account follows its typed custodian only after that medium's presence is verified.
+        const auto account_present = [&](EntityId account, EntityId medium) {
+            return at_site(world, account, medium) || at_site(world, account, view.location);
+        };
+        // Replay uses the accepted receipt and the reconstructed waypoint, since live placement may have changed.
+        if (!replay && (!medium_present(view.custodian) || !medium_present(act.peer))) return reject();
         for (std::size_t i = 0; i < row.manifest.size(); ++i) {
             auto &line = row.manifest[i];
             const auto &target = act.lines[i];
             const auto before = account(*this, line.cargo, replay);
             const auto after = account(*this, target.destination, replay);
             if (target.source != line.cargo || target.quantity != view.cargo[i] || target.asset != line.asset || !before || !after ||
-                !transit(target.destination) || (!replay && (before->owner != after->owner || after->custodian != act.peer)) ||
+                !transit(target.destination) || (!replay && (before->owner != after->owner || before->custodian != view.custodian ||
+                    after->custodian != act.peer || !account_present(target.source, view.custodian) ||
+                    !account_present(target.destination, act.peer))) ||
                 !permit(view.custodian, target.source, Access::debit) || !permit(act.peer, target.destination, Access::receive) ||
                 !move(target.source, target.destination, view.cargo[i]) ||
                 !move_asset(line.asset, target.source, target.destination) ||
@@ -765,6 +793,7 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
         }
         view.custodian = act.peer;
         break;
+    }
     case deficit:
         if (!is_demand(origin->operation) || actor != author || !can_dispatch() || !view.outstanding ||
             (origin->expires && tick < origin->expires)) return reject();

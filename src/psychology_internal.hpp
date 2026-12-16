@@ -234,6 +234,7 @@ struct Root {
     // Rebuilt solely from proposals and confirmed checkpoints.
     std::map<EntityId, Occupation> occupations{std::less<EntityId>{}};
     bool busy(EntityId) const noexcept;
+    [[nodiscard]] EntityId confirmed_location(const Block &, const Occupation &) const;
     void rebuild_activities(const Block &);
     WorldState world;
     RandomStreams rng;

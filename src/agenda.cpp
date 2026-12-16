@@ -1134,7 +1134,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         } else if (timeout) receipt.state = TimedState::expired;
         else if (eligible && !permitted) {
             receipt.state = TimedState::rejected;
-            if (!control && !change && !step && world.typed_profile_active())
+            if (!control && !change && !step && !logistics && world.typed_profile_active())
                 receipt.typed_status = typed::StateStatus::domain_rejected;
             else receipt.rejection = ActionRejection::precondition_failed;
         } else if (permitted && control) {
