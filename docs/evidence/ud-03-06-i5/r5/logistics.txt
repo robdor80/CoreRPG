@@ -1,0 +1,1 @@
+30000.log: 300 active and completed groups, 1800 unique causal IDs, balances PASS

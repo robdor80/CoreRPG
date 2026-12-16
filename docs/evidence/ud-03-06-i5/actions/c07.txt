@@ -1,0 +1,2 @@
+1000 samples 357 activity 279 peak i4_bind 0 p95_ns=131385 p99_ns=199777 activity_p95_ns=142617 activity_p99_ns=206389 rss_kib=66760 archive_bytes=8514142 save_p95_ns=58755072 restore_p95_ns=111734266 training_save_p95_ns=62572823 training_restore_p95_ns=122439422 over []
+10000 samples 3431 activity 2663 peak i2_final 0 p95_ns=177221 p99_ns=287450 activity_p95_ns=183862 activity_p99_ns=298388 rss_kib=236048 archive_bytes=30636384 save_p95_ns=262079970 restore_p95_ns=597588713 training_save_p95_ns=290020342 training_restore_p95_ns=669631970 over []

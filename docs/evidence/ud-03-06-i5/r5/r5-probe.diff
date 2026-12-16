@@ -1,0 +1,19 @@
+--- a/benchmarks/psychology/benchmark.cpp
++++ b/benchmarks/psychology/benchmark.cpp
+@@ -1325,6 +1325,16 @@
+                     const auto notice = c.course_notice(donor, result->call);
+                     check(notice && notice->passed == 2 && !notice->failed);
+                     ++completed_courses;
++                    if (n == 30000) {
++                        std::cerr << "R5 course " << i << " applicants " << notice->applicants
++                                  << " selected " << notice->selected << " passed " << notice->passed;
++                        for (U role = 0; role < 4; ++role) {
++                            const auto record = c.training_record(donor, result->call, specialist(i, role));
++                            std::cerr << " role " << role << ' ' << static_cast<int>(record ? record->mode : org::SelectionMode{})
++                                      << ' ' << (record ? static_cast<int>(record->outcome) : -1);
++                        }
++                        std::cerr << '\n';
++                    }
+                     volunteer += c.training_record(donor, result->call, specialist(i, 1))->mode ==
+                                  org::SelectionMode::voluntary;
+                     mandatory += c.training_record(donor, result->call, specialist(i, 2))->mode ==
