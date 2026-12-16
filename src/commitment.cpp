@@ -15,6 +15,7 @@ void CommitmentLedger::swap(CommitmentLedger& other) noexcept {
     reservations.swap(other.reservations);
     resources.swap(other.resources);
     held_stock.swap(other.held_stock);
+    held_receiving.swap(other.held_receiving);
     active_participants.swap(other.active_participants);
 }
 

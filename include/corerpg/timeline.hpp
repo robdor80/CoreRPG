@@ -7,6 +7,7 @@
 #include <corerpg/temporal.hpp>
 #include <corerpg/commitment.hpp>
 #include <corerpg/organization.hpp>
+#include <corerpg/logistics.hpp>
 #include <set>
 #include <map>
 #include <memory>
@@ -126,7 +127,7 @@ struct AgendaDecisionWake {
 struct AgendaRequest {
     AgendaKey key;
     EntityId actor;
-    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep, AgendaDecisionWake, organization::Payload> payload;
+    std::variant<ActionOperation, AgendaTransfer, AgendaControl, AgendaTemporalChange, AgendaTemporalCrossing, AgendaCommitmentStep, AgendaDecisionWake, organization::Payload, logistics::Payload> payload;
     std::vector<AgendaCause> causes = std::vector<AgendaCause>(0);
 
     std::optional<AgendaLifecycle> lifecycle;
@@ -206,6 +207,7 @@ struct TimelineSnapshot final {
     bool commitments{};
     std::uint8_t organizations{};
     bool production{};
+    bool logistics{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
@@ -216,7 +218,8 @@ struct TimelineSnapshot final {
     TimelineSnapshot(TimelineSnapshot&& other)
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
           continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version},
-          commitments{other.commitments}, organizations{other.organizations}, production{other.production} {
+          commitments{other.commitments}, organizations{other.organizations}, production{other.production},
+          logistics{other.logistics} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);

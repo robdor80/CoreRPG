@@ -3,6 +3,7 @@
 #include "procedural_origin_internal.hpp"
 #include "typed_persistence_internal.hpp"
 #include <corerpg/psychology.hpp>
+#include <tuple>
 
 namespace corerpg::psych::detail {
 using U = std::uint64_t;
@@ -199,8 +200,27 @@ struct Organization {
 void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
                                              EntityId, std::string_view, U tick);
+struct LogisticsRow {
+    logistics::Progress progress;
+    std::vector<logistics::Line> manifest;
+    std::vector<logistics::Leg> route;
+    U demand{}, remaining_ticks{}, chain{}, depth{}, assigned{}, settlement{};
+    bool receivable{};
+};
+struct Logistics {
+    std::map<U, LogisticsRow> rows;
+    std::set<std::tuple<EntityId, EntityId, typed::TypeId, std::uint32_t, U, U>> offers;
+    std::map<std::tuple<EntityId, EntityId, EntityId, U>, U> replenishment;
+    std::map<EntityId, U> custody;
+    std::map<EntityId, U> asset_reservations;
+    std::map<EntityId, EntityId> asset_locations;
+    std::map<U, std::size_t> chain_size;
+};
 struct Root {
     Organization organization;
+    Logistics logistics;
+    void rebuild_logistics(const Block &);
+    [[nodiscard]] TimelineStatus logistics_transition(const Block &, const AgendaRequest &, AgendaReceipt &, bool replay);
     void rebuild_organization(const Block &);
     [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,
         const AgendaRequest &, std::optional<U> replay) const;

@@ -112,6 +112,7 @@ struct CommitmentLedger {
     std::map<EntityId, ReservationCapacity> resources{std::less<EntityId>{}};
     // Held material only. The stock itself is a typed property of WorldState.
     std::map<EntityId, std::uint64_t> held_stock{std::less<EntityId>{}};
+    std::map<EntityId, std::uint64_t> held_receiving{std::less<EntityId>{}};
     std::map<EntityId, std::size_t> active_participants{std::less<EntityId>{}};
     bool apply(const AgendaCommitment&, std::uint64_t id, std::uint64_t tick, EntityId actor,
                bool publish_effect = true, std::span<const production::Movement> = {},

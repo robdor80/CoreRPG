@@ -681,6 +681,8 @@ TimelineStatus Campaign::withdraw(U id, EntityId participant) {
 bool Campaign::stage_allowed(const AgendaRequest &r) const {
     const auto *op = operation(r);
     if (!op || op->operation == Op::expire || op->operation == Op::cancel) return true;
+    if (op->operation == Op::reserve_stock && root->policy().logistics_rules &&
+        root->policy().logistics_rules->transit_account(root->world, op->resource)) return false;
     const auto *p = method(root->policy(), op->provenance);
     if (!p) {
         if (op->operation != Op::start && op->operation != Op::recover && op->operation != Op::handoff)
