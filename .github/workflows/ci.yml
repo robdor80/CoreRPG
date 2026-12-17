@@ -102,7 +102,7 @@ jobs:
 
   build-and-test:
     needs: classify
-    if: ${{ always() && !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true') }}
+    if: ${{ always() && !cancelled() }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -117,10 +117,15 @@ jobs:
             cmake_args: -DCMAKE_CXX_COMPILER=g++
 
     steps:
+      - name: Administrative-only validation result
+        if: needs.classify.result == 'success' && needs.classify.outputs.docs_only == 'true'
+        run: echo "Administrative Markdown validated; functional tests NOT_RUN"
       - name: Check out repository
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         uses: actions/checkout@v4
 
       - name: Prepare pinned external content (test infrastructure only)
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         uses: actions/checkout@v4
         with:
           repository: robdor80/Videojuego_Nimroel
@@ -129,24 +134,29 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-python@v5
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         with:
           python-version: '3.12'
 
       - name: Install authoring validator
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: python -m pip install -r .integration/nimroel/Tools/CoreRPG413/requirements.txt
 
       - name: Configure
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: cmake --preset dev "-DCORERPG_NIMROEL_SOURCE_DIR=.integration/nimroel" ${{ matrix.cmake_args }}
 
       - name: Build
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: cmake --build --preset dev
 
       - name: Test
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: ctest --preset dev
 
   core-only:
     needs: classify
-    if: ${{ always() && !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true') }}
+    if: ${{ always() && !cancelled() }}
     name: Core-only Release / ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -158,50 +168,72 @@ jobs:
           - name: Linux GCC
             os: ubuntu-latest
     steps:
+      - name: Administrative-only validation result
+        if: needs.classify.result == 'success' && needs.classify.outputs.docs_only == 'true'
+        run: echo "Administrative Markdown validated; functional tests NOT_RUN"
       - uses: actions/checkout@v4
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
       - name: Configure without ContentJson
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: cmake -S . -B build/core-only -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCMAKE_BUILD_TYPE=Release
       - name: Build
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: cmake --build build/core-only --config Release --parallel 2
       - name: Test
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: ctest --test-dir build/core-only -C Release --output-on-failure
 
   sanitizers:
     needs: classify
-    if: ${{ always() && !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true') }}
+    if: ${{ always() && !cancelled() }}
     name: Linux GCC / ASan + UBSan
     runs-on: ubuntu-latest
     steps:
+      - name: Administrative-only validation result
+        if: needs.classify.result == 'success' && needs.classify.outputs.docs_only == 'true'
+        run: echo "Administrative Markdown validated; functional tests NOT_RUN"
       - uses: actions/checkout@v4
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
       - name: Configure diagnostics without ContentJson
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: >-
           cmake -S . -B build/sanitizers -DBUILD_TESTING=ON
           -DCORERPG_BUILD_CONTENT_JSON=OFF -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - name: Build
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: cmake --build build/sanitizers --parallel 2
       - name: Test
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: ctest --test-dir build/sanitizers --output-on-failure
 
   external-pack-sanitizers:
     needs: classify
-    if: ${{ always() && !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true') }}
+    if: ${{ always() && !cancelled() }}
     name: Linux GCC / ContentJson external pack ASan + UBSan
     runs-on: ubuntu-latest
     steps:
+      - name: Administrative-only validation result
+        if: needs.classify.result == 'success' && needs.classify.outputs.docs_only == 'true'
+        run: echo "Administrative Markdown validated; functional tests NOT_RUN"
       - uses: actions/checkout@v4
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
       - uses: actions/checkout@v4
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         with:
           repository: robdor80/Videojuego_Nimroel
           ref: 0fdf16925ef6171acc6f4f65c13d134ffd043df3
           path: .integration/nimroel
           persist-credentials: false
       - uses: actions/setup-python@v5
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         with:
           python-version: '3.12'
       - run: python -m pip install -r .integration/nimroel/Tools/CoreRPG413/requirements.txt
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
       - name: Configure instrumented ContentJson integration
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: >-
           cmake -S . -B build/external-sanitizers -DBUILD_TESTING=ON
           -DCORERPG_BUILD_CONTENT_JSON=ON
@@ -209,6 +241,8 @@ jobs:
           -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - name: Build full instrumented suites
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: cmake --build build/external-sanitizers --parallel 2
       - name: Test full instrumented suites with external pack
+        if: needs.classify.result != 'success' || needs.classify.outputs.docs_only != 'true'
         run: ctest --test-dir build/external-sanitizers --output-on-failure
