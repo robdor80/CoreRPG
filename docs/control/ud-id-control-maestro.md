@@ -60,7 +60,7 @@ I3: corrección SaveBudget y reserva explícita RNG, 15/15 regresión focalizada
 | INV-11 | Optimización y escalabilidad | INV-11.01 archivada (#26 fusionada); INV-11.02 auditada y ratificada documentalmente en #57; transferencia a .06/.07/.08/HOST mediante entrega independiente, V1–V5 no ejecutadas; investigación general continúa focalizada |
 | INV-12 | Arquitecturas híbridas C++/IA | Pendiente; antes de integración IA HOST |
 | INV-13 | Comparativa global | Pendiente; consolidación continua por puertas, no esperar al final |
-| INV-15 | Descubrimiento científico e innovación autónoma | Ratificada documentalmente en #57; [dictamen final](../investigacion/INV-15_Innovacion_Autonoma/06_Dictamen_final_Control_Maestro.md); transferencia .05/.06/.07/.08/HOST/pack; A1–A12 no ejecutados; cierre efectivo con fusión de entrega independiente |
+| INV-15 | Descubrimiento científico e innovación autónoma | Ratificada documentalmente en #57; [dictamen final](../investigacion/INV-15_Innovacion_Autonoma/06_Dictamen_final_Control_Maestro.md); transferencia .05/.06/.07/.08/HOST/pack; A1–A12 no ejecutados; cierre documental efectivo con [PR #59](https://github.com/robdor80/CoreRPG/pull/59) fusionada, [CI posfusión 6/6 PASS](https://github.com/robdor80/CoreRPG/actions/runs/48825171071) |
 
 ## 4. Decisiones coordinadas INV-01/02
 
