@@ -1,0 +1,1 @@
+30000 samples 7830 activity 6094 peak i3b_durable 18 p95_ns=274258 p99_ns=437992 activity_p95_ns=291013 activity_p99_ns=469231 rss_kib=422440 archive_bytes=51045762 save_p95_ns=647563450 restore_p95_ns=1639823412 training_save_p95_ns=1659616362 training_restore_p95_ns=2498971339 over ['rss_kib']

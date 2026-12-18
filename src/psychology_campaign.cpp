@@ -182,7 +182,7 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     if (!root || root->blocked())
         return invalid_request;
     auto &t = root->timeline;
-    if (std::holds_alternative<organization::Payload>(r.payload))
+    if (std::holds_alternative<organization::Payload>(r.payload) || std::holds_alternative<logistics::Payload>(r.payload))
         return invalid_request;
     if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
         return invalid_request;
@@ -390,6 +390,14 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 return paused;
             } else {
                 const auto &rules = root->policy().autonomy_rules;
+                if (std::holds_alternative<logistics::Payload>(event->request.payload)) {
+                    try {
+                        const auto status = dispatch_logistics(*event);
+                        if (status != completed && status != no_change) return finish(status);
+                    } catch (const std::bad_alloc &) {
+                        return finish(allocation_failure);
+                    }
+                }
                 if (root->block().expanded && rules && event->receipt.state == TimedState::accepted) {
                     const auto *step = std::get_if<AgendaCommitmentStep>(&event->request.payload);
                     const auto *crossing = std::get_if<AgendaTemporalCrossing>(&event->request.payload);
@@ -525,12 +533,27 @@ typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
         return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
     if (root->timeline.state_.production && std::ranges::any_of(tx.effects, writes_inventory))
         return {{typed::StateStatus::read_only, revision(), revision()}};
+    if (const auto &rules = root->policy().logistics_rules; rules) {
+        for (const auto &effect : tx.effects) {
+            const auto *move = std::get_if<typed::SetContainment>(&effect);
+            const auto *edit = std::get_if<typed::EditEntity>(&effect);
+            const auto *entity = move ? std::get_if<EntityId>(&move->entity) :
+                edit && std::holds_alternative<typed::TransitionLifecycle>(edit->operation) ?
+                    std::get_if<EntityId>(&edit->entity) : nullptr;
+            if (entity && ((rules->individual && rules->individual(root->world, *entity)) ||
+                rules->transit_account(root->world, *entity) || root->timeline.commitments_.held_stock.contains(*entity) ||
+                root->timeline.commitments_.held_receiving.contains(*entity)))
+                return {{typed::StateStatus::read_only, revision(), revision()}};
+        }
+    }
     return typed::TypedState::apply(root->world, tx);
 }
 
 std::optional<ReservationCapacity> Campaign::stock(EntityId principal, EntityId account) const {
     if (!root || !principal.is_valid() || root->partial() ||
         !root->policy().visible(root->world, principal, account, Purpose::inspection)) return {};
+    if (const auto &rules = root->policy().logistics_rules; rules && rules->transit_account(root->world, account))
+        return {};
     return root->timeline.stock(root->world, account);
 }
 std::optional<Inventory> Campaign::inventory(EntityId principal, EntityId account) const {

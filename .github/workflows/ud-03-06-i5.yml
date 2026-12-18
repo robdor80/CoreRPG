@@ -1,0 +1,50 @@
+name: UD-03.06 I5 evidence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'tests/**'
+      - 'benchmarks/psychology/**'
+      - '.github/workflows/ud-03-06-i5.yml'
+permissions:
+  contents: read
+jobs:
+  logistics:
+    if: github.head_ref == 'ud-03-06-i5'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: cmake -S . -B build/i5 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/i5 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark corerpg_logistics_receipt_process corerpg_agenda_process
+      - name: Focales y banco acumulado R1/R3
+        shell: bash
+        run: |
+          mkdir -p build/i5/evidence
+          git rev-parse HEAD > build/i5/evidence/commit
+          uname -a > build/i5/evidence/environment.log
+          g++ --version >> build/i5/evidence/environment.log
+          lscpu >> build/i5/evidence/environment.log
+          build/i5/tests/corerpg_physiology_tests --gtest_filter='Logistics.*:Production.*' | tee build/i5/evidence/tests.log
+          ctest --test-dir build/i5 -R '^(LogisticsReceiptProcess|AgendaProcess)\.' --verbose --no-tests=error | tee build/i5/evidence/processes.log
+          for n in 1000 10000; do
+            build/i5/tests/corerpg_psychology_benchmark "$n" i5-active > "build/i5/evidence/$n.csv" 2> "build/i5/evidence/$n.log"
+          done
+          python3 benchmarks/psychology/logistics_report.py build/i5/evidence/{1000,10000}.log | tee build/i5/evidence/logistics.txt
+          python3 benchmarks/psychology/production_report.py build/i5/evidence/{1000,10000}.log | tee build/i5/evidence/material.txt
+          python3 benchmarks/psychology/activity_report.py build/i5/evidence/{1000,10000}.csv | tee build/i5/evidence/c07.txt
+      - name: Hashes de evidencia
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p build/i5/evidence
+          cd build/i5/evidence
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-06-i5-active
+          path: build/i5/evidence

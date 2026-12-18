@@ -405,12 +405,17 @@ std::optional<EntityId> Campaign::location(EntityId principal, EntityId actor) c
         const auto site = rules->initial_site(actor);
         return site.is_valid() && recognized(*root, actor, site) ? std::optional{site} : std::nullopt;
     }
-    if (const auto *progress = root->timeline.commitment(it->second.proposal);
+    const auto site = root->confirmed_location(root->block(), it->second);
+    return site.is_valid() ? std::optional{site} : std::nullopt;
+}
+
+EntityId detail::Root::confirmed_location(const Block &block, const Occupation &occupation) const {
+    if (const auto *progress = timeline.commitment(occupation.proposal);
         progress && progress->state == CommitmentState::active && !progress->cursor) {
-        const auto *p = method(root->policy(), operation(root->timeline.find(it->second.proposal)->request)->provenance);
+        const auto *p = method(*block.policy, operation(timeline.find(occupation.proposal)->request)->provenance);
         if (p && p->transit) return {};
     }
-    return it->second.location;
+    return occupation.location;
 }
 
 std::optional<CommitmentProgress> Campaign::activity(EntityId principal, EntityId actor) const {
@@ -681,6 +686,8 @@ TimelineStatus Campaign::withdraw(U id, EntityId participant) {
 bool Campaign::stage_allowed(const AgendaRequest &r) const {
     const auto *op = operation(r);
     if (!op || op->operation == Op::expire || op->operation == Op::cancel) return true;
+    if (op->operation == Op::reserve_stock && root->policy().logistics_rules &&
+        root->policy().logistics_rules->transit_account(root->world, op->resource)) return false;
     const auto *p = method(root->policy(), op->provenance);
     if (!p) {
         if (op->operation != Op::start && op->operation != Op::recover && op->operation != Op::handoff)

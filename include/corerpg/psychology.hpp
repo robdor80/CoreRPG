@@ -138,6 +138,7 @@ struct Policy {
     // Versioned material catalog identity bound to TIME15. The agenda
     // authorization policy validates the recipe and scope at execution.
     std::vector<std::uint8_t> production_manifest{};
+    std::optional<logistics::Rules> logistics_rules{};
 };
 struct Inventory {
     EntityId account, owner, custodian;
@@ -150,6 +151,14 @@ struct Inventory {
 struct MaterialReceipt {
     production::Batch batch;
     AgendaReceipt receipt;
+};
+
+struct LogisticsReceipt {
+    AgendaKey key;
+    EntityId actor;
+    logistics::Act act;
+    AgendaReceipt receipt;
+    std::vector<AgendaCause> causes;
 };
 
 struct Receipt {
@@ -251,6 +260,9 @@ class Campaign final {
     friend struct detail::Root;
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
+    [[nodiscard]] TimelineStatus execute_logistics(const AgendaRequest &, AgendaReceipt &);
+    [[nodiscard]] TimelineStatus dispatch_logistics(const AgendaRecord &);
+    [[nodiscard]] bool production_capacity(const AgendaCommitmentStep &, production::Outcome) const;
     [[nodiscard]] TimelineStatus dispatch_organization(const AgendaRecord &);
     [[nodiscard]] TimelineStatus admit_automatic(const AgendaRecord &, const autonomy::Procedure &);
     [[nodiscard]] TimelineStatus dispatch_continuity(const AgendaRecord &);
@@ -296,6 +308,9 @@ class Campaign final {
         const typed::Profile &, const Policy &, Lineage, Migration &, PersistenceLimits = {},
         const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr,
         const Policy *previous_policy = nullptr);
+    [[nodiscard]] CampaignArchiveStatus enable_logistics(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, Lineage, Migration &, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
@@ -340,6 +355,13 @@ class Campaign final {
                                            std::span<const EntityId> cohort);
     [[nodiscard]] TimelineStatus organize(std::uint64_t id, std::uint64_t due, EntityId actor,
                                            const organization::Act &, std::uint64_t cause = 0);
+    [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
+                                          const logistics::Act &);
+    [[nodiscard]] std::optional<logistics::Progress> logistics_progress(EntityId principal, std::uint64_t id) const;
+    [[nodiscard]] std::optional<TimedState> logistics_result(EntityId principal, std::uint64_t id) const;
+    [[nodiscard]] std::optional<LogisticsReceipt> logistics_receipt(EntityId principal, std::uint64_t id) const;
+    [[nodiscard]] logistics::Offers supply_offers(EntityId principal, EntityId scope, EntityId account,
+                                                std::uint64_t after = 0) const;
     [[nodiscard]] std::optional<TimedState> organization_result(EntityId principal, std::uint64_t id) const;
     [[nodiscard]] std::optional<organization::Coverage> coverage(EntityId principal, EntityId post) const;
     [[nodiscard]] std::optional<organization::Career> career(EntityId principal, EntityId person, EntityId unit) const;

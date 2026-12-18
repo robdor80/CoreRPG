@@ -43,6 +43,9 @@ constexpr EntityId academy{5}, bulletin{6};
 namespace product = production_fixture;
 constexpr EntityId feed_stock{50}, energy_stock{51}, products{52}, byproducts{53};
 constexpr std::array machines{EntityId{60}, EntityId{61}, EntityId{62}, EntityId{63}, EntityId{64}, EntityId{65}};
+namespace freight = corerpg::logistics;
+U freight_groups(U n) { return n / 100; }
+EntityId freight_account(U n, U group, U offset) { return EntityId{resident(n).value() + 1 + 3 * group + offset}; }
 constexpr U training_tick = 1'000'000, skill = 71, provisional_skill = 72;
 U corrective_cases(U n) { return std::max<U>(3, n / 1000); }
 EntityId corrective_seat(U i) { return EntityId{10 + i}; }
@@ -53,7 +56,8 @@ U professional_participants(U n) { return 20 * std::max<U>(1, (activity_wave(n) 
 bool professional(U n, U i) { return (i - 1) % activity_wave(n) < professional_participants(n); }
 EntityId seat(U i) { return EntityId{resident(i).value() - 1}; }
 
-Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective, bool productive) {
+Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective,
+           bool productive, bool logistical) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -80,6 +84,19 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bo
         for (const auto worker : {resident(n - 1), resident(n)})
             for (const auto known : {feed_stock, energy_stock, products, byproducts, resident(n - 1), resident(n)})
                 if (known != worker) (void)w.learn_fact(worker, FactKey{known});
+    }
+    const std::array freight_source{product::amount(10, product::pieces)};
+    const std::array freight_cargo{product::custodian(donor), product::amount(0, product::pieces)};
+    if (logistical) {
+        for (U group = 0; group < freight_groups(n); ++group) {
+            for (U offset = 0; offset < 3; ++offset) check(w.create_entity() == freight_account(n, group, offset));
+            check(w.place_entity(freight_account(n, group, 0), enterprise) == ContainmentChange::applied);
+            check(w.place_entity(freight_account(n, group, 1), operations) == ContainmentChange::applied);
+            people.insert(people.end(), {
+                {freight_account(n, group, 0), product::goods_type, typed::Lifecycle::active, freight_source},
+                {freight_account(n, group, 1), product::goods_type, typed::Lifecycle::active, goods},
+                {freight_account(n, group, 2), product::goods_type, typed::Lifecycle::active, freight_cargo}});
+        }
     }
     if (organizations) {
         for (auto entity : {enterprise, operations, reserve_holder})
@@ -235,7 +252,8 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool productive = argc == 3 && std::string_view(argv[2]) == "i4-active";
+    const bool logistical = argc == 3 && std::string_view(argv[2]) == "i5-active";
+    const bool productive = logistical || (argc == 3 && std::string_view(argv[2]) == "i4-active");
     const bool corrective = productive || (argc == 3 && std::string_view(argv[2]) == "i3b-active");
     const bool organizations = corrective || (argc == 3 && std::string_view(argv[2]) == "i3-active");
     const bool activities = organizations || (argc == 3 && std::string_view(argv[2]) == "i2-active");
@@ -250,10 +268,10 @@ int main(int argc, char **argv) {
         return 1;
     const auto initial = metrics::memory();
     auto s = schema(true);
-    if (productive) s = product::accounts(s);
+    if (productive) s = product::accounts(s, 100000, logistical);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f, organizations, corrective, productive);
+    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -928,6 +946,24 @@ int main(int argc, char **argv) {
                     &trusted, nullptr, &prior) == ok);
             });
         }
+        if (logistical) {
+            p.logistics_rules = freight::Rules{{'I', '5', 'R', '3', 1},
+                [](const WorldState &, EntityId actor, EntityId, freight::Access access, U terms, U) noexcept {
+                    return actor == donor && (access != freight::Access::loss || terms == 9);
+                },
+                [](const WorldState &world, EntityId entity) noexcept {
+                    const auto value = typed::TypedState::property(world, entity,
+                        typed::PropertyId{production::custodian_property});
+                    const auto *scalar = value.value ? std::get_if<typed::ScalarValue>(&*value.value) : nullptr;
+                    const auto *reference = scalar ? std::get_if<typed::ReferenceValue>(scalar) : nullptr;
+                    return reference && reference->entity == donor;
+                },
+                [](const WorldState &, EntityId actor, const freight::Leg &, U, U) noexcept { return actor == donor; }};
+            measure("i5_bind", 0, n, [&] {
+                const auto historic = c.serialize_once();
+                check(c.enable_logistics(historic, profile, p, branch, report, cfg.limits, &trusted) == ok);
+            });
+        }
         const auto initial_receipts = c.usage().receipts;
         const auto initial_episodes = c.usage().episodes;
         auto run_to = [&](U horizon) {
@@ -1134,6 +1170,37 @@ int main(int argc, char **argv) {
                         {org::Operation::request_production, operations, products, machines.front(),
                          0, 0, 7, {training_tick + 5, training_tick + 26}});
                 }
+                struct FreightSample { U demand{}, shipment{}, loaded{}, partial{}, lost{}, final{}; };
+                std::vector<FreightSample> logistics_groups(logistical ? freight_groups(n) : 0);
+                const auto freight_act = [&](U at, const freight::Act &act) {
+                    const auto id = c.last_agenda_id() + 1;
+                    check(c.provision(id, at, donor, act) == completed);
+                    return id;
+                };
+                for (U i = 0; i < logistics_groups.size(); ++i) {
+                    auto &group = logistics_groups[i];
+                    freight::Act need;
+                    need.operation = freight::Operation::need;
+                    need.scope = enterprise;
+                    need.account = freight_account(n, i, 1);
+                    need.quantity = 8;
+                    need.terms = 1;
+                    group.demand = freight_act(training_tick + 2, need);
+                    freight::Act ship;
+                    ship.operation = freight::Operation::reserve;
+                    ship.scope = enterprise;
+                    ship.root = group.demand;
+                    ship.peer = donor;
+                    ship.terms = 1;
+                    ship.expires = training_tick + 10;
+                    ship.lines = {{freight_account(n, i, 0), need.account, freight_account(n, i, 2), 6}};
+                    ship.route = {{enterprise, operations, 14}};
+                    group.shipment = freight_act(training_tick + 3, ship);
+                    freight::Act load;
+                    load.operation = freight::Operation::load;
+                    load.root = load.previous = group.shipment;
+                    group.loaded = freight_act(training_tick + 5, load);
+                }
                 run_to(training_tick + 6);
                 if (productive) {
                     const auto feed = c.stock(donor, feed_stock);
@@ -1144,8 +1211,40 @@ int main(int argc, char **argv) {
                 check(active_case && active_case->call);
                 const auto coursework = c.training_record(donor, active_case->call, specialist(1, 1));
                 check(coursework && coursework->procedure && coursework->outcome == org::CourseOutcome::pending);
+                for (U i = 0; i < logistics_groups.size(); ++i) {
+                    const auto &group = logistics_groups[i];
+                    const auto status = c.logistics_progress(donor, group.shipment);
+                    const auto demand = c.logistics_progress(donor, group.demand);
+                    check(status && status->state == freight::State::moving && status->cargo == std::vector<U>{6} &&
+                          status->latest == group.loaded && demand && demand->outstanding == 8);
+                    check(c.stock(donor, freight_account(n, i, 0))->remaining == 4 &&
+                          c.stock(donor, freight_account(n, i, 1))->remaining == 0);
+                    std::cerr << "I5 active " << i << ' ' << group.demand << ' ' << group.shipment << ' ' << group.loaded
+                              << " 10 4 6 0 8\n";
+                }
                 persistence_samples("i3b_durable", "i3b_restore");
                 run_to(training_tick + 28);
+                for (U i = 0; i < logistics_groups.size(); ++i) {
+                    auto &group = logistics_groups[i];
+                    const auto status = c.logistics_progress(donor, group.shipment);
+                    check(status && status->state == freight::State::arrived);
+                    freight::Act action;
+                    action.operation = freight::Operation::receive;
+                    action.root = group.shipment;
+                    action.previous = status->latest;
+                    action.lines = {{freight_account(n, i, 2), freight_account(n, i, 1), {}, 4}};
+                    group.partial = freight_act(training_tick + 29, action);
+                    action.operation = freight::Operation::loss;
+                    action.previous = group.partial;
+                    action.terms = 9;
+                    action.lines.front() = {freight_account(n, i, 2), {}, {}, 1};
+                    group.lost = freight_act(training_tick + 30, action);
+                    action.operation = freight::Operation::receive;
+                    action.previous = group.lost;
+                    action.terms = 0;
+                    action.lines.front().destination = freight_account(n, i, 1);
+                    group.final = freight_act(training_tick + 31, action);
+                }
                 if (productive) {
                     const std::array stock_ids{feed_stock, energy_stock, products, byproducts};
                     std::array<U, 4> balance{500, 500, 0, 0};
@@ -1203,6 +1302,20 @@ int main(int argc, char **argv) {
                         c.stock(donor, byproducts)->remaining == 7);
                     report_material(closed->checkpoint, *c.material_receipt(donor, closed->checkpoint));
                     std::cerr << "I4 manual 2 workers, interrupted prefix and suffix, balance 472 479 12 7\n";
+                }
+                for (U i = 0; i < logistics_groups.size(); ++i) {
+                    const auto &group = logistics_groups[i];
+                    const auto shipment = c.logistics_progress(donor, group.shipment);
+                    const auto demand = c.logistics_progress(donor, group.demand);
+                    for (auto event : {group.partial, group.lost, group.final})
+                        check(c.logistics_result(donor, event) == TimedState::accepted);
+                    check(shipment && shipment->state == freight::State::closed && shipment->cargo == std::vector<U>{0} &&
+                          demand && demand->outstanding == 3);
+                    const auto source = c.stock(donor, freight_account(n, i, 0));
+                    const auto destination = c.stock(donor, freight_account(n, i, 1));
+                    check(source && source->remaining == 4 && destination && destination->remaining == 5);
+                    std::cerr << "I5 closed " << i << ' ' << group.partial << ' ' << group.lost << ' ' << group.final
+                              << ' ' << source->remaining << " 0 " << destination->remaining << " 1 " << demand->outstanding << '\n';
                 }
                 check(c.coverage(donor, corrective_seat(0))->on_duty == specialist(0, 0));
                 U completed_courses = 0, volunteer = 0, mandatory = 0;
