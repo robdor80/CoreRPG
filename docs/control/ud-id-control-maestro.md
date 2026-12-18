@@ -177,6 +177,8 @@ Android/ARM64 físico; History tipada y migración de campañas legacy; agenda t
 
 ## Regularización administrativa — 2026-12-08
 
+**Estado histórico, no ejecutar (18/12/2026):** las instrucciones de mantener #36/#45 abiertas fueron superadas por su cierre por sustitución documental en [PR #54](https://github.com/robdor80/CoreRPG/pull/54). Se preserva el acta original; no reabrir ni fusionar esas PR ni declarar ejecutados sus protocolos de I+D.
+
 Alcance: conciliación documental sin cambios funcionales, contratos, pins ni nuevas investigaciones. Las cuatro PR abiertas verificadas inicialmente fueron #36, #42, #45 y #53.
 
 - **INV-07 / PR #42:** la PR #40 ya estaba fusionada y la aportación específica de #42 consistía en registrar su cierre documental. Se incorpora aquí la regularización sobre el control vigente, sin recuperar el control antiguo de la rama #42 (que revertiría estados posteriores de UD-03.03 y delegaciones). INV-07 queda **cerrada documentalmente**; sus 25 protocolos siguen **no ejecutados**. La CI posfusión histórica de #40 no se declara verificada en esta intervención.
@@ -188,6 +190,8 @@ Alcance: conciliación documental sin cambios funcionales, contratos, pins ni nu
 No se han modificado los contratos UD-02 ni las certificaciones históricas. Las PR de investigación pendientes no autorizan implementación funcional por sí mismas.
 
 ## Cierre documental complementario — 2026-12-08
+
+**Acta histórica:** la sustitución #36/#45 se materializó mediante #54; no repetir el cierre.
 
 - CI del commit administrativo `ff0af148b196ec7282ded1e3441ccf6b753c797e`: workflow CI por evento push **completed/success** comprobado mediante GitHub Actions.
 - INV-09 #45: originales documentales preservados en rama de regularización, transferencia ratificada en [hoja de ruta](ud-roadmap-id-transfer.md). Investigación narrativa completada, **64 protocolos E01–E64 no ejecutados**, sin certificar algoritmos ni rendimiento.

@@ -134,3 +134,9 @@ faults, missing/truncated/corrupt segment reads, bounded queries, and OS process
 termination followed by fresh-process recovery at every commit boundary. It also
 runs the complete existing Core and optional JSON content suites. Consumer-scale
 campaign evidence belongs in the consumer PR and is not implied by Core unit tests.
+
+## Recovery and retry after interrupted migration
+
+If migrate fails after creating the destination, the directory may remain even without CURRENT. A repeat at that path returns conflict by design. Preserve the original input and failed destination; stop concurrent writers and determine whether publication was attempted or uncertain. Only when nonpublication is established (no CURRENT and no uncertainty about pointer publication), correct the underlying cause, reload and validate the original, and retry with a different, nonexistent directory and the intended campaign identity. Never adopt or overwrite an existing destination.
+
+If CURRENT exists or publication outcome is uncertain, do not delete, overwrite or retry blindly. Use the existing recovery path to validate the published root, manifest, segments and checkpoint; compare identity, active bytes, IDs, RNG and time with the original before switching consumers. If recovery fails or uncertainty remains, retain both copies and diagnose the storage error; do not silently fall back or activate stale state. This is operational guidance, not a change to migration or a new certification.

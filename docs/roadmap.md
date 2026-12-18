@@ -141,4 +141,6 @@ No significa que todos los conceptos de las fases posteriores pertenezcan al Cor
 7. CI Windows/Linux no sustituye las pruebas Android NDK y UE5.
 8. No se reabre 4.5 para introducir redes, UI ni sistemas posteriores.
 
-**Siguiente paso del Core:** auditar PR Draft #11 y Nimroel #24 con CI de sus HEAD finales. Aprobar y fusionar requiere decisión humana. 4.13 no se declara cerrada y 4.15 jugable sigue pendiente. P1 Android NDK es una verificación independiente; aún falta integración nativa de los Hosts.
+**Estado histórico, no ejecutar (18/12/2026):** la [PR #11](https://github.com/robdor80/CoreRPG/pull/11) se fusionó en 4f282863737bcd8f5add401202a9e1064c133672. Se conserva la instrucción original, sin cerrar Nimroel jugable ni sus puertas independientes.
+
+**Siguiente paso del Core (texto histórico):** auditar PR Draft #11 y Nimroel #24 con CI de sus HEAD finales. Aprobar y fusionar requiere decisión humana. 4.13 no se declara cerrada y 4.15 jugable sigue pendiente. P1 Android NDK es una verificación independiente; aún falta integración nativa de los Hosts.
