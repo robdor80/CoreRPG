@@ -1,0 +1,135 @@
+#pragma once
+
+#include "initiative_wire.hpp"
+
+#include <corerpg/timeline.hpp>
+#include <algorithm>
+
+namespace corerpg::detail::i6 {
+
+struct PayloadAccess {
+    // The existing agenda envelope offers an owning pointer in its last
+    // alternative. A tagged control block keeps AgendaRequest and Timeline
+    // binary layouts intact. I6 data is never read as a logistics act.
+    struct Extension {
+        Act act;
+        std::vector<std::uint8_t> bytes;
+        void operator()(const logistics::Act*) const noexcept {}
+    };
+
+    static logistics::Payload make(Act act, std::span<const std::uint8_t> bytes) {
+        static const logistics::Act marker;
+        return logistics::Payload{std::shared_ptr<const logistics::Act>{
+            &marker, Extension{std::move(act), {bytes.begin(), bytes.end()}}}};
+    }
+
+    static const Extension* get(const logistics::Payload& payload) noexcept {
+        return payload.act().operation == logistics::Operation{} ?
+            std::get_deleter<Extension>(payload.data) : nullptr;
+    }
+};
+
+inline const PayloadAccess::Extension* extension(const AgendaRequest& request) noexcept {
+    const auto* payload = std::get_if<logistics::Payload>(&request.payload);
+    return payload ? PayloadAccess::get(*payload) : nullptr;
+}
+
+inline const logistics::Payload* logistics_payload(const AgendaRequest& request) noexcept {
+    const auto* payload = std::get_if<logistics::Payload>(&request.payload);
+    return payload && !PayloadAccess::get(*payload) ? payload : nullptr;
+}
+
+inline AgendaClass priority(const Act& act) noexcept {
+    if (std::holds_alternative<Evaluation>(act) || std::holds_alternative<Search>(act) ||
+        std::holds_alternative<Response>(act)) return AgendaClass::decision;
+    if (std::holds_alternative<Withdraw>(act) || std::holds_alternative<Cancel>(act))
+        return AgendaClass::control;
+    return AgendaClass::autonomous;
+}
+
+inline bool request_valid(const AgendaRequest& request, const Act& act, U last) noexcept {
+    if (request.lifecycle || request.key.priority != priority(act) || request.causes.size() > max_evidence)
+        return false;
+    const auto entity = [last](U id) { return id && id <= last; };
+    const auto cause = [&](U id) {
+        return id && id < request.key.id &&
+            std::ranges::find(request.causes, id, &AgendaCause::id) != request.causes.end();
+    };
+    return std::visit([&](const auto& value) {
+        using T = std::decay_t<decltype(value)>;
+        if constexpr (std::is_same_v<T, Evaluation> || std::is_same_v<T, Open>)
+            return entity(value.scope) && entity(value.object) && cause(value.episode) &&
+                request.key.due < value.end;
+        else {
+            if (!cause(value.project)) return false;
+            if constexpr (std::is_same_v<T, Search> || std::is_same_v<T, Plan>)
+                return std::ranges::all_of(value.nodes, [&](const auto& n) {
+                    return entity(n.actor) && (!n.argument || entity(n.argument));
+                });
+            else if constexpr (std::is_same_v<T, Proposal>)
+                return entity(value.participant) && request.key.due < value.end;
+            else if constexpr (std::is_same_v<T, Response>)
+                return entity(value.participant) && value.participant == request.actor.value() && cause(value.proposal);
+            else if constexpr (std::is_same_v<T, Leaf>)
+                return cause(value.act);
+            else if constexpr (std::is_same_v<T, Milestone>)
+                return cause(value.receipt);
+            else if constexpr (std::is_same_v<T, Withdraw>)
+                return cause(value.proposal);
+            else if constexpr (std::is_same_v<T, Hypothesis>)
+                return std::ranges::all_of(value.sources, cause);
+            else if constexpr (std::is_same_v<T, Review>)
+                return cause(value.hypothesis) && cause(value.trial);
+            else if constexpr (std::is_same_v<T, Credit>)
+                return entity(value.participant) && cause(value.checkpoint);
+            else
+                return true;
+        }
+    }, act);
+}
+
+template<class T>
+const T* get(const AgendaRecord* record) noexcept {
+    const auto* value = record ? extension(record->request) : nullptr;
+    return value ? std::get_if<T>(&value->act) : nullptr;
+}
+
+struct Work {
+    const AgendaRecord* plan{}, *anchor{}, *proposal{}, *hypothesis{};
+    std::uint8_t node{};
+    explicit operator bool() const noexcept { return plan && anchor; }
+};
+
+inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
+    const AgendaRecord* proposal = nullptr;
+    if (const auto* response = get<Response>(basis)) {
+        proposal = timeline.find(response->proposal);
+        const auto* offer = get<Proposal>(proposal);
+        if (!offer || offer->project != response->project || offer->terms != response->terms ||
+            response->result != ResponseResult::accept) return {};
+        basis = nullptr;
+        for (const auto& cause : proposal->request.causes) {
+            const auto* source = timeline.find(cause.id);
+            if (get<Plan>(source) || get<Milestone>(source) || get<Hypothesis>(source)) basis = source;
+        }
+    }
+    const AgendaRecord* hypothesis = nullptr;
+    if (get<Hypothesis>(basis)) {
+        hypothesis = basis;
+        basis = nullptr;
+        for (const auto& cause : hypothesis->request.causes) {
+            const auto* source = timeline.find(cause.id);
+            if (get<Plan>(source) || get<Milestone>(source)) basis = source;
+        }
+    }
+    if (get<Plan>(basis)) return {basis, basis, proposal, hypothesis, 0};
+    if (const auto* milestone = get<Milestone>(basis)) {
+        for (const auto& cause : basis->request.causes) {
+            const auto* plan = timeline.find(cause.id);
+            if (get<Plan>(plan)) return {plan, basis, proposal, hypothesis, static_cast<std::uint8_t>(milestone->node + 1)};
+        }
+    }
+    return {};
+}
+
+} // namespace corerpg::detail::i6

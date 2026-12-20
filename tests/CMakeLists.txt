@@ -506,3 +506,22 @@ foreach(mode write read)
 endforeach()
 set_tests_properties(OrganizationContinuity.Process_write PROPERTIES FIXTURES_SETUP continuity_io)
 set_tests_properties(OrganizationContinuity.Process_read PROPERTIES FIXTURES_REQUIRED continuity_io)
+
+add_executable(corerpg_initiative_wire_tests initiative_wire_test.cpp initiative_persistence_test.cpp)
+target_link_libraries(corerpg_initiative_wire_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
+target_include_directories(corerpg_initiative_wire_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(corerpg_initiative_wire_tests PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_initiative_wire_tests PRIVATE
+    CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+    CORERPG_I6_WIRE_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/initiative/wire-v1.txt")
+gtest_discover_tests(corerpg_initiative_wire_tests)
+
+add_executable(corerpg_initiative_process initiative_process.cpp)
+target_link_libraries(corerpg_initiative_process PRIVATE CoreRPG::CoreRPG)
+target_compile_features(corerpg_initiative_process PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_initiative_process PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+set(initiative_process_dir "${CMAKE_CURRENT_BINARY_DIR}/initiative-process")
+add_test(NAME InitiativeProcess.write COMMAND corerpg_initiative_process write "${initiative_process_dir}")
+add_test(NAME InitiativeProcess.read COMMAND corerpg_initiative_process read "${initiative_process_dir}")
+set_tests_properties(InitiativeProcess.write PROPERTIES FIXTURES_SETUP initiative_image)
+set_tests_properties(InitiativeProcess.read PROPERTIES FIXTURES_REQUIRED initiative_image)

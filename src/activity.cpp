@@ -1,8 +1,10 @@
 #include "agenda_internal.hpp"
+#include "initiative_agenda.hpp"
 #include "knowledge_internal.hpp"
 #include "organization_internal.hpp"
 
 namespace corerpg::psych {
+namespace i6 = corerpg::detail::i6;
 namespace {
 using namespace detail;
 using namespace autonomy;
@@ -128,7 +130,7 @@ std::size_t credit_roles(const Policy &policy, const Timeline &timeline, const O
 
 void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, EntityId actor,
              Group members, const std::vector<AgendaCause> &causes, std::vector<AgendaRequest> &plan,
-             std::span<const CreditRole> roles = {}) {
+             std::span<const CreditRole> roles = {}, bool initiative = false) {
     require(begin && id <= UINT64_MAX - max_plan && begin <= UINT64_MAX - duration(p) - p.retry);
     const auto finish = begin + duration(p);
     plan.reserve(12 + p.stages.size() + members.size());
@@ -243,6 +245,7 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
     end.generation = 1;
     const U closing = plan.back().key.id;
     add(Op::expire, finish + 1);
+    if (initiative) return;
     for (auto member : members) {
         auto &r = plan.emplace_back();
         r.actor = member;
@@ -563,8 +566,11 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             planned.causes = causes;
             count = credit_roles(policy, t, root->organization, planned, p.action, roles);
         }
+        const bool initiative = std::ranges::any_of(causes, [&](const auto& cause) {
+            return i6::work(t, t.find(cause.id)).operator bool();
+        });
         compile(p, root->state().profile.campaign, id, begin, actor, members, causes, plan,
-                std::span{roles}.first(count));
+                std::span{roles}.first(count), initiative);
         auto staged = std::make_shared<Block>(root->block());
         for (auto member : members) staged->set_intention(member, {});
         for (const auto &r : plan) {
@@ -701,6 +707,15 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
     const auto &rules = *root->policy().autonomy_rules;
     const auto *progress = t.commitment(op->commitment);
     if (!progress) return false;
+    if (root->initiative_rules) {
+        const auto& checkpoint = std::get<AgendaCommitmentStep>(r.payload);
+        const auto* batch = checkpoint.batch();
+        const auto measurement = batch ? batch->trial.measurement : EntityId{};
+        if (measurement.is_valid() && std::ranges::any_of(proposal.causes, [&](const auto& edge) {
+                return bool(i6::work(t, t.find(edge.id)));
+            }) && (!organizational::active(root->world, measurement) || !t.stock(root->world, measurement)))
+            return false;
+    }
     bool site = !p->site.is_valid(), equipment = !p->equipment.is_valid();
     for (std::size_t n = 0; n < progress->held; ++n) {
         const auto *held = t.reservation(progress->reservations[n]);
@@ -822,14 +837,31 @@ void detail::Root::rebuild_activities(const Block &b) {
             members.push_back(course->subject);
             members.push_back(course->target);
         }
+        i6::Work initiative;
         for (auto edge : r.causes) {
             const auto *decision = timeline.find(edge.id);
             if (edge.kind == CauseKind::requires_success) continue;
             const auto *wake = std::get_if<AgendaDecisionWake>(&decision->request.payload);
-            require(wake && edge.kind == CauseKind::association &&
-                    (!wake->requested_action || wake->requested_action == p->action) &&
-                    decision->receipt.state == TimedState::no_change &&
-                    decision->request.key.due < r.key.due);
+            require(edge.kind == CauseKind::association && decision->request.key.due < r.key.due);
+            if (wake) {
+                require(!initiative && (!wake->requested_action || wake->requested_action == p->action) &&
+                        decision->receipt.state == TimedState::no_change);
+            } else {
+                const auto work = i6::work(timeline, decision);
+                const auto* plan = i6::get<i6::Plan>(work.plan);
+                const auto* project = plan ? timeline.find(plan->project) : nullptr;
+                const auto* open = i6::get<i6::Open>(project);
+                require(b.initiative_rules && work && open && project->request.actor == r.actor &&
+                    project->receipt.state == TimedState::accepted && work.node < plan->nodes.size() &&
+                    plan->nodes[work.node].definition == p->action && plan->nodes[work.node].actor == r.actor.value() &&
+                    (!initiative || (initiative.plan == work.plan && initiative.anchor == work.anchor &&
+                        initiative.proposal == work.proposal)) && r.key.due + duration(*p) < open->end);
+                if (const auto* offer = i6::get<i6::Proposal>(work.proposal)) {
+                    require(decision->request.actor == r.actor || decision->request.actor.value() == offer->participant);
+                    require(r.key.due >= offer->begin && r.key.due + duration(*p) < offer->end);
+                } else require(p->contact == Contact::individual && decision->request.actor == r.actor);
+                initiative = work;
+            }
             members.push_back(decision->request.actor);
         }
         std::ranges::sort(members);
@@ -848,8 +880,10 @@ void detail::Root::rebuild_activities(const Block &b) {
             require(!organization.jobs.get(edge.id));
             organization.jobs.put(edge.id, id);
         }
+        if (initiative) require(r.causes.size() == members.size() &&
+            members.size() == (initiative.proposal ? 2 : 1));
         compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes, plan,
-                std::span{roles}.first(count));
+                std::span{roles}.first(count), bool(initiative));
         bool arrived = false;
         for (const auto &expected : plan) {
             const auto *actual = timeline.find(expected.key.id);

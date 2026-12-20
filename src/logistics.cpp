@@ -1,3 +1,4 @@
+#include "initiative_agenda.hpp"
 #include "agenda_internal.hpp"
 #include "psychology_internal.hpp"
 
@@ -144,7 +145,7 @@ bool matches_offer(std::span<const Line> terms, std::span<const Line> manifest) 
 const Act* act_for(const Timeline &timeline, U id) {
     const auto *record = timeline.find(id);
     if (!record) return nullptr;
-    const auto *payload = std::get_if<Payload>(&record->request.payload);
+    const auto *payload = corerpg::detail::i6::logistics_payload(record->request);
     return payload ? &payload->act() : nullptr;
 }
 
@@ -907,7 +908,7 @@ void Root::rebuild_logistics(const Block &block) {
     if (!block.policy->logistics_rules) return;
     for (auto id : timeline.event_ids_) {
         const auto &record = *timeline.find(id);
-        if (record.receipt.state != TimedState::accepted || !std::holds_alternative<Payload>(record.request.payload)) continue;
+        if (record.receipt.state != TimedState::accepted || !corerpg::detail::i6::logistics_payload(record.request)) continue;
         auto receipt = record.receipt;
         require(logistics_transition(block, record.request, receipt, true) == completed && receipt == record.receipt);
     }

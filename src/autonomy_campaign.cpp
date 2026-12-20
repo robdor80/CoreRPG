@@ -148,7 +148,7 @@ void detail::Block::set_intention(EntityId actor, std::optional<autonomy::Intent
     }
 }
 
-autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32_t requested) const {
+autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32_t requested, bool include_initiative) const {
     OperationalView view;
     view.actor = actor;
     view.tick = now();
@@ -159,6 +159,10 @@ autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32
     const auto facts = root->world.knowledge_of(actor);
     const auto busy = root->busy(actor);
     for (const auto &rule : policy.autonomy_rules->catalog) {
+        if (!requested && !include_initiative && root->initiative_rules &&
+            std::ranges::any_of(root->initiative_rules->tasks, [&](const auto& task) {
+                return task.initiative_only && task.operation == rule.action;
+            })) continue;
         if ((requested && requested != rule.action) || !recognized(facts, actor, rule.destination) ||
             !recognized(facts, actor, rule.resource) || !knows_material_method(*root, actor, rule.action))
             continue;

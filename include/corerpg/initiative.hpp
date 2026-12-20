@@ -1,0 +1,76 @@
+#pragma once
+
+#include <corerpg/entity_id.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace corerpg::psych::initiative {
+
+inline constexpr std::size_t max_rules = 32;
+inline constexpr std::size_t max_declarations = 64;
+inline constexpr std::size_t max_methods = 4;
+inline constexpr std::size_t max_depth = 8;
+inline constexpr std::size_t max_nodes = 32;
+inline constexpr std::size_t max_edges = 64;
+inline constexpr std::size_t page_expansions = 8;
+inline constexpr std::size_t max_expansions = 64;
+inline constexpr std::size_t max_participants = 8;
+inline constexpr std::size_t max_evidence = 4;
+inline constexpr std::size_t max_open_actor = 2;
+inline constexpr std::size_t max_open_scope = 16;
+inline constexpr std::size_t max_attempts = 3;
+inline constexpr std::size_t max_reactivations = 2;
+
+enum class Domain : std::uint8_t { compound, activity, organization, production, logistics };
+enum class Trigger : std::uint8_t { crossing = 1, activity, organization, logistics, memory, opportunity };
+
+struct Rule {
+    std::uint32_t id{}, version{}, action{};
+    std::uint64_t goal{};
+    EntityId scope, object;
+    Trigger trigger{};
+    std::uint64_t kind{};
+    std::uint32_t root{}, window{}, cooldown{};
+    std::int16_t priority{};
+    bool review_required{};
+};
+
+struct Task {
+    std::uint32_t id{}, version{};
+    Domain domain{};
+    std::uint32_t operation{}, operation_version{};
+    bool initiative_only{};
+};
+
+struct Child {
+    std::uint32_t task{}, predecessors{};
+};
+
+struct Method {
+    std::uint32_t id{}, version{}, task{};
+    std::uint8_t order{};
+    std::vector<Child> children;
+};
+
+struct Catalog {
+    std::uint32_t version{};
+    std::vector<std::uint8_t> manifest;
+    std::vector<Rule> rules;
+    std::vector<Task> tasks;
+    std::vector<Method> methods;
+};
+
+enum class ProjectState : std::uint8_t {
+    planning, waiting_for_response, activity, review, achieved, expired, abandoned, rejected
+};
+
+struct ProjectView {
+    std::uint64_t id{}, goal{}, end{};
+    EntityId owner, scope, object;
+    ProjectState state{};
+    std::uint8_t stages{}, completed{};
+};
+
+} // namespace corerpg::psych::initiative

@@ -375,6 +375,7 @@ private:
     friend struct psych::detail::Root;
     friend class HistoryPersistence;
     [[nodiscard]] bool bound_to(const WorldState&) const noexcept;
+    [[nodiscard]] TimelineStatus schedule_internal(const WorldState&, const AgendaRequest&, bool initiative);
     void prepare_queue_entry(AgendaKey);
     void promote_last() noexcept;
     void remove_next() noexcept;

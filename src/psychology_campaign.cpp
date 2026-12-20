@@ -1,4 +1,5 @@
 #include "agenda_internal.hpp"
+#include "initiative_agenda.hpp"
 #include "psychology_internal.hpp"
 #include <corerpg/history.hpp>
 #include <stdexcept>
@@ -6,6 +7,7 @@
 namespace corerpg::psych {
 using namespace detail;
 using enum TimelineStatus;
+namespace i6 = corerpg::detail::i6;
 namespace detail {
 const AgendaRecord *Root::current() const noexcept {
     const auto c = cursor();
@@ -17,7 +19,7 @@ bool Root::blocked() const noexcept {
         return false;
     const auto &r = timeline.find(ids.back())->request;
     return std::holds_alternative<AgendaDecisionWake>(r.payload) ||
-           std::holds_alternative<organization::Payload>(r.payload) ||
+           std::holds_alternative<organization::Payload>(r.payload) || i6::extension(r) ||
            (block().selected(r) && !audience(r).empty());
 }
 bool Root::partial() const noexcept {
@@ -344,13 +346,42 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
     if (horizon < now())
         return finish(backwards_time);
     while (true) {
+        if (const auto *event = root->current(); event && i6::extension(event->request)) {
+            const bool decision = event->request.key.priority == AgendaClass::decision;
+            if (out.processed == budget.actions || (decision && out.decisions == budget.decisions))
+                return finish(action_limit);
+            try {
+                const auto status = dispatch_initiative(*event);
+                if (status != completed && status != no_change) return finish(status);
+                out.processed += t.poll_propagation(1).examined;
+                out.decisions += decision;
+            } catch (const std::bad_alloc &) {
+                return finish(allocation_failure);
+            } catch (const Invalid &) {
+                return finish(invalid_request);
+            }
+            continue;
+        }
         if (const auto *event = root->current(); event && std::holds_alternative<AgendaDecisionWake>(event->request.payload)) {
             if (out.processed == budget.actions || out.decisions == budget.decisions)
                 return finish(action_limit);
             try {
-                const auto status = resolve_decision(*event);
-                if (status != completed && status != no_change)
+                const auto first = t.last_agenda_id() + 1;
+                const auto resume = t.continuation();
+                auto index = root->initiatives;
+                auto status = initiative_notice(*event, event->request.actor);
+                if (status == completed || status == no_change) {
+                    try {
+                        status = resolve_decision(*event);
+                    } catch (const std::bad_alloc &) {
+                        status = allocation_failure;
+                    }
+                }
+                if (status != completed && status != no_change) {
+                    if (first) t.discard_appended(first, resume);
+                    root->initiatives = std::move(index);
                     return finish(status);
+                }
                 (void)t.poll_propagation(1);
                 ++out.processed;
                 ++out.decisions;
@@ -369,6 +400,8 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             try {
                 auto status = staffing_changes(*event);
                 if (status == completed) status = dispatch_organization(*event);
+                if (status == completed || status == no_change)
+                    status = initiative_notice(*event, event->request.actor);
                 if (status != completed && status != no_change) {
                     t.discard_appended(first, previous);
                     return finish(status);
@@ -390,7 +423,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 return paused;
             } else {
                 const auto &rules = root->policy().autonomy_rules;
-                if (std::holds_alternative<logistics::Payload>(event->request.payload)) {
+                if (i6::logistics_payload(event->request)) {
                     try {
                         const auto status = dispatch_logistics(*event);
                         if (status != completed && status != no_change) return finish(status);
@@ -424,6 +457,9 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                         }
                     }
                 }
+                const auto initiative = initiative_notice(*event, event->request.actor);
+                if (initiative != completed && initiative != no_change)
+                    return finish(initiative);
                 out.processed += t.poll_propagation(1).examined;
                 continue;
             }
@@ -437,11 +473,20 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 const auto delivery = pending();
                 if (!delivery)
                     return finish(invalid_request);
-                auto result = receive(*delivery, revision(), false, budget.effects - out.effects);
+                const bool initiative = bool(root->initiative_rules);
+                if (initiative && budget.effects == out.effects) return finish(effect_limit);
+                auto result = receive(*delivery, revision(), initiative,
+                    budget.effects - out.effects - unsigned(initiative));
                 ++out.processed;
                 if (!result.receipt)
                     return finish(result.status);
                 out.effects += result.effects;
+                if (initiative) {
+                    const auto status = initiative_notice(delivery->terminal, delivery->recipient);
+                    if (status != completed && status != no_change) return finish(status);
+                    root->ack();
+                    ++out.effects;
+                }
             } catch (const std::bad_alloc &) {
                 return finish(allocation_failure);
             }

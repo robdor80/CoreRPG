@@ -56,8 +56,69 @@ U professional_participants(U n) { return 20 * std::max<U>(1, (activity_wave(n) 
 bool professional(U n, U i) { return (i - 1) % activity_wave(n) < professional_participants(n); }
 EntityId seat(U i) { return EntityId{resident(i).value() - 1}; }
 
+namespace initiatives = corerpg::psych::initiative;
+constexpr EntityId initiative_tool{84}, initiative_input{83};
+constexpr std::array initiative_meters{EntityId{80}, EntityId{81}, EntityId{82}};
+U initiative_bank_groups(U n) { return std::min<U>(n / 100, 100); }
+EntityId initiative_scope(U group) { return EntityId{70 + group % 10}; }
+EntityId initiative_owner(U group) { return resident(100 * group + 50); }
+EntityId initiative_peer(U group) { return resident(100 * group + 51); }
+
+initiatives::Catalog initiative_bank_catalog() {
+    initiatives::Catalog rules{1, {'I', '6', 'R', '3', 1}};
+    for (std::uint32_t g = 0; g < 10; ++g) {
+        rules.rules.push_back({g + 1, 1, 20 + g, 1, initiative_scope(g), {}, initiatives::Trigger::memory,
+            2, g == 0 ? 11U : g + 1, 160, 12, 9});
+        rules.tasks.push_back({g + 1, 1, g < 7 ? initiatives::Domain::activity : initiatives::Domain::production,
+            20 + g, 1, true});
+    }
+    rules.tasks.push_back({11, 1, initiatives::Domain::compound});
+    auto &sequence = rules.methods.emplace_back(initiatives::Method{1, 1, 11, 0, {}});
+    for (unsigned step = 0; step < 12; ++step)
+        sequence.children.push_back({1, step ? 1U << (step - 1) : 0U});
+    return rules;
+}
+
+void initiative_bank_procedures(Policy &p) {
+    auto &catalog = *p.autonomy_rules;
+    catalog.manifest.push_back('6');
+    for (std::uint32_t g = 0; g < 10; ++g) {
+        product::ai::Rule candidate;
+        candidate.action = 20 + g;
+        candidate.version = 1;
+        candidate.begin = training_tick - 16;
+        candidate.end = training_tick + 162;
+        candidate.credential = FactKey{initiative_scope(g)};
+        candidate.interest = 1;
+        candidate.weights[static_cast<std::size_t>(product::ai::Signal::interest)] = 1;
+        catalog.catalog.push_back(candidate);
+        const bool shared = (g >= 2 && g <= 6) || g == 8;
+        product::ai::Procedure method{candidate.action, 12, 7, 120 + g,
+            shared ? product::ai::Contact::cooperation : product::ai::Contact::individual,
+            static_cast<std::uint8_t>(shared ? 2 : 1), {}, {}, g == 1 ? initiative_tool : EntityId{}, 0, 1};
+        product::ai::Stage stage;
+        stage.kind = 2;
+        stage.duration = g == 0 ? 1 : 12;
+        if (g >= 7) {
+            method.recipe_version = 1;
+            stage.operation = production::Operation::sink;
+            stage.trial = {initiative_meters[g - 7], 3, 7};
+            stage.materials = {{initiative_input, 2, true}};
+        }
+        method.stages.push_back(std::move(stage));
+        catalog.procedures.push_back(std::move(method));
+    }
+    catalog.consent = [](EntityId actor, EntityId initiator, product::ai::Contact,
+                         const product::ai::Candidate &option) noexcept {
+        if (option.key.action >= 20)
+            return option.gates.allow() && (option.key.action != 24 || actor == initiator);
+        return option.gates.allow() &&
+            option.signals[static_cast<std::size_t>(product::ai::Signal::interest)] >= -100;
+    };
+}
+
 Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective,
-           bool productive, bool logistical) {
+           bool productive, bool logistical, bool initiative) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -97,6 +158,32 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bo
                 {freight_account(n, group, 1), product::goods_type, typed::Lifecycle::active, goods},
                 {freight_account(n, group, 2), product::goods_type, typed::Lifecycle::active, freight_cargo}});
         }
+    }
+    const std::array trial_inputs{product::amount(2 * initiative_bank_groups(n) + 10, product::pieces)};
+    const std::array trial_low{product::amount(2, product::pieces)};
+    const std::array trial_middle{product::amount(5, product::pieces)};
+    const std::array trial_high{product::amount(7, product::pieces)};
+    if (initiative) {
+        people.insert(people.end(), {
+            {initiative_input, product::goods_type, typed::Lifecycle::active, trial_inputs},
+            {initiative_meters[0], product::goods_type, typed::Lifecycle::active, trial_low},
+            {initiative_meters[1], product::goods_type, typed::Lifecycle::active, trial_middle},
+            {initiative_meters[2], product::goods_type, typed::Lifecycle::active, trial_high},
+            {initiative_tool, person, typed::Lifecycle::active, props}});
+        for (U group = 0; group < initiative_bank_groups(n); ++group) {
+            const auto owner = initiative_owner(group), peer = initiative_peer(group);
+            for (const auto actor : {owner, peer}) {
+                (void)w.learn_fact(actor, FactKey{actor == owner ? peer : owner});
+                (void)w.learn_fact(actor, FactKey{initiative_scope(group)});
+                if (group % 10 == 1) (void)w.learn_fact(actor, FactKey{initiative_tool});
+                if (group % 10 >= 7) {
+                    (void)w.learn_fact(actor, FactKey{initiative_input});
+                    (void)w.learn_fact(actor, FactKey{initiative_meters[group % 10 - 7]});
+                }
+            }
+        }
+        for (U role = 0; role < 10; ++role)
+            people.push_back({initiative_scope(role), person, typed::Lifecycle::active, props});
     }
     if (organizations) {
         for (auto entity : {enterprise, operations, reserve_holder})
@@ -252,7 +339,8 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool logistical = argc == 3 && std::string_view(argv[2]) == "i5-active";
+    const bool initiative = argc == 3 && std::string_view(argv[2]) == "i6-active";
+    const bool logistical = initiative || (argc == 3 && std::string_view(argv[2]) == "i5-active");
     const bool productive = logistical || (argc == 3 && std::string_view(argv[2]) == "i4-active");
     const bool corrective = productive || (argc == 3 && std::string_view(argv[2]) == "i3b-active");
     const bool organizations = corrective || (argc == 3 && std::string_view(argv[2]) == "i3-active");
@@ -271,7 +359,7 @@ int main(int argc, char **argv) {
     if (productive) s = product::accounts(s, 100000, logistical);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical);
+    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -925,6 +1013,7 @@ int main(int argc, char **argv) {
             suffix.provenance = 114;
             suffix.stages.erase(suffix.stages.begin());
             recipes.insert(recipes.end(), {craft, suffix});
+            if (initiative) initiative_bank_procedures(p);
             p.memory_rules->partition = [](const AgendaRequest &request, EntityId) noexcept {
                 return transfer(request) ? memory::Access::personal : memory::Access{};
             };
@@ -964,12 +1053,21 @@ int main(int argc, char **argv) {
                 check(c.enable_logistics(historic, profile, p, branch, report, cfg.limits, &trusted) == ok);
             });
         }
+        const auto initiative_catalog = initiative ? initiative_bank_catalog() : initiatives::Catalog{};
+        if (initiative) {
+            measure("i6_bind", 0, n, [&] {
+                const auto historic = c.serialize_once();
+                check(c.enable_initiative(historic, profile, p, initiative_catalog, branch, report, cfg.limits,
+                    &trusted) == ok);
+            });
+        }
         const auto initial_receipts = c.usage().receipts;
         const auto initial_episodes = c.usage().episodes;
+        bool initiative_window = false;
         auto run_to = [&](U horizon) {
             for (;;) {
                 TimelineResult result;
-                measure("i2_advance64", batch++, 64, [&] { result = c.advance(horizon); });
+                measure(initiative_window ? "i6_advance64" : "i2_advance64", batch++, 64, [&] { result = c.advance(horizon); });
                 events += result.events;
                 effects += result.effects;
                 decisions += result.decisions;
@@ -1095,7 +1193,10 @@ int main(int argc, char **argv) {
                 auto &from_disk = activities ? image : independent;
                 from_disk.resize(archive);
                 check(std::fread(from_disk.data(), 1, from_disk.size(), file.get()) == from_disk.size());
-                check(c.restore(from_disk, profile, p, branch, cfg.limits, &trusted) == ok);
+                const auto restored = initiative ?
+                    c.restore_initiative(from_disk, profile, p, initiative_catalog, branch, cfg.limits, &trusted) :
+                    c.restore(from_disk, profile, p, branch, cfg.limits, &trusted);
+                check(restored == ok);
             });
             if (activities) {
                 image = corrective ? c.serialize_once(&image) : c.capture().serialize_once(&image);
@@ -1201,7 +1302,58 @@ int main(int argc, char **argv) {
                     load.root = load.previous = group.shipment;
                     group.loaded = freight_act(training_tick + 5, load);
                 }
+                const U initiative_first = c.last_agenda_id() + 1;
+                if (initiative) {
+                    AgendaRequest tool;
+                    tool.actor = donor;
+                    tool.key = {setup, AgendaClass::autonomous, c.last_agenda_id() + 1};
+                    auto &allocation = tool.payload.emplace<AgendaCommitmentStep>().operation;
+                    allocation.operation = CommitmentOperation::register_resource;
+                    allocation.principal = 12;
+                    allocation.authority = 7;
+                    allocation.provenance = 90;
+                    allocation.resource = initiative_tool;
+                    allocation.quantity = initiative_bank_groups(n);
+                    check(c.schedule(tool) == completed);
+                    for (U group = 0; group < initiative_bank_groups(n); ++group) {
+                        const auto role = group % 10;
+                        const auto owner = initiative_owner(group), peer = initiative_peer(group);
+                        const auto at = role == 0 ? training_tick + 2 : role == 2 || role == 4 ?
+                            training_tick : training_tick - 4;
+                        auto stimulus = personal_fixture::gift(c.last_agenda_id() + 1, at, 2, peer, false);
+                        stimulus.lifecycle.emplace().recipients = {owner};
+                        stimulus.actor = owner;
+                        auto &effect = std::get<AgendaTransfer>(stimulus.payload);
+                        effect.source = owner;
+                        effect.read_dependency = initiative_scope(group);
+                        check(c.schedule(stimulus) == completed);
+                    }
+                }
+                std::vector<U> initiative_projects(initiative ? initiative_bank_groups(n) : 0);
+                initiative_window = initiative;
+                if (initiative) {
+                    run_to(training_tick);
+                    run_to(training_tick + 3);
+                }
                 run_to(training_tick + 6);
+                for (U group = 0; group < initiative_projects.size(); ++group) {
+                    const auto owner = initiative_owner(group);
+                    for (auto id = initiative_first; id <= c.last_agenda_id(); ++id)
+                        if (c.project(owner, id)) {
+                            check(!initiative_projects[group]);
+                            initiative_projects[group] = id;
+                        }
+                    const auto project = c.project(owner, initiative_projects[group]);
+                    check(project && project->state < initiatives::ProjectState::achieved);
+                    if (group % 10 == 0) check(project->state == initiatives::ProjectState::planning);
+                    if (group % 10 == 2) check(project->state == initiatives::ProjectState::waiting_for_response);
+                    const auto work = c.activity(owner, owner);
+                    if (group % 10 >= 7 || group % 10 == 1)
+                        check(work && work->state == CommitmentState::active);
+                    std::cerr << "I6 active " << group << ' ' << project->id << ' '
+                              << static_cast<unsigned>(project->state) << ' ' << (work ? work->checkpoint : 0) << '\n';
+                }
+                if (initiative) check(c.availability(initiative_tool)->reserved == initiative_bank_groups(n) / 10);
                 if (productive) {
                     const auto feed = c.stock(donor, feed_stock);
                     check(feed && feed->remaining == 500 && feed->reserved == machines.size() * 4);
@@ -1223,6 +1375,10 @@ int main(int argc, char **argv) {
                               << " 10 4 6 0 8\n";
                 }
                 persistence_samples("i3b_durable", "i3b_restore");
+                if (initiative) {
+                    run_to(training_tick + 12);
+                    run_to(training_tick + 21);
+                }
                 run_to(training_tick + 28);
                 for (U i = 0; i < logistics_groups.size(); ++i) {
                     auto &group = logistics_groups[i];
@@ -1325,15 +1481,46 @@ int main(int argc, char **argv) {
                     const auto notice = c.course_notice(donor, result->call);
                     check(notice && notice->passed == 2 && !notice->failed);
                     ++completed_courses;
-                    volunteer += c.training_record(donor, result->call, specialist(i, 1))->mode ==
-                                 org::SelectionMode::voluntary;
-                    mandatory += c.training_record(donor, result->call, specialist(i, 2))->mode ==
-                                 org::SelectionMode::mandatory;
+                    const auto first_training = c.training_record(donor, result->call, specialist(i, 1));
+                    const auto second_training = c.training_record(donor, result->call, specialist(i, 2));
+                    const auto voluntary = first_training->mode == org::SelectionMode::voluntary;
+                    const auto designated = second_training->mode == org::SelectionMode::mandatory;
+                    volunteer += voluntary;
+                    mandatory += designated;
+                    if (n == 30000)
+                        std::cerr << "R5 course " << i << ' ' << result->call << ' ' << notice->applicants
+                                  << ' ' << notice->selected << ' ' << notice->passed << ' '
+                                  << static_cast<unsigned>(first_training->mode) << ' '
+                                  << static_cast<unsigned>(second_training->mode) << '\n';
                 }
                 check(volunteer == completed_courses && mandatory == completed_courses);
                 std::cerr << "I3B audits " << corrective_cases(n) << " courses " << completed_courses
                           << " voluntary " << volunteer << " mandatory " << mandatory
                           << " extraordinary 1 baseline decisions " << baseline_decisions << '\n';
+                if (initiative) {
+                    run_to(training_tick + 120);
+                    for (U group = 0; group < initiative_projects.size(); ++group) {
+                        const auto owner = initiative_owner(group);
+                        const auto project = c.project(owner, initiative_projects[group]);
+                        const auto role = group % 10;
+                        check(project && project->state == (role == 4 ?
+                            initiatives::ProjectState::rejected : initiatives::ProjectState::achieved));
+                        if (role >= 7) {
+                            const auto work = c.activity(owner, owner);
+                            check(work && work->state == CommitmentState::completed);
+                            const auto trial = c.material_receipt(donor, work->checkpoint);
+                            const std::array outcomes{production::Outcome::unfavorable,
+                                production::Outcome::inconclusive, production::Outcome::favorable};
+                            check(trial && trial->receipt.intervention == static_cast<U>(outcomes[role - 7]));
+                            std::cerr << "I6_TRIAL " << group << ' ' << work->checkpoint << ' '
+                                      << trial->receipt.intervention << ' ' << trial->batch.movements.front().quantity << '\n';
+                        }
+                        std::cerr << "I6 closed " << group << ' ' << project->id << ' '
+                                  << static_cast<unsigned>(project->state) << ' '
+                                  << static_cast<unsigned>(project->completed) << '\n';
+                    }
+                    check(c.stock(donor, initiative_input)->remaining == 2 * initiative_bank_groups(n) + 10 - 6 * (initiative_bank_groups(n) / 10));
+                }
             }
             measure("i2_final", 0, n, [&] {
                 const auto final_image = corrective ? c.serialize_once(&image) : c.capture().serialize_once(&image);

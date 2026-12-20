@@ -1,0 +1,54 @@
+name: UD-03.06 I6 evidence
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'tests/**'
+      - 'benchmarks/psychology/**'
+      - '.github/workflows/ud-03-06-i6.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  initiative:
+    if: github.head_ref == 'ud-03-06-i6'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: cmake -S . -B build/i6 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/i6 --parallel 4 --target corerpg_initiative_wire_tests corerpg_initiative_process corerpg_physiology_tests corerpg_psychology_benchmark
+      - name: Focales, multiproceso y banco acumulado R1/R3
+        shell: bash
+        run: |
+          mkdir -p build/i6/evidence
+          git rev-parse HEAD > build/i6/evidence/commit
+          uname -a > build/i6/evidence/environment.log
+          g++ --version >> build/i6/evidence/environment.log
+          lscpu >> build/i6/evidence/environment.log
+          ctest --test-dir build/i6 -R '^Initiative' --verbose --no-tests=error | tee build/i6/evidence/initiative-tests.log
+          build/i6/tests/corerpg_physiology_tests --gtest_filter='Activity.*:Organization.*:OrganizationContinuity.*:Production.*:Logistics.*' | tee build/i6/evidence/domain-tests.log
+          for n in 1000 10000; do
+            build/i6/tests/corerpg_psychology_benchmark "$n" i6-active > "build/i6/evidence/$n.csv" 2> "build/i6/evidence/$n.log"
+          done
+          python3 benchmarks/psychology/logistics_report.py build/i6/evidence/{1000,10000}.log | tee build/i6/evidence/logistics.txt
+          python3 benchmarks/psychology/production_report.py build/i6/evidence/{1000,10000}.log | tee build/i6/evidence/material.txt
+          python3 benchmarks/psychology/activity_report.py build/i6/evidence/{1000,10000}.csv | tee build/i6/evidence/c07.txt
+          python3 benchmarks/psychology/initiative_report.py build/i6/evidence | tee build/i6/evidence/initiative.txt
+      - name: Hashes de evidencia
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p build/i6/evidence
+          cd build/i6/evidence
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ud-03-06-i6-active
+          path: build/i6/evidence

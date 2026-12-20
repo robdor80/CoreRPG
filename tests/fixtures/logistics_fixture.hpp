@@ -64,7 +64,8 @@ inline Policy rules() {
 }
 
 inline bool seed_inventory(Campaign &campaign, const Policy &policy, U destination_stock = 0, U wallet = 8, U seller_wallet = 0,
-           bool individual = false, Placement placement = {}, U second_source_stock = 10) {
+           bool individual = false, Placement placement = {}, U second_source_stock = 10,
+           std::span<const std::pair<EntityId, EntityId>> known = {}) {
     WorldState world;
     Timeline timeline;
     RandomStreams rng{3505};
@@ -92,6 +93,8 @@ inline bool seed_inventory(Campaign &campaign, const Policy &policy, U destinati
             std::pair{cargo, placement.outgoing_account}, std::pair{alternate_cargo, placement.incoming_account},
             std::pair{second_alternate_cargo, placement.incoming_second_account}})
         if (site.is_valid() && world.place_entity(entity, site) != ContainmentChange::applied) return false;
+    for (const auto& [actor, subject] : known)
+        (void)world.learn_fact(actor, FactKey{subject});
     const auto schema = inventory_profile();
     return typed::TypedState::activate(world, timeline, schema, residents) == typed::StateStatus::ok &&
         campaign.create(Persistence::capture(world, rng), config(), schema, policy, branch) == ok;
