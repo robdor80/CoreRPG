@@ -6,14 +6,49 @@
 #include <exception>
 #include <iostream>
 #include <new>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dbghelp.h>
+#endif
 namespace {
 thread_local std::size_t remaining = SIZE_MAX;
 thread_local bool failed = false;
 const char *current_operation = "setup";
 std::size_t cut{};
+#ifdef _WIN32
+void* failure_frames[32];
+unsigned failure_depth{};
+
+void report_allocation_stack() noexcept {
+    const auto process = GetCurrentProcess();
+    SymSetOptions(SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+    if (!failure_depth || !SymInitialize(process, nullptr, TRUE)) return;
+    for (unsigned i = 0; i < failure_depth; ++i) {
+        const auto address = reinterpret_cast<DWORD64>(failure_frames[i]);
+        alignas(SYMBOL_INFO) char storage[sizeof(SYMBOL_INFO) + 1024]{};
+        auto* symbol = reinterpret_cast<SYMBOL_INFO*>(storage);
+        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+        symbol->MaxNameLen = 1024;
+        const auto named = SymFromAddr(process, address, nullptr, symbol);
+        IMAGEHLP_LINE64 line{sizeof(IMAGEHLP_LINE64)};
+        DWORD offset{};
+        if (SymGetLineFromAddr64(process, address, &offset, &line))
+            std::fprintf(stderr, "  %s at %s:%lu\n", named ? symbol->Name : "?", line.FileName, line.LineNumber);
+        else
+            std::fprintf(stderr, "  %s (%p)\n", named ? symbol->Name : "?", failure_frames[i]);
+    }
+    SymCleanup(process);
+}
+#endif
 } // namespace
 void *operator new(std::size_t bytes) {
     if (remaining != SIZE_MAX && remaining-- == 0) {
+#ifdef _WIN32
+        failure_depth = CaptureStackBackTrace(0, 32, failure_frames, nullptr);
+#endif
         failed = true;
         throw std::bad_alloc{};
     }
@@ -42,6 +77,9 @@ using namespace personal_fixture;
 int main(int argc, char **argv) {
     std::set_terminate([] {
         std::fprintf(stderr, "terminate in %s at allocation %zu\n", current_operation, cut);
+#ifdef _WIN32
+        report_allocation_stack();
+#endif
         // Preserve the failing operation and fail the test without an interactive
         // Debug CRT abort dialog on unattended Windows runners.
         std::fflush(stderr);
