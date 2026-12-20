@@ -31,6 +31,8 @@ bool equal(const AgendaRequest& a, const AgendaRequest& b) noexcept {
         return *step == std::get<AgendaCommitmentStep>(b.payload);
     if (const auto* org = std::get_if<organization::Payload>(&a.payload))
         return *org == std::get<organization::Payload>(b.payload);
+    if (const auto* logistics = std::get_if<logistics::Payload>(&a.payload))
+        return *logistics == std::get<logistics::Payload>(b.payload);
     if (const auto* wake = std::get_if<AgendaDecisionWake>(&a.payload))
         return *wake == std::get<AgendaDecisionWake>(b.payload);
     return std::get<AgendaTemporalCrossing>(a.payload) == std::get<AgendaTemporalCrossing>(b.payload);
@@ -356,13 +358,18 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
     const auto* material = commitment_step(record.request);
     const bool reviewed_trial = material && material->batch() && material->batch()->trial.measurement.is_valid() &&
         !prevention && !blocked && r.state == TimedState::accepted;
+    const auto* logistics = std::get_if<logistics::Payload>(&record.request.payload);
+    const bool logistics_result = logistics && !prevention && !blocked && r.state == TimedState::accepted &&
+        (logistics->act().operation == logistics::Operation::arrive ? r.intervention <= 2 :
+         logistics->act().operation == logistics::Operation::replenish && r.intervention &&
+            r.intervention <= logistics->act().quantity);
     if (r.state == TimedState::pending || r.state > TimedState::expired ||
         r.revision_before > r.revision_after || r.revision_after > revision ||
         r.rejection > ActionRejection::invalid_operation ||
         r.typed_status > typed::StateStatus::incompatible_catalog ||
         (r.intervention != prevention &&
          (!std::holds_alternative<organization::Payload>(record.request.payload) || prevention || blocked) &&
-         !reviewed_trial)) return false;
+         !reviewed_trial && !logistics_result)) return false;
     if (reviewed_trial && (r.intervention < static_cast<unsigned>(production::Outcome::favorable) ||
         r.intervention > static_cast<unsigned>(production::Outcome::inconclusive))) return false;
     const auto delta = r.revision_after - r.revision_before;
@@ -383,6 +390,12 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
     if (expired(record.request)) return neutral && r.state == TimedState::expired;
     if (blocked) return neutral && r.state == TimedState::causal_rejected;
     if (r.state >= TimedState::causal_rejected) return false;
+    if (logistics) {
+        if (r.roll || r.typed_status != typed::StateStatus::ok || (r.intervention && !logistics_result)) return false;
+        if (r.state == TimedState::rejected)
+            return !delta && r.rejection == ActionRejection::precondition_failed;
+        return r.state == TimedState::accepted && delta <= 1 && r.rejection == ActionRejection::none;
+    }
     if (std::holds_alternative<AgendaTemporalCrossing>(record.request.payload))
         return neutral && r.state == TimedState::accepted;
     if (std::holds_alternative<AgendaDecisionWake>(record.request.payload))
@@ -446,6 +459,9 @@ std::uint64_t request_size(const AgendaRequest& request) noexcept {
         }
     } else if (std::holds_alternative<organization::Payload>(request.payload))
         bytes += organization_payload;
+    else if (const auto* payload = std::get_if<logistics::Payload>(&request.payload))
+        bytes += logistics_payload + logistics_line_bytes * payload->act().lines.size() +
+                 logistics_leg_bytes * payload->act().route.size();
     else bytes += legacy_payload;
     if (request.lifecycle) bytes += lifecycle_header + 8 * request.lifecycle->recipients.size();
     return bytes;
@@ -484,7 +500,7 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
     return limits;
 }
 
-bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled) noexcept {
+bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled, bool logistics_enabled) noexcept {
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;
@@ -529,6 +545,29 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
                                                   organization::Operation::defer_secondary) ||
             (organizations < 2 && act.operation > organization::Operation::require_declaration))
             return false;
+    } else if (const auto* payload = std::get_if<logistics::Payload>(&request.payload)) {
+        const auto &act = payload->act();
+        const auto priority = logistics::control(act.operation) ? AgendaClass::control : AgendaClass::autonomous;
+        const auto optional_entity = [&](EntityId id) { return !id.is_valid() || entity(id); };
+        if (!logistics_enabled || !typed || request.lifecycle || request.key.priority != priority ||
+            act.operation < logistics::Operation::offer || act.operation > logistics::Operation::replenish ||
+            !optional_entity(act.scope) || !optional_entity(act.peer) || !optional_entity(act.account) ||
+            act.lines.size() > logistics::max_lines || act.route.size() > logistics::max_route ||
+            request.causes.size() > 3) return false;
+        for (auto id : {act.root, act.previous, act.prerequisite})
+            if (id && (id >= request.key.id || !has_cause(request, id))) return false;
+        for (const auto &line : act.lines)
+            if (!entity(line.source) || !optional_entity(line.destination) || !optional_entity(line.cargo) ||
+                !line.quantity || line.source == line.destination || line.cargo == line.source ||
+                (line.cargo.is_valid() && line.cargo == line.destination) ||
+                (line.asset.is_valid() && (!entity(line.asset) || line.quantity != 1 ||
+                    line.asset == line.source || line.asset == line.destination || line.asset == line.cargo))) return false;
+        EntityId last_site;
+        for (const auto &leg : act.route) {
+            if (!entity(leg.from) || !entity(leg.to) || leg.from == leg.to || !leg.duration ||
+                (last_site.is_valid() && last_site != leg.from)) return false;
+            last_site = leg.to;
+        }
     } else {
         const auto& control = std::get<AgendaControl>(request.payload);
         if (!evolved || request.key.priority != AgendaClass::control || !control.target ||
@@ -553,7 +592,7 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
     if (!s.agenda || !config_valid(*s.agenda) || !s.records.empty() ||
         pending.size() > s.agenda->max_pending) return false;
     const bool evolved = s.evolution.has_value();
-    if (s.production && (!s.commitments || s.organizations != 2)) return false;
+    if ((s.production && (!s.commitments || s.organizations != 2)) || (s.logistics && !s.production)) return false;
     if (s.organizations > 2 || (s.organizations && s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
     if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
@@ -573,7 +612,7 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
             const auto& key = request.key;
             if (key.id <= previous || key.id > count || by_id[key.id - 1] ||
                 !request_valid(request, last, typed, evolved, s.temporal_version != 0, s.commitments,
-                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production)) return false;
+                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production, s.logistics)) return false;
             previous = key.id;
             by_id[key.id - 1] = &record;
             const auto charge = request_size(request) + receipt_size;
@@ -795,6 +834,7 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(state_.commitments, other.state_.commitments);
     swap(state_.organizations, other.state_.organizations);
     swap(state_.production, other.state_.production);
+    swap(state_.logistics, other.state_.logistics);
     commitments_.swap(other.commitments_);
     expirations_.swap(other.expirations_);
     state_.anchors.swap(other.state_.anchors);
@@ -823,6 +863,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
     state_.commitments = snapshot.commitments;
     state_.organizations = snapshot.organizations;
     state_.production = snapshot.production;
+    state_.logistics = snapshot.logistics;
     state_.frontier = snapshot.frontier;
     state_.continuation = snapshot.continuation;
     if (!extended()) {
@@ -913,7 +954,7 @@ TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& 
     const bool evolved = state_.evolution.has_value();
     if (!detail::request_valid(request, world.entity_count(), world.typed_profile_active(), evolved,
                                state_.temporal_version != 0, state_.commitments,
-                               state_.agenda->storage == ArchiveStorage::autonomy, state_.organizations, state_.production))
+                               state_.agenda->storage == ArchiveStorage::autonomy, state_.organizations, state_.production, state_.logistics))
         return TimelineStatus::invalid_request;
     const auto* step = commitment_step(request);
     const auto* transfer = std::get_if<AgendaTransfer>(&request.payload);
@@ -1054,8 +1095,9 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const bool expiration = is_expiration(request);
         const bool wake = std::holds_alternative<AgendaDecisionWake>(request.payload);
         const bool org = std::holds_alternative<organization::Payload>(request.payload);
-        if (org && !campaign) return pause(TimelineStatus::authorization_required);
-        if (!control && !change && !step && !wake && !org && world.typed_profile_active() != std::holds_alternative<AgendaTransfer>(request.payload))
+        const auto* logistics = std::get_if<logistics::Payload>(&request.payload);
+        if ((org || logistics) && !campaign) return pause(TimelineStatus::authorization_required);
+        if (!control && !change && !step && !wake && !org && !logistics && world.typed_profile_active() != std::holds_alternative<AgendaTransfer>(request.payload))
             return pause(TimelineStatus::profile_requires_transaction);
         AgendaReceipt receipt{TimedState::causal_rejected, world.revision(), world.revision(),
                               ActionRejection::none, typed::StateStatus::ok, {}};
@@ -1070,10 +1112,20 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         if (eligible && needs_authorization && !authorize)
             return pause(TimelineStatus::authorization_required);
         const auto target = control ? control->target : step ? step->operation.commitment : 0;
-        const bool permitted = eligible && (!(control || change || (step && !expiration)) ||
+        const bool permitted = eligible && (!(control || change || logistics || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
-        const auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
+        auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
+        if (logistics) {
+            const auto &act = logistics->act();
+            auto lines = act.lines.size();
+            if (act.operation == logistics::Operation::settle || act.operation == logistics::Operation::load) {
+                const auto *parent = lookup(act.root);
+                const auto *definition = parent ? std::get_if<logistics::Payload>(&parent->request.payload) : nullptr;
+                if (definition) lines = definition->act().lines.size();
+            }
+            step_cost = std::max<std::size_t>(1, 3 * lines);
+        }
         if (permitted && !control && !wake && step_cost > budget.effects - effects)
             return pause(TimelineStatus::effect_limit);
         if (prevention) {
@@ -1082,7 +1134,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         } else if (timeout) receipt.state = TimedState::expired;
         else if (eligible && !permitted) {
             receipt.state = TimedState::rejected;
-            if (!control && !change && !step && world.typed_profile_active())
+            if (!control && !change && !step && !logistics && world.typed_profile_active())
                 receipt.typed_status = typed::StateStatus::domain_rejected;
             else receipt.rejection = ActionRejection::precondition_failed;
         } else if (permitted && control) {
@@ -1126,8 +1178,10 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                     if (valid) {
                         const auto outcome = step->batch() ? trial_outcome(world, *step->batch()) :
                             production::Outcome::ordinary;
-                        const auto result = step->batch() ? transform(world, request, *step, outcome) :
-                            transfer(world, request, *step->effect());
+                        const auto result = step->batch() ?
+                            (campaign && state_.logistics && !campaign->production_capacity(*step, outcome)
+                                ? typed::CompositeResult{{typed::StateStatus::domain_rejected, world.revision(), world.revision()}}
+                                : transform(world, request, *step, outcome)) : transfer(world, request, *step->effect());
                         if (result.status == typed::StateStatus::allocation_failure)
                             return pause(TimelineStatus::allocation_failure);
                         if (result.status == typed::StateStatus::limit_exceeded)
@@ -1147,6 +1201,16 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                     if (receipt.typed_status == typed::StateStatus::ok)
                         receipt.rejection = ActionRejection::precondition_failed;
                 }
+            } catch (const std::bad_alloc&) {
+                return pause(TimelineStatus::allocation_failure);
+            } catch (const std::length_error&) {
+                return pause(TimelineStatus::capacity_failure);
+            }
+            effects += step_cost;
+        } else if (permitted && logistics) {
+            try {
+                const auto status = campaign->execute_logistics(request, receipt);
+                if (status != TimelineStatus::completed) return pause(status);
             } catch (const std::bad_alloc&) {
                 return pause(TimelineStatus::allocation_failure);
             } catch (const std::length_error&) {

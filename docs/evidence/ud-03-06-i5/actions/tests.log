@@ -1,0 +1,47 @@
+Running main() from /home/runner/work/CoreRPG/CoreRPG/build/i5/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Logistics.*:Production.*
+[==========] Running 17 tests from 2 test suites.
+[----------] Global test environment set-up.
+[----------] 7 tests from Production
+[ RUN      ] Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry
+[       OK ] Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry (1 ms)
+[ RUN      ] Production.ConcurrentRequestsAndUnauthorizedOrder
+[       OK ] Production.ConcurrentRequestsAndUnauthorizedOrder (0 ms)
+[ RUN      ] Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed
+[       OK ] Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed (0 ms)
+[ RUN      ] Production.PatternAndInstallationLossPreserveThePendingDemand
+[       OK ] Production.PatternAndInstallationLossPreserveThePendingDemand (0 ms)
+[ RUN      ] Production.AllocationFailurePreservesStockAndResumesExactly
+[       OK ] Production.AllocationFailurePreservesStockAndResumesExactly (0 ms)
+[ RUN      ] Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits
+[       OK ] Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits (0 ms)
+[ RUN      ] Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement
+[       OK ] Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement (0 ms)
+[----------] 7 tests from Production (4 ms total)
+
+[----------] 10 tests from Logistics
+[ RUN      ] Logistics.LinkedConsiderationIsAtomicPrivateAndIdempotent
+[       OK ] Logistics.LinkedConsiderationIsAtomicPrivateAndIdempotent (0 ms)
+[ RUN      ] Logistics.ReceptionReservationAndPartialDeliverySurviveRestore
+[       OK ] Logistics.ReceptionReservationAndPartialDeliverySurviveRestore (0 ms)
+[ RUN      ] Logistics.RouteFailurePreservesCargoAndMigratesFromTime15
+[       OK ] Logistics.RouteFailurePreservesCargoAndMigratesFromTime15 (0 ms)
+[ RUN      ] Logistics.LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand
+[       OK ] Logistics.LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand (0 ms)
+[ RUN      ] Logistics.IncompatibleResourcesAndCyclicAgendaEdgesAreRejected
+[       OK ] Logistics.IncompatibleResourcesAndCyclicAgendaEdgesAreRejected (0 ms)
+[ RUN      ] Logistics.EscrowReleasesGoodsOnlyWhenTheCounterpartyPays
+[       OK ] Logistics.EscrowReleasesGoodsOnlyWhenTheCounterpartyPays (0 ms)
+[ RUN      ] Logistics.IndividualGoodsKeepTheirIdentityThroughTransitAndRestore
+[       OK ] Logistics.IndividualGoodsKeepTheirIdentityThroughTransitAndRestore (0 ms)
+[ RUN      ] Logistics.I4CannotUseReceivingCapacityAndCanSupplyAnAutomatedChain
+[       OK ] Logistics.I4CannotUseReceivingCapacityAndCanSupplyAnAutomatedChain (0 ms)
+[ RUN      ] Logistics.RejectedRemainderCanReturnWithoutReversingTheDeliveredPrefix
+[       OK ] Logistics.RejectedRemainderCanReturnWithoutReversingTheDeliveredPrefix (0 ms)
+[ RUN      ] Logistics.DeteriorationCreditsOnlyTheAuthorizedByproductAtArrival
+[       OK ] Logistics.DeteriorationCreditsOnlyTheAuthorizedByproductAtArrival (0 ms)
+[----------] 10 tests from Logistics (3 ms total)
+
+[----------] Global test environment tear-down
+[==========] 17 tests from 2 test suites ran. (7 ms total)
+[  PASSED  ] 17 tests.

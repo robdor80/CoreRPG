@@ -1,0 +1,2 @@
+1000.log: 10 active and completed groups, 60 unique causal IDs, balances PASS
+10000.log: 100 active and completed groups, 600 unique causal IDs, balances PASS

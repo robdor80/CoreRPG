@@ -1,0 +1,986 @@
+[
+  {
+    "conclusion": "success",
+    "databaseId": 49881404015,
+    "event": "push",
+    "headSha": "382ed5fcd787b266d4f72390a1bef97f6b90abb0",
+    "jobs": [
+      {
+        "completedAt": "2026-12-16T19:20:49Z",
+        "conclusion": "success",
+        "databaseId": 153717699331,
+        "name": "Linux GCC / ASan + UBSan",
+        "startedAt": "2026-12-16T19:12:23Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure diagnostics without ContentJson",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Test",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015/job/153717699331"
+      },
+      {
+        "completedAt": "2026-12-16T19:19:13Z",
+        "conclusion": "success",
+        "databaseId": 153717700005,
+        "name": "Linux GCC / ContentJson external pack ASan + UBSan",
+        "startedAt": "2026-12-16T19:12:22Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run python -m pip install -r .integration/nimroel/Tools/CoreRPG413/requirements.txt",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure instrumented ContentJson integration",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build full instrumented suites",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Test full instrumented suites with external pack",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015/job/153717700005"
+      },
+      {
+        "completedAt": "2026-12-16T19:16:06Z",
+        "conclusion": "success",
+        "databaseId": 153717700033,
+        "name": "Core-only Release / Linux GCC",
+        "startedAt": "2026-12-16T19:12:23Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure without ContentJson",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Test",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015/job/153717700033"
+      },
+      {
+        "completedAt": "2026-12-16T19:18:04Z",
+        "conclusion": "success",
+        "databaseId": 153717700063,
+        "name": "Linux / GCC",
+        "startedAt": "2026-12-16T19:12:22Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out repository",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Prepare pinned external content (test infrastructure only)",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install authoring validator",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Test",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Prepare pinned external content (test infrastructure only)",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out repository",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015/job/153717700063"
+      },
+      {
+        "completedAt": "2026-12-16T19:18:16Z",
+        "conclusion": "success",
+        "databaseId": 153717700218,
+        "name": "Core-only Release / Windows MSVC",
+        "startedAt": "2026-12-16T19:12:22Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure without ContentJson",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Test",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015/job/153717700218"
+      },
+      {
+        "completedAt": "2026-12-16T19:19:41Z",
+        "conclusion": "success",
+        "databaseId": 153717700230,
+        "name": "Windows / MSVC",
+        "startedAt": "2026-12-16T19:12:22Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out repository",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Prepare pinned external content (test infrastructure only)",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install authoring validator",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Test",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Prepare pinned external content (test infrastructure only)",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out repository",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015/job/153717700230"
+      }
+    ],
+    "name": "CI",
+    "status": "completed",
+    "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881404015"
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 49881423746,
+    "event": "pull_request",
+    "headSha": "382ed5fcd787b266d4f72390a1bef97f6b90abb0",
+    "jobs": [
+      {
+        "completedAt": "2026-12-16T19:16:16Z",
+        "conclusion": "success",
+        "databaseId": 153717768578,
+        "name": "logistics",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run cmake -S . -B build/i5 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run cmake --build build/i5 --parallel 4 --target corerpg_physiology_tests corerpg_psychology_benchmark",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Focales y banco acumulado R1/R3",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Hashes de evidencia",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/upload-artifact@v4",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 15,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423746/job/153717768578"
+      }
+    ],
+    "name": "UD-03.06 I5 evidence",
+    "status": "completed",
+    "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423746"
+  },
+  {
+    "conclusion": "cancelled",
+    "databaseId": 49881423405,
+    "event": "pull_request",
+    "headSha": "382ed5fcd787b266d4f72390a1bef97f6b90abb0",
+    "jobs": [
+      {
+        "completedAt": "2026-12-16T19:12:50Z",
+        "conclusion": "cancelled",
+        "databaseId": 153717767841,
+        "name": "Linux GCC / ContentJson external pack ASan + UBSan",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run python -m pip install -r .integration/nimroel/Tools/CoreRPG413/requirements.txt",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "cancelled",
+            "name": "Configure instrumented ContentJson integration",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Build full instrumented suites",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Test full instrumented suites with external pack",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405/job/153717767841"
+      },
+      {
+        "completedAt": "2026-12-16T19:13:01Z",
+        "conclusion": "cancelled",
+        "databaseId": 153717768278,
+        "name": "Core-only Release / Linux GCC",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure without ContentJson",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "cancelled",
+            "name": "Build",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Test",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405/job/153717768278"
+      },
+      {
+        "completedAt": "2026-12-16T19:13:01Z",
+        "conclusion": "cancelled",
+        "databaseId": 153717768355,
+        "name": "Linux GCC / ASan + UBSan",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Configure diagnostics without ContentJson",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "cancelled",
+            "name": "Build",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Test",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405/job/153717768355"
+      },
+      {
+        "completedAt": "2026-12-16T19:12:53Z",
+        "conclusion": "cancelled",
+        "databaseId": 153717768372,
+        "name": "Linux / GCC",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out repository",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Prepare pinned external content (test infrastructure only)",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install authoring validator",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "cancelled",
+            "name": "Configure",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Build",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Test",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Prepare pinned external content (test infrastructure only)",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out repository",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405/job/153717768372"
+      },
+      {
+        "completedAt": "2026-12-16T19:12:52Z",
+        "conclusion": "cancelled",
+        "databaseId": 153717768872,
+        "name": "Core-only Release / Windows MSVC",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "cancelled",
+            "name": "Configure without ContentJson",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Build",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Test",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405/job/153717768872"
+      },
+      {
+        "completedAt": "2026-12-16T19:12:53Z",
+        "conclusion": "cancelled",
+        "databaseId": 153717768931,
+        "name": "Windows / MSVC",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out repository",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Prepare pinned external content (test infrastructure only)",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install authoring validator",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "cancelled",
+            "name": "Configure",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Build",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Test",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Prepare pinned external content (test infrastructure only)",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out repository",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405/job/153717768931"
+      }
+    ],
+    "name": "CI",
+    "status": "completed",
+    "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423405"
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 49881423550,
+    "event": "pull_request",
+    "headSha": "382ed5fcd787b266d4f72390a1bef97f6b90abb0",
+    "jobs": [
+      {
+        "completedAt": "2026-12-16T19:15:35Z",
+        "conclusion": "success",
+        "databaseId": 153717768982,
+        "name": "native-msvc",
+        "startedAt": "2026-12-16T19:12:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/checkout@v4",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/setup-python@v5",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Shared B4 bank and durable roundtrip",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Run actions/upload-artifact@v4",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@v5",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@v4",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 11,
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423550/job/153717768982"
+      }
+    ],
+    "name": "UD-03.05 G5 Windows smoke",
+    "status": "completed",
+    "url": "https://github.com/robdor80/CoreRPG/actions/runs/49881423550"
+  }
+]

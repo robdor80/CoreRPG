@@ -28,6 +28,7 @@ target_sources(
         src/timeline.cpp
         src/agenda.cpp
         src/activity.cpp
+        src/logistics.cpp
         src/organization.cpp
         src/continuity.cpp
         src/autonomy.cpp
