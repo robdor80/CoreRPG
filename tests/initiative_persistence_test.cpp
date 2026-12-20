@@ -175,7 +175,7 @@ TEST(InitiativePersistence, ObservedDemandStartsAndCompletesTwoSessionsWithoutDr
     EXPECT_EQ(restored.serialize_once(), copy.serialize_once());
 }
 
-TEST(InitiativePersistence, RecomputedChecksumDoesNotAuthorizeOrphanSearch) {
+TEST(InitiativePersistence, RecomputedChecksumDoesNotAuthorizeForgedSearch) {
     auto policy = project_policy();
     auto spec = two_sessions();
     Campaign campaign;
@@ -189,16 +189,27 @@ TEST(InitiativePersistence, RecomputedChecksumDoesNotAuthorizeOrphanSearch) {
         return read;
     };
     const auto agenda = 224 + at(24, 8) + 136 * at(220, 4);
-    ASSERT_LT(agenda + 41, malformed.size());
+    ASSERT_LT(agenda + 53, malformed.size());
     ASSERT_EQ(malformed[agenda + 25], 10);
     ASSERT_EQ(malformed[agenda + 32], 3);
+    const auto checksum = [](auto& bytes) {
+        const auto trailer = bytes.size() - 4;
+        const auto crc = corerpg::detail::save_checksum(std::span{bytes}.first(trailer));
+        for (unsigned byte = 0; byte < 4; ++byte)
+            bytes[trailer + byte] = static_cast<std::uint8_t>(crc >> (8 * byte));
+    };
     malformed[agenda + 40] = 0xff; // Upper byte of the referenced project.
-    const auto trailer = malformed.size() - 4;
-    const auto crc = corerpg::detail::save_checksum(std::span{malformed}.first(trailer));
-    for (unsigned byte = 0; byte < 4; ++byte)
-        malformed[trailer + byte] = static_cast<std::uint8_t>(crc >> (8 * byte));
+    checksum(malformed);
     EXPECT_EQ(campaign.restore_initiative(malformed, inventory_profile(), policy,
         spec, branch, config().limits), CampaignArchiveStatus::invalid_timeline);
+    EXPECT_EQ(campaign.serialize_once(), canonical);
+
+    malformed = canonical;
+    ASSERT_EQ(malformed[agenda + 49], 1); // First byte of the initial generation.
+    malformed[agenda + 49] = 3;
+    checksum(malformed);
+    EXPECT_EQ(campaign.restore_initiative(malformed, inventory_profile(), policy,
+        spec, branch, config().limits), CampaignArchiveStatus::core_rejected);
     EXPECT_EQ(campaign.serialize_once(), canonical);
 }
 

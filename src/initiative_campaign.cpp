@@ -118,6 +118,36 @@ bool opening_matches(const Root& root, const AgendaRequest& request, const initi
         value.end - observed_event->request.key.due <= rule.window;
 }
 
+bool continuation_matches(const Timeline& timeline, const AgendaRequest& request,
+                          const i6::Search& search, const initiative::Rule& rule) {
+    const auto fresh = search.result == i6::SearchResult::pending && search.nodes.empty() &&
+        search.stack.size() == 1 && search.stack.front() == i6::Frame{rule.root};
+    if (request.causes.size() == 1) {
+        const auto* open = timeline.find(search.project);
+        return fresh && open && request.causes.front() == AgendaCause{search.project, CauseKind::association} &&
+            request.key.due - open->request.key.due == 1 && search.generation == 1 && search.attempt == 1 &&
+            !search.reactivations && !search.examined;
+    }
+    if (request.causes.size() != 2 || request.causes.front() != AgendaCause{search.project, CauseKind::association} ||
+        request.causes.back().kind != CauseKind::association) return false;
+    const auto* cause = timeline.find(request.causes.back().id);
+    const auto* previous = i6::get<i6::Search>(cause);
+    if (!previous || cause->receipt.state != TimedState::no_change || cause->request.actor != request.actor ||
+        request.key.due - cause->request.key.due != 1 || previous->project != search.project) return false;
+    if (previous->result == i6::SearchResult::waiting) {
+        if (!fresh) return false;
+        if (previous->reactivations < initiative::max_reactivations && previous->examined < initiative::max_expansions)
+            return search.attempt == previous->attempt && search.generation == previous->generation &&
+                search.reactivations == previous->reactivations + 1 && search.examined == previous->examined;
+        return search.attempt == previous->attempt + 1 && search.generation == previous->generation + 1 &&
+            !search.reactivations && !search.examined;
+    }
+    return (previous->result == i6::SearchResult::pending || previous->result == i6::SearchResult::pending_wait) &&
+        search.premises == previous->premises && search.attempt == previous->attempt &&
+        search.generation == previous->generation && search.reactivations == previous->reactivations &&
+        search.examined >= previous->examined && search.examined <= previous->examined + initiative::page_expansions;
+}
+
 bool goal_matches(const Objective& goal, const initiative::Rule& rule, U object, U tick) {
     const auto refs = std::span{goal.goal.links}.first(goal.goal.count);
     return goal.goal.definition == rule.goal && goal.goal.state == social::State::active &&
@@ -523,13 +553,10 @@ void Root::replay_initiative(Block &block, const AgendaRecord &event) {
     } else if (const auto* search = std::get_if<i6::Search>(&extension->act)) {
         const auto* origin = timeline.find(search->project);
         const auto* open = i6::get<i6::Open>(origin);
-        require(open && origin->request.actor == actor && origin->receipt.state == TimedState::accepted &&
-            request.key.due < open->end && i6::search_matches(catalog, *search));
-        if (search->examined == 0) {
-            const auto* rule = find_rule(catalog, open->rule);
-            require(rule && search->stack.size() == 1 && search->stack.front().task == rule->root &&
-                search->nodes.empty());
-        }
+        const auto* rule = open ? find_rule(catalog, open->rule) : nullptr;
+        require(rule && origin->request.actor == actor && origin->receipt.state == TimedState::accepted &&
+            request.key.due < open->end && i6::search_matches(catalog, *search) &&
+            continuation_matches(timeline, request, *search, *rule));
     } else if (const auto* plan = std::get_if<i6::Plan>(&extension->act)) {
         const auto* origin = timeline.find(plan->project);
         const auto* open = i6::get<i6::Open>(origin);

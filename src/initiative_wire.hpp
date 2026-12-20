@@ -54,6 +54,7 @@ struct Frame {
     std::uint32_t premise{};
     std::uint8_t reserved{};
     std::array<std::uint8_t, max_nodes> child_ends{};
+    bool operator==(const Frame&) const = default;
 };
 struct Node {
     std::uint8_t index{};
