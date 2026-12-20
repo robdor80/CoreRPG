@@ -168,7 +168,11 @@ U sum_cargo(const LogisticsRow &row) {
 } // namespace
 
 TimelineStatus Campaign::provision(U id, U due, EntityId actor, const Act &act) {
-    if (!root || !root->policy().logistics_rules || root->blocked() ||
+    return provision_internal(id, due, actor, act, 0);
+}
+
+TimelineStatus Campaign::provision_internal(U id, U due, EntityId actor, const Act &act, U context) {
+    if (!root || !root->policy().logistics_rules || (!context && root->blocked()) ||
         act.lines.size() > max_lines || act.route.size() > max_route) return invalid_request;
     try {
         AgendaRequest request;
@@ -182,6 +186,10 @@ TimelineStatus Campaign::provision(U id, U due, EntityId actor, const Act &act) 
             if (cause == seen) continue;
             request.causes.push_back({cause, cause == act.prerequisite ? CauseKind::requires_success : CauseKind::association});
             seen = cause;
+        }
+        if (context) {
+            request.causes.push_back({context, CauseKind::association});
+            std::ranges::sort(request.causes, {}, &AgendaCause::id);
         }
         return root->timeline.schedule(root->world, request);
     } catch (const std::bad_alloc &) {

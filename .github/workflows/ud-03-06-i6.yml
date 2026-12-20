@@ -22,7 +22,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
       - run: cmake -S . -B build/i6 -DBUILD_TESTING=ON -DCORERPG_BUILD_CONTENT_JSON=OFF -DCORERPG_BUILD_PSYCHOLOGY_BENCHMARK=ON -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build/i6 --parallel 4 --target corerpg_initiative_wire_tests corerpg_initiative_process corerpg_physiology_tests corerpg_psychology_benchmark
+      - run: cmake --build build/i6 --parallel 4 --target corerpg_initiative_wire_tests corerpg_initiative_process corerpg_psychology_allocation corerpg_physiology_tests corerpg_psychology_benchmark
       - name: Focales, multiproceso y banco acumulado R1/R3
         shell: bash
         run: |

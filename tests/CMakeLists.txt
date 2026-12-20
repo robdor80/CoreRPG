@@ -525,3 +525,5 @@ add_test(NAME InitiativeProcess.write COMMAND corerpg_initiative_process write "
 add_test(NAME InitiativeProcess.read COMMAND corerpg_initiative_process read "${initiative_process_dir}")
 set_tests_properties(InitiativeProcess.write PROPERTIES FIXTURES_SETUP initiative_image)
 set_tests_properties(InitiativeProcess.read PROPERTIES FIXTURES_REQUIRED initiative_image)
+
+add_test(NAME InitiativeAllocation.PreparationAndRestore COMMAND corerpg_psychology_allocation initiative)

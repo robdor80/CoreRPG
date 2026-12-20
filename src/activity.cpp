@@ -510,6 +510,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
     const auto &p = *found;
     auto &t = root->timeline;
     const auto *course = assigned_course(t, organization_order);
+    const bool initiative = bool(i6::work(t, t.find(intent.id)));
     if (!course && policy.organization_rules &&
         std::ranges::any_of(policy.organization_rules->continuity,
             [&](const auto &configured) { return configured.training_action == p.action || configured.supervised_action == p.action; }))
@@ -541,7 +542,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
                 if (!contact(*root, member, actor) || !contact(*root, actor, member))
                     return authorization_required;
                 if (!course) {
-                    const auto view = project_decision(member, p.action);
+                    const auto view = project_decision(member, p.action, initiative);
                     if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
                         return authorization_required;
                 }
@@ -566,9 +567,6 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             planned.causes = causes;
             count = credit_roles(policy, t, root->organization, planned, p.action, roles);
         }
-        const bool initiative = std::ranges::any_of(causes, [&](const auto& cause) {
-            return i6::work(t, t.find(cause.id)).operator bool();
-        });
         compile(p, root->state().profile.campaign, id, begin, actor, members, causes, plan,
                 std::span{roles}.first(count), initiative);
         auto staged = std::make_shared<Block>(root->block());
@@ -657,6 +655,10 @@ TimelineStatus Campaign::admit_automatic(const AgendaRecord &order, const Proced
 
 TimelineStatus Campaign::withdraw(U id, EntityId participant) {
     if (!root || root->partial() || now() == UINT64_MAX) return invalid_request;
+    return withdraw_at(id, participant, now() + 1);
+}
+
+TimelineStatus Campaign::withdraw_at(U id, EntityId participant, U due) {
     const auto it = root->occupations.find(participant);
     if (it == root->occupations.end()) return authorization_required;
     const auto parent = it->second.proposal;
@@ -665,7 +667,7 @@ TimelineStatus Campaign::withdraw(U id, EntityId participant) {
     try {
         AgendaRequest r;
         r.actor = participant;
-        r.key = {now() + 1, AgendaClass::control, id};
+        r.key = {due, AgendaClass::control, id};
         if (!progress) {
             const auto *proposal = root->timeline.find(parent);
             if (proposal->receipt.state != TimedState::pending) return no_change;
@@ -707,13 +709,20 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
     const auto &rules = *root->policy().autonomy_rules;
     const auto *progress = t.commitment(op->commitment);
     if (!progress) return false;
+    bool initiative = false;
     if (root->initiative_rules) {
+        for (const auto& edge : proposal.causes) {
+            const auto work = i6::work(t, t.find(edge.id));
+            const auto* plan = i6::get<i6::Plan>(work.plan);
+            if (!plan) continue;
+            if (root->initiatives.controls.get(plan->project)) return false;
+            initiative = true;
+        }
         const auto& checkpoint = std::get<AgendaCommitmentStep>(r.payload);
         const auto* batch = checkpoint.batch();
         const auto measurement = batch ? batch->trial.measurement : EntityId{};
-        if (measurement.is_valid() && std::ranges::any_of(proposal.causes, [&](const auto& edge) {
-                return bool(i6::work(t, t.find(edge.id)));
-            }) && (!organizational::active(root->world, measurement) || !t.stock(root->world, measurement)))
+        if (initiative && measurement.is_valid() &&
+            (!organizational::active(root->world, measurement) || !t.stock(root->world, measurement)))
             return false;
     }
     bool site = !p->site.is_valid(), equipment = !p->equipment.is_valid();
@@ -738,7 +747,7 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
             !access(*root, actor, *p)) return false;
         if (p->site.is_valid() && it->second.location != (p->transit && !op->cursor ? p->origin : p->site))
             return false;
-        const auto view = project_decision(actor, p->action);
+        const auto view = project_decision(actor, p->action, initiative);
         if (view.count != 1) return false;
         auto option = view.candidates[0];
         option.gates.commitments = true; // This is the participant's own reservation.

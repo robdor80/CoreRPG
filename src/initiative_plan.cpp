@@ -73,7 +73,10 @@ void reject_child(Search& search) {
 
 bool matches_node(const Catalog& catalog, const Node& n) noexcept {
     return std::ranges::any_of(catalog.tasks, [&](const auto& t) {
-        return t.domain == n.domain && t.operation == n.definition && t.operation_version == n.version;
+        if (t.domain != n.domain) return false;
+        if (t.domain == Domain::organization || t.domain == Domain::logistics)
+            return t.id == n.definition && t.version == n.version;
+        return t.operation == n.definition && t.operation_version == n.version;
     });
 }
 
@@ -172,8 +175,10 @@ void expand(const Catalog& catalog, Search& state, const PlanningView& view) {
             state.result = SearchResult::limit;
             return;
         }
-        state.nodes.push_back({static_cast<std::uint8_t>(state.nodes.size()), task.domain, task.operation,
-            task.operation_version, view.actor.value(), view.object.value(), frame.predecessors, 1});
+        const bool domain_act = task.domain == Domain::organization || task.domain == Domain::logistics;
+        state.nodes.push_back({static_cast<std::uint8_t>(state.nodes.size()), task.domain,
+            domain_act ? task.id : task.operation, domain_act ? task.version : task.operation_version,
+            view.actor.value(), view.object.value(), frame.predecessors, 1});
         complete_child(state);
     }
 }

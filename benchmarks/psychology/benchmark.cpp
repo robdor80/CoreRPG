@@ -68,14 +68,18 @@ initiatives::Catalog initiative_bank_catalog() {
     initiatives::Catalog rules{1, {'I', '6', 'R', '3', 1}};
     for (std::uint32_t g = 0; g < 10; ++g) {
         rules.rules.push_back({g + 1, 1, 20 + g, 1, initiative_scope(g), {}, initiatives::Trigger::memory,
-            2, g == 0 ? 11U : g + 1, 160, 12, 9});
+            2, g < 2 ? 11U + g : g + 1, 160, 12, 9});
         rules.tasks.push_back({g + 1, 1, g < 7 ? initiatives::Domain::activity : initiatives::Domain::production,
             20 + g, 1, true});
     }
-    rules.tasks.push_back({11, 1, initiatives::Domain::compound});
-    auto &sequence = rules.methods.emplace_back(initiatives::Method{1, 1, 11, 0, {}});
-    for (unsigned step = 0; step < 12; ++step)
-        sequence.children.push_back({1, step ? 1U << (step - 1) : 0U});
+    for (std::uint32_t group = 0; group < 2; ++group) {
+        const auto task = 11 + group;
+        rules.tasks.push_back({task, 1, initiatives::Domain::compound});
+        auto &sequence = rules.methods.emplace_back(initiatives::Method{1 + group, 1, task, 0, {}});
+        const auto stages = group == 0 ? 12U : 6U;
+        for (unsigned step = 0; step < stages; ++step)
+            sequence.children.push_back({1 + group, step ? 1U << (step - 1) : 0U});
+    }
     return rules;
 }
 
@@ -555,12 +559,13 @@ int main(int argc, char **argv) {
         std::cout << ",edges,destinations,objectives,active_states,social_reserved";
     if (physical)
         std::cout << ",bodies,measures,anchors,crossing_reserve,body_reserved";
+    if (initiative) std::cout << ",processed";
 #ifdef _WIN32
     std::cout << ",private_kib,initial_private_kib";
 #endif
     std::cout << '\n';
     U archive = v7.size();
-    auto measure = [&](const char *phase, int sample, U units, auto fn) {
+    auto measure = [&](const char *phase, int sample, U units, auto fn, const TimelineResult *advance = nullptr) {
         const auto start = Clock::now();
         const auto cpu = metrics::cpu_ns();
         const auto a = allocations, b = requested;
@@ -572,6 +577,7 @@ int main(int argc, char **argv) {
         auto u = c.usage();
         const auto held_bytes = metrics::retained();
         const auto memory = metrics::memory();
+        if (advance && !advance->processed) phase = "i6_boundary";
         std::cout << n << ',' << phase << ',' << sample << ',' << units << ',' << elapsed << ',' << proc
                   << ',' << count << ',' << total << ',' << held_bytes << ',' << memory.rss << ',' << memory.peak << ','
                   << initial.rss << ',' << u.owners << ',' << u.receipts << ',' << u.reserved_owners << ','
@@ -587,6 +593,7 @@ int main(int argc, char **argv) {
         if (physical)
             std::cout << ',' << u.bodies << ',' << u.measures << ',' << u.anchors << ','
                       << u.crossing_reserve << ',' << u.body_reserved;
+        if (initiative) std::cout << ',' << (advance ? advance->processed : 0);
 #ifdef _WIN32
         std::cout << ',' << memory.private_kib << ',' << initial.private_kib;
 #endif
@@ -1067,7 +1074,8 @@ int main(int argc, char **argv) {
         auto run_to = [&](U horizon) {
             for (;;) {
                 TimelineResult result;
-                measure(initiative_window ? "i6_advance64" : "i2_advance64", batch++, 64, [&] { result = c.advance(horizon); });
+                measure(initiative_window ? "i6_advance64" : "i2_advance64", batch++, 64,
+                    [&] { result = c.advance(horizon); }, initiative_window ? &result : nullptr);
                 events += result.events;
                 effects += result.effects;
                 decisions += result.decisions;
@@ -1334,6 +1342,8 @@ int main(int argc, char **argv) {
                 if (initiative) {
                     run_to(training_tick);
                     run_to(training_tick + 3);
+                    run_to(training_tick + 4);
+                    run_to(training_tick + 5);
                 }
                 run_to(training_tick + 6);
                 for (U group = 0; group < initiative_projects.size(); ++group) {
@@ -1498,7 +1508,8 @@ int main(int argc, char **argv) {
                           << " voluntary " << volunteer << " mandatory " << mandatory
                           << " extraordinary 1 baseline decisions " << baseline_decisions << '\n';
                 if (initiative) {
-                    run_to(training_tick + 120);
+                    for (U boundary : {55, 70, 85, 100, 120})
+                        run_to(training_tick + boundary);
                     for (U group = 0; group < initiative_projects.size(); ++group) {
                         const auto owner = initiative_owner(group);
                         const auto project = c.project(owner, initiative_projects[group]);

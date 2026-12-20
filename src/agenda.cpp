@@ -368,6 +368,9 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
     const auto* initiative = detail::i6::extension(record.request);
     const bool initiative_goal = initiative && std::holds_alternative<detail::i6::Open>(initiative->act) &&
         r.state == TimedState::accepted && !prevention && !blocked && r.intervention && r.intervention <= 16;
+    const auto* response = initiative ? std::get_if<detail::i6::Response>(&initiative->act) : nullptr;
+    const bool initiative_consent = response && r.state == TimedState::accepted && !prevention && !blocked &&
+        r.intervention == static_cast<std::uint64_t>(response->result);
     const bool logistics_result = logistics && !prevention && !blocked && r.state == TimedState::accepted &&
         (logistics->act().operation == logistics::Operation::arrive ? r.intervention <= 2 :
          logistics->act().operation == logistics::Operation::replenish && r.intervention &&
@@ -378,7 +381,7 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
         r.typed_status > typed::StateStatus::incompatible_catalog ||
         (r.intervention != prevention &&
          (!std::holds_alternative<organization::Payload>(record.request.payload) || prevention || blocked) &&
-         !reviewed_trial && !logistics_result && !initiative_goal)) return false;
+         !reviewed_trial && !logistics_result && !initiative_goal && !initiative_consent)) return false;
     if (reviewed_trial && (r.intervention < static_cast<unsigned>(production::Outcome::favorable) ||
         r.intervention > static_cast<unsigned>(production::Outcome::inconclusive))) return false;
     const auto delta = r.revision_after - r.revision_before;
@@ -400,6 +403,9 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
     if (blocked) return neutral && r.state == TimedState::causal_rejected;
     if (r.state >= TimedState::causal_rejected) return false;
     if (initiative) {
+        if (response && r.state == TimedState::accepted)
+            return initiative_consent && !delta && !r.roll && r.rejection == ActionRejection::none &&
+                r.typed_status == typed::StateStatus::ok;
         const auto* opening = std::get_if<detail::i6::Open>(&initiative->act);
         if (opening && r.state == TimedState::accepted)
             return initiative_goal && (!opening->goal || r.intervention == opening->goal) &&

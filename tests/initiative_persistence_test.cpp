@@ -67,6 +67,61 @@ TEST(InitiativePersistence, ActivatesTime16OnACopyAndPreservesPendingLogistics) 
     EXPECT_EQ(copy.last_agenda_id(), original.last_agenda_id());
 }
 
+TEST(InitiativePersistence, UnobservedStockDoesNotChangeSelectionAndInterestDoes) {
+    auto policy = project_policy();
+    auto& ranking = policy.autonomy_rules->catalog;
+    auto alternative = ranking[1];
+    alternative.action = 7;
+    alternative.weights[static_cast<std::size_t>(autonomy::Signal::interest)] = -9;
+    ranking.push_back(alternative);
+    policy.propose = [](const Input& input, Proposal& q) noexcept {
+        const auto* effect = personal_fixture::transfer(input.terminal.request);
+        if (!effect || effect->action_kind != 1) return true;
+        if (!personal_fixture::propose(input, q)) return false;
+        q.interests[0].amount = effect->magnitude == 1 ? -20 : 20;
+        return true;
+    };
+    auto spec = two_sessions();
+    auto second = spec.rules.front();
+    second.id = 2;
+    second.action = 7;
+    second.root = 1;
+    spec.rules.push_back(second);
+    const auto run = [&](U concealed_stock, U interest_input) {
+        Campaign historical;
+        if (!seed_inventory(historical, policy, 0, 8, 0, false, {}, concealed_stock))
+            throw std::runtime_error("initiative evaluation setup");
+        auto enrollment = personal_fixture::gift(1, 1, 1, buyer, false);
+        auto& enrollment_effect = std::get<AgendaTransfer>(enrollment.payload);
+        enrollment_effect.provenance = 97;
+        enrollment_effect.magnitude = interest_input;
+        if (historical.schedule(enrollment) != completed) throw std::runtime_error("initiative enrollment");
+        until(historical, 1);
+        Campaign campaign;
+        Migration report{};
+        if (campaign.enable_initiative(historical.serialize_once(), inventory_profile(), policy, spec,
+                branch, report, config().limits) != ok) throw std::runtime_error("initiative profile");
+        auto demand = operation(freight::Operation::need);
+        demand.scope = market;
+        demand.account = destination;
+        demand.quantity = 8;
+        demand.terms = 1;
+        if (campaign.provision(2, 3, buyer, demand) != completed) throw std::runtime_error("initiative stimulus");
+        until(campaign, 25);
+        for (U id = 1; id <= campaign.last_agenda_id(); ++id)
+            if (const auto view = campaign.project(buyer, id))
+                return std::tuple{view->state, view->stages, view->completed, view->id,
+                    campaign.last_agenda_id(), campaign.now()};
+        throw std::runtime_error("initiative did not open");
+    };
+    const auto original = run(10, 1);
+    EXPECT_EQ(run(37, 1), original);
+    EXPECT_EQ(run(10, 1), original);
+    EXPECT_EQ(std::get<0>(original), initiative::ProjectState::achieved);
+    EXPECT_EQ(std::get<1>(original), 1u);
+    EXPECT_EQ(std::get<1>(run(10, 2)), 2u);
+}
+
 TEST(InitiativePersistence, ObservedDemandStartsAndCompletesTwoSessionsWithoutDriverDecisions) {
     Campaign original;
     const auto policy = project_policy();
@@ -147,9 +202,36 @@ TEST(InitiativePersistence, RecomputedChecksumDoesNotAuthorizeOrphanSearch) {
     EXPECT_EQ(campaign.serialize_once(), canonical);
 }
 
+TEST(InitiativePersistence, OwnerCancellationFencesPendingPlanAcrossRestore) {
+    const auto policy = project_policy();
+    const auto spec = two_sessions();
+    Campaign campaign;
+    ASSERT_TRUE(pending_search(campaign, policy, spec));
+    U project{};
+    for (U id = 1; id <= campaign.last_agenda_id(); ++id)
+        if (campaign.project(buyer, id)) project = id;
+    ASSERT_NE(project, 0u);
+    const auto control = campaign.last_agenda_id() + 1;
+    EXPECT_EQ(campaign.cancel_project(control, outsider, project), authorization_required);
+    ASSERT_EQ(campaign.cancel_project(control, buyer, project), completed);
+    EXPECT_EQ(campaign.cancel_project(control, buyer, project), no_change);
+    const auto snapshot = campaign.capture().serialize();
+    Campaign restored;
+    ASSERT_EQ(restored.restore_initiative(snapshot, inventory_profile(), policy, spec, branch, config().limits), ok);
+    until(campaign, 25);
+    until(restored, 25);
+    EXPECT_EQ(campaign.serialize_once(), restored.serialize_once());
+    ASSERT_TRUE(restored.project(buyer, project));
+    EXPECT_EQ(restored.project(buyer, project)->state, initiative::ProjectState::abandoned);
+    EXPECT_FALSE(restored.activity(buyer, buyer));
+    EXPECT_EQ(restored.usage().active_states, 0u);
+}
+
 TEST(InitiativePersistence, SharedTermsRequireTheRecipientsOwnAcceptance) {
-    for (const bool accepts : {false, true}) {
+    for (const auto [accepts, withdraws] :
+            std::array{std::pair{false, false}, std::pair{true, false}, std::pair{true, true}}) {
         SCOPED_TRACE(accepts);
+        SCOPED_TRACE(withdraws);
         auto policy = project_policy();
         auto& procedure = policy.autonomy_rules->procedures.back();
         procedure.contact = autonomy::Contact::cooperation;
@@ -187,7 +269,19 @@ TEST(InitiativePersistence, SharedTermsRequireTheRecipientsOwnAcceptance) {
         stimulus.actor = buyer;
         stimulus.lifecycle->recipients = {buyer};
         ASSERT_EQ(experiment.schedule(stimulus), completed);
-        until(experiment, 8);
+        until(experiment, withdraws ? 9 : 8);
+        if (withdraws) {
+            U project{};
+            for (U id = 1; id <= experiment.last_agenda_id(); ++id)
+                if (const auto view = experiment.project(buyer, id);
+                    view && view->state == initiative::ProjectState::waiting_for_response)
+                    project = id;
+            ASSERT_NE(project, 0u);
+            const auto request = experiment.last_agenda_id() + 1;
+            EXPECT_EQ(experiment.withdraw_project(request, outsider, project), authorization_required);
+            ASSERT_EQ(experiment.withdraw_project(request, seller, project), completed);
+            EXPECT_EQ(experiment.withdraw_project(request, seller, project), no_change);
+        }
         const auto pending = experiment.serialize_once();
         ASSERT_FALSE(pending.empty());
         Campaign restored;
@@ -197,7 +291,7 @@ TEST(InitiativePersistence, SharedTermsRequireTheRecipientsOwnAcceptance) {
         until(experiment, 20);
         EXPECT_EQ(restored.serialize_once(), experiment.serialize_once());
         const auto stage = restored.activity(buyer, buyer);
-        EXPECT_EQ(bool(stage), accepts);
+        EXPECT_EQ(bool(stage), accepts && !withdraws);
         if (stage) EXPECT_EQ(stage->state, CommitmentState::completed);
         EXPECT_EQ(restored.usage().objectives, 1u);
         EXPECT_EQ(restored.usage().active_states, 0u);
@@ -207,10 +301,119 @@ TEST(InitiativePersistence, SharedTermsRequireTheRecipientsOwnAcceptance) {
             EXPECT_FALSE(restored.project(outsider, id));
             if (!view) continue;
             ++visible;
-            EXPECT_EQ(view->state, accepts ? initiative::ProjectState::achieved : initiative::ProjectState::rejected);
+            EXPECT_EQ(view->state, withdraws ? initiative::ProjectState::abandoned :
+                accepts ? initiative::ProjectState::achieved : initiative::ProjectState::rejected);
         }
         EXPECT_EQ(visible, 1u);
+        if (accepts && !withdraws) {
+            const auto canonical = restored.serialize_once();
+            auto forged = canonical;
+            // Tag, three causes, lifecycle flag, 30-byte body and response subtype.
+            const std::array<std::uint8_t, 8> header{10, 3, 0, 30, 0, 0, 0, 6};
+            const auto response = std::ranges::search(forged, header);
+            ASSERT_FALSE(response.empty());
+            const auto position = static_cast<std::size_t>(response.begin() - forged.begin()) + 36;
+            ASSERT_LT(position, forged.size() - 4);
+            ASSERT_EQ(forged[position], 1u);
+            forged[position] = 2;
+            const auto trailer = forged.size() - 4;
+            const auto crc = corerpg::detail::save_checksum(std::span{forged}.first(trailer));
+            for (unsigned byte = 0; byte < 4; ++byte)
+                forged[trailer + byte] = static_cast<std::uint8_t>(crc >> (8 * byte));
+            EXPECT_EQ(restored.restore_initiative(forged, inventory_profile(), policy, spec,
+                branch, config().limits), CampaignArchiveStatus::invalid_timeline);
+            EXPECT_EQ(restored.serialize_once(), canonical);
+        }
     }
+}
+
+TEST(InitiativePersistence, LogisticsLeafUsesAccreditedReplenishmentAndKeepsStockSeparate) {
+    auto policy = project_policy();
+    auto spec = two_sessions();
+    auto& task = spec.tasks.front();
+    task.domain = initiative::Domain::logistics;
+    task.operation = static_cast<unsigned>(freight::Operation::replenish);
+    task.parameters = initiative::Replenishment{8, 1};
+    spec.rules.front().root = task.id;
+    spec.tasks.resize(1);
+    spec.methods.clear();
+    Campaign campaign;
+    ASSERT_TRUE(pending_search(campaign, policy, spec));
+    until(campaign, 25);
+    EXPECT_EQ(campaign.stock(buyer, destination)->remaining, 0u);
+    unsigned credited{};
+    for (U id = 1; id <= campaign.last_agenda_id(); ++id)
+        if (const auto receipt = campaign.logistics_receipt(buyer, id);
+            receipt && receipt->act.operation == freight::Operation::replenish) {
+            ++credited;
+            EXPECT_EQ(receipt->receipt.state, TimedState::accepted);
+            EXPECT_EQ(campaign.logistics_progress(buyer, id)->outstanding, 8u);
+        }
+    EXPECT_EQ(credited, 1u);
+    EXPECT_EQ(campaign.usage().active_states, 0u);
+    const auto drained = campaign.serialize_once();
+    Campaign restored;
+    ASSERT_EQ(restored.restore_initiative(drained, inventory_profile(), policy, spec,
+        branch, config().limits), ok);
+    EXPECT_EQ(restored.serialize_once(), drained);
+}
+
+TEST(InitiativePersistence, InstitutionalProductionWaitsForAccreditedMaterialCompletion) {
+    auto policy = project_policy();
+    auto& procedure = policy.autonomy_rules->procedures.back();
+    procedure.recipe_version = 1;
+    procedure.automated = true;
+    procedure.site = carrier;
+    procedure.stages.front().operation = production::Operation::source;
+    procedure.stages.front().materials = {{destination, 2, false}};
+    const std::array known{std::pair{buyer, carrier}};
+    Campaign historical;
+    ASSERT_TRUE(seed_inventory(historical, policy, 0, 8, 0, false, {}, 10, known));
+    auto enrollment = personal_fixture::gift(1, 1, 1, buyer, false);
+    std::get<AgendaTransfer>(enrollment.payload).provenance = 97;
+    ASSERT_EQ(historical.schedule(enrollment), completed);
+    AgendaRequest register_site;
+    register_site.actor = buyer;
+    register_site.key = {1, AgendaClass::autonomous, 2};
+    auto& operation = register_site.payload.emplace<AgendaCommitmentStep>().operation;
+    operation.operation = CommitmentOperation::register_resource;
+    operation.resource = carrier;
+    operation.quantity = 1;
+    operation.principal = 12;
+    operation.authority = 7;
+    operation.provenance = 98;
+    ASSERT_EQ(historical.schedule(register_site), completed);
+    until(historical, 1);
+    auto spec = catalog();
+    spec.rules.front().action = 3;
+    spec.rules.front().kind = static_cast<U>(freight::Operation::need);
+    spec.tasks.front().domain = initiative::Domain::organization;
+    spec.tasks.front().operation = static_cast<unsigned>(organization::Operation::request_production);
+    spec.tasks.front().parameters = initiative::ProductionOrder{carrier, 6};
+
+    Campaign campaign;
+    Migration report{};
+    ASSERT_EQ(campaign.enable_initiative(historical.serialize_once(), inventory_profile(), policy, spec,
+        branch, report, config().limits), ok);
+    auto deficit = logistics_fixture::operation(freight::Operation::need);
+    deficit.scope = market;
+    deficit.account = destination;
+    deficit.quantity = 8;
+    deficit.terms = 1;
+    ASSERT_EQ(campaign.provision(3, 3, buyer, deficit), completed);
+    until(campaign, 9);
+    EXPECT_EQ(campaign.stock(buyer, destination)->remaining, 0u);
+    EXPECT_EQ(campaign.usage().active_states, 1u);
+    const auto pending = campaign.serialize_once();
+    Campaign restored;
+    ASSERT_EQ(restored.restore_initiative(pending, inventory_profile(), policy, spec,
+        branch, config().limits), ok);
+    until(restored, 20);
+    ASSERT_TRUE(restored.stock(buyer, destination));
+    EXPECT_EQ(restored.stock(buyer, destination)->remaining, 2u);
+    EXPECT_EQ(restored.usage().active_states, 0u);
+    until(campaign, 20);
+    EXPECT_EQ(restored.serialize_once(), campaign.serialize_once());
 }
 
 TEST(InitiativePersistence, AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcomes) {

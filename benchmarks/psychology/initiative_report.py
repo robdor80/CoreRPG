@@ -37,6 +37,8 @@ def audit(csv_path, log_path):
         if role == 0:
             assert active[group][1] == 0                  # planning
             assert closed[group][2] == 12
+        if role == 1:
+            assert closed[group][2] == 6
         if role == 2:
             assert active[group][1] == 1                  # response pending
         assert closed[group][1] == (7 if role == 4 else 4)  # rejected / achieved
@@ -46,10 +48,11 @@ def audit(csv_path, log_path):
             receipt, outcome, quantity = trials[group]
             assert receipt and outcome == {7: 2, 8: 3, 9: 1}[role] and quantity == 2
     assert len(trials) == 3 * n // 1000
-    active_advance = [
-        int(row["ns"]) for row in rows
-        if row["phase"] == "i6_advance64" and int(row["sample"]) >= 0
-    ]
+    active_advance = []
+    for row in rows:
+        if row["phase"] == "i6_advance64" and int(row["sample"]) >= 0:
+            assert int(row["units"]) == 64 and 0 < int(row["processed"]) <= 64
+            active_advance.append(int(row["ns"]))
     peak = {
         "typed": max(
             int(row["typed_core"]) + int(row["block"]) + int(row["reserved"]) + 8

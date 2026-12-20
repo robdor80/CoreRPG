@@ -683,7 +683,7 @@ TimelineStatus Campaign::organize(U id, U due, EntityId actor, const Act &act, U
     return organize_internal(id, due, actor, act, cause, false);
 }
 
-TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Act &act, U cause, bool initiative) {
+TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Act &act, U cause, bool initiative, U context) {
     using enum TimelineStatus;
     if (!root || !root->policy().organization_rules || !shape(act, due)) return invalid_request;
     const auto &rules = *root->policy().organization_rules;
@@ -700,6 +700,10 @@ TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Ac
         request.actor = actor;
         request.payload.emplace<Payload>(act);
         if (cause) request.causes.push_back({cause, CauseKind::requires_success});
+        if (context) {
+            request.causes.push_back({context, CauseKind::association});
+            std::ranges::sort(request.causes, {}, &AgendaCause::id);
+        }
         if (!initiative && root->blocked() && !root->timeline.find(id)) return invalid_request;
         return root->timeline.schedule(root->world, request);
     } catch (const std::bad_alloc &) {

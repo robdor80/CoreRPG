@@ -180,11 +180,15 @@ void describe_initiative(Bytes &out, const initiative::Catalog &catalog, const P
                 operation->version != task.operation_version ||
                 (task.domain == initiative::Domain::production && !procedure->recipe_version))
                 throw Status::profile_incompatible;
-        } else if (task.domain == initiative::Domain::organization &&
-                   task.operation > static_cast<unsigned>(organization::Operation::review_experiment))
-            throw Status::profile_incompatible;
-        else if (task.domain == initiative::Domain::logistics &&
-                 task.operation > static_cast<unsigned>(logistics::Operation::replenish))
+        } else if (task.domain == initiative::Domain::organization) {
+            const auto& order = std::get<initiative::ProductionOrder>(task.parameters);
+            const auto procedure = std::ranges::find(autonomy.procedures, order.recipe, &autonomy::Procedure::action);
+            if (task.operation != static_cast<unsigned>(organization::Operation::request_production) ||
+                task.operation_version != 1 || order.site.value() > last_entity ||
+                procedure == autonomy.procedures.end() || !procedure->automated || procedure->site != order.site)
+                throw Status::profile_incompatible;
+        } else if (task.domain == initiative::Domain::logistics &&
+                   (task.operation != static_cast<unsigned>(logistics::Operation::replenish) || task.operation_version != 1))
             throw Status::profile_incompatible;
     }
     put(out, i6::descriptor_version, 4);

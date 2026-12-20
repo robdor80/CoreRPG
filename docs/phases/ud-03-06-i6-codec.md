@@ -19,7 +19,7 @@ salvo los opcionales indicados expresamente.
 |---|---|---:|
 | Cabecera | versión de catálogo:u32, longitud de manifiesto:u16, bytes de manifiesto, número de reglas:u8, número de tareas:u8, número de métodos:u8 | uno |
 | Regla | ID:u32, versión:u32, acción de selección I1:u32, definición de meta:u64, ámbito:u64, objeto:u64, clase de causa:u8, clase de disparo:u64, tarea raíz:u32, ventana:u32, enfriamiento:u32, prioridad:i16, revisión requerida:u8 (0/1) | 1–32 |
-| Tarea | ID:u32, versión:u32, dominio:u8, operación/definición:u32, versión de operación:u32, uso exclusivo I6:u8 (0/1) | 1–64 |
+| Tarea | ID:u32, versión:u32, dominio:u8, operación/definición:u32, versión de operación:u32, uso exclusivo I6:u8 (0/1), parámetros:u8 y cuerpo según tipo | 1–64 |
 | Método | ID:u32, versión:u32, tarea compuesta:u32, orden:u8, número de hijos:u8, hijos (tarea:u32, precedencias:u32) | 0–63 |
 
 El manifiesto es obligatorio y ocupa 1–4.096 bytes. Las reglas y tareas se
@@ -27,6 +27,15 @@ ordenan por ID. Los métodos se ordenan por tarea, orden e ID. Una tarea
 compuesta tiene dominio cero, operación y versión de operación cero y 1–4
 métodos. Una tarea primitiva carece de métodos. Dominios de hojas y recibos
 `1 I2 actividad, 2 I3 organización, 3 I4 producción, 4 I5 logística`.
+Los parámetros de tarea usan `0` para actividad, producción directa y tarea
+compuesta, `1` para reposición I5 con nivel objetivo y términos `u64,u64` y
+`2` para solicitud institucional I3 con instalación y receta `u64,u32`.
+El nodo de una hoja de I3 o I5 referencia la tarea y su versión. Las hojas
+I2/I4 referencian la acción del catálogo y su versión. El hito de reposición
+acredita la solicitud existente. La disponibilidad de existencias se vuelve
+a validar en la hoja material posterior. La solicitud institucional acredita
+la ejecución material mediante el recibo de conclusión I4.
+
 Cada máscara identifica sólo hijos anteriores. Los hijos tienen orden
 declarativo, hasta 32 por método. Tareas y métodos suman como máximo 64.
 El grafo del catálogo es acíclico y tiene profundidad máxima 8, incluida
@@ -71,7 +80,9 @@ realiza hasta ocho expansiones. Resultado de búsqueda `0 pendiente,
 1 encontrado, 2 inviable, 3 límite, 4 espera, 5 pendiente con alternativa transitoria`. Respuesta `1 acepta,
 2 rechaza`. Cierre `1 logrado, 2 expirado, 3 abandonado, 4 rechazado`.
 La concesión de revisión puede ser cero para una atribución institucional
-implícita vigente. Revisión `1 aceptada, 2 rechazada, 3 requiere evidencia`. El ensayo conserva
+implícita vigente. Una respuesta aceptada repite su resultado en el recibo común de agenda.
+La admisión de una colaboración exige ese recibo para cada persona y los
+términos vigentes. Revisión `1 aceptada, 2 rechazada, 3 requiere evidencia`. El ensayo conserva
 su resultado en el recibo I4.
 
 Un marco ocupa 52 bytes (tarea:u32, método:u32, precedencias:u32,

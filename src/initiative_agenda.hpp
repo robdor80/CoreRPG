@@ -106,7 +106,8 @@ inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
         proposal = timeline.find(response->proposal);
         const auto* offer = get<Proposal>(proposal);
         if (!offer || offer->project != response->project || offer->terms != response->terms ||
-            response->result != ResponseResult::accept) return {};
+            basis->receipt.state != TimedState::accepted || response->result != ResponseResult::accept)
+            return {};
         basis = nullptr;
         for (const auto& cause : proposal->request.causes) {
             const auto* source = timeline.find(cause.id);
@@ -120,6 +121,21 @@ inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
         for (const auto& cause : hypothesis->request.causes) {
             const auto* source = timeline.find(cause.id);
             if (get<Plan>(source) || get<Milestone>(source)) basis = source;
+        }
+    }
+    if (!proposal && !hypothesis && basis) {
+        const auto* domain = std::get_if<organization::Payload>(&basis->request.payload);
+        if (domain && domain->act().operation == organization::Operation::authorize_production) {
+            basis = timeline.find(domain->act().basis);
+            domain = basis ? std::get_if<corerpg::organization::Payload>(&basis->request.payload) : nullptr;
+        }
+        if (domain && domain->act().operation == organization::Operation::request_production) {
+            const auto context = std::ranges::find_if(basis->request.causes, [&](const auto& edge) {
+                const auto* source = timeline.find(edge.id);
+                return edge.kind == CauseKind::association && (get<Plan>(source) || get<Milestone>(source));
+            });
+            if (context == basis->request.causes.end()) return {};
+            basis = timeline.find(context->id);
         }
     }
     if (get<Plan>(basis)) return {basis, basis, proposal, hypothesis, 0};

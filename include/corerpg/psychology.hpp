@@ -269,8 +269,11 @@ class Campaign final {
     [[nodiscard]] TimelineStatus start_initiative_node(const AgendaRecord &);
     [[nodiscard]] TimelineStatus initiative_completion(const AgendaRecord &);
     [[nodiscard]] TimelineStatus initiative_review(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus withdraw_at(std::uint64_t id, EntityId participant, std::uint64_t due);
     [[nodiscard]] TimelineStatus organize_internal(std::uint64_t, std::uint64_t, EntityId,
-                                                   const organization::Act &, std::uint64_t, bool);
+                                                   const organization::Act &, std::uint64_t, bool, std::uint64_t context = 0);
+    [[nodiscard]] TimelineStatus provision_internal(std::uint64_t, std::uint64_t, EntityId,
+                                                    const logistics::Act &, std::uint64_t context);
     [[nodiscard]] TimelineStatus execute_logistics(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus dispatch_logistics(const AgendaRecord &);
     [[nodiscard]] bool production_capacity(const AgendaCommitmentStep &, production::Outcome) const;
@@ -375,6 +378,8 @@ class Campaign final {
     [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
                                           const logistics::Act &);
     [[nodiscard]] std::optional<initiative::ProjectView> project(EntityId principal, std::uint64_t id) const;
+    [[nodiscard]] TimelineStatus cancel_project(std::uint64_t id, EntityId owner, std::uint64_t project);
+    [[nodiscard]] TimelineStatus withdraw_project(std::uint64_t id, EntityId participant, std::uint64_t project);
     [[nodiscard]] std::optional<logistics::Progress> logistics_progress(EntityId principal, std::uint64_t id) const;
     [[nodiscard]] std::optional<TimedState> logistics_result(EntityId principal, std::uint64_t id) const;
     [[nodiscard]] std::optional<LogisticsReceipt> logistics_receipt(EntityId principal, std::uint64_t id) const;

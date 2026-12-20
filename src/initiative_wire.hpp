@@ -123,6 +123,8 @@ inline constexpr std::array<unsigned, 14> body_max{
 };
 
 [[nodiscard]] bool valid(const Act&) noexcept;
+[[nodiscard]] bool valid(const Search&) noexcept;
+[[nodiscard]] bool valid(const Plan&) noexcept;
 [[nodiscard]] std::span<const std::uint8_t> encode(const Act&, std::span<std::uint8_t>) noexcept;
 [[nodiscard]] std::optional<Act> decode(std::span<const std::uint8_t>);
 [[nodiscard]] std::optional<std::vector<std::uint8_t>> descriptor(const Catalog&);

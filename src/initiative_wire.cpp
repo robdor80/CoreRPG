@@ -221,6 +221,11 @@ bool catalog_valid(const Catalog& c) {
             (t.domain == Domain::compound ? t.operation || t.operation_version || t.initiative_only :
                                            !domain(t.domain) || !t.operation || !t.operation_version))
             return false;
+        if (const auto* supply = std::get_if<Replenishment>(&t.parameters)) {
+            if (t.domain != Domain::logistics || !supply->target_level || !supply->terms) return false;
+        } else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters)) {
+            if (t.domain != Domain::organization || !order->site.is_valid() || !order->recipe) return false;
+        } else if (t.domain == Domain::logistics || t.domain == Domain::organization) return false;
         prior = t.id;
     }
     prior = 0;
@@ -275,6 +280,9 @@ bool valid(const Act& act) noexcept {
     return std::visit([](const auto& value) { return valid_row(value); }, act);
 }
 
+bool valid(const Search& search) noexcept { return valid_row(search); }
+bool valid(const Plan& plan) noexcept { return valid_row(plan); }
+
 std::span<const std::uint8_t> encode(const Act& act, std::span<std::uint8_t> buffer) noexcept {
     if (!valid(act)) return {};
     Writer writer{buffer};
@@ -303,7 +311,14 @@ std::optional<std::vector<std::uint8_t>> descriptor(const Catalog& c) {
     for (const auto& r : c.rules)
         w(r.id, r.version, r.action, r.goal, r.scope.value(), r.object.value(), r.trigger,
             r.kind, r.root, r.window, r.cooldown, r.priority, static_cast<std::uint8_t>(r.review_required));
-    for (const auto& t : c.tasks) w(t.id, t.version, t.domain, t.operation, t.operation_version, static_cast<std::uint8_t>(t.initiative_only));
+    for (const auto& t : c.tasks) {
+        w(t.id, t.version, t.domain, t.operation, t.operation_version,
+            static_cast<std::uint8_t>(t.initiative_only), static_cast<std::uint8_t>(t.parameters.index()));
+        if (const auto* supply = std::get_if<Replenishment>(&t.parameters))
+            w(supply->target_level, supply->terms);
+        else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters))
+            w(order->site.value(), order->recipe);
+    }
     for (const auto& m : c.methods) {
         w(m.id, m.version, m.task, m.order, static_cast<std::uint8_t>(m.children.size()));
         for (const auto& child : m.children) w(child.task, child.predecessors);

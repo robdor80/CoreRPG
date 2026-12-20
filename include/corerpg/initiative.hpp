@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <variant>
 #include <vector>
 
 namespace corerpg::psych::initiative {
@@ -37,11 +38,21 @@ struct Rule {
     bool review_required{};
 };
 
+struct Replenishment {
+    std::uint64_t target_level{}, terms{};
+};
+
+struct ProductionOrder {
+    EntityId site;
+    std::uint32_t recipe{};
+};
+
 struct Task {
     std::uint32_t id{}, version{};
     Domain domain{};
     std::uint32_t operation{}, operation_version{};
     bool initiative_only{};
+    std::variant<std::monostate, Replenishment, ProductionOrder> parameters{};
 };
 
 struct Child {

@@ -1,4 +1,5 @@
 #include "fixtures/continuity_fixture.hpp"
+#include "fixtures/initiative_active.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +47,71 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "initiative") {
+        namespace i6 = initiative_fixture;
+        const auto policy = i6::project_policy();
+        const auto catalog = i6::two_sessions();
+        const auto profile = i6::inventory_profile();
+        const auto limits = i6::config().limits;
+        const auto restore = [&](Campaign& campaign, const Bytes& image) {
+            return campaign.restore_initiative(image, profile, policy, catalog, branch, limits);
+        };
+        Campaign source;
+        if (!i6::pending_search(source, policy, catalog)) return 80;
+        const auto pending = source.serialize_once();
+        i6::until(source, 25);
+        const auto expected = source.serialize_once();
+        if (pending.empty() || expected.empty()) return 81;
+        for (std::size_t n = 0;; ++n) {
+            Campaign world;
+            if (restore(world, expected) != i6::ok) return 82;
+            failed = false;
+            cut = n;
+            current_operation = "I6 restore";
+            remaining = n;
+            const auto outcome = restore(world, pending);
+            remaining = SIZE_MAX;
+            if (outcome == i6::ok) {
+                if (world.serialize_once() != pending) return 83;
+            } else if (outcome != CampaignArchiveStatus::allocation_failure || world.serialize_once() != expected) {
+                std::cerr << "I6 restore cut " << n << " status " << static_cast<unsigned>(outcome) << "\n";
+                return 84;
+            }
+            if (!failed) {
+                if (outcome != i6::ok) return 83;
+                std::cout << "I6 restore " << n << " allocation cuts\n";
+                break;
+            }
+        }
+        for (std::size_t n = 0;; ++n) {
+            Campaign world;
+            if (restore(world, pending) != i6::ok) return 85;
+            const auto held = world.capture();
+            failed = false;
+            cut = n;
+            current_operation = "I6 advance";
+            remaining = n;
+            const auto result = world.advance(25);
+            remaining = SIZE_MAX;
+            if (held.serialize() != pending) return 86;
+            if (result.status == TimelineStatus::allocation_failure) {
+                const auto prefix = world.serialize_once();
+                if (restore(world, prefix) != i6::ok) {
+                    std::cerr << "I6 advance cut " << n << " produced an unrestorable prefix\n";
+                    return 88;
+                }
+            } else if (result.status != TimelineStatus::completed && result.status != TimelineStatus::action_limit) {
+                std::cerr << "I6 advance cut " << n << " status " << static_cast<unsigned>(result.status) << "\n";
+                return 87;
+            }
+            i6::until(world, 25);
+            if (world.serialize_once() != expected) return 90;
+            if (!failed) {
+                std::cout << "I6 advance " << n << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
     if (argc == 2 && std::string_view(argv[1]) == "continuity") {
         namespace cf = continuity_fixture;
         using enum TimelineStatus;

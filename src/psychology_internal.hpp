@@ -233,6 +233,8 @@ struct Initiatives {
     Index<std::pair<std::uint32_t, U>, unsigned> by_scope;
     Index<std::tuple<EntityId, U, U>, U> pending;
     Index<U, initiative::ProjectView> projects;
+    Index<U, U> proposals;
+    Index<U, U> controls;
     [[nodiscard]] bool available(InitiativeKey, std::uint32_t rule, U episode, U tick) const noexcept;
     void opened(InitiativeKey, std::uint32_t rule, InitiativeEntry);
     void closed(InitiativeKey, std::uint32_t rule, U tick);
