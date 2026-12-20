@@ -173,6 +173,48 @@ TEST(InitiativePersistence, ObservedDemandStartsAndCompletesTwoSessionsWithoutDr
     Campaign restored;
     ASSERT_EQ(restored.restore_initiative(copy.serialize_once(), inventory_profile(), policy, spec, branch, config().limits), ok);
     EXPECT_EQ(restored.serialize_once(), copy.serialize_once());
+
+    for (auto* run : {&copy, &restored}) {
+        const auto repeated = run->last_agenda_id() + 1;
+        ASSERT_EQ(run->provision(repeated, 50, buyer, demand), completed);
+        until(*run, 70);
+        EXPECT_EQ(run->logistics_result(buyer, repeated), TimedState::accepted);
+        EXPECT_EQ(run->logistics_progress(buyer, 2)->outstanding, 8);
+        EXPECT_EQ(run->usage().objectives, 1u);
+        EXPECT_EQ(run->usage().active_states, 0u);
+
+        const auto dispatch = [&](U due, EntityId actor, const freight::Act& act) {
+            const auto key = run->last_agenda_id() + 1;
+            EXPECT_EQ(run->provision(key, due, actor, act), completed);
+            until(*run, due);
+            EXPECT_EQ(run->logistics_result(actor, key), TimedState::accepted);
+            return key;
+        };
+        auto offer = operation(freight::Operation::offer);
+        offer.scope = market;
+        offer.peer = buyer;
+        offer.expires = 80;
+        offer.quantity = 8;
+        offer.terms = 1;
+        offer.lines = {{origin, destination, {}, 8}};
+        const auto sale = dispatch(71, seller, offer);
+        auto accept = operation(freight::Operation::accept, sale, sale);
+        accept.terms = 1;
+        const auto approved = dispatch(72, buyer, accept);
+        auto settle = operation(freight::Operation::settle, sale, approved);
+        settle.prerequisite = 2;
+        settle.terms = 1;
+        (void)dispatch(73, seller, settle);
+        EXPECT_EQ(run->logistics_progress(buyer, 2)->outstanding, 0);
+        EXPECT_EQ(run->stock(buyer, destination)->remaining, 8);
+        auto new_demand = demand;
+        new_demand.quantity = 12;
+        (void)dispatch(75, buyer, new_demand);
+        until(*run, 93);
+        EXPECT_EQ(run->usage().objectives, 2u);
+        EXPECT_EQ(run->usage().active_states, 0u);
+    }
+    EXPECT_EQ(restored.serialize_once(), copy.serialize_once());
 }
 
 TEST(InitiativePersistence, RecomputedChecksumDoesNotAuthorizeForgedSearch) {

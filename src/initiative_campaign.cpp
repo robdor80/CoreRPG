@@ -94,6 +94,20 @@ bool granted(const Root& root, EntityId actor, const initiative::Rule& rule, con
     return recognized(root, actor, EntityId{scope}) && recognized(root, actor, EntityId{object});
 }
 
+bool eligible_episode(const Root& root, const Initiatives& index, InitiativeKey key,
+                      const initiative::Rule& rule, const Cause& cause, U tick) {
+    if (!index.available(key, rule.id, cause.episode, tick)) return false;
+    using enum logistics::Operation;
+    if (cause.trigger != initiative::Trigger::logistics ||
+        (cause.kind != static_cast<U>(need) && cause.kind != static_cast<U>(replenish))) return true;
+    const auto* previous = index.by_key.get(key);
+    if (!previous) return true;
+    const auto prior = root.logistics.rows.find(previous->episode);
+    // A still-open request is evidence of the same shortage. Another notice
+    // does not acquire a fresh I6 episode by crossing the cooldown alone.
+    return prior == root.logistics.rows.end() || !prior->second.progress.outstanding;
+}
+
 const AgendaRecord* evaluation_for(const Timeline& timeline, const AgendaRequest& request) {
     for (const auto& edge : request.causes) {
         const auto* cause = timeline.find(edge.id);
@@ -348,7 +362,7 @@ TimelineStatus Campaign::initiative_notice(const AgendaRecord& event, EntityId a
             const auto object = (rule.object.is_valid() ? rule.object : observation->object).value();
             if (!scope || !object || !match(rule, *observation, scope, object) ||
                 !granted(*root, actor, rule, *observation, scope, object, now()) ||
-                !staged.available({actor, rule.goal, scope, object}, rule.id, observation->episode, now()))
+                !eligible_episode(*root, staged, {actor, rule.goal, scope, object}, rule, *observation, now()))
                 continue;
             const auto group = std::tuple{actor, scope, object};
             if (staged.pending.get(group)) continue;
@@ -419,7 +433,7 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
         auto index = root->initiatives;
         const auto profile = typed::TypedState::entity(root->world, actor);
         const auto goal = eligible && profile && profile->lifecycle == typed::Lifecycle::active &&
-            index.available(index_key, rule->id, open->episode, request.key.due) ?
+            eligible_episode(*root, index, index_key, *rule, *observation, request.key.due) ?
             open_goal(*staged, request, *rule, *open, false) : 0;
         if (!goal) {
             if (!open->goal) staged->society.record(actor, goal_charge, {}, false);
@@ -723,8 +737,8 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
         for (const auto& rule : catalog.rules) {
             if (!match(rule, *cause, evaluation->scope, evaluation->object) ||
                 !granted(*root, actor, rule, *cause, evaluation->scope, evaluation->object, now()) ||
-                !index.available({actor, rule.goal, evaluation->scope, evaluation->object}, rule.id,
-                    evaluation->episode, now())) continue;
+                !eligible_episode(*root, index, {actor, rule.goal, evaluation->scope, evaluation->object},
+                    rule, *cause, now())) continue;
             const auto projected = std::ranges::find(view.options(), rule.action, [](const auto& candidate) {
                 return candidate.key.action;
             });
