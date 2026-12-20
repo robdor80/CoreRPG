@@ -19,6 +19,27 @@ inline constexpr unsigned max_body_bytes = 1467;
 inline constexpr unsigned max_record_charge = 1571;
 inline constexpr unsigned min_record_bytes = 45;
 
+// Checked iterators can allocate their proxy when a standard vector moves.
+// Construct it on a throwing path, then transfer storage without allocation.
+template<class T>
+class WireVector final : public std::vector<T> {
+    using Base = std::vector<T>;
+public:
+    using Base::Base;
+    WireVector() : Base(0) {}
+    WireVector(const WireVector&) = default;
+    WireVector& operator=(const WireVector&) = default;
+    WireVector(WireVector&& source) : Base(0) { this->swap(source); }
+    WireVector& operator=(WireVector&& source) noexcept {
+        if (this != &source) {
+            this->clear();
+            this->swap(source);
+        }
+        return *this;
+    }
+    WireVector(Base&& source) : Base(0) { this->swap(source); }
+};
+
 struct Evaluation {
     U scope{}, object{}, episode{}, end{};
     std::uint8_t page{};
@@ -49,13 +70,13 @@ struct Search {
     std::uint32_t generation{};
     std::uint8_t attempt{}, reactivations{}, examined{};
     SearchResult result{};
-    std::vector<Frame> stack;
-    std::vector<Node> nodes;
+    WireVector<Frame> stack;
+    WireVector<Node> nodes;
 };
 struct Plan {
     U project{};
     std::uint32_t generation{};
-    std::vector<Node> nodes;
+    WireVector<Node> nodes;
 };
 struct Proposal {
     U project{}, participant{}, begin{}, end{};
@@ -96,7 +117,7 @@ struct Cancel {
 struct Hypothesis {
     U project{}, proposition{};
     std::uint32_t trial{}, version{};
-    std::vector<U> sources;
+    WireVector<U> sources;
 };
 enum class ReviewResult : std::uint8_t { accept = 1, reject, request_evidence };
 struct Review {

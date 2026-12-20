@@ -14,18 +14,25 @@ struct PayloadAccess {
     struct Extension {
         Act act;
         std::vector<std::uint8_t> bytes;
-        void operator()(const logistics::Act*) const noexcept {}
+    };
+    struct Deleter {
+        const Extension* value;
+        void operator()(const logistics::Act*) const noexcept { delete value; }
     };
 
     static logistics::Payload make(Act act, std::span<const std::uint8_t> bytes) {
-        static const logistics::Act marker;
+        static const logistics::Act marker{
+            .operation = {}, .scope = {}, .peer = {}, .account = {},
+            .lines = std::vector<logistics::Line>(0), .route = std::vector<logistics::Leg>(0)};
+        // The shared pointer's deleter must move without allocating.
         return logistics::Payload{std::shared_ptr<const logistics::Act>{
-            &marker, Extension{std::move(act), {bytes.begin(), bytes.end()}}}};
+            &marker, Deleter{new Extension{std::move(act), {bytes.begin(), bytes.end()}}}}};
     }
 
     static const Extension* get(const logistics::Payload& payload) noexcept {
-        return payload.act().operation == logistics::Operation{} ?
-            std::get_deleter<Extension>(payload.data) : nullptr;
+        if (payload.act().operation != logistics::Operation{}) return nullptr;
+        const auto* owned = std::get_deleter<Deleter>(payload.data);
+        return owned ? owned->value : nullptr;
     }
 };
 

@@ -324,7 +324,8 @@ std::optional<std::vector<std::uint8_t>> descriptor(const Catalog& c) {
         for (const auto& child : m.children) w(child.task, child.predecessors);
     }
     if (!w.ok) return {};
-    return std::vector<std::uint8_t>(storage.data(), w.bytes.data());
+    return std::optional<std::vector<std::uint8_t>>{
+        std::in_place, storage.data(), w.bytes.data()};
 }
 
 } // namespace corerpg::detail::i6
