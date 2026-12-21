@@ -260,12 +260,12 @@ bool Root::organization_available(const Block &b, EntityId actor, const Post &p,
         during(duty(timeline, get(organization.absences, actor)).window, tick) || (check_busy && busy(actor)))
         return false;
     if (p.capacity.empty()) return true;
-    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick);
+    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick, adaptation ? this : nullptr);
     return capacity && capacity->score >= p.minimum_capacity;
 }
 
 std::optional<U> Root::organization_transition(const Block &b, Organization &state, const AgendaRequest &request,
-                                                std::optional<U> replay) const {
+                                                std::optional<U> replay, const Campaign *live) const {
     const auto &rules = *b.policy->organization_rules;
     const auto &a = std::get<Payload>(request.payload).act();
     const auto tick = request.key.due;
@@ -296,6 +296,41 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
             during(duty(timeline, get(state.absences, person)).window, tick) ||
             (!replay && ((check_busy && busy(person)) ||
                 !organization_available(b, person, p, tick, false)))) return false;
+        // Filter candidates before I3 ranks them. A credential is necessary
+        // but cannot stand in for the entrant's own knowledge or permission.
+        if (live && adaptation && p.automatic_work && p.team_posts.empty() &&
+            (a.operation == Op::review || a.operation == Op::resume_work)) {
+            const auto& ai = *b.policy->autonomy_rules;
+            if (player_controlled(person)) return false;
+            const auto job = get(state.jobs, get(state.orders, p.id));
+            const auto* progress = timeline.commitment(job);
+            const auto* prior = adapt::procedure(*b.policy, timeline.find(job));
+            const auto permitted = [&](const autonomy::Procedure& candidate) {
+                const auto view = live->project_decision(person, candidate.action);
+                if (view.count != 1 || tick < view.candidates[0].begin || tick >= view.candidates[0].end)
+                    return false;
+                auto option = view.candidates[0];
+                if (progress && progress->participant == person && a.operation == Op::review)
+                    option.gates.commitments = true;
+                if (!option.gates.allow() || !ai.permit(world, person, option.key, tick)) return false;
+                const auto it = occupations.find(person);
+                auto place = it == occupations.end() ? EntityId{} : it->second.location;
+                if (!place.is_valid() && ai.initial_site) place = ai.initial_site(person);
+                return !candidate.site.is_valid() || place == (candidate.transit ? candidate.origin : candidate.site);
+            };
+            const auto matches = [&](const autonomy::Procedure& candidate) {
+                if (a.operation == Op::resume_work) return candidate.action == a.value && permitted(candidate);
+                if (!prior || !progress || progress->state == CommitmentState::completed ||
+                    progress->cursor < unsigned(bool(prior->transit))) return candidate.action == p.action && permitted(candidate);
+                const auto offset = progress->cursor - unsigned(bool(prior->transit));
+                return offset < prior->stages.size() && !candidate.transit && !candidate.automated &&
+                    candidate.site == prior->site && candidate.equipment == prior->equipment &&
+                    candidate.recipe_version == prior->recipe_version && candidate.pattern == prior->pattern &&
+                    candidate.contact == prior->contact && candidate.participants == prior->participants &&
+                    std::ranges::equal(candidate.stages, std::span{prior->stages}.subspan(offset)) && permitted(candidate);
+            };
+            if (!std::ranges::any_of(ai.procedures, matches)) return false;
+        }
         const auto prior = duty(timeline, get(state.duties, person));
         const auto *source = act_of(timeline.find(prior.event));
         return !during(prior.window, tick) || !source || source->scope == p.id ||
@@ -667,7 +702,7 @@ void detail::Root::rebuild_organization(const Block &b) {
 TimelineStatus Campaign::execute_organization(const AgendaRequest &request, AgendaReceipt &receipt) {
     if (!root->policy().organization_rules) return TimelineStatus::authorization_required;
     auto staged = root->organization;
-    const auto value = root->organization_transition(root->block(), staged, request);
+    const auto value = root->organization_transition(root->block(), staged, request, {}, this);
     if (value) {
         root->organization = std::move(staged);
         receipt.state = TimedState::accepted;
@@ -737,6 +772,13 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
         const auto recipe = std::ranges::find(methods, need->value, &autonomy::Procedure::action);
         if (recipe->pattern.is_valid() && !active(root->world, recipe->pattern)) return completed;
         return admit_automatic(record, *recipe);
+    }
+    if (root->adaptation && a.operation == Op::release) {
+        const auto* p = post(rules, a.scope);
+        const auto assignment = duty(timeline, a.basis);
+        if (p && p->automatic_work && assignment.window.end > now())
+            return schedule_child(now(), unit(rules, p->unit)->steward,
+                {Op::review, p->id, {}, {}, 0, 0, 0, {now(), assignment.window.end}});
     }
     if (a.operation == Op::absence || a.operation == Op::return_to_duty) {
         const auto existing = duty(timeline, get(root->organization.duties, a.subject));

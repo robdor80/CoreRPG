@@ -640,7 +640,10 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
 void Root::replay_initiative(Block &block, const AgendaRecord &event) {
     const auto* extension = i6::extension(event.request);
     if (!extension) return;
-    if (i6::get<corerpg::detail::i7::Link>(&event)) return;
+    if (const auto* link = i6::get<corerpg::detail::i7::Link>(&event)) {
+        require(adaptation && event.request.key.id > adaptation_cut && recovery.latest.get(link->origin));
+        return;
+    }
     require(initiative_rules != nullptr);
     const auto& catalog = *initiative_rules;
     const auto& request = event.request;

@@ -204,7 +204,7 @@ struct Organization {
 };
 void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
-                                             EntityId, std::string_view, U tick);
+                                             EntityId, std::string_view, U tick, const Root *writer = nullptr);
 struct LogisticsRow {
     logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
         .location = {}, .cargo = std::vector<U>(0)};
@@ -270,7 +270,7 @@ struct Root {
     [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,
         const AgendaRequest &, std::optional<U> replay) const;
     [[nodiscard]] std::optional<U> organization_transition(const Block &, Organization &,
-        const AgendaRequest &, std::optional<U> replay = {}) const;
+        const AgendaRequest &, std::optional<U> replay = {}, const Campaign *live = nullptr) const;
     [[nodiscard]] bool organization_available(const Block &, EntityId, const organization::Post &,
         U tick, bool busy) const;
     [[nodiscard]] bool has_organization_authority(const Block &, const Organization &,
@@ -290,6 +290,7 @@ struct Root {
     const State &state() const noexcept { return *world.typed_state_; }
     const Block &block() const noexcept { return *state().psychology; }
     const Policy &policy() const noexcept { return *block().policy; }
+    std::optional<std::int64_t> temporal_at_key(TemporalIdentity, U tick) const noexcept;
     AgendaPropagationCursor cursor() const noexcept { return timeline.state_.evolution->propagation; }
     const AgendaRecord *current() const noexcept;
     bool blocked() const noexcept;

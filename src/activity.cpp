@@ -417,7 +417,10 @@ EntityId detail::Root::confirmed_location(const Block &block, const Occupation &
     if (const auto *progress = timeline.commitment(occupation.proposal);
         progress && progress->state == CommitmentState::active && !progress->cursor) {
         const auto *p = method(*block.policy, operation(timeline.find(occupation.proposal)->request)->provenance);
-        if (p && p->transit) return {};
+        if (p && p->transit) {
+            const auto* link = i6::get<adapt::Link>(adapt::link_of(timeline, timeline.find(occupation.proposal)->request));
+            if (!link || link->kind != adapt::Kind::resume || !adapt::arrived(timeline, *link)) return {};
+        }
     }
     return occupation.location;
 }
@@ -671,11 +674,6 @@ TimelineStatus Campaign::admit_automatic(const AgendaRecord &order, const Proced
     }
     root->organization.jobs = std::move(jobs);
     return completed;
-}
-
-TimelineStatus Campaign::withdraw(U id, EntityId participant) {
-    if (!root || root->partial() || now() == UINT64_MAX) return invalid_request;
-    return withdraw_at(id, participant, now() + 1);
 }
 
 TimelineStatus Campaign::withdraw_at(U id, EntityId participant, U due) {

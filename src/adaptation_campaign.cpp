@@ -52,7 +52,7 @@ void index_link(Root::Recovery& index, const Timeline& t, const Link& a, U id) {
     if (a.kind == Kind::suspend) index.suspended.put(a.segment, id);
     if (!mandate(t, t.find(a.origin)->request)) {
         const auto actor = t.find(a.origin)->request.actor;
-        if (a.kind == Kind::abandon || a.kind == Kind::resume) index.waiting.erase(actor);
+        if (a.kind == Kind::abandon) index.waiting.erase(actor);
         else index.waiting.put(actor, a.origin);
     }
 }
@@ -93,16 +93,29 @@ void detail::adapt::validate(Root& root, const Policy& policy, const AgendaRecor
     const auto* original = t.find(a.origin);
     const auto* previous = t.find(a.previous);
     const auto* prior = i6::get<Link>(previous);
-    require(root.adaptation && valid(a, r) && r.key.id > root.adaptation_cut && p &&
+    const bool superseded = a.kind == Kind::abandon && a.reason == Reason::withdrawal && prior &&
+        (prior->kind == Kind::review || prior->kind == Kind::resume) && previous->request.key.due + 1 == r.key.due;
+    require(root.adaptation && valid(a, r) && r.key.id > root.adaptation_cut && p && !p->automated &&
+        p->contact == autonomy::Contact::individual && !root.player_controlled(r.actor) &&
         procedure(policy, original) && source && source->request.key < r.key &&
         get(root.recovery.latest, a.origin) == a.previous &&
-        (!a.previous || (prior && prior->origin == a.origin && previous->receipt.state == TimedState::accepted &&
-            previous->request.key < r.key && prior->end == a.end && prior->kind != Kind::abandon)));
+        (!a.previous || (prior && prior->origin == a.origin &&
+            (superseded || (previous->receipt.state == TimedState::accepted && previous->request.key < r.key)) &&
+            prior->end == a.end && prior->kind != Kind::abandon)));
+    if (a.kind == Kind::suspend) {
+        require(!root.recovery.suspended.get(a.segment) &&
+            r.key.due == source->request.key.due + unsigned(source->request.key.priority != AgendaClass::control));
+        if (act_of(source)) require(a.reason == Reason::unavailable);
+        else if (rejected_step(*source, a.segment)) require(a.reason == Reason::resources);
+        else require(a.reason == Reason::capacity || a.reason == Reason::permission ||
+            a.reason == Reason::priority || a.reason == Reason::evidence);
+    } else if (a.kind != Kind::abandon) require(prior && a.reason == prior->reason);
+    else require(a.reason >= Reason::deadline);
     index_link(root.recovery, t, a, r.key.id);
     if (a.kind == Kind::suspend) {
         const auto* search = search_for(t, work(t, original->request));
         const auto* parent = link_of(t, job->request);
-        require(get(root.recovery.suspended, a.segment) == r.key.id && r.actor == job->request.actor &&
+        require(r.actor == job->request.actor &&
             valid_signal(root, *source, *job) && parent == previous &&
             (prior ? prior->kind == Kind::resume && a.generation == prior->generation &&
                 a.attempt == prior->attempt && a.retries == prior->retries :
@@ -117,13 +130,19 @@ void detail::adapt::validate(Root& root, const Policy& policy, const AgendaRecor
             require(op->operation.operation == CO::cancel && op->operation.commitment == a.segment);
         else {
             const auto* control = std::get_if<AgendaControl>(&fence->request.payload);
-            require(control && control->target == a.segment);
+            require(control && control->kind == AgendaControlKind::interrupt_before && control->target == a.segment);
         }
         return;
     }
     require(prior && prior->segment == a.segment && prior->cursor == a.cursor &&
         a.generation == prior->generation + unsigned(a.kind == Kind::resume));
     const bool retry = a.kind == Kind::review && prior->kind != Kind::suspend;
+    if (a.kind == Kind::review) {
+        if (retry) require(r.key.due > previous->request.key.due);
+        else require(r.key.due == previous->request.key.due);
+    }
+    if (a.kind == Kind::abandon && a.reason == Reason::limit)
+        require(a.attempt == 3 && a.retries == 2);
     require(a.attempt == prior->attempt + unsigned(retry && prior->retries == 2) &&
         a.retries == (retry ? (prior->retries + 1) % 3 : prior->retries));
     if (a.kind != Kind::resume) {
@@ -167,6 +186,26 @@ TimelineStatus Campaign::schedule_adaptation(const AgendaRequest& r) {
     return result;
 }
 
+TimelineStatus Campaign::withdraw(U id, EntityId participant) {
+    if (!root || root->partial() || now() == UINT64_MAX) return invalid_request;
+    const auto origin = get(root->recovery.waiting, participant);
+    const auto latest = get(root->recovery.latest, origin);
+    const auto* pending = root->timeline.find(latest);
+    const auto* link = i6::get<Link>(pending);
+    if (!link || pending->receipt.state != TimedState::pending || root->busy(participant))
+        return withdraw_at(id, participant, now() + 1);
+    if (id != last_agenda_id() + 1 || !id) return invalid_request;
+    try {
+        auto stop = *link;
+        stop.previous = latest;
+        stop.kind = Kind::abandon;
+        stop.reason = Reason::withdrawal;
+        return schedule_adaptation(request(stop, participant, pending->request.key.due + 1, id));
+    } catch (const std::bad_alloc&) {
+        return allocation_failure;
+    }
+}
+
 TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
     auto& t = root->timeline;
     const auto& policy = root->policy();
@@ -186,7 +225,11 @@ TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
                     return completed;
             }
         }
-        if (root->recovery.waiting.get(actor)) return completed;
+        if (const auto* origin = root->recovery.waiting.get(actor)) {
+            const auto* latest = t.find(get(root->recovery.latest, *origin));
+            if (latest->receipt.state == TimedState::pending || i6::get<Link>(latest)->kind != Kind::resume)
+                return completed;
+        }
         if (wake->trigger == DecisionTrigger::opportunity && event.request.causes.size() == 1) {
             const auto source = event.request.causes.front().id;
             if (const auto* order = accepted(t, source, OO::order); order && order->subject == actor &&
@@ -207,6 +250,30 @@ TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
         if (active == root->occupations.end() || !root->busy(actor)) return no_change;
         segment = active->second.proposal;
     } else if (const auto* org = act_of(&event)) {
+        // Coverage, mandate or availability may change between the decision
+        // and I3 control. An unexecuted order cannot earn the next stage.
+        if (org->operation == OO::resume_work && !root->organization.jobs.get(id)) {
+            const auto* grant = link_of(t, event.request);
+            const auto* prior = i6::get<Link>(grant);
+            if (!prior || prior->kind != Kind::resume ||
+                get(root->recovery.latest, prior->origin) != grant->request.key.id) return no_change;
+            auto next = *prior;
+            next.previous = grant->request.key.id;
+            const auto owner = t.find(prior->segment)->request.actor;
+            const bool exhausted = prior->attempt == 3 && prior->retries == 2;
+            if (event.receipt.state == TimedState::accepted || exhausted || now() + 1 >= prior->end) {
+                next.kind = Kind::abandon;
+                next.reason = exhausted ? Reason::limit : now() + 1 >= prior->end ?
+                    Reason::deadline : Reason::withdrawal;
+            } else {
+                next.kind = Kind::review;
+                if (++next.retries > 2) {
+                    ++next.attempt;
+                    next.retries = 0;
+                }
+            }
+            return schedule_adaptation(request(next, owner, now() + 1, t.last_agenda_id() + 1));
+        }
         if (org->operation != OO::review || !new_fact(root->adaptation_cut, event)) return no_change;
         const U order = get(root->organization.orders, org->scope);
         segment = get(root->organization.jobs, order);
@@ -227,6 +294,10 @@ TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
     const auto* parent = link_of(t, job->request);
     const auto* prior = i6::get<Link>(parent);
     if (prior && prior->kind != Kind::resume) return completed;
+    // Do not turn a training assignment or a collective mandate into a
+    // personal job. Their domains retain admission and consent authority.
+    if (!mandate(t, job->request) && std::ranges::any_of(job->request.causes,
+        [](auto edge) { return edge.kind == CauseKind::requires_success; })) return no_change;
     if (wake) {
         auto view = project_decision(owner, 0, bool(work(t, job->request)));
         std::optional<autonomy::Key> incumbent;
@@ -240,8 +311,23 @@ TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
                 if (option.gates.allow() && option.begin <= now() && now() < option.end) incumbent = option.key;
             } else {
                 const auto it = std::ranges::find(rules.procedures, option.key.action, &Procedure::action);
-                option.gates.feasible &= it != rules.procedures.end() &&
-                    it->contact == autonomy::Contact::individual && routine_ready(owner, *it, option.end);
+                if (it == rules.procedures.end() || it->contact != autonomy::Contact::individual) {
+                    option.gates.feasible = false;
+                    continue;
+                }
+                const auto initial = prior ? prior->origin : segment;
+                const auto* original = procedure(policy, t.find(initial));
+                const bool sibling = family(*root, initial, original->action, it->action) != 0;
+                if (sibling) {
+                    // The writer will check the remaining resources after
+                    // release. The worker's own holds must not veto a sibling.
+                    option.gates.feasible &= compatible(*original, *it, cursor(t, *p, initial, segment, prior));
+                } else {
+                    const bool reserved = std::ranges::any_of(root->initiative_rules->tasks, [&](const auto& task) {
+                        return task.initiative_only && task.operation == option.key.action;
+                    });
+                    option.gates.feasible &= !reserved && routine_ready(owner, *it, option.end);
+                }
             }
         }
         if (incumbent) {
@@ -308,7 +394,14 @@ TimelineStatus Campaign::dispatch_adaptation(const AgendaRecord& event) {
         next.kind = kind;
         return schedule_adaptation(request(next, actor, tick, first));
     };
-    if (a.kind == Kind::suspend) return enqueue(Kind::review, now(), owner);
+    if (a.kind == Kind::suspend) {
+        // A separate definitive withdrawal may have beaten this fence.
+        if (t.find(current - 1)->receipt.state != TimedState::accepted) {
+            next.reason = Reason::withdrawal;
+            return enqueue(Kind::abandon, now(), owner);
+        }
+        return enqueue(Kind::review, now(), owner);
+    }
     const auto retry = [&](U delay) {
         if (delay >= a.end - now() || (a.attempt == 3 && a.retries == 2)) {
             next.reason = delay >= a.end - now() ? Reason::deadline : Reason::limit;
@@ -404,7 +497,9 @@ TimelineStatus Campaign::dispatch_adaptation(const AgendaRecord& event) {
             const auto task = family(*root, a.origin, original->action, chosen.action);
             const auto& catalog = *root->initiative_rules;
             if (!task) return wait();
-            const auto eligible = project_decision(candidate, 0, bool(w));
+            auto eligible = project_decision(candidate, 0, bool(w));
+            for (auto& opt : std::span{eligible.candidates}.first(eligible.count))
+                opt.gates.feasible = permit(opt);
             struct Context {
                 const autonomy::OperationalView& options;
                 std::uint32_t selected;
@@ -457,11 +552,16 @@ TimelineStatus Campaign::dispatch_adaptation(const AgendaRecord& event) {
         const U extra = unsigned(!admitting) + unsigned(bool(order));
         if (end <= extra || !routine_ready(candidate, remaining, end - extra)) continue;
         if (!admitting) {
-            if (order) next.cause = coverage;
+            if (order) {
+                if (!during(duty(t, coverage).window, now() + 1)) return wait();
+                next.cause = coverage;
+            }
             ++next.generation;
             return enqueue(Kind::resume, now() + 1, candidate);
         }
         if (order) {
+            const auto seat = duty(t, coverage);
+            if (seat.window.end <= 1 || !routine_ready(candidate, remaining, seat.window.end - 1)) return wait();
             const auto& org = *policy.organization_rules;
             const auto issuer = unit(org, post(org, warrant->scope)->unit)->steward;
             return organize_internal(first, now() + 1, issuer, {OO::resume_work,

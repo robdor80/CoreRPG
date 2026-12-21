@@ -4,7 +4,7 @@
 namespace adaptation_fixture {
 using namespace initiative_fixture;
 inline constexpr std::array<std::uint8_t, 3> pack{40, 'A', 1};
-enum class Case { before, after, revoked, temporary, shift, uncovered, absent, late };
+enum class Case { before, after, revoked, temporary, facility, fatigue, shift, uncovered, absent, late, denied, ignorant, dismissal };
 
 inline Policy workshop_policy(Case scenario, char setting = 'S') {
     auto p = project_policy();
@@ -15,7 +15,7 @@ inline Policy workshop_policy(Case scenario, char setting = 'S') {
     ai.catalog.back().weights[static_cast<std::size_t>(ai::Signal::cost)] = 10;
     auto& repair = ai.procedures.back();
     repair.recipe_version = 1;
-    repair.stages = {{3, 2}, {7, 2}};
+    repair.stages = {{setting == 'G' ? 2u : 3u, 2}, {7, 2}};
     repair.stages[0].operation = production::Operation::sink;
     repair.stages[0].materials = {{destination, 2, true}};
     repair.stages[1].materials = {{destination, 1, true}, {second_source, 1, false}};
@@ -25,6 +25,10 @@ inline Policy workshop_policy(Case scenario, char setting = 'S') {
         seat.automatic_work = true;
         seat.qualification = 88;
         seat.candidates = {helper, learner, stranger};
+        if (scenario == Case::denied)
+            ai.permit = [](const WorldState&, EntityId actor, const ai::Key&, U) noexcept {
+                return actor != learner;
+            };
         std::ranges::sort(seat.candidates);
         repair.stages.push_back({7, 2});
         std::swap(repair.stages[1], repair.stages[2]);
@@ -51,6 +55,24 @@ inline Policy workshop_policy(Case scenario, char setting = 'S') {
             ai.procedures.push_back(urgent);
             ai.catalog.push_back(rule);
         }
+    } else if (scenario == Case::facility) {
+        repair.site = reporter;
+        auto service = repair;
+        service.stages = {{7, 2}};
+        service.recipe_version = 0;
+        auto rule = ai.catalog.back();
+        rule.action = service.action = 7;
+        service.provenance = 26;
+        rule.begin = 8;
+        rule.end = 18;
+        ai.procedures.push_back(service);
+        ai.catalog.push_back(rule);
+        ai.permit = [](const WorldState&, EntityId actor, const ai::Key& k, U t) noexcept {
+            return k.action == 7 ? actor == learner : actor == buyer && k.action == 6 && (t < 7 || t >= 12);
+        };
+    } else if (scenario == Case::fatigue) {
+        ai.catalog.back().capacity = physiology_fixture::attention;
+        ai.catalog.back().minimum_capacity = 548;
     } else if (scenario == Case::revoked)
         ai.permit = [](const WorldState&, EntityId, const ai::Key& k, U t) noexcept {
             return k.action != 6 || t < 7;
@@ -66,11 +88,16 @@ inline bool start(Campaign& c, const Policy& p, Case scenario) {
     Campaign base, legacy;
     std::vector<std::pair<EntityId, EntityId>> known;
     for (auto person : {buyer, helper, learner, stranger})
-        for (auto item : {destination, second_source}) known.emplace_back(person, item);
+        for (auto item : {destination, second_source, reporter})
+            if (!(scenario == Case::ignorant && person == learner && item == second_source))
+                known.emplace_back(person, item);
     if (!seed_inventory(base, p, 6, 8, 0, false, {}, 0, known)) return false;
     const bool shift = scenario >= Case::shift;
+    if (scenario == Case::fatigue &&
+        base.enroll_temporal(physiology_fixture::anchor(buyer, 3), physiology_fixture::consent) != completed)
+        return false;
     for (auto actor : {buyer, helper, learner, stranger}) {
-        if (!shift && actor != buyer) continue;
+        if (!shift && actor != buyer && !(scenario == Case::facility && actor == learner)) continue;
         auto gift = personal_fixture::gift(base.last_agenda_id() + 1, 1, 1, actor, false);
         if (actor == helper) {
             gift.actor = seller;
@@ -90,18 +117,40 @@ inline bool start(Campaign& c, const Policy& p, Case scenario) {
         for (auto actor : {helper, learner, stranger}) {
             ++enrollment;
             queue(c, 2, buyer, {Op::affiliate, workshop_unit, actor, {}, 0, 0, 1});
-            if (actor == stranger || (actor == learner && scenario == Case::uncovered)) continue;
+            if ((actor == stranger && scenario != Case::denied && scenario != Case::ignorant) ||
+                (actor == learner && scenario == Case::uncovered)) continue;
             const auto evaluation = queue(c, 2, buyer, {Op::assess, workshop_unit, actor, {}, enrollment, 0, 1});
             const U when = actor == learner && scenario == Case::late ? 12 : 2;
             queue(c, when, buyer, {Op::certify, workshop_unit, actor, {}, evaluation, 0, 88});
         }
-        queue(c, 3, buyer, {Op::appoint, support_post, helper, {}, 0, 0, 0, {3, 80}});
+        const auto appointment = queue(c, 3, buyer, {Op::appoint, support_post, helper, {}, 0, 0, 0, {3, 80}});
         queue(c, 3, buyer, {Op::review, support_post, {}, {}, 0, 0, 0, {3, 80}});
+        if (scenario == Case::dismissal) {
+            queue(c, 8, buyer, {Op::affiliate, workshop_unit, helper, {}, 0, 0, 2});
+            queue(c, 8, buyer, {Op::release, support_post, {}, {}, appointment});
+            return true;
+        }
         const U back = scenario == Case::shift ? 19 : 80;
         queue(c, 8, helper, {Op::absence, workshop_unit, helper, {}, 0, 0, 9, {8, back}});
         if (scenario == Case::late) queue(c, 12, buyer, {Op::review, support_post, {}, {}, 0, 0, 0, {12, 80}});
         return true;
     }
+    if (scenario == Case::facility) {
+        AgendaRequest r;
+        r.key = {2, AgendaClass::autonomous, c.last_agenda_id() + 1};
+        r.actor = buyer;
+        auto& op = r.payload.emplace<AgendaCommitmentStep>().operation;
+        op.operation = CommitmentOperation::register_resource;
+        op.resource = reporter;
+        op.quantity = 1;
+        op.principal = 12;
+        op.authority = 7;
+        op.provenance = 97;
+        if (c.schedule(r) != completed ||
+            c.wake(learner, c.last_agenda_id() + 1, 8, DecisionTrigger::opportunity) != completed) return false;
+    }
+    if (scenario == Case::fatigue &&
+        c.schedule(physiology_fixture::effort(buyer, c.last_agenda_id() + 1, 8, -4)) != completed) return false;
     const U due = scenario == Case::before ? 4 : 7;
     return c.wake(buyer, c.last_agenda_id() + 1, 2, DecisionTrigger::opportunity) == completed &&
         c.wake(buyer, c.last_agenda_id() + 1, due, DecisionTrigger::need) == completed &&

@@ -1,4 +1,4 @@
-#include "fixtures/initiative_active.hpp"
+#include "fixtures/adaptation.hpp"
 #include "fixtures/initiative_evidence.hpp"
 #include "adaptation_prefix.hpp"
 #include "initiative_agenda.hpp"
@@ -324,7 +324,6 @@ TEST(AdaptationPreflight, RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor)
 }
 } // namespace
 
-#include "fixtures/adaptation.hpp"
 namespace {
 using adaptation_fixture::Case;
 
@@ -525,5 +524,120 @@ TEST(AdaptationWorkshop, EveryActionBoundaryIncludingPendingReceipt) {
     }
     EXPECT_TRUE(pending);
     EXPECT_EQ(live.serialize_once(), expected);
+}
+} // namespace
+
+namespace {
+TEST(AdaptationWorkshop, ExcludeUninformedOrDeniedCandidateAndHandleRemoval) {
+    for (auto scenario : {Case::denied, Case::ignorant, Case::dismissal}) {
+        SCOPED_TRACE(int(scenario));
+        const auto p = adaptation_fixture::workshop_policy(scenario);
+        Campaign live;
+        ASSERT_TRUE(adaptation_fixture::start(live, p, scenario));
+        until(live, 10);
+        Campaign copy;
+        ASSERT_EQ(restore(copy, live.serialize_once(), p, 4), ok);
+        until(copy, 51, 1);
+        until(live, 51);
+        const auto incoming = scenario == Case::dismissal ? learner : stranger;
+        EXPECT_EQ(authors(live), (std::vector<EntityId>{helper, incoming, incoming}));
+        EXPECT_EQ(live.stock(buyer, destination)->remaining, 3u);
+        EXPECT_EQ(copy.serialize_once(), live.serialize_once());
+    }
+}
+
+TEST(AdaptationWorkshop, FacilityReleasedByAnotherWorkerAndCapacityRecovered) {
+    for (auto scenario : {Case::facility, Case::fatigue}) {
+        SCOPED_TRACE(int(scenario));
+        const auto p = adaptation_fixture::workshop_policy(scenario);
+        Campaign live;
+        ASSERT_TRUE(adaptation_fixture::start(live, p, scenario));
+        until(live, 10);
+        const auto pauses = links(live, i7::Kind::suspend);
+        ASSERT_EQ(pauses.size(), 1u);
+        EXPECT_EQ(pauses.front().cursor, 1u);
+        if (scenario == Case::facility) {
+            ASSERT_TRUE(live.availability(reporter));
+            EXPECT_EQ(live.availability(reporter)->available(), 0u);
+        } else EXPECT_EQ(pauses.front().reason, i7::Reason::capacity);
+        Campaign copy;
+        ASSERT_EQ(restore(copy, live.serialize_once(), p, scenario == Case::facility ? 2 : 1), ok);
+        until(copy, 51, 1);
+        until(live, 51);
+        EXPECT_EQ(links(live, i7::Kind::resume).size(), 1u);
+        EXPECT_EQ(live.stock(buyer, destination)->remaining, 3u);
+        EXPECT_EQ(live.stock(buyer, second_source)->remaining, 1u);
+        if (scenario == Case::facility) {
+            EXPECT_EQ(authors(live, 26), std::vector<EntityId>{learner});
+            EXPECT_EQ(live.availability(reporter)->available(), 1u);
+        }
+        EXPECT_EQ(copy.serialize_once(), live.serialize_once());
+    }
+}
+} // namespace
+
+namespace {
+TEST(AdaptationWorkshop, DefinitiveWithdrawalSupersedesPendingRecovery) {
+    for (U tick : {9, 12}) {
+        auto policy = adaptation_fixture::workshop_policy(tick == 9 ? Case::temporary : Case::after);
+        Campaign c;
+        ASSERT_TRUE(adaptation_fixture::start(c, policy, tick == 9 ? Case::temporary : Case::after));
+        until(c, tick);
+        ASSERT_EQ(c.withdraw(c.last_agenda_id() + 1, buyer), completed);
+        Campaign copy;
+        ASSERT_EQ(restore(copy, c.serialize_once(), policy, 1), ok);
+        until(copy, 51);
+        EXPECT_EQ(copy.stock(buyer, destination)->remaining, 4u);
+        EXPECT_EQ(copy.stock(buyer, second_source)->remaining, 0u);
+        EXPECT_EQ(authors(copy, 25).size(), 1u);
+        const auto abandoned = links(copy, i7::Kind::abandon);
+        ASSERT_EQ(abandoned.size(), 1u);
+        EXPECT_EQ(abandoned.front().reason, i7::Reason::withdrawal);
+        EXPECT_EQ(restore(c, copy.serialize_once(), policy, 1), ok);
+    }
+}
+} // namespace
+
+namespace {
+TEST(AdaptationWorkshop, MandateRecheckedAtHandoffAndRetryBudgetRetained) {
+    auto p = adaptation_fixture::workshop_policy(Case::absent);
+    p.organization_rules->manifest.push_back('R');
+    p.organization_rules->policy = [](const WorldState&, EntityId, const Act& act, U tick) noexcept {
+        return act.operation != Op::resume_work || tick > 10;
+    };
+    Campaign c;
+    ASSERT_TRUE(adaptation_fixture::start(c, p, Case::absent));
+    until(c, 10);
+    EXPECT_EQ(authors(c), std::vector<EntityId>{helper});
+    EXPECT_EQ(c.stock(buyer, destination)->available(), 4u);
+    Campaign copy;
+    ASSERT_EQ(restore(copy, c.serialize_once(), p, 4), ok);
+    until(copy, 51);
+    const auto reviews = links(copy, i7::Kind::review);
+    ASSERT_EQ(reviews.size(), 2u);
+    EXPECT_EQ(reviews.back().retries, 1);
+    EXPECT_EQ(authors(copy), (std::vector<EntityId>{helper, learner, learner}));
+    EXPECT_EQ(copy.stock(buyer, destination)->remaining, 3u);
+    EXPECT_EQ(restore(c, copy.serialize_once(), p, 4), ok);
+}
+} // namespace
+
+namespace {
+TEST(AdaptationWorkshop, WithdrawBeforeProposalAndBeforeFirstEffect) {
+    for (U tick : {2, 3}) {
+        auto p = adaptation_fixture::workshop_policy(Case::revoked);
+        Campaign live;
+        ASSERT_TRUE(adaptation_fixture::start(live, p, Case::revoked));
+        until(live, tick);
+        ASSERT_EQ(live.withdraw(live.last_agenda_id() + 1, buyer), completed);
+        Campaign copy;
+        ASSERT_EQ(restore(copy, live.serialize_once(), p, 1), ok);
+        until(copy, 6);
+        EXPECT_TRUE(authors(copy).empty());
+        EXPECT_TRUE(links(copy, i7::Kind::suspend).empty());
+        ASSERT_EQ(copy.stock(buyer, destination)->remaining, 6u);
+        EXPECT_EQ(copy.stock(buyer, destination)->available(), 6u);
+        EXPECT_EQ(restore(live, copy.serialize_once(), p, 1), ok);
+    }
 }
 } // namespace
