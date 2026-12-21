@@ -1,5 +1,6 @@
 #include "agenda_internal.hpp"
 #include "initiative_agenda.hpp"
+#include "knowledge_internal.hpp"
 #include "psychology_internal.hpp"
 #include <corerpg/history.hpp>
 #include <stdexcept>
@@ -644,7 +645,8 @@ std::optional<MaterialReceipt> Campaign::material_receipt(EntityId principal, U 
             return i6::work(root->timeline, root->timeline.find(edge.id)).hypothesis != nullptr;
         });
         if (initiative_trial && (!std::ranges::binary_search(audience(event->request), principal) ||
-            !remembers_cause(*root, principal, event->request, now()))) return {};
+            (measurement != principal &&
+                !corerpg::detail::known_entity(root->world.knowledge_of(principal), measurement)))) return {};
     }
     if (measurement.is_valid() &&
         !root->policy().visible(root->world, principal, measurement, Purpose::inspection)) return {};
