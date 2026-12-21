@@ -1,0 +1,84 @@
+[  1%] Built target gtest
+[  3%] Built target gtest_main
+[  5%] Building CXX object CMakeFiles/CoreRPG.dir/src/psychology_campaign.cpp.o
+[  4%] Building CXX object CMakeFiles/CoreRPG.dir/src/adaptation_campaign.cpp.o
+In file included from /workspace/CoreRPG/src/psychology_campaign.cpp:3:
+/workspace/CoreRPG/src/knowledge_internal.hpp: In function ‘bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)’:
+/workspace/CoreRPG/src/knowledge_internal.hpp:36:21: warning: missing initializer for member ‘corerpg::FactKey::relation_kind’ [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/CoreRPG/src/knowledge_internal.hpp:36:21: warning: missing initializer for member ‘corerpg::FactKey::target’ [-Wmissing-field-initializers]
+[  6%] Linking CXX static library libCoreRPG.a
+[ 31%] Built target CoreRPG
+[ 34%] Built target CoreRPGContentJson
+[ 34%] Linking CXX executable corerpg_history_process
+[ 34%] Linking CXX executable corerpg_tests
+[ 35%] Built target corerpg_history_process
+[ 35%] Linking CXX executable corerpg_timeline_allocation_tests
+[ 58%] Built target corerpg_tests
+[ 58%] Linking CXX executable corerpg_typed_schema_allocation_tests
+[ 59%] Built target corerpg_timeline_allocation_tests
+[ 59%] Linking CXX executable corerpg_typed_state_process
+[ 60%] Built target corerpg_typed_schema_allocation_tests
+[ 61%] Built target corerpg_typed_state_process
+[ 61%] Linking CXX executable corerpg_procedural_reserves_process
+[ 61%] Linking CXX executable corerpg_procedural_admission_process
+[ 62%] Built target corerpg_procedural_admission_process
+[ 62%] Linking CXX executable corerpg_procedural_composition_process
+[ 63%] Built target corerpg_procedural_reserves_process
+[ 63%] Linking CXX executable corerpg_procedural_universes_process
+[ 64%] Built target corerpg_procedural_composition_process
+[ 65%] Linking CXX executable corerpg_admission_benchmark
+[ 66%] Built target corerpg_procedural_universes_process
+[ 67%] Linking CXX executable corerpg_composite_process
+[ 68%] Built target corerpg_admission_benchmark
+[ 68%] Linking CXX executable corerpg_world_state_allocation_tests
+[ 68%] Built target corerpg_composite_process
+[ 68%] Linking CXX executable corerpg_persistence_allocation_tests
+[ 69%] Built target corerpg_world_state_allocation_tests
+[ 70%] Linking CXX executable corerpg_entity_structure_allocation_tests
+[ 71%] Built target corerpg_persistence_allocation_tests
+[ 71%] Linking CXX executable corerpg_action_allocation_tests
+[ 71%] Built target corerpg_entity_structure_allocation_tests
+[ 71%] Linking CXX executable corerpg_knowledge_allocation_tests
+[ 72%] Built target corerpg_action_allocation_tests
+[ 73%] Linking CXX executable corerpg_content_json_tests
+[ 74%] Built target corerpg_knowledge_allocation_tests
+[ 74%] Linking CXX executable corerpg_inspector_allocation_tests
+[ 76%] Built target corerpg_content_json_tests
+[ 77%] Linking CXX executable corerpg_context_host_example
+[ 77%] Built target corerpg_context_host_example
+[ 78%] Linking CXX executable corerpg_context_allocation_tests
+[ 79%] Built target corerpg_inspector_allocation_tests
+[ 79%] Linking CXX executable corerpg_nimroel_integration_tests
+[ 79%] Built target corerpg_context_allocation_tests
+[ 79%] Linking CXX executable corerpg_procedural_allocation_tests
+[ 80%] Built target corerpg_nimroel_integration_tests
+[ 81%] Linking CXX executable corerpg_agenda_process
+[ 82%] Built target corerpg_procedural_allocation_tests
+[ 83%] Linking CXX executable corerpg_agenda_benchmark
+[ 83%] Built target corerpg_agenda_process
+[ 84%] Linking CXX executable corerpg_commitment_benchmark
+[ 84%] Built target corerpg_agenda_benchmark
+[ 85%] Linking CXX executable corerpg_psychology_tests
+[ 85%] Built target corerpg_commitment_benchmark
+[ 86%] Linking CXX executable corerpg_psychology_process
+[ 86%] Built target corerpg_psychology_tests
+[ 86%] Linking CXX executable corerpg_psychology_allocation
+[ 87%] Built target corerpg_psychology_process
+[ 87%] Linking CXX executable corerpg_memory_tests
+[ 88%] Built target corerpg_psychology_allocation
+[ 89%] Linking CXX executable corerpg_social_tests
+[ 90%] Built target corerpg_memory_tests
+[ 91%] Linking CXX executable corerpg_social_process
+[ 91%] Built target corerpg_social_tests
+[ 91%] Linking CXX executable corerpg_physiology_tests
+[ 91%] Built target corerpg_social_process
+[ 91%] Linking CXX executable corerpg_logistics_receipt_process
+[ 95%] Built target corerpg_physiology_tests
+[ 96%] Building CXX object tests/CMakeFiles/corerpg_initiative_wire_tests.dir/adaptation_test.cpp.o
+[ 97%] Built target corerpg_logistics_receipt_process
+[ 97%] Linking CXX executable corerpg_initiative_process
+[ 98%] Built target corerpg_initiative_process
+[ 98%] Linking CXX executable corerpg_initiative_wire_tests
+[100%] Built target corerpg_initiative_wire_tests
