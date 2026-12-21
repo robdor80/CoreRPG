@@ -28,9 +28,15 @@ jobs:
         run: |
           mkdir -p build/i6/evidence
           git rev-parse HEAD > build/i6/evidence/commit
+          test "$(cat build/i6/evidence/commit)" = '${{ github.event.pull_request.head.sha }}'
           uname -a > build/i6/evidence/environment.log
           g++ --version >> build/i6/evidence/environment.log
+          cmake --version >> build/i6/evidence/environment.log
           lscpu >> build/i6/evidence/environment.log
+          printf 'seed=3505\nconfiguration=Release/Core-only\npairs=30 ordinary + 30 active per population\nR5=NOT_RUN\n' > build/i6/evidence/parameters
+          exec 3>build/i6/evidence/commands.log
+          BASH_XTRACEFD=3
+          set -x
           ctest --test-dir build/i6 -R '^Initiative' --verbose --no-tests=error | tee build/i6/evidence/initiative-tests.log
           build/i6/tests/corerpg_physiology_tests --gtest_filter='Activity.*:Organization.*:OrganizationContinuity.*:Production.*:Logistics.*' | tee build/i6/evidence/domain-tests.log
           for n in 1000 10000; do

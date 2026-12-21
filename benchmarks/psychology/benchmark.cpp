@@ -1,4 +1,5 @@
 #include "../../src/psychology_internal.hpp"
+#include "../../src/initiative_agenda.hpp"
 #include "../../tests/fixtures/memory_fixture.hpp"
 #include "../../tests/fixtures/physiology/pack.hpp"
 #include "../../tests/fixtures/production_fixture.hpp"
@@ -10,6 +11,12 @@
 #include <memory>
 
 using namespace personal_fixture;
+namespace corerpg::psych {
+struct InitiativeEvidence {
+    static const Timeline& timeline(const Campaign& campaign) { return campaign.root->timeline; }
+};
+}
+
 namespace {
 namespace metrics = psychology_bench;
 U allocations{}, requested{};
@@ -1179,8 +1186,9 @@ int main(int argc, char **argv) {
             std::cerr << "I2 pending " << wave << " confirmed " << n - wave << " seats "
                       << c.availability(donor)->reserved << " episodes " << c.usage().episodes << '\n';
         }
-        auto persistence_samples = [&](const char *save_phase, const char *restore_phase) {
+        auto persistence_samples = [&](const char *save_phase, const char *restore_phase, const auto& audit) {
         for (int j = -1; j < 30; ++j) {
+            if (j >= 0) audit(j, "before");
             const auto close = [](std::FILE *f) { std::fclose(f); };
             std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
             check(static_cast<bool>(file));
@@ -1210,9 +1218,10 @@ int main(int argc, char **argv) {
                 image = corrective ? c.serialize_once(&image) : c.capture().serialize_once(&image);
                 check(HistoryPersistence::hash(image) == digest);
             } else check(save(c) == image);
+            if (j >= 0) audit(j, "after");
         }
         };
-        persistence_samples("i1_durable", "i1_restore");
+        persistence_samples("i1_durable", "i1_restore", [](int, const char*) {});
         if (!activities) Bytes(0).swap(image);
         if (activities) {
             run_to(std::max(first + 20, tick + 4));
@@ -1384,7 +1393,99 @@ int main(int argc, char **argv) {
                     std::cerr << "I5 active " << i << ' ' << group.demand << ' ' << group.shipment << ' ' << group.loaded
                               << " 10 4 6 0 8\n";
                 }
-                persistence_samples("i3b_durable", "i3b_restore");
+                const auto audit_active = [&](int sample, const char* side) {
+                    if (!initiative) return;
+                    namespace wire = corerpg::detail::i6;
+                    const auto& ledger = corerpg::psych::InitiativeEvidence::timeline(c);
+                    struct Pending { U search{}, offer{}, response{}, hypothesis{}, trial{}; };
+                    std::array<Pending, 100> pending{};
+                    const auto end = c.last_agenda_id();
+                    for (auto id = initiative_first; id <= end; ++id) {
+                        const auto* record = ledger.find(id);
+                        if (!record) continue;
+                        U project{};
+                        if (const auto* row = wire::get<wire::Search>(record)) project = row->project;
+                        if (const auto* row = wire::get<wire::Proposal>(record)) project = row->project;
+                        if (const auto* row = wire::get<wire::Response>(record)) project = row->project;
+                        if (const auto* row = wire::get<wire::Hypothesis>(record)) project = row->project;
+                        U trial{};
+                        if (const auto* step = std::get_if<AgendaCommitmentStep>(&record->request.payload);
+                            step && record->receipt.state == TimedState::pending && step->batch() &&
+                            step->batch()->trial.measurement.is_valid()) {
+                            const auto* commitment = ledger.find(step->operation.commitment);
+                            check(commitment);
+                            for (const auto& edge : commitment->request.causes) {
+                                const auto work = wire::work(ledger, ledger.find(edge.id));
+                                if (const auto* plan = wire::get<wire::Plan>(work.plan); plan && work.hypothesis) {
+                                    project = plan->project;
+                                    trial = id;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!project) continue;
+                        const auto group = std::ranges::find(initiative_projects, project);
+                        if (group == initiative_projects.end()) continue;
+                        auto& row = pending[static_cast<std::size_t>(group - initiative_projects.begin())];
+                        if (wire::get<wire::Search>(record) && record->receipt.state == TimedState::pending)
+                            row.search = id;
+                        if (wire::get<wire::Proposal>(record) && record->receipt.state != TimedState::rejected)
+                            row.offer = id;
+                        if (const auto* response = wire::get<wire::Response>(record);
+                            response && response->proposal == row.offer && record->receipt.state == TimedState::accepted &&
+                            record->request.actor != ledger.find(project)->request.actor) row.response = id;
+                        if (wire::get<wire::Hypothesis>(record) && record->receipt.state == TimedState::accepted)
+                            row.hypothesis = id;
+                        if (trial) row.trial = trial;
+                    }
+                    for (U group = 0; group < initiative_projects.size(); ++group) {
+                        const auto id = initiative_projects[group];
+                        const auto actor = initiative_owner(group);
+                        const auto project = c.project(actor, id);
+                        const auto* opening = wire::get<wire::Open>(ledger.find(id));
+                        check(project && project->state < initiatives::ProjectState::achieved && opening);
+                        const auto* cause = ledger.find(opening->episode);
+                        check(cause && cause->request.actor == actor && cause->receipt.state == TimedState::accepted);
+                        const auto& waits = pending[group];
+                        const auto activity = c.activity(actor, actor);
+                        const bool committed = activity && activity->state == CommitmentState::active;
+                        U held{};
+                        if (committed) {
+                            check(activity->continuation && ledger.find(activity->continuation));
+                            for (const auto id : std::span{activity->reservations}.first(activity->held)) {
+                                const auto* reservation = ledger.reservation(id);
+                                if (reservation && reservation->state == ReservationState::held) held = id;
+                            }
+                        }
+                        const auto awaiting = waits.response ? 0 : waits.offer;
+                        check(waits.search || awaiting || committed);
+                        if (group % 10 == 0) check(waits.search && !committed);
+                        if (group % 10 == 2) check(awaiting && !committed);
+                        if (group % 10 == 1) check(committed && held);
+                        if (group % 10 >= 7) check(committed && waits.trial && waits.hypothesis);
+                        std::cerr << "I6_PAIR " << sample << ' ' << side << ' ' << group << ' ' << id << ' '
+                                  << opening->episode << ' ' << static_cast<unsigned>(project->state) << ' '
+                                  << waits.search << ' ' << awaiting << ' ' << (committed ? activity->continuation : 0)
+                                  << ' ' << held << ' ' << waits.hypothesis << ' ' << waits.trial << '\n';
+                    }
+                    const auto training = c.training_record(donor, active_case->call, specialist(1, 1));
+                    check(training && training->procedure && training->outcome == org::CourseOutcome::pending);
+                    const auto feed = c.stock(donor, feed_stock);
+                    check(feed && feed->remaining == 500 && feed->reserved == machines.size() * 4);
+                    U moving{};
+                    for (const auto& group : logistics_groups) {
+                        const auto shipment = c.logistics_progress(donor, group.shipment);
+                        const auto demand = c.logistics_progress(donor, group.demand);
+                        check(shipment && shipment->state == freight::State::moving && shipment->latest == group.loaded &&
+                            shipment->cargo.size() == 1 && shipment->cargo.front() == 6 &&
+                            demand && demand->outstanding == 8);
+                        ++moving;
+                    }
+                    std::cerr << "I6_CONCURRENT " << sample << ' ' << side << ' ' << active_case->call << ' '
+                              << training->procedure << ' ' << feed->reserved << ' ' << moving << ' '
+                              << c.usage().pending << '\n';
+                };
+                persistence_samples("i3b_durable", "i3b_restore", audit_active);
                 if (initiative) {
                     run_to(training_tick + 12);
                     run_to(training_tick + 21);
@@ -1519,7 +1620,7 @@ int main(int argc, char **argv) {
                         if (role >= 7) {
                             const auto work = c.activity(owner, owner);
                             check(work && work->state == CommitmentState::completed);
-                            const auto trial = c.material_receipt(donor, work->checkpoint);
+                            const auto trial = c.material_receipt(owner, work->checkpoint);
                             const std::array outcomes{production::Outcome::unfavorable,
                                 production::Outcome::inconclusive, production::Outcome::favorable};
                             check(trial && trial->receipt.intervention == static_cast<U>(outcomes[role - 7]));

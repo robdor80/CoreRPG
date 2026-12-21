@@ -15,8 +15,22 @@ def audit(csv_path, log_path):
     n = int(rows[0]["n"])
     expected = set(range(n // 100))
     active, closed, trials = {}, {}, {}
+    pairs, concurrent = {}, {}
     for line in log_path.read_text(encoding="utf-8").splitlines():
         columns = line.split()
+        if columns and columns[0] == "I6_PAIR":
+            _, sample, side, group, *evidence = columns
+            ledger = pairs.setdefault((int(sample), side), {})
+            group = int(group)
+            assert group not in ledger
+            ledger[group] = tuple(map(int, evidence))
+            continue
+        if columns and columns[0] == "I6_CONCURRENT":
+            _, sample, side, *evidence = columns
+            key = (int(sample), side)
+            assert key not in concurrent
+            concurrent[key] = tuple(map(int, evidence))
+            continue
         if columns and columns[0] == "I6_TRIAL":
             group, receipt, outcome, quantity = map(int, columns[1:])
             assert group not in trials
@@ -48,6 +62,44 @@ def audit(csv_path, log_path):
             receipt, outcome, quantity = trials[group]
             assert receipt and outcome == {7: 2, 8: 3, 9: 1}[role] and quantity == 2
     assert len(trials) == 3 * n // 1000
+    expected_samples = {(sample, side) for sample in range(30) for side in ("before", "after")}
+    assert set(pairs) == set(concurrent) == expected_samples
+    assert {
+        int(row["sample"]) for row in rows
+        if row["phase"] == "i3b_durable" and int(row["sample"]) >= 0
+    } == set(range(30))
+    assert {
+        int(row["sample"]) for row in rows
+        if row["phase"] == "i3b_restore" and int(row["sample"]) >= 0
+    } == set(range(30))
+    for sample in range(30):
+        before, after = (sample, "before"), (sample, "after")
+        slate = pairs[before]
+        assert slate == pairs[after] and set(slate) == expected
+        assert len({record[1] for record in slate.values()}) == len(expected)
+        assert concurrent[before] == concurrent[after]
+        training, procedure, production_reserved, moving, pending = concurrent[before]
+        assert training and procedure and production_reserved and pending and moving == len(expected)
+        totals = [0] * 5
+        for group, record in sorted(slate.items()):
+            project, cause, state, search, offer, commitment, reservation, hypothesis, trial = record
+            assert (project, state) == active[group][:2] and 0 < cause < project
+            assert search or offer or commitment
+            role = group % 10
+            if role == 0:
+                assert search > project and state == 0
+            if role == 1:
+                assert commitment > project and reservation > project
+            if role == 2:
+                assert offer > project and state == 1
+            if role >= 7:
+                assert commitment > project and trial > hypothesis > project
+            for index, value in enumerate((search, offer, commitment, reservation, trial)):
+                totals[index] += bool(value)
+        print(f"{n} pair={sample} groups={len(slate)} search={totals[0]} awaiting={totals[1]} "
+              f"commitments={totals[2]} reservations={totals[3]} trials={totals[4]} "
+              f"training={training}/{procedure} production_reserved={production_reserved} "
+              f"shipments={moving} queue={pending}")
     active_advance = []
     for row in rows:
         if row["phase"] == "i6_advance64" and int(row["sample"]) >= 0:
