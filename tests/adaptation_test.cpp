@@ -641,3 +641,33 @@ TEST(AdaptationWorkshop, WithdrawBeforeProposalAndBeforeFirstEffect) {
     }
 }
 } // namespace
+
+namespace {
+TEST(AdaptationWorkshop, RepeatedWriterRefusalCannotResetAnExecutionAttempt) {
+    auto p = adaptation_fixture::workshop_policy(Case::temporary);
+    p.autonomy_rules->manifest.push_back('D');
+    p.autonomy_rules->permit = [](const WorldState&, EntityId, const ai::Key&, U) noexcept { return true; };
+    p.authorize = [](const WorldState&, const AgendaRequest& r, const AgendaRecord*) noexcept {
+        const auto* step = std::get_if<AgendaCommitmentStep>(&r.payload);
+        return !step || step->operation.operation != CO::checkpoint;
+    };
+    Campaign c;
+    ASSERT_TRUE(adaptation_fixture::start(c, p, Case::temporary));
+    until(c, 11);
+    Campaign copy;
+    ASSERT_EQ(restore(copy, c.serialize_once(), p, 1), ok);
+    until(copy, 60, 1);
+    until(c, 60);
+    const auto abandoned = links(copy, i7::Kind::abandon);
+    ASSERT_EQ(abandoned.size(), 1u);
+    EXPECT_EQ(abandoned.front().reason, i7::Reason::limit);
+    EXPECT_EQ(abandoned.front().attempt, 3u);
+    EXPECT_EQ(links(copy, i7::Kind::suspend).size(), 3u);
+    EXPECT_EQ(links(copy, i7::Kind::resume).size(), 2u);
+    EXPECT_TRUE(authors(copy).empty());
+    EXPECT_EQ(copy.stock(buyer, destination)->available(), 6u);
+    EXPECT_EQ(copy.stock(buyer, second_source)->remaining, 0u);
+    EXPECT_EQ(c.serialize_once(), copy.serialize_once());
+    EXPECT_EQ(restore(c, copy.serialize_once(), p, 1), ok);
+}
+} // namespace

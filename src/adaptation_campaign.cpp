@@ -141,10 +141,12 @@ void detail::adapt::validate(Root& root, const Policy& policy, const AgendaRecor
         if (retry) require(r.key.due > previous->request.key.due);
         else require(r.key.due == previous->request.key.due);
     }
+    const bool retry_execution = a.kind == Kind::resume && prior->reason == Reason::resources;
     if (a.kind == Kind::abandon && a.reason == Reason::limit)
-        require(a.attempt == 3 && a.retries == 2);
-    require(a.attempt == prior->attempt + unsigned(retry && prior->retries == 2) &&
-        a.retries == (retry ? (prior->retries + 1) % 3 : prior->retries));
+        require(a.attempt == initiative::max_attempts &&
+            (a.retries == initiative::max_reactivations || prior->reason == Reason::resources));
+    require(a.attempt == prior->attempt + unsigned(retry_execution || (retry && prior->retries == 2)) &&
+        a.retries == (retry_execution ? 0 : retry ? (prior->retries + 1) % 3 : prior->retries));
     if (a.kind != Kind::resume) {
         require(r.actor == job->request.actor && a.cause == prior->cause);
         return;
@@ -552,8 +554,19 @@ TimelineStatus Campaign::dispatch_adaptation(const AgendaRecord& event) {
         const U extra = unsigned(!admitting) + unsigned(bool(order));
         if (end <= extra || !routine_ready(candidate, remaining, end - extra)) continue;
         if (!admitting) {
+            if (order && !during(duty(t, coverage).window, now() + 1)) return wait();
+            // A failed material act is an execution attempt even if the
+            // projection is already feasible again. No fresh allowance on
+            // every generation when the writer repeatedly refuses the step.
+            if (a.reason == Reason::resources) {
+                if (a.attempt == initiative::max_attempts) {
+                    next.reason = Reason::limit;
+                    return enqueue(Kind::abandon, now() + 1, owner);
+                }
+                ++next.attempt;
+                next.retries = 0;
+            }
             if (order) {
-                if (!during(duty(t, coverage).window, now() + 1)) return wait();
                 next.cause = coverage;
             }
             ++next.generation;
