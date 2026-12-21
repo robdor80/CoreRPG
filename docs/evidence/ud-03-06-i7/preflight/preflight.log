@@ -1,0 +1,18 @@
+Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = AdaptationPreflight.*
+[==========] Running 4 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 4 tests from AdaptationPreflight
+[ RUN      ] AdaptationPreflight.HistoricalCancellationPendingWorkAndLaterRevocation
+[       OK ] AdaptationPreflight.HistoricalCancellationPendingWorkAndLaterRevocation (20 ms)
+[ RUN      ] AdaptationPreflight.TagGoldenBoundsAndReceiptCharge
+[       OK ] AdaptationPreflight.TagGoldenBoundsAndReceiptCharge (0 ms)
+[ RUN      ] AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+[       OK ] AdaptationPreflight.ExactDescriptorAndMigrationAtomicity (22 ms)
+[ RUN      ] AdaptationPreflight.RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor
+[       OK ] AdaptationPreflight.RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor (13 ms)
+[----------] 4 tests from AdaptationPreflight (56 ms total)
+
+[----------] Global test environment tear-down
+[==========] 4 tests from 1 test suite ran. (56 ms total)
+[  PASSED  ] 4 tests.

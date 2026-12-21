@@ -1,0 +1,144 @@
+Internal ctest changing into directory: /workspace/CoreRPG/build/dev
+Test project /workspace/CoreRPG/build/dev
+      Start 735: Physiology.Activity.UDA08Workshop
+ 1/69 Test #735: Physiology.Activity.UDA08Workshop ..............................................................   Passed    0.01 sec
+      Start 736: Physiology.Activity.InvitationsNeedAnIndependentDecisionAndCanBeWithdrawn
+ 2/69 Test #736: Physiology.Activity.InvitationsNeedAnIndependentDecisionAndCanBeWithdrawn ......................   Passed    0.02 sec
+      Start 737: Physiology.Activity.RejectionBeforeAdmissionIsInert
+ 3/69 Test #737: Physiology.Activity.RejectionBeforeAdmissionIsInert ............................................   Passed    0.01 sec
+      Start 738: Physiology.Activity.InterruptionAndRevocationPreserveOnlyTheEarnedPrefix
+ 4/69 Test #738: Physiology.Activity.InterruptionAndRevocationPreserveOnlyTheEarnedPrefix .......................   Passed    0.01 sec
+      Start 739: Physiology.Activity.SameWorkshopDifferentAccessChangesOnlyLaterRanking
+ 5/69 Test #739: Physiology.Activity.SameWorkshopDifferentAccessChangesOnlyLaterRanking .........................   Passed    0.01 sec
+      Start 740: Physiology.Activity.InsufficientStockCannotAccreditAStage
+ 6/69 Test #740: Physiology.Activity.InsufficientStockCannotAccreditAStage ......................................   Passed    0.00 sec
+      Start 741: Physiology.Activity.BoundedPollingDeferredAckAndCorruptRecovery
+ 7/69 Test #741: Physiology.Activity.BoundedPollingDeferredAckAndCorruptRecovery ................................   Passed    0.01 sec
+      Start 742: Physiology.Activity.SoloRecoveryContendsForOnePlaceAndReplans
+ 8/69 Test #742: Physiology.Activity.SoloRecoveryContendsForOnePlaceAndReplans ..................................   Passed    0.01 sec
+      Start 743: Physiology.Organization.VerticalWorkDelegationHandoffCareerAndRestoration
+ 9/69 Test #743: Physiology.Organization.VerticalWorkDelegationHandoffCareerAndRestoration ......................   Passed    0.01 sec
+      Start 744: Physiology.Organization.CoverageDeficitRevocationAndReturn
+10/69 Test #744: Physiology.Organization.CoverageDeficitRevocationAndReturn .....................................   Passed    0.00 sec
+      Start 745: Physiology.Organization.PrivateRegistryIndependentConsentAndConflict
+11/69 Test #745: Physiology.Organization.PrivateRegistryIndependentConsentAndConflict ...........................   Passed    0.00 sec
+      Start 746: Physiology.Organization.HierarchiesAndExplicitMigration
+12/69 Test #746: Physiology.Organization.HierarchiesAndExplicitMigration ........................................   Passed    0.01 sec
+      Start 747: Physiology.Organization.InterruptedTeamResumesOnlyTheUnconfirmedStages
+13/69 Test #747: Physiology.Organization.InterruptedTeamResumesOnlyTheUnconfirmedStages .........................   Passed    0.01 sec
+      Start 748: Physiology.Organization.AutonomousWorkAndConflictingAppointments
+14/69 Test #748: Physiology.Organization.AutonomousWorkAndConflictingAppointments ...............................   Passed    0.00 sec
+      Start 749: Physiology.OrganizationContinuity.AutonomousCorrectionAndContinuity
+15/69 Test #749: Physiology.OrganizationContinuity.AutonomousCorrectionAndContinuity ............................   Passed    0.02 sec
+      Start 750: Physiology.OrganizationContinuity.RankingMandatoryFailureAndUnstaffedEscalation
+16/69 Test #750: Physiology.OrganizationContinuity.RankingMandatoryFailureAndUnstaffedEscalation ................   Passed    0.01 sec
+      Start 751: Physiology.OrganizationContinuity.MigrationAndRestrictedSupervisedWork
+17/69 Test #751: Physiology.OrganizationContinuity.MigrationAndRestrictedSupervisedWork .........................   Passed    0.02 sec
+      Start 752: Physiology.OrganizationContinuity.ProjectedAvailabilityAndRedeployment
+18/69 Test #752: Physiology.OrganizationContinuity.ProjectedAvailabilityAndRedeployment .........................   Passed    0.02 sec
+      Start 753: Physiology.OrganizationContinuity.CredentialsForecastAndRevocationReopenTheCase
+19/69 Test #753: Physiology.OrganizationContinuity.CredentialsForecastAndRevocationReopenTheCase ................   Passed    0.04 sec
+      Start 754: Physiology.Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry
+20/69 Test #754: Physiology.Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry .....................   Passed    0.08 sec
+      Start 755: Physiology.Production.ConcurrentRequestsAndUnauthorizedOrder
+21/69 Test #755: Physiology.Production.ConcurrentRequestsAndUnauthorizedOrder ...................................   Passed    0.01 sec
+      Start 756: Physiology.Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed
+22/69 Test #756: Physiology.Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed ..............   Passed    0.01 sec
+      Start 757: Physiology.Production.PatternAndInstallationLossPreserveThePendingDemand
+23/69 Test #757: Physiology.Production.PatternAndInstallationLossPreserveThePendingDemand .......................   Passed    0.00 sec
+      Start 758: Physiology.Production.AllocationFailurePreservesStockAndResumesExactly
+24/69 Test #758: Physiology.Production.AllocationFailurePreservesStockAndResumesExactly .........................   Passed    0.01 sec
+      Start 759: Physiology.Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits
+25/69 Test #759: Physiology.Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits ........................   Passed    0.01 sec
+      Start 760: Physiology.Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement
+26/69 Test #760: Physiology.Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement ........................   Passed    0.01 sec
+      Start 761: Physiology.Logistics.LinkedConsiderationIsAtomicPrivateAndIdempotent
+27/69 Test #761: Physiology.Logistics.LinkedConsiderationIsAtomicPrivateAndIdempotent ...........................   Passed    0.01 sec
+      Start 762: Physiology.Logistics.ReceptionReservationAndPartialDeliverySurviveRestore
+28/69 Test #762: Physiology.Logistics.ReceptionReservationAndPartialDeliverySurviveRestore ......................   Passed    0.01 sec
+      Start 763: Physiology.Logistics.RouteFailurePreservesCargoAndMigratesFromTime15
+29/69 Test #763: Physiology.Logistics.RouteFailurePreservesCargoAndMigratesFromTime15 ...........................   Passed    0.01 sec
+      Start 764: Physiology.Logistics.CustodyUsesTheAccreditedSiteForBothMediaAndAccounts
+30/69 Test #764: Physiology.Logistics.CustodyUsesTheAccreditedSiteForBothMediaAndAccounts .......................   Passed    0.01 sec
+      Start 765: Physiology.Logistics.CustodyRejectsRevocationAndLateCapacityFailureWithoutPartialEffects
+31/69 Test #765: Physiology.Logistics.CustodyRejectsRevocationAndLateCapacityFailureWithoutPartialEffects .......   Passed    0.01 sec
+      Start 766: Physiology.Logistics.LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand
+32/69 Test #766: Physiology.Logistics.LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand ..................   Passed    0.01 sec
+      Start 767: Physiology.Logistics.IncompatibleResourcesAndCyclicAgendaEdgesAreRejected
+33/69 Test #767: Physiology.Logistics.IncompatibleResourcesAndCyclicAgendaEdgesAreRejected ......................   Passed    0.00 sec
+      Start 768: Physiology.Logistics.EscrowReleasesGoodsOnlyWhenTheCounterpartyPays
+34/69 Test #768: Physiology.Logistics.EscrowReleasesGoodsOnlyWhenTheCounterpartyPays ............................   Passed    0.01 sec
+      Start 769: Physiology.Logistics.EscrowRequiresABijectionBeforePublishingAnyHold
+35/69 Test #769: Physiology.Logistics.EscrowRequiresABijectionBeforePublishingAnyHold ...........................   Passed    0.01 sec
+      Start 770: Physiology.Logistics.EscrowConsumesLegitimateMultiplicitiesExactlyOnce
+36/69 Test #770: Physiology.Logistics.EscrowConsumesLegitimateMultiplicitiesExactlyOnce .........................   Passed    0.01 sec
+      Start 771: Physiology.Logistics.IndividualGoodsKeepTheirIdentityThroughTransitAndRestore
+37/69 Test #771: Physiology.Logistics.IndividualGoodsKeepTheirIdentityThroughTransitAndRestore ..................   Passed    0.01 sec
+      Start 772: Physiology.Logistics.I4CannotUseReceivingCapacityAndCanSupplyAnAutomatedChain
+38/69 Test #772: Physiology.Logistics.I4CannotUseReceivingCapacityAndCanSupplyAnAutomatedChain ..................   Passed    0.01 sec
+      Start 773: Physiology.Logistics.RejectedRemainderCanReturnWithoutReversingTheDeliveredPrefix
+39/69 Test #773: Physiology.Logistics.RejectedRemainderCanReturnWithoutReversingTheDeliveredPrefix ..............   Passed    0.01 sec
+      Start 774: Physiology.Logistics.DeteriorationCreditsOnlyTheAuthorizedByproductAtArrival
+40/69 Test #774: Physiology.Logistics.DeteriorationCreditsOnlyTheAuthorizedByproductAtArrival ...................   Passed    0.01 sec
+      Start 775: InitiativeWire.CanonicalGoldenVectorsAndEveryTruncation
+41/69 Test #775: InitiativeWire.CanonicalGoldenVectorsAndEveryTruncation ........................................   Passed    0.01 sec
+      Start 776: InitiativeWire.InclusiveLimitsAndInvalidReferences
+42/69 Test #776: InitiativeWire.InclusiveLimitsAndInvalidReferences .............................................   Passed    0.00 sec
+      Start 777: InitiativePlanning.FailedMethodAndPageRestoreKeepCanonicalPrecedences
+43/69 Test #777: InitiativePlanning.FailedMethodAndPageRestoreKeepCanonicalPrecedences ..........................   Passed    0.00 sec
+      Start 778: InitiativePlanning.DeclaredMethodPredicatePrecedesLeafValidation
+44/69 Test #778: InitiativePlanning.DeclaredMethodPredicatePrecedesLeafValidation ...............................   Passed    0.00 sec
+      Start 779: InitiativePlanning.IndependentEnumerationAndChangedGuardBetweenPages
+45/69 Test #779: InitiativePlanning.IndependentEnumerationAndChangedGuardBetweenPages ...........................   Passed    0.00 sec
+      Start 780: InitiativePersistence.ActivatesTime16OnACopyAndPreservesPendingLogistics
+46/69 Test #780: InitiativePersistence.ActivatesTime16OnACopyAndPreservesPendingLogistics .......................   Passed    0.01 sec
+      Start 781: InitiativePersistence.UnobservedStockDoesNotChangeSelectionAndInterestDoes
+47/69 Test #781: InitiativePersistence.UnobservedStockDoesNotChangeSelectionAndInterestDoes .....................   Passed    0.02 sec
+      Start 782: InitiativePersistence.RememberedExperienceAndCurrentObligationIndependentlyRankInitiative
+48/69 Test #782: InitiativePersistence.RememberedExperienceAndCurrentObligationIndependentlyRankInitiative ......   Passed    0.02 sec
+      Start 783: InitiativePersistence.ObservedDemandStartsAndCompletesTwoSessionsWithoutDriverDecisions
+49/69 Test #783: InitiativePersistence.ObservedDemandStartsAndCompletesTwoSessionsWithoutDriverDecisions ........   Passed    0.02 sec
+      Start 784: InitiativePersistence.RecomputedChecksumDoesNotAuthorizeForgedSearch
+50/69 Test #784: InitiativePersistence.RecomputedChecksumDoesNotAuthorizeForgedSearch ...........................   Passed    0.01 sec
+      Start 785: InitiativePersistence.OwnerCancellationFencesPendingPlanAcrossRestore
+51/69 Test #785: InitiativePersistence.OwnerCancellationFencesPendingPlanAcrossRestore ..........................   Passed    0.01 sec
+      Start 786: InitiativePersistence.SharedTermsRequireTheRecipientsOwnAcceptance
+52/69 Test #786: InitiativePersistence.SharedTermsRequireTheRecipientsOwnAcceptance .............................   Passed    0.04 sec
+      Start 787: InitiativePersistence.PlayerProposesAndAnswersThroughCore
+53/69 Test #787: InitiativePersistence.PlayerProposesAndAnswersThroughCore ......................................   Passed    0.04 sec
+      Start 788: InitiativePersistence.LogisticsLeafUsesAccreditedReplenishmentAndKeepsStockSeparate
+54/69 Test #788: InitiativePersistence.LogisticsLeafUsesAccreditedReplenishmentAndKeepsStockSeparate ............   Passed    0.01 sec
+      Start 789: InitiativePersistence.ReplenishmentWithDeliverySettlesOnlyAnAuthorizedOffer
+55/69 Test #789: InitiativePersistence.ReplenishmentWithDeliverySettlesOnlyAnAuthorizedOffer ....................   Passed    0.02 sec
+      Start 790: InitiativePersistence.InstitutionalProductionWaitsForAccreditedMaterialCompletion
+56/69 Test #790: InitiativePersistence.InstitutionalProductionWaitsForAccreditedMaterialCompletion ..............   Passed    0.01 sec
+      Start 791: InitiativePersistence.AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcomes
+57/69 Test #791: InitiativePersistence.AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcomes ....................   Passed    0.03 sec
+      Start 792: InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption
+58/69 Test #792: InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption ...   Passed    0.01 sec
+      Start 793: InitiativePersistence.SharedScienceProjectReviewsThreeDistinctTrialsAfterRestore
+59/69 Test #793: InitiativePersistence.SharedScienceProjectReviewsThreeDistinctTrialsAfterRestore ...............   Passed    0.02 sec
+      Start 794: InitiativeVertical.WorkshopConsumesObservesTrainsReplenishesAndInstalls
+60/69 Test #794: InitiativeVertical.WorkshopConsumesObservesTrainsReplenishesAndInstalls ........................   Passed    0.04 sec
+      Start 795: InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter
+61/69 Test #795: InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter .......................   Passed    0.07 sec
+      Start 796: InitiativeVertical.StationObservationSuppliesCollectiveTrialAndChoosesFollowUp
+62/69 Test #796: InitiativeVertical.StationObservationSuppliesCollectiveTrialAndChoosesFollowUp .................   Passed    0.06 sec
+      Start 797: AdaptationPreflight.HistoricalCancellationPendingWorkAndLaterRevocation
+63/69 Test #797: AdaptationPreflight.HistoricalCancellationPendingWorkAndLaterRevocation ........................   Passed    0.02 sec
+      Start 798: AdaptationPreflight.TagGoldenBoundsAndReceiptCharge
+64/69 Test #798: AdaptationPreflight.TagGoldenBoundsAndReceiptCharge ............................................   Passed    0.00 sec
+      Start 799: AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+65/69 Test #799: AdaptationPreflight.ExactDescriptorAndMigrationAtomicity .......................................   Passed    0.02 sec
+      Start 800: AdaptationPreflight.RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor
+66/69 Test #800: AdaptationPreflight.RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor ......................   Passed    0.02 sec
+      Start 877: InitiativeProcess.write
+67/69 Test #877: InitiativeProcess.write ........................................................................   Passed    0.02 sec
+      Start 878: InitiativeProcess.read
+68/69 Test #878: InitiativeProcess.read .........................................................................   Passed    0.04 sec
+      Start 879: InitiativeAllocation.PreparationAndRestore
+69/69 Test #879: InitiativeAllocation.PreparationAndRestore .....................................................   Passed    0.91 sec
+
+100% tests passed, 0 tests failed out of 69
+
+Total Test time (real) =   1.97 sec
