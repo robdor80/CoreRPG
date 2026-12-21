@@ -146,7 +146,8 @@ bool nodes_valid(std::span<const Node> nodes) noexcept {
 }
 
 template<class T> bool valid_row(const T& v) noexcept {
-    if constexpr (std::is_same_v<T, Evaluation>)
+    if constexpr (std::is_same_v<T, i7::Link>) return false; // Separate tag, never a TIME17 body.
+    else if constexpr (std::is_same_v<T, Evaluation>)
         return v.scope && v.object && v.episode && v.end && v.page < 2;
     else if constexpr (std::is_same_v<T, Open>)
         return v.rule && v.version && v.scope && v.object && v.episode && v.end && v.cooldown > v.end;

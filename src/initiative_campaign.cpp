@@ -265,7 +265,8 @@ std::optional<initiative::ProjectView> projected(const Initiatives& index, const
     using State = initiative::ProjectState;
     return std::visit([&](const auto& value) -> std::optional<initiative::ProjectView> {
         using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, i6::Evaluation> || std::is_same_v<T, i6::Open>) return {};
+        if constexpr (std::is_same_v<T, i6::Evaluation> || std::is_same_v<T, i6::Open> ||
+                      std::is_same_v<T, corerpg::detail::i7::Link>) return {};
         else {
             const auto* prior = index.projects.get(value.project);
             if (!prior || prior->state >= State::achieved) return {};

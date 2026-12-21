@@ -66,7 +66,7 @@ bool validate_temporal(const TimelineSnapshot&, std::uint64_t last_entity, std::
                        std::optional<AgendaKey>& next);
 
 void append_agenda_header(std::vector<std::uint8_t>&, const TimelineSnapshot&, std::size_t core_size,
-                          std::size_t pending, std::size_t terminal, bool initiative = false);
+                          std::size_t pending, std::size_t terminal, bool initiative = false, bool adaptation = false);
 void append_agenda_tail(std::vector<std::uint8_t>&, const TimelineSnapshot&,
                         const AgendaRecordMap* pending, const AgendaRecordMap* terminal);
 enum class AgendaDecode { ok, size, version, limit, invalid };

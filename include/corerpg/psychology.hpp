@@ -336,6 +336,16 @@ class Campaign final {
     [[nodiscard]] CampaignArchiveStatus restore_initiative(std::span<const std::uint8_t>,
         const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
         PersistenceLimits = {}, const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    // TIME18 is opt-in. The trusted migration boundary is campaign-specific,
+    // independent of the pack manifest and checked before installing a save.
+    [[nodiscard]] CampaignArchiveStatus enable_adaptation(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
+        std::span<const std::uint8_t> manifest, Migration &, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    [[nodiscard]] CampaignArchiveStatus restore_adaptation(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
+        std::span<const std::uint8_t> manifest, std::uint64_t activation_id, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},

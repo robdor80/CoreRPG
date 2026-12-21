@@ -510,7 +510,7 @@ endforeach()
 set_tests_properties(OrganizationContinuity.Process_write PROPERTIES FIXTURES_SETUP continuity_io)
 set_tests_properties(OrganizationContinuity.Process_read PROPERTIES FIXTURES_REQUIRED continuity_io)
 
-add_executable(corerpg_initiative_wire_tests initiative_wire_test.cpp initiative_persistence_test.cpp)
+add_executable(corerpg_initiative_wire_tests initiative_wire_test.cpp initiative_persistence_test.cpp adaptation_test.cpp)
 target_link_libraries(corerpg_initiative_wire_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
 target_include_directories(corerpg_initiative_wire_tests PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_compile_features(corerpg_initiative_wire_tests PRIVATE cxx_std_20)

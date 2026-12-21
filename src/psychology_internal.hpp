@@ -141,6 +141,8 @@ struct Block {
     }
     std::shared_ptr<const Policy> policy;
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    std::shared_ptr<const Bytes> adaptation;
+    U adaptation_cut{};
     std::shared_ptr<const Bytes> descriptor;
     Lineage lineage;
     U activation{};
@@ -251,6 +253,8 @@ struct Root {
     Initiatives initiatives;
     U initiative_window{};
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    std::shared_ptr<const Bytes> adaptation;
+    U adaptation_cut{};
     [[nodiscard]] bool player_controlled(EntityId actor) const noexcept {
         return initiative_rules && actor.is_valid() && initiative_rules->player == actor;
     }
