@@ -1,18 +1,54 @@
 #include "fixtures/continuity_fixture.hpp"
+#include "fixtures/initiative_active.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <new>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dbghelp.h>
+#endif
 namespace {
 thread_local std::size_t remaining = SIZE_MAX;
 thread_local bool failed = false;
 const char *current_operation = "setup";
 std::size_t cut{};
+#ifdef _WIN32
+void* failure_frames[32];
+unsigned failure_depth{};
+
+void report_allocation_stack() noexcept {
+    const auto process = GetCurrentProcess();
+    SymSetOptions(SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+    if (!failure_depth || !SymInitialize(process, nullptr, TRUE)) return;
+    for (unsigned i = 0; i < failure_depth; ++i) {
+        const auto address = reinterpret_cast<DWORD64>(failure_frames[i]);
+        alignas(SYMBOL_INFO) char storage[sizeof(SYMBOL_INFO) + 1024]{};
+        auto* symbol = reinterpret_cast<SYMBOL_INFO*>(storage);
+        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+        symbol->MaxNameLen = 1024;
+        const auto named = SymFromAddr(process, address, nullptr, symbol);
+        IMAGEHLP_LINE64 line{sizeof(IMAGEHLP_LINE64)};
+        DWORD offset{};
+        if (SymGetLineFromAddr64(process, address, &offset, &line))
+            std::fprintf(stderr, "  %s at %s:%lu\n", named ? symbol->Name : "?", line.FileName, line.LineNumber);
+        else
+            std::fprintf(stderr, "  %s (%p)\n", named ? symbol->Name : "?", failure_frames[i]);
+    }
+    SymCleanup(process);
+}
+#endif
 } // namespace
 void *operator new(std::size_t bytes) {
     if (remaining != SIZE_MAX && remaining-- == 0) {
+#ifdef _WIN32
+        failure_depth = CaptureStackBackTrace(0, 32, failure_frames, nullptr);
+#endif
         failed = true;
         throw std::bad_alloc{};
     }
@@ -41,11 +77,79 @@ using namespace personal_fixture;
 int main(int argc, char **argv) {
     std::set_terminate([] {
         std::fprintf(stderr, "terminate in %s at allocation %zu\n", current_operation, cut);
+#ifdef _WIN32
+        report_allocation_stack();
+#endif
         // Preserve the failing operation and fail the test without an interactive
         // Debug CRT abort dialog on unattended Windows runners.
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "initiative") {
+        namespace i6 = initiative_fixture;
+        const auto policy = i6::project_policy();
+        const auto catalog = i6::two_sessions();
+        const auto profile = i6::inventory_profile();
+        const auto limits = i6::config().limits;
+        const auto restore = [&](Campaign& campaign, const Bytes& image) {
+            return campaign.restore_initiative(image, profile, policy, catalog, branch, limits);
+        };
+        Campaign source;
+        if (!i6::pending_search(source, policy, catalog)) return 80;
+        const auto pending = source.serialize_once();
+        i6::until(source, 25);
+        const auto expected = source.serialize_once();
+        if (pending.empty() || expected.empty()) return 81;
+        for (std::size_t n = 0;; ++n) {
+            Campaign world;
+            if (restore(world, expected) != i6::ok) return 82;
+            failed = false;
+            cut = n;
+            current_operation = "I6 restore";
+            remaining = n;
+            const auto outcome = restore(world, pending);
+            remaining = SIZE_MAX;
+            if (outcome == i6::ok) {
+                if (world.serialize_once() != pending) return 83;
+            } else if (outcome != CampaignArchiveStatus::allocation_failure || world.serialize_once() != expected) {
+                std::cerr << "I6 restore cut " << n << " status " << static_cast<unsigned>(outcome) << "\n";
+                return 84;
+            }
+            if (!failed) {
+                if (outcome != i6::ok) return 83;
+                std::cout << "I6 restore " << n << " allocation cuts\n";
+                break;
+            }
+        }
+        for (std::size_t n = 0;; ++n) {
+            Campaign world;
+            if (restore(world, pending) != i6::ok) return 85;
+            const auto held = world.capture();
+            failed = false;
+            cut = n;
+            current_operation = "I6 advance";
+            remaining = n;
+            const auto result = world.advance(25);
+            remaining = SIZE_MAX;
+            if (held.serialize() != pending) return 86;
+            if (result.status == TimelineStatus::allocation_failure) {
+                const auto prefix = world.serialize_once();
+                if (restore(world, prefix) != i6::ok) {
+                    std::cerr << "I6 advance cut " << n << " produced an unrestorable prefix\n";
+                    return 88;
+                }
+            } else if (result.status != TimelineStatus::completed && result.status != TimelineStatus::action_limit) {
+                std::cerr << "I6 advance cut " << n << " status " << static_cast<unsigned>(result.status) << "\n";
+                return 87;
+            }
+            i6::until(world, 25);
+            if (world.serialize_once() != expected) return 90;
+            if (!failed) {
+                std::cout << "I6 advance " << n << " allocation cuts\n";
+                return 0;
+            }
+        }
+    }
     if (argc == 2 && std::string_view(argv[1]) == "continuity") {
         namespace cf = continuity_fixture;
         using enum TimelineStatus;

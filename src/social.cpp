@@ -24,10 +24,9 @@ bool linked(const Reference &ref, const Journal &j, const Rules &rules, Access a
     }
     return false;
 }
-bool change_goal(Portfolio &next, const Change &change, Plan plan, const Rules &rules, const Journal &journal,
-                 Access access) {
+bool change_goal(Portfolio &next, const Change &change, Plan plan, const Rules &rules, Access access,
+                 U learned, U event, const auto &recognizes) {
     const auto &g = change.goal;
-    const auto &cause = journal.back();
     if (g.priority < -1000 || g.priority > 1000 || g.state < social::State::active ||
         g.state > social::State::retired || g.count > plan.references)
         return false;
@@ -37,12 +36,12 @@ bool change_goal(Portfolio &next, const Change &change, Plan plan, const Rules &
     if (!change.id) {
         if (!plan.create || !g.definition || g.definition > rules.definitions.size() ||
             rules.definitions[g.definition - 1].access != access || g.state != social::State::active ||
-            (g.end && g.end <= cause.learned) || next.goals.size() >= 16 || next.active >= 8)
+            (g.end && g.end <= learned) || next.goals.size() >= 16 || next.active >= 8)
             return false;
         for (unsigned i = 0; i < g.count; ++i)
-            if ((i && g.links[i - 1] >= g.links[i]) || !linked(g.links[i], journal, rules, access))
+            if ((i && g.links[i - 1] >= g.links[i]) || !recognizes(g.links[i]))
                 return false;
-        next.goals.push_back({g, next.goals.size() + 1, cause.learned, cause.event, cause.event});
+        next.goals.push_back({g, next.goals.size() + 1, learned, event, event});
         ++next.active;
         return true;
     }
@@ -54,14 +53,14 @@ bool change_goal(Portfolio &next, const Change &change, Plan plan, const Rules &
         (old.state == g.state && old.priority == g.priority))
         return false;
     if (g.state == social::State::active && old.state != g.state) {
-        if (!plan.resume || next.active >= 8 || (old.end && cause.learned >= old.end))
+        if (!plan.resume || next.active >= 8 || (old.end && learned >= old.end))
             return false;
         ++next.active;
     } else if (old.state == social::State::active && old.state != g.state)
         --next.active;
     old.state = g.state;
     old.priority = g.priority;
-    row.last = cause.event;
+    row.last = event;
     return true;
 }
 bool revise(Edge &edge, const Edit &edit, const Axis &axis, const Episode &cause) {
@@ -236,11 +235,31 @@ bool Block::prepare_social(Decision &d, const AgendaRequest &r, EntityId owner) 
         if (!revise(*it, e, axis, cause))
             return false;
     }
-    if (q.objective && !change_goal(*next, *q.objective, p, rules, journal, access))
+    if (q.objective && !change_goal(*next, *q.objective, p, rules, access,
+            cause.learned, cause.event, [&](const auto &ref) { return linked(ref, journal, rules, access); }))
         return false;
     d.portfolio = next;
     return true;
 }
+U Block::initiative_goal(EntityId owner, Change change, Plan plan, U tick, U event, bool replay) {
+    const auto *old = society.find(owner);
+    auto next = old ? std::make_shared<Portfolio>(*old) : std::make_shared<Portfolio>();
+    const auto &rules = *policy->social_rules;
+    const auto definition = change.id && change.id <= next->goals.size() ?
+        next->goals[change.id - 1].goal.definition : change.goal.definition;
+    if (!definition || definition > rules.definitions.size()) return 0;
+    const auto access = rules.definitions[definition - 1].access;
+    // The writer verified the actor's evidence and its audience at admission.
+    // These are the only reference types supplied by an initiative's goal.
+    const auto permitted = [](const Reference &reference) {
+        return reference.key && (reference.kind == Link::entity || reference.kind == Link::evidence);
+    };
+    if (!change_goal(*next, change, plan, rules, access, tick, event, permitted)) return 0;
+    const auto id = change.id ? change.id : next->goals.back().id;
+    bytes += society.record(owner, plan, std::move(next), replay);
+    return id;
+}
+
 void Block::finish(const AgendaRequest &r, EntityId owner, const Decision &d, bool replay) {
     if (policy->body_rules)
         finish_body(r, owner, d);

@@ -1,3 +1,4 @@
+#include "initiative_agenda.hpp"
 #include "organization_internal.hpp"
 
 #include <algorithm>
@@ -341,7 +342,7 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
             checkpoint->receipt.state != TimedState::accepted || checkpoint->request.key >= request.key ||
             get(state.closed, a.basis)) return {};
         const auto *proposal = timeline.find(step->operation.commitment);
-        const bool same_unit = std::ranges::any_of(proposal->request.causes, [&](const auto &cause) {
+        bool same_unit = std::ranges::any_of(proposal->request.causes, [&](const auto &cause) {
             const auto *order = act_of(timeline.find(cause.id));
             if (!order || cause.kind != CauseKind::requires_success) return false;
             if (order->operation == Op::authorize_production) return order->scope == where;
@@ -350,6 +351,18 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
             const auto *seat = post(rules, order->scope);
             return seat && seat->unit == where;
         });
+        if (!same_unit && b.initiative_rules) {
+            namespace i6 = corerpg::detail::i6;
+            for (const auto& edge : proposal->request.causes) {
+                const auto work = i6::work(timeline, timeline.find(edge.id));
+                const auto* hypothesis = i6::get<i6::Hypothesis>(work.hypothesis);
+                const auto* open = hypothesis ? i6::get<i6::Open>(timeline.find(hypothesis->project)) : nullptr;
+                if (open && open->scope == where.value() &&
+                    std::ranges::none_of(proposal->request.causes, [&](const auto& participant) {
+                        return timeline.find(participant.id)->request.actor == actor;
+                    })) same_unit = true;
+            }
+        }
         if (!same_unit || !can(OrgPermission::command, checkpoint->request.actor)) return {};
         close(a.basis);
         return checkpoint->receipt.intervention;
@@ -667,6 +680,10 @@ TimelineStatus Campaign::execute_organization(const AgendaRequest &request, Agen
 }
 
 TimelineStatus Campaign::organize(U id, U due, EntityId actor, const Act &act, U cause) {
+    return organize_internal(id, due, actor, act, cause, false);
+}
+
+TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Act &act, U cause, bool initiative, U context) {
     using enum TimelineStatus;
     if (!root || !root->policy().organization_rules || !shape(act, due)) return invalid_request;
     const auto &rules = *root->policy().organization_rules;
@@ -683,7 +700,11 @@ TimelineStatus Campaign::organize(U id, U due, EntityId actor, const Act &act, U
         request.actor = actor;
         request.payload.emplace<Payload>(act);
         if (cause) request.causes.push_back({cause, CauseKind::requires_success});
-        if (root->blocked() && !root->timeline.find(id)) return invalid_request;
+        if (context) {
+            request.causes.push_back({context, CauseKind::association});
+            std::ranges::sort(request.causes, {}, &AgendaCause::id);
+        }
+        if (!initiative && root->blocked() && !root->timeline.find(id)) return invalid_request;
         return root->timeline.schedule(root->world, request);
     } catch (const std::bad_alloc &) {
         return allocation_failure;

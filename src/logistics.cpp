@@ -1,3 +1,4 @@
+#include "initiative_agenda.hpp"
 #include "agenda_internal.hpp"
 #include "psychology_internal.hpp"
 
@@ -9,6 +10,7 @@ namespace corerpg::psych {
 using namespace detail;
 using namespace logistics;
 using enum TimelineStatus;
+namespace i6 = corerpg::detail::i6;
 
 namespace {
 constexpr typed::PropertyId stock_key{production::stock_property};
@@ -144,7 +146,7 @@ bool matches_offer(std::span<const Line> terms, std::span<const Line> manifest) 
 const Act* act_for(const Timeline &timeline, U id) {
     const auto *record = timeline.find(id);
     if (!record) return nullptr;
-    const auto *payload = std::get_if<Payload>(&record->request.payload);
+    const auto *payload = corerpg::detail::i6::logistics_payload(record->request);
     return payload ? &payload->act() : nullptr;
 }
 
@@ -167,13 +169,17 @@ U sum_cargo(const LogisticsRow &row) {
 } // namespace
 
 TimelineStatus Campaign::provision(U id, U due, EntityId actor, const Act &act) {
-    if (!root || !root->policy().logistics_rules || root->blocked() ||
+    return provision_internal(id, due, actor, act, 0);
+}
+
+TimelineStatus Campaign::provision_internal(U id, U due, EntityId actor, const Act &act, U context) {
+    if (!root || !root->policy().logistics_rules || (!context && root->blocked()) ||
         act.lines.size() > max_lines || act.route.size() > max_route) return invalid_request;
     try {
         AgendaRequest request;
         request.key = {due, control(act.operation) ? AgendaClass::control : AgendaClass::autonomous, id};
         request.actor = actor;
-        request.payload.emplace<Payload>(act);
+        request.payload = i6::PayloadAccess::copy_logistics(act);
         std::array causes{act.root, act.previous, act.prerequisite};
         std::ranges::sort(causes);
         U seen = 0;
@@ -181,6 +187,10 @@ TimelineStatus Campaign::provision(U id, U due, EntityId actor, const Act &act) 
             if (cause == seen) continue;
             request.causes.push_back({cause, cause == act.prerequisite ? CauseKind::requires_success : CauseKind::association});
             seen = cause;
+        }
+        if (context && !std::ranges::binary_search(causes, context)) {
+            request.causes.push_back({context, CauseKind::association});
+            std::ranges::sort(request.causes, {}, &AgendaCause::id);
         }
         return root->timeline.schedule(root->world, request);
     } catch (const std::bad_alloc &) {
@@ -250,18 +260,24 @@ std::optional<LogisticsReceipt> Campaign::logistics_receipt(EntityId principal, 
 }
 
 Offers Campaign::supply_offers(EntityId principal, EntityId scope, EntityId resource, U after) const {
-    Offers result;
-    if (!root || !root->policy().logistics_rules || root->partial() ||
-        !visible(*root, principal, scope, 0) || !visible(*root, principal, resource, 0)) return result;
+    Offers result{std::vector<U>(0), 0};
+    if (root && root->policy().logistics_rules && !root->partial())
+        supply_offers_internal(principal, scope, resource, after, result);
+    return result;
+}
+
+void Campaign::supply_offers_internal(EntityId principal, EntityId scope, EntityId resource, U after,
+                                     Offers &result) const {
+    if (!principal.is_valid() || !visible(*root, principal, scope, 0) || !visible(*root, principal, resource, 0)) return;
     const auto item = account(*root, resource);
-    if (!item) return result;
+    if (!item) return;
     const auto &index = root->logistics.offers;
     auto it = index.lower_bound({principal, scope, item->type, 0, 0, 0});
     if (after) {
         const auto *prior = act_for(root->timeline, after);
-        if (!prior || prior->peer != principal || prior->scope != scope) return result;
+        if (!prior || prior->peer != principal || prior->scope != scope) return;
         const auto previous = index.find({principal, scope, item->type, UINT32_MAX - prior->priority, prior->quantity, after});
-        if (previous == index.end()) return result;
+        if (previous == index.end()) return;
         it = std::next(previous);
     }
     const auto belongs = [&] {
@@ -275,7 +291,9 @@ Offers Campaign::supply_offers(EntityId principal, EntityId scope, EntityId reso
         if (root->logistics.rows.find(last)->second.progress.state != logistics::State::open || offer->expires <= now())
             continue;
         if (!std::ranges::all_of(offer->lines, [&](const auto &line) {
-                const auto balance = stock(principal, line.source);
+                const auto balance = !root->policy().logistics_rules->transit_account(root->world, line.source) &&
+                    root->policy().visible(root->world, principal, line.source, Purpose::inspection) ?
+                    root->timeline.stock(root->world, line.source) : std::nullopt;
                 const auto receiver = account(*root, line.destination);
                 const auto inbound = counted(root->timeline.commitments_.held_receiving, line.destination);
                 return balance && balance->available() >= line.quantity && receiver && receiver->balance <= receiver->capacity &&
@@ -286,7 +304,6 @@ Offers Campaign::supply_offers(EntityId principal, EntityId scope, EntityId reso
         result.candidates.push_back(last);
     }
     if (belongs()) result.after = last;
-    return result;
 }
 
 bool Campaign::production_capacity(const AgendaCommitmentStep &step, production::Outcome outcome) const {
@@ -306,6 +323,14 @@ bool Campaign::production_capacity(const AgendaCommitmentStep &step, production:
 }
 
 TimelineStatus Campaign::execute_logistics(const AgendaRequest &request, AgendaReceipt &receipt) {
+    if (root->initiative_rules) {
+        const auto work = i6::delivery_work(root->timeline, request);
+        const auto* plan = i6::get<i6::Plan>(work.plan);
+        if (plan && root->initiatives.controls.get(plan->project)) {
+            receipt.state = TimedState::no_change;
+            return completed;
+        }
+    }
     return root->logistics_transition(root->block(), request, receipt, false);
 }
 
@@ -337,11 +362,11 @@ TimelineStatus Campaign::dispatch_logistics(const AgendaRecord &record) {
     AgendaRequest pending;
     pending.key = {due, AgendaClass::autonomous, root->timeline.last_agenda_id() + 1};
     pending.actor = actor;
-    Act follow;
+    auto follow = i6::empty_logistics_act();
     follow.operation = next;
     follow.root = root_id;
     follow.previous = id;
-    pending.payload.emplace<Payload>(std::move(follow));
+    pending.payload = i6::PayloadAccess::copy_logistics(follow);
     pending.causes = {{root_id, CauseKind::association}};
     if (id != root_id) pending.causes.push_back({id, CauseKind::association});
     return root->timeline.schedule(root->world, pending);
@@ -376,7 +401,8 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
         return replay || rules.traverse(world, executor, leg, origin->terms, tick);
     };
     const auto transit = [&](EntityId object) { return rules.transit_account(world, object); };
-    LogisticsRow row = new_row ? LogisticsRow{} : current->second;
+    LogisticsRow row;
+    if (!new_row) row = current->second;
     auto &view = row.progress;
     std::map<EntityId, BalanceChange> changes;
     AccountTotals asset_holds;
@@ -865,7 +891,7 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
         return reject();
     view.latest = id;
     std::map<U, LogisticsRow> new_rows;
-    if (new_row) new_rows.emplace(id, std::move(row));
+    if (new_row) new_rows.try_emplace(id).first->second = std::move(row);
     if (!replay && edits) {
         const auto result = typed::TypedState::apply(world, typed::CompositeTransaction{
             1, state().profile.campaign, id, actor.value(), actor, origin->scope.value(), id, world.revision(), origin->terms,
@@ -907,7 +933,7 @@ void Root::rebuild_logistics(const Block &block) {
     if (!block.policy->logistics_rules) return;
     for (auto id : timeline.event_ids_) {
         const auto &record = *timeline.find(id);
-        if (record.receipt.state != TimedState::accepted || !std::holds_alternative<Payload>(record.request.payload)) continue;
+        if (record.receipt.state != TimedState::accepted || !corerpg::detail::i6::logistics_payload(record.request)) continue;
         auto receipt = record.receipt;
         require(logistics_transition(block, record.request, receipt, true) == completed && receipt == record.receipt);
     }

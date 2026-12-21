@@ -18,8 +18,8 @@ def audit(path):
     def series(*names):
         return [int(r["ns"]) for r in rows if r["phase"] in names and int(r["sample"]) >= 0]
 
-    advance = series("i1_advance64", "i2_advance64")
-    activity = series("i2_advance64")
+    advance = series("i1_advance64", "i2_advance64", "i6_advance64")
+    activity = series("i2_advance64", "i6_advance64")
     saves = series("i1_durable")
     loads = series("i1_restore")
     assert len(saves) == len(loads) == 30

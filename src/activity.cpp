@@ -1,8 +1,10 @@
 #include "agenda_internal.hpp"
+#include "initiative_agenda.hpp"
 #include "knowledge_internal.hpp"
 #include "organization_internal.hpp"
 
 namespace corerpg::psych {
+namespace i6 = corerpg::detail::i6;
 namespace {
 using namespace detail;
 using namespace autonomy;
@@ -128,7 +130,7 @@ std::size_t credit_roles(const Policy &policy, const Timeline &timeline, const O
 
 void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, EntityId actor,
              Group members, const std::vector<AgendaCause> &causes, std::vector<AgendaRequest> &plan,
-             std::span<const CreditRole> roles = {}) {
+             std::span<const CreditRole> roles = {}, bool initiative = false) {
     require(begin && id <= UINT64_MAX - max_plan && begin <= UINT64_MAX - duration(p) - p.retry);
     const auto finish = begin + duration(p);
     plan.reserve(12 + p.stages.size() + members.size());
@@ -243,6 +245,7 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
     end.generation = 1;
     const U closing = plan.back().key.id;
     add(Op::expire, finish + 1);
+    if (initiative) return;
     for (auto member : members) {
         auto &r = plan.emplace_back();
         r.actor = member;
@@ -434,6 +437,11 @@ std::optional<ReservationCapacity> Campaign::availability(EntityId resource) con
 }
 
 bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
+    return routine_ready(actor, p, end, {});
+}
+
+bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end,
+                             std::span<std::pair<EntityId, U>> forecast) const {
     if (p.automated || now() >= end || end - now() <= duration(p) + 1 || !access(*root, actor, p)) return false;
     const auto it = root->occupations.find(actor);
     EntityId position;
@@ -451,6 +459,12 @@ bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
         if (stage.consume && !available(stage.counterparty, stage.amount)) return false;
         for (const auto &line : stage.materials) {
             if (!line.input) continue;
+            const auto planned = std::ranges::find(forecast, line.stock, &std::pair<EntityId, U>::first);
+            if (planned != forecast.end()) {
+                if (line.quantity > planned->second) return false;
+                planned->second -= line.quantity;
+                continue;
+            }
             const auto stock = root->timeline.stock(root->world, line.stock);
             if (!stock || stock->available() < line.quantity) return false;
         }
@@ -507,6 +521,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
     const auto &p = *found;
     auto &t = root->timeline;
     const auto *course = assigned_course(t, organization_order);
+    const bool initiative = bool(i6::work(t, t.find(intent.id)));
     if (!course && policy.organization_rules &&
         std::ranges::any_of(policy.organization_rules->continuity,
             [&](const auto &configured) { return configured.training_action == p.action || configured.supervised_action == p.action; }))
@@ -535,11 +550,13 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             }
             if (begin + duration(p) >= deadline) return authorization_required;
             if (p.contact != Contact::individual) {
+                if (!course && !initiative && root->player_controlled(member)) return authorization_required;
                 if (!contact(*root, member, actor) || !contact(*root, actor, member))
                     return authorization_required;
                 if (!course) {
-                    const auto view = project_decision(member, p.action);
-                    if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
+                    const auto view = project_decision(member, p.action, initiative);
+                    if (view.count != 1 || (!(initiative && root->player_controlled(member)) &&
+                            !rules.consent(member, actor, p.contact, view.candidates[0])))
                         return authorization_required;
                 }
             }
@@ -564,7 +581,7 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             count = credit_roles(policy, t, root->organization, planned, p.action, roles);
         }
         compile(p, root->state().profile.campaign, id, begin, actor, members, causes, plan,
-                std::span{roles}.first(count));
+                std::span{roles}.first(count), initiative);
         auto staged = std::make_shared<Block>(root->block());
         for (auto member : members) staged->set_intention(member, {});
         for (const auto &r : plan) {
@@ -651,6 +668,10 @@ TimelineStatus Campaign::admit_automatic(const AgendaRecord &order, const Proced
 
 TimelineStatus Campaign::withdraw(U id, EntityId participant) {
     if (!root || root->partial() || now() == UINT64_MAX) return invalid_request;
+    return withdraw_at(id, participant, now() + 1);
+}
+
+TimelineStatus Campaign::withdraw_at(U id, EntityId participant, U due) {
     const auto it = root->occupations.find(participant);
     if (it == root->occupations.end()) return authorization_required;
     const auto parent = it->second.proposal;
@@ -659,7 +680,7 @@ TimelineStatus Campaign::withdraw(U id, EntityId participant) {
     try {
         AgendaRequest r;
         r.actor = participant;
-        r.key = {now() + 1, AgendaClass::control, id};
+        r.key = {due, AgendaClass::control, id};
         if (!progress) {
             const auto *proposal = root->timeline.find(parent);
             if (proposal->receipt.state != TimedState::pending) return no_change;
@@ -701,6 +722,22 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
     const auto &rules = *root->policy().autonomy_rules;
     const auto *progress = t.commitment(op->commitment);
     if (!progress) return false;
+    bool initiative = false;
+    if (root->initiative_rules) {
+        for (const auto& edge : proposal.causes) {
+            const auto work = i6::work(t, t.find(edge.id));
+            const auto* plan = i6::get<i6::Plan>(work.plan);
+            if (!plan) continue;
+            if (root->initiatives.controls.get(plan->project)) return false;
+            initiative = true;
+        }
+        const auto& checkpoint = std::get<AgendaCommitmentStep>(r.payload);
+        const auto* batch = checkpoint.batch();
+        const auto measurement = batch ? batch->trial.measurement : EntityId{};
+        if (initiative && measurement.is_valid() &&
+            (!organizational::active(root->world, measurement) || !t.stock(root->world, measurement)))
+            return false;
+    }
     bool site = !p->site.is_valid(), equipment = !p->equipment.is_valid();
     for (std::size_t n = 0; n < progress->held; ++n) {
         const auto *held = t.reservation(progress->reservations[n]);
@@ -723,14 +760,15 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
             !access(*root, actor, *p)) return false;
         if (p->site.is_valid() && it->second.location != (p->transit && !op->cursor ? p->origin : p->site))
             return false;
-        const auto view = project_decision(actor, p->action);
+        const auto view = project_decision(actor, p->action, initiative);
         if (view.count != 1) return false;
         auto option = view.candidates[0];
         option.gates.commitments = true; // This is the participant's own reservation.
         if (!option.gates.allow() || view.tick < option.begin || view.tick >= option.end ||
             !rules.permit(root->world, actor, option.key, view.tick)) return false;
         if (p->contact != Contact::individual && (!contact(*root, actor, r.actor) || !contact(*root, r.actor, actor) ||
-            (!course && !rules.consent(actor, r.actor, p->contact, option)))) return false;
+            (!course && !(initiative && root->player_controlled(actor)) &&
+                !rules.consent(actor, r.actor, p->contact, option)))) return false;
         return true;
     };
     if (course) return permitted(course->subject) && permitted(course->target);
@@ -822,14 +860,31 @@ void detail::Root::rebuild_activities(const Block &b) {
             members.push_back(course->subject);
             members.push_back(course->target);
         }
+        i6::Work initiative;
         for (auto edge : r.causes) {
             const auto *decision = timeline.find(edge.id);
             if (edge.kind == CauseKind::requires_success) continue;
             const auto *wake = std::get_if<AgendaDecisionWake>(&decision->request.payload);
-            require(wake && edge.kind == CauseKind::association &&
-                    (!wake->requested_action || wake->requested_action == p->action) &&
-                    decision->receipt.state == TimedState::no_change &&
-                    decision->request.key.due < r.key.due);
+            require(edge.kind == CauseKind::association && decision->request.key.due < r.key.due);
+            if (wake) {
+                require(!initiative && (!wake->requested_action || wake->requested_action == p->action) &&
+                        decision->receipt.state == TimedState::no_change);
+            } else {
+                const auto work = i6::work(timeline, decision);
+                const auto* plan = i6::get<i6::Plan>(work.plan);
+                const auto* project = plan ? timeline.find(plan->project) : nullptr;
+                const auto* open = i6::get<i6::Open>(project);
+                require(b.initiative_rules && work && open && project->request.actor == r.actor &&
+                    project->receipt.state == TimedState::accepted && work.node < plan->nodes.size() &&
+                    plan->nodes[work.node].definition == p->action && plan->nodes[work.node].actor == r.actor.value() &&
+                    (!initiative || (initiative.plan == work.plan && initiative.anchor == work.anchor &&
+                        initiative.proposal == work.proposal)) && r.key.due + duration(*p) < open->end);
+                if (const auto* offer = i6::get<i6::Proposal>(work.proposal)) {
+                    require(decision->request.actor == r.actor || decision->request.actor.value() == offer->participant);
+                    require(r.key.due >= offer->begin && r.key.due + duration(*p) < offer->end);
+                } else require(p->contact == Contact::individual && decision->request.actor == r.actor);
+                initiative = work;
+            }
             members.push_back(decision->request.actor);
         }
         std::ranges::sort(members);
@@ -848,8 +903,10 @@ void detail::Root::rebuild_activities(const Block &b) {
             require(!organization.jobs.get(edge.id));
             organization.jobs.put(edge.id, id);
         }
+        if (initiative) require(r.causes.size() == members.size() &&
+            members.size() == (initiative.proposal ? 2 : 1));
         compile(*p, state().profile.campaign, id, r.key.due, r.actor, members, r.causes, plan,
-                std::span{roles}.first(count));
+                std::span{roles}.first(count), bool(initiative));
         bool arrived = false;
         for (const auto &expected : plan) {
             const auto *actual = timeline.find(expected.key.id);

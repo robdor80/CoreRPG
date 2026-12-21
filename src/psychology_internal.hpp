@@ -114,6 +114,7 @@ struct Bodies {
 void describe_body(Bytes &, const Policy &);
 void describe_autonomy(Bytes &, const Policy &);
 autonomy::Signals memory_signals(const Root &, EntityId, const autonomy::Rule &);
+bool remembers_cause(const Root &, EntityId, const AgendaRequest &, U tick);
 struct Decision;
 inline constexpr U intention_bytes = 56;
 struct Block {
@@ -132,12 +133,14 @@ struct Block {
     social::Plan plan(const AgendaRequest &, EntityId) const noexcept;
     bool prepare_social(Decision &, const AgendaRequest &, EntityId) const;
     void finish(const AgendaRequest &, EntityId, const Decision &, bool replay = false);
+    U initiative_goal(EntityId, social::Change, social::Plan, U tick, U event, bool replay);
     Memory memories;
     Shelf shelf(const AgendaRequest &, EntityId) const noexcept;
     U reserved_bytes() const noexcept {
         return bodies.reserved + society.reserved_bytes + reservation * pending + episode_bytes * memories.pending;
     }
     std::shared_ptr<const Policy> policy;
+    std::shared_ptr<const initiative::Catalog> initiative_rules;
     std::shared_ptr<const Bytes> descriptor;
     Lineage lineage;
     U activation{};
@@ -201,9 +204,10 @@ void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
                                              EntityId, std::string_view, U tick);
 struct LogisticsRow {
-    logistics::Progress progress;
-    std::vector<logistics::Line> manifest;
-    std::vector<logistics::Leg> route;
+    logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
+        .location = {}, .cargo = std::vector<U>(0)};
+    std::vector<logistics::Line> manifest = std::vector<logistics::Line>(0);
+    std::vector<logistics::Leg> route = std::vector<logistics::Leg>(0);
     U demand{}, remaining_ticks{}, chain{}, depth{}, assigned{}, settlement{};
     bool receivable{};
 };
@@ -216,10 +220,43 @@ struct Logistics {
     std::map<EntityId, EntityId> asset_locations;
     std::map<U, std::size_t> chain_size;
 };
+struct InitiativeKey {
+    EntityId actor;
+    U goal{}, scope{}, object{};
+    auto operator<=>(const InitiativeKey &) const = default;
+};
+struct InitiativeEntry {
+    U project{}, episode{}, goal{}, cooldown{};
+    bool open{};
+};
+struct Initiatives {
+    Index<InitiativeKey, InitiativeEntry> by_key;
+    Index<EntityId, unsigned> by_actor;
+    Index<std::pair<std::uint32_t, U>, unsigned> by_scope;
+    Index<std::tuple<EntityId, U, U>, U> pending;
+    Index<U, initiative::ProjectView> projects;
+    Index<U, U> proposals;
+    Index<std::pair<EntityId, U>, U> social_audience;
+    struct PlayerReply { U confirmation{}, answer{}; };
+    Index<U, PlayerReply> player_replies;
+    Index<U, U> controls;
+    [[nodiscard]] bool available(InitiativeKey, std::uint32_t rule, U episode, U tick) const noexcept;
+    void opened(InitiativeKey, std::uint32_t rule, InitiativeEntry);
+    void closed(InitiativeKey, std::uint32_t rule, U tick);
+};
+
 struct Root {
     Organization organization;
     Logistics logistics;
+    Initiatives initiatives;
+    U initiative_window{};
+    std::shared_ptr<const initiative::Catalog> initiative_rules;
+    [[nodiscard]] bool player_controlled(EntityId actor) const noexcept {
+        return initiative_rules && actor.is_valid() && initiative_rules->player == actor;
+    }
     void rebuild_logistics(const Block &);
+    void replay_initiative(Block &, const AgendaRecord &);
+    void rebuild_pending_initiatives(Block &);
     [[nodiscard]] TimelineStatus logistics_transition(const Block &, const AgendaRequest &, AgendaReceipt &, bool replay);
     void rebuild_organization(const Block &);
     [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,

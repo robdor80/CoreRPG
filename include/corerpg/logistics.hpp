@@ -10,6 +10,7 @@
 
 namespace corerpg {
 class WorldState;
+namespace detail::i6 { struct PayloadAccess; }
 
 namespace logistics {
 inline constexpr std::size_t max_lines = 12;
@@ -61,6 +62,8 @@ public:
     [[nodiscard]] const Act& act() const noexcept { return *data; }
     bool operator==(const Payload& other) const { return data == other.data || act() == other.act(); }
 private:
+    friend struct corerpg::detail::i6::PayloadAccess;
+    explicit Payload(std::shared_ptr<const Act> act) : data{std::move(act)} {}
     std::shared_ptr<const Act> data;
 };
 

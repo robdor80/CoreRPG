@@ -7,6 +7,8 @@
 #include <corerpg/social.hpp>
 #include <corerpg/physiology.hpp>
 
+#include <corerpg/initiative.hpp>
+
 namespace corerpg::psych {
 using Bytes = std::vector<std::uint8_t>;
 struct Lineage {
@@ -254,12 +256,29 @@ class Campaign final {
                                  std::uint64_t organization_order = 0,
                                  std::span<const std::uint64_t> roles = {});
     bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end) const;
+    bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end,
+                       std::span<std::pair<EntityId, std::uint64_t>> forecast) const;
     bool stage_allowed(const AgendaRequest &) const;
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
     friend struct detail::Root;
+    friend struct InitiativeEvidence;
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
+    [[nodiscard]] TimelineStatus execute_initiative(const AgendaRequest &, AgendaReceipt &);
+    [[nodiscard]] TimelineStatus dispatch_initiative(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus initiative_notice(const AgendaRecord &, EntityId);
+    [[nodiscard]] TimelineStatus append_initiative(const AgendaRequest &);
+    [[nodiscard]] TimelineStatus start_initiative_node(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus initiative_completion(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus initiative_review(const AgendaRecord &);
+    [[nodiscard]] TimelineStatus withdraw_at(std::uint64_t id, EntityId participant, std::uint64_t due);
+    [[nodiscard]] TimelineStatus organize_internal(std::uint64_t, std::uint64_t, EntityId,
+                                                   const organization::Act &, std::uint64_t, bool, std::uint64_t context = 0);
+    [[nodiscard]] TimelineStatus provision_internal(std::uint64_t, std::uint64_t, EntityId,
+                                                    const logistics::Act &, std::uint64_t context);
+    void supply_offers_internal(EntityId principal, EntityId scope, EntityId account,
+                                std::uint64_t after, logistics::Offers &) const;
     [[nodiscard]] TimelineStatus execute_logistics(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus dispatch_logistics(const AgendaRecord &);
     [[nodiscard]] bool production_capacity(const AgendaCommitmentStep &, production::Outcome) const;
@@ -270,7 +289,7 @@ class Campaign final {
     [[nodiscard]] bool professional_stage(const AgendaRequest &) const;
     [[nodiscard]] TimelineStatus resolve_decision(const AgendaRecord &);
     [[nodiscard]] TimelineStatus wake_after(EntityId, const AgendaRecord &, DecisionTrigger);
-    [[nodiscard]] autonomy::OperationalView project_decision(EntityId, std::uint32_t requested = 0) const;
+    [[nodiscard]] autonomy::OperationalView project_decision(EntityId, std::uint32_t requested = 0, bool include_initiative = false) const;
     [[nodiscard]] std::optional<body::Capacity> project_capacity(EntityId, EntityId, std::string_view,
                                                                   body::Use, bool decision) const;
     [[nodiscard]] std::optional<body::Reading> project_condition(EntityId, EntityId, std::string_view,
@@ -311,6 +330,12 @@ class Campaign final {
     [[nodiscard]] CampaignArchiveStatus enable_logistics(std::span<const std::uint8_t>,
         const typed::Profile &, const Policy &, Lineage, Migration &, PersistenceLimits = {},
         const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    [[nodiscard]] CampaignArchiveStatus enable_initiative(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage, Migration &,
+        PersistenceLimits = {}, const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    [[nodiscard]] CampaignArchiveStatus restore_initiative(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
+        PersistenceLimits = {}, const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
@@ -357,6 +382,20 @@ class Campaign final {
                                            const organization::Act &, std::uint64_t cause = 0);
     [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
                                           const logistics::Act &);
+    [[nodiscard]] std::optional<initiative::ProjectView> project(EntityId principal, std::uint64_t id) const;
+    // Core entry points for an authenticated player principal. The action and
+    // recipient select a declared opportunity, and a response binds exact terms.
+    [[nodiscard]] TimelineStatus propose_social(std::uint64_t id, EntityId player, EntityId recipient,
+                                               std::uint32_t action);
+    [[nodiscard]] std::optional<initiative::SocialProposal> social_proposal(EntityId principal,
+                                                                            std::uint64_t project) const;
+    [[nodiscard]] initiative::SocialProposals social_proposals(EntityId principal, std::uint64_t after = 0) const;
+    [[nodiscard]] TimelineStatus respond_social(std::uint64_t id, EntityId player, std::uint64_t proposal,
+                                               std::uint32_t terms, initiative::SocialResponse);
+    [[nodiscard]] std::optional<initiative::Contribution> project_contribution(EntityId participant,
+                                                                                std::uint64_t checkpoint) const;
+    [[nodiscard]] TimelineStatus cancel_project(std::uint64_t id, EntityId owner, std::uint64_t project);
+    [[nodiscard]] TimelineStatus withdraw_project(std::uint64_t id, EntityId participant, std::uint64_t project);
     [[nodiscard]] std::optional<logistics::Progress> logistics_progress(EntityId principal, std::uint64_t id) const;
     [[nodiscard]] std::optional<TimedState> logistics_result(EntityId principal, std::uint64_t id) const;
     [[nodiscard]] std::optional<LogisticsReceipt> logistics_receipt(EntityId principal, std::uint64_t id) const;
