@@ -1,4 +1,4 @@
-#include "initiative_agenda.hpp"
+#include "adaptation_internal.hpp"
 #include "organization_internal.hpp"
 
 #include <algorithm>
@@ -763,7 +763,11 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
         const auto first = timeline.last_agenda_id() + 1;
         const auto saved = timeline.state_.continuation;
         try {
-            if (p->automatic_work && record.receipt.intervention && now() < a.window.end) {
+            const auto job = get(root->organization.jobs, get(root->organization.orders, p->id));
+            const auto *progress = timeline.commitment(job);
+            const bool continuing = root->adaptation && job && (root->recovery.suspended.get(job) ||
+                !progress || progress->state < CommitmentState::completed);
+            if (p->automatic_work && !continuing && record.receipt.intervention && now() < a.window.end) {
                 const auto person = EntityId{record.receipt.intervention};
                 const auto status = schedule_child(now(), steward, {Op::order, p->id, person, {},
                     0, 0, p->action, {now(), next}});
@@ -795,7 +799,22 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
     if (instruction.window.begin > now()) return completed;
     const auto current = duty(timeline, get(root->organization.coverage, p.id));
     if (current.person != instruction.subject || !during(current.window, now())) return completed;
-    const auto intent = current_intention(instruction.subject);
+    auto intent = current_intention(instruction.subject);
+    if (root->adaptation && p.team_posts.empty() && !root->player_controlled(instruction.subject)) {
+        if (const auto* link = adapt::link_of(timeline, record.request)) {
+            const auto* grant = adapt::i6::get<adapt::Link>(link);
+            if (grant->kind != adapt::Kind::resume || link->request.actor != instruction.subject ||
+                get(root->recovery.latest, grant->origin) != link->request.key.id ||
+                grant->cause != current.event || link->receipt.state != TimedState::accepted) return completed;
+            const auto view = project_decision(instruction.subject, instruction.value);
+            if (view.count != 1 || !view.candidates[0].gates.allow() || view.candidates[0].begin > now() ||
+                !root->policy().autonomy_rules->permit(root->world, instruction.subject, view.candidates[0].key, now()))
+                return completed;
+            intent = autonomy::Intention{link->request.key.id, view.candidates[0].key,
+                std::min(instruction.window.end, view.candidates[0].end), 0};
+        } else if (a.operation == Op::order && p.automatic_work && !intent)
+            return wake_after(instruction.subject, record, DecisionTrigger::opportunity);
+    }
     if (!intent || intent->key.action != instruction.value) return completed;
     const auto &methods = root->policy().autonomy_rules->procedures;
     const auto &procedure = *std::ranges::find(methods, instruction.value, &autonomy::Procedure::action);

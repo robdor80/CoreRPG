@@ -323,3 +323,112 @@ TEST(AdaptationPreflight, RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor)
     EXPECT_EQ(c.serialize_once(), original);
 }
 } // namespace
+
+#include "fixtures/adaptation.hpp"
+namespace {
+using adaptation_fixture::Case;
+
+std::vector<EntityId> authors(const Campaign& c, U provenance = 0) {
+    std::vector<EntityId> result;
+    for (U id = 1; id <= c.last_agenda_id(); ++id) {
+        const auto& r = *InitiativeEvidence::record(c, id);
+        auto* s = std::get_if<AgendaCommitmentStep>(&r.request.payload);
+        if (!s || s->operation.operation != CO::checkpoint || r.receipt.state != on ||
+            (provenance && provenance != s->operation.provenance)) continue;
+        EXPECT_TRUE(r.request.lifecycle);
+        if (r.request.lifecycle)
+            EXPECT_EQ(r.request.lifecycle->recipients, std::vector<EntityId>{r.request.actor});
+        result.push_back(r.request.actor);
+    }
+    return result;
+}
+
+std::vector<i7::Link> links(const Campaign& c, i7::Kind kind) {
+    std::vector<i7::Link> result;
+    for (U id = 1; id <= c.last_agenda_id(); ++id)
+        if (auto* a = i6::get<i7::Link>(InitiativeEvidence::record(c, id)); a && a->kind == kind)
+            result.push_back(*a);
+    return result;
+}
+
+void workshop(Case scenario, char setting) {
+    const bool shift = scenario >= Case::shift;
+    const bool closed = scenario == Case::revoked || scenario == Case::uncovered;
+    const auto p = adaptation_fixture::workshop_policy(scenario, setting);
+    Campaign c;
+    ASSERT_TRUE(adaptation_fixture::start(c, p, scenario));
+    std::vector<ByteVec> cuts;
+    for (U tick : {3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 18, 19, 20, 21, 22, 29}) {
+        until(c, tick);
+        if (tick == 6 && !shift)
+            EXPECT_EQ(c.stock(buyer, destination)->remaining, scenario == Case::before ? 6u : 4u);
+        if (tick == 8 && shift) {
+            EXPECT_EQ(c.stock(buyer, destination)->available(), 4u);
+            EXPECT_EQ(c.stock(buyer, destination)->remaining, 4u);
+        }
+        cuts.push_back(c.capture().serialize());
+    }
+    until(c, 51);
+    ASSERT_EQ(c.stock(buyer, destination)->remaining, closed ? 4u : 3u);
+    EXPECT_EQ(c.stock(buyer, destination)->available(), closed ? 4u : 3u);
+    ASSERT_EQ(c.stock(buyer, second_source)->remaining, closed ? 0u : 1u);
+    EXPECT_EQ(InitiativeEvidence::custodian(c, cargo), carrier);
+    const auto pauses = links(c, i7::Kind::suspend);
+    ASSERT_EQ(pauses.size(), scenario == Case::shift ? 2u : 1u);
+    EXPECT_EQ(pauses.front().cursor, scenario == Case::before ? 0u : 1u);
+    const auto resumes = links(c, i7::Kind::resume);
+    EXPECT_EQ(resumes.size(), closed ? 0u : pauses.size());
+    EXPECT_EQ(links(c, i7::Kind::abandon).size(), unsigned(closed));
+    const auto reviews = links(c, i7::Kind::review);
+    EXPECT_LE(reviews.size(), 9u);
+    if (closed) {
+        ASSERT_EQ(reviews.size(), 9u);
+        EXPECT_EQ(reviews.back().attempt, 3);
+        EXPECT_EQ(reviews.back().retries, 2);
+    }
+    if (shift) {
+        std::vector<EntityId> expected{helper};
+        if (!closed) {
+            expected.push_back(learner);
+            expected.push_back(scenario == Case::shift ? helper : learner);
+        }
+        EXPECT_EQ(authors(c), expected);
+        if (scenario == Case::shift) {
+            EXPECT_EQ(pauses.back().cursor, 2u);
+            EXPECT_EQ(pauses.back().origin, pauses.front().origin);
+            EXPECT_EQ(resumes.back().generation, 3u);
+        }
+    } else {
+        EXPECT_EQ(authors(c, 25).size(), closed ? 1u : 2u);
+        EXPECT_EQ(authors(c, 26).size(), unsigned(scenario <= Case::after));
+        EXPECT_TRUE(authors(c, 27).empty());
+    }
+    const auto expected = c.serialize_once();
+    cuts.push_back(expected);
+    for (const auto& cut : cuts) {
+        Campaign copy;
+        SCOPED_TRACE(cut.size());
+        ASSERT_EQ(restore(copy, cut, p, shift ? 4 : 1), ok);
+        ASSERT_EQ(copy.serialize_once(), cut);
+        until(copy, 51, 1);
+        ASSERT_EQ(copy.serialize_once(), expected);
+    }
+}
+
+TEST(AdaptationWorkshop, PriorityTieAndRepeatedSignalsBeforeAndAfterConsumption) {
+    for (char setting : {'S', 'G'})
+        for (auto scenario : {Case::before, Case::after}) workshop(scenario, setting);
+}
+
+TEST(AdaptationWorkshop, FiniteWaitOrRecoveryAfterRevocation) {
+    for (auto scenario : {Case::temporary, Case::revoked}) workshop(scenario, 'G');
+}
+
+TEST(AdaptationWorkshop, QualifiedSubstituteAndReturnOrContinuedAbsence) {
+    for (auto scenario : {Case::shift, Case::absent}) workshop(scenario, 'S');
+}
+
+TEST(AdaptationWorkshop, EmptyCoverageWithAndWithoutLaterCertification) {
+    for (auto scenario : {Case::uncovered, Case::late}) workshop(scenario, 'G');
+}
+} // namespace

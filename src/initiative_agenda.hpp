@@ -148,6 +148,11 @@ struct Work {
 };
 
 inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
+    if (const auto* link = get<i7::Link>(basis); link && link->kind == i7::Kind::resume) {
+        const auto* source = timeline.find(link->origin);
+        if (!source || source->request.causes.size() != 1) return {};
+        basis = timeline.find(source->request.causes.front().id);
+    }
     const AgendaRecord* proposal = nullptr;
     if (const auto* response = get<Response>(basis)) {
         proposal = timeline.find(response->proposal);

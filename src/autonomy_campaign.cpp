@@ -290,6 +290,10 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
     const auto *old = root->block().intentions.get(actor);
     if (old && trigger.trigger == DecisionTrigger::boundary && old->review != id)
         return no_change;
+    if (root->adaptation && !trigger.requested_action) {
+        const auto result = adapt_event(event);
+        if (result != no_change) return result;
+    }
     auto view = project_decision(actor, trigger.requested_action);
     U next = UINT64_MAX;
     for (auto &candidate : std::span{view.candidates}.first(view.count)) {

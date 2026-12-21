@@ -251,6 +251,10 @@ struct Root {
     Organization organization;
     Logistics logistics;
     Initiatives initiatives;
+    struct Recovery {
+        Index<U, U> latest, suspended;
+        Index<EntityId, U> waiting;
+    } recovery;
     U initiative_window{};
     std::shared_ptr<const initiative::Catalog> initiative_rules;
     std::shared_ptr<const Bytes> adaptation;

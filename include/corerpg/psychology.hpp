@@ -266,6 +266,10 @@ class Campaign final {
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus execute_initiative(const AgendaRequest &, AgendaReceipt &);
+    TimelineStatus adapt_event(const AgendaRecord &);
+    TimelineStatus dispatch_adaptation(const AgendaRecord &);
+    TimelineStatus schedule_adaptation(const AgendaRequest &);
+    TimelineStatus abandon_initiative(const AgendaRecord &);
     [[nodiscard]] TimelineStatus dispatch_initiative(const AgendaRecord &);
     [[nodiscard]] TimelineStatus initiative_notice(const AgendaRecord &, EntityId);
     [[nodiscard]] TimelineStatus append_initiative(const AgendaRequest &);
