@@ -644,9 +644,19 @@ std::optional<MaterialReceipt> Campaign::material_receipt(EntityId principal, U 
         const bool initiative_trial = activity && std::ranges::any_of(activity->request.causes, [&](const auto& edge) {
             return i6::work(root->timeline, root->timeline.find(edge.id)).hypothesis != nullptr;
         });
-        if (initiative_trial && (!std::ranges::binary_search(audience(event->request), principal) ||
-            (measurement != principal &&
-                !corerpg::detail::known_entity(root->world.knowledge_of(principal), measurement)))) return {};
+        if (initiative_trial) {
+            if (event->receipt.state != TimedState::accepted ||
+                !root->policy().visible(root->world, principal, principal, Purpose::self) ||
+                !std::ranges::binary_search(audience(event->request), principal)) return {};
+            const auto knowledge = root->world.knowledge_of(principal);
+            const auto known = [&](EntityId account) {
+                return account == principal || corerpg::detail::known_entity(knowledge, account);
+            };
+            if (!known(measurement) || std::ranges::any_of(step->batch()->movements, [&](const auto& line) {
+                    return !known(line.stock);
+                })) return {};
+            return MaterialReceipt{*step->batch(), event->receipt};
+        }
     }
     if (measurement.is_valid() &&
         !root->policy().visible(root->world, principal, measurement, Purpose::inspection)) return {};
