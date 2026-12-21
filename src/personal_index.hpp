@@ -70,6 +70,11 @@ template <class K, class V> class Index {
         f(p->key, p->value);
         walk(p->right, f);
     }
+    static bool walk_from(const Link &p, const K &lower, auto &f) {
+        if (!p) return true;
+        if (p->key < lower) return walk_from(p->right, lower, f);
+        return walk_from(p->left, lower, f) && f(p->key, p->value) && walk_from(p->right, lower, f);
+    }
 
   public:
     const V *get(K key) const noexcept {
@@ -86,5 +91,6 @@ template <class K, class V> class Index {
     void put(K k, const V &v) { root = replace(root, k, &v); }
     void erase(K k) { root = replace(root, k, nullptr); }
     void each(auto f) const { walk(root, f); }
+    void each_from(const K &lower, auto f) const { (void)walk_from(root, lower, f); }
 };
 } // namespace corerpg::psych::detail

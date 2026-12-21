@@ -262,6 +262,7 @@ class Campaign final {
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
     friend struct detail::Root;
+    friend struct InitiativeEvidence;
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus execute_initiative(const AgendaRequest &, AgendaReceipt &);
@@ -382,6 +383,15 @@ class Campaign final {
     [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
                                           const logistics::Act &);
     [[nodiscard]] std::optional<initiative::ProjectView> project(EntityId principal, std::uint64_t id) const;
+    // Core entry points for an authenticated player principal. The action and
+    // recipient select a declared opportunity, and a response binds exact terms.
+    [[nodiscard]] TimelineStatus propose_social(std::uint64_t id, EntityId player, EntityId recipient,
+                                               std::uint32_t action);
+    [[nodiscard]] std::optional<initiative::SocialProposal> social_proposal(EntityId principal,
+                                                                            std::uint64_t project) const;
+    [[nodiscard]] initiative::SocialProposals social_proposals(EntityId principal, std::uint64_t after = 0) const;
+    [[nodiscard]] TimelineStatus respond_social(std::uint64_t id, EntityId player, std::uint64_t proposal,
+                                               std::uint32_t terms, initiative::SocialResponse);
     [[nodiscard]] std::optional<initiative::Contribution> project_contribution(EntityId participant,
                                                                                 std::uint64_t checkpoint) const;
     [[nodiscard]] TimelineStatus cancel_project(std::uint64_t id, EntityId owner, std::uint64_t project);

@@ -126,6 +126,20 @@ void expand(const Catalog& catalog, Search& state, const PlanningView& view) {
         state.result = SearchResult::infeasible;
         return;
     }
+    // A selected method may span several logical ticks. Its guard can expire
+    // while the continuation is in the agenda, so recheck the selected path.
+    // Restart the provisional tree under the same cumulative expansion limit.
+    if (std::ranges::any_of(state.stack, [&](const auto& frame) {
+            const auto* method = chosen(catalog, frame);
+            return method && method->eligible_action &&
+                (!view.eligible || !view.eligible(view.input, method->eligible_action));
+        })) {
+        const auto root = state.stack.front().task;
+        state.stack.clear();
+        state.stack.push_back({root});
+        state.nodes.clear();
+        state.result = SearchResult::pending;
+    }
     unsigned expanded{};
     while (!state.stack.empty()) {
         auto& frame = state.stack.back();

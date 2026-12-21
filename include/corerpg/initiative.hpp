@@ -81,6 +81,8 @@ struct Catalog {
     std::vector<Rule> rules;
     std::vector<Task> tasks;
     std::vector<Method> methods;
+    // Optional Core principal controlled by the caller. Bound to the save descriptor.
+    EntityId player{};
 };
 
 enum class ProjectState : std::uint8_t {
@@ -100,5 +102,20 @@ struct Contribution {
     std::uint16_t role{};
     std::uint8_t node{};
 };
+
+struct SocialProposal {
+    std::uint64_t id{}, project{}, begin{}, end{};
+    std::uint32_t terms{};
+    EntityId initiator, recipient;
+    bool awaiting_player{};
+    bool operator==(const SocialProposal&) const = default;
+};
+
+struct SocialProposals {
+    std::vector<SocialProposal> items;
+    std::uint64_t total{}, next{};
+};
+
+enum class SocialResponse : std::uint8_t { accept = 1, decline };
 
 } // namespace corerpg::psych::initiative

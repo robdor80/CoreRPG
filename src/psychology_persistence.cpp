@@ -163,7 +163,8 @@ void describe_logistics(Bytes &out, const Policy &policy) {
 void describe_initiative(Bytes &out, const initiative::Catalog &catalog, const Policy &policy,
                          U last_entity) {
     auto bytes = i6::descriptor(catalog);
-    if (!bytes || !policy.logistics_rules || !policy.autonomy_rules || !policy.social_rules)
+    if (!bytes || catalog.player.value() > last_entity ||
+        !policy.logistics_rules || !policy.autonomy_rules || !policy.social_rules)
         throw Status::profile_incompatible;
     const auto &autonomy = *policy.autonomy_rules;
     for (const auto &rule : catalog.rules) {

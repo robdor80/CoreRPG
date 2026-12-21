@@ -285,6 +285,7 @@ TimelineStatus Campaign::resolve_decision(const AgendaRecord &event) {
     const auto &trigger = std::get<AgendaDecisionWake>(event.request.payload);
     const auto &rules = *root->policy().autonomy_rules;
     const auto actor = event.request.actor;
+    if (root->player_controlled(actor) && !trigger.requested_action) return no_change;
     const auto id = event.request.key.id;
     const auto *old = root->block().intentions.get(actor);
     if (old && trigger.trigger == DecisionTrigger::boundary && old->review != id)

@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <string>
 
 namespace corerpg::detail::i6 {
@@ -153,6 +154,80 @@ TEST(InitiativePlanning, DeclaredMethodPredicatePrecedesLeafValidation) {
     }
     c.methods.front().version = 1;
     EXPECT_FALSE(descriptor(c));
+}
+
+TEST(InitiativePlanning, IndependentEnumerationAndChangedGuardBetweenPages) {
+    auto c = catalog();
+    c.tasks.push_back({3, 1, Domain::activity, 2, 1});
+    c.tasks.push_back({4, 1, Domain::activity, 3, 1});
+    c.methods = {{1, 1, 1, 0, {{4, 0}}}, {2, 2, 1, 1, {}, 7}, {3, 1, 1, 2, {{3, 0}, {2, 1}}}};
+    c.methods[1].children.assign(9, {2, 0});
+    ASSERT_TRUE(descriptor(c));
+
+    // Exhaustively enumerate this reduced catalog without using search
+    // frames, the wire resume code or the production leaf projection.
+    const auto enumerate = [&](bool guard) {
+        using Sequence = std::vector<std::uint32_t>;
+        std::function<std::vector<Sequence>(std::uint32_t)> all = [&](std::uint32_t id) {
+            const auto& declaration = c.tasks.at(id - 1);
+            if (declaration.domain != Domain::compound) {
+                if (declaration.operation == 3) return std::vector<Sequence>{};
+                return std::vector<Sequence>{{declaration.operation}};
+            }
+            std::vector<Sequence> results;
+            for (const auto& method : c.methods) {
+                if (method.task != id || (method.eligible_action && !guard)) continue;
+                std::vector<Sequence> prefixes(1);
+                for (const auto& child : method.children) {
+                    std::vector<Sequence> longer;
+                    const auto suffixes = all(child.task);
+                    for (const auto& prefix : prefixes)
+                        for (const auto& suffix : suffixes) {
+                            longer.push_back(prefix);
+                            longer.back().insert(longer.back().end(), suffix.begin(), suffix.end());
+                        }
+                    prefixes = std::move(longer);
+                }
+                results.insert(results.end(), prefixes.begin(), prefixes.end());
+            }
+            return results;
+        };
+        return all(1);
+    };
+    bool guard = true;
+    const PlanningView view{&guard, EntityId{2}, EntityId{3},
+        [](const void*, const Task& task, std::span<const Node>, std::uint32_t) {
+            return task.operation == 3 ? Feasibility::infeasible : Feasibility::eligible;
+        },
+        [](const void* input, std::uint32_t action) { return action == 7 && *static_cast<const bool*>(input); }};
+    const auto operations = [](const Search& search) {
+        std::vector<std::uint32_t> result;
+        for (const auto& node : search.nodes) result.push_back(node.definition);
+        return result;
+    };
+    Search pending{10, 4, 1, 1, 0, 0, SearchResult::pending, {{1}}, {}};
+    expand(c, pending, view);
+    ASSERT_EQ(pending.result, SearchResult::pending);
+    ASSERT_EQ(pending.examined, page_expansions);
+    auto stable = pending;
+    expand(c, stable, view);
+    ASSERT_EQ(stable.result, SearchResult::found);
+    ASSERT_EQ(enumerate(true).size(), 2u);
+    EXPECT_EQ(operations(stable), enumerate(true).front());
+    guard = false;
+    expand(c, pending, view);
+    ASSERT_EQ(pending.result, SearchResult::found);
+    ASSERT_EQ(enumerate(false).size(), 1u);
+    EXPECT_EQ(operations(pending), enumerate(false).front());
+    EXPECT_EQ(pending.nodes.back().predecessors, 1u);
+    EXPECT_GT(pending.examined, page_expansions);
+
+    Plan cycle{10, 1, pending.nodes};
+    cycle.nodes.front().predecessors = 2;
+    EXPECT_FALSE(plan_matches(c, cycle));
+    auto recursive = c;
+    recursive.methods[0].children = {{1, 0}};
+    EXPECT_FALSE(descriptor(recursive));
 }
 
 } // namespace

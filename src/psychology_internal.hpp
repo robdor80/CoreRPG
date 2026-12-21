@@ -236,6 +236,9 @@ struct Initiatives {
     Index<std::tuple<EntityId, U, U>, U> pending;
     Index<U, initiative::ProjectView> projects;
     Index<U, U> proposals;
+    Index<std::pair<EntityId, U>, U> social_audience;
+    struct PlayerReply { U confirmation{}, answer{}; };
+    Index<U, PlayerReply> player_replies;
     Index<U, U> controls;
     [[nodiscard]] bool available(InitiativeKey, std::uint32_t rule, U episode, U tick) const noexcept;
     void opened(InitiativeKey, std::uint32_t rule, InitiativeEntry);
@@ -248,6 +251,9 @@ struct Root {
     Initiatives initiatives;
     U initiative_window{};
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    [[nodiscard]] bool player_controlled(EntityId actor) const noexcept {
+        return initiative_rules && actor.is_valid() && initiative_rules->player == actor;
+    }
     void rebuild_logistics(const Block &);
     void replay_initiative(Block &, const AgendaRecord &);
     void rebuild_pending_initiatives(Block &);

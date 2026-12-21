@@ -3,6 +3,16 @@
 #include <gtest/gtest.h>
 #include <corerpg/history.hpp>
 #include "persistence_internal.hpp"
+#include "psychology_internal.hpp"
+
+namespace corerpg::psych {
+struct InitiativeEvidence {
+    static auto random(const Campaign& campaign) {
+        const auto snapshot = Persistence::capture(campaign.root->world, campaign.root->rng);
+        return std::pair{snapshot.master_seed, snapshot.streams};
+    }
+};
+}
 
 namespace {
 using namespace initiative_fixture;
@@ -108,10 +118,21 @@ TEST(InitiativePersistence, UnobservedStockDoesNotChangeSelectionAndInterestDoes
         demand.terms = 1;
         if (campaign.provision(2, 3, buyer, demand) != completed) throw std::runtime_error("initiative stimulus");
         until(campaign, 25);
+        const auto visible = campaign.decision_view(buyer, buyer);
+        const auto recall = campaign.recall(buyer, buyer, {}, nullptr, 1);
+        if (!visible || !recall || !recall->next) throw std::runtime_error("initiative decision projection");
+        const auto next = campaign.recall(buyer, buyer, {}, &*recall->next, 64);
+        if (!next) throw std::runtime_error("initiative decision cursor");
+        const auto selected = autonomy::select(visible->options(), visible->tick);
+        const auto objectives = campaign.social_view(buyer, buyer,
+            {memory::Access::personal, memory::Use::owner, social::Kind::objectives}, nullptr, 1);
+        if (!objectives) throw std::runtime_error("initiative objective projection");
         for (U id = 1; id <= campaign.last_agenda_id(); ++id)
             if (const auto view = campaign.project(buyer, id))
                 return std::tuple{view->state, view->stages, view->completed, view->id,
-                    campaign.last_agenda_id(), campaign.now()};
+                    campaign.last_agenda_id(), campaign.now(), visible->count, selected.choice, recall->items,
+                    next->items, bool(next->next), std::vector(objectives->items().begin(), objectives->items().end()),
+                    bool(objectives->next()), corerpg::psych::InitiativeEvidence::random(campaign)};
         throw std::runtime_error("initiative did not open");
     };
     const auto original = run(10, 1);
@@ -120,6 +141,103 @@ TEST(InitiativePersistence, UnobservedStockDoesNotChangeSelectionAndInterestDoes
     EXPECT_EQ(std::get<0>(original), initiative::ProjectState::achieved);
     EXPECT_EQ(std::get<1>(original), 1u);
     EXPECT_EQ(std::get<1>(run(10, 2)), 2u);
+}
+
+TEST(InitiativePersistence, RememberedExperienceAndCurrentObligationIndependentlyRankInitiative) {
+    auto policy = project_policy();
+    auto& ai = policy.autonomy_rules->catalog;
+    ai[1].weights = {};
+    auto remembered = ai[1];
+    remembered.action = 7;
+    remembered.remembered_kind = 2;
+    remembered.weights[static_cast<std::size_t>(autonomy::Signal::memory)] = 1;
+    ai.push_back(remembered);
+    auto duty = ai[1];
+    duty.action = 8;
+    duty.objective = 2;
+    duty.obligation = 1;
+    ai.push_back(duty);
+    auto forbidden = remembered;
+    forbidden.action = 9;
+    forbidden.credential = FactKey{outsider};
+    forbidden.weights[static_cast<std::size_t>(autonomy::Signal::memory)] = 100;
+    ai.push_back(forbidden);
+    policy.memory_rules->observe = [](const Input& input, std::optional<memory::Observation>& out) noexcept {
+        const auto* transfer = personal_fixture::transfer(input.terminal.request);
+        auto& observation = out.emplace();
+        observation.kind = transfer && transfer->action_kind == 1 ? 2 : 1;
+        observation.claim = {90, 2, 1, memory::Meaning::number, 1};
+        observation.channel = memory::Channel::participation;
+        observation.role = memory::Role::support;
+        observation.observed = input.terminal.request.key.due;
+        observation.confidence = 80;
+        observation.relevance = 10;
+        if (observation.kind == 2) observation.interpretation = transfer->magnitude == 1 ? 0 : 20;
+        return true;
+    };
+    policy.social_rules->reserve = [](const AgendaRequest& event, EntityId) noexcept {
+        const auto* transfer = personal_fixture::transfer(event);
+        return transfer && transfer->action_kind == 3 ? social::Plan{0, 0, true} : social::Plan{};
+    };
+    policy.social_rules->evaluate = [](const social::Experience& input, social::Effects& effects) noexcept {
+        if (input.now == 2) effects.objective = social::Change{0, {2, 0}};
+        return true;
+    };
+    auto spec = two_sessions();
+    spec.rules.front().root = 1;
+    auto second = spec.rules.front();
+    second.id = 2;
+    second.action = 7;
+    second.root = 2;
+    spec.rules.push_back(second);
+    auto third = second;
+    third.id = 3;
+    third.action = 8;
+    third.root = 3;
+    spec.rules.push_back(third);
+    auto fourth = third;
+    fourth.id = 4;
+    fourth.action = 9;
+    fourth.priority = 99;
+    spec.rules.push_back(fourth);
+    spec.tasks.push_back({3, 1, initiative::Domain::compound});
+    spec.methods.push_back({2, 1, 3, 0, {{1, 0}, {1, 1}, {1, 2}}});
+    for (const auto [positive_memory, obligation, expected] : std::array{
+            std::tuple{false, false, 1u}, std::tuple{true, false, 2u}, std::tuple{false, true, 3u}}) {
+        SCOPED_TRACE(expected);
+        Campaign historical;
+        ASSERT_TRUE(seed_inventory(historical, policy));
+        auto enrollment = personal_fixture::gift(1, 1, 1, buyer, false);
+        auto& effect = std::get<AgendaTransfer>(enrollment.payload);
+        effect.provenance = 97;
+        effect.magnitude = positive_memory ? 2 : 1;
+        ASSERT_EQ(historical.schedule(enrollment), completed);
+        if (obligation) {
+            auto assignment = personal_fixture::gift(2, 2, 3, buyer, false);
+            std::get<AgendaTransfer>(assignment.payload).provenance = 97;
+            ASSERT_EQ(historical.schedule(assignment), completed);
+        }
+        until(historical, 2);
+        Campaign campaign;
+        Migration migration{};
+        ASSERT_EQ(campaign.enable_initiative(historical.serialize_once(), inventory_profile(), policy,
+            spec, branch, migration, config().limits), ok);
+        auto demand = operation(freight::Operation::need);
+        demand.scope = market;
+        demand.account = destination;
+        demand.quantity = 8;
+        demand.terms = 1;
+        ASSERT_EQ(campaign.provision(campaign.last_agenda_id() + 1, 3, buyer, demand), completed);
+        until(campaign, 38);
+        unsigned matched{};
+        for (U id = 1; id <= campaign.last_agenda_id(); ++id)
+            if (const auto project = campaign.project(buyer, id)) {
+                ++matched;
+                EXPECT_EQ(project->completed, expected);
+                EXPECT_EQ(project->state, initiative::ProjectState::achieved);
+            }
+        EXPECT_EQ(matched, 1u);
+    }
 }
 
 TEST(InitiativePersistence, ObservedDemandStartsAndCompletesTwoSessionsWithoutDriverDecisions) {
@@ -400,6 +518,123 @@ TEST(InitiativePersistence, SharedTermsRequireTheRecipientsOwnAcceptance) {
     }
 }
 
+TEST(InitiativePersistence, PlayerProposesAndAnswersThroughCore) {
+    using Answer = initiative::SocialResponse;
+    for (const auto [outgoing, answer] : std::array{
+            std::pair{true, std::optional<Answer>{}},
+            std::pair{false, std::optional{Answer::accept}},
+            std::pair{false, std::optional{Answer::decline}},
+            std::pair{false, std::optional<Answer>{}}}) {
+        SCOPED_TRACE(outgoing);
+        SCOPED_TRACE(answer ? static_cast<unsigned>(*answer) : 0u);
+        auto policy = project_policy();
+        auto& procedure = policy.autonomy_rules->procedures.back();
+        procedure.contact = autonomy::Contact::cooperation;
+        procedure.participants = 2;
+        // The player can accept despite the NPC callback veto. On the silent
+        // path the callback would accept if the engine consulted it.
+        if (outgoing)
+            policy.autonomy_rules->consent = [](EntityId actor, EntityId, autonomy::Contact,
+                                                const autonomy::Candidate&) noexcept { return actor != buyer; };
+        else if (answer)
+            policy.autonomy_rules->consent = [](EntityId actor, EntityId, autonomy::Contact,
+                                                const autonomy::Candidate&) noexcept { return actor != seller; };
+        policy.autonomy_rules->manifest.push_back(static_cast<std::uint8_t>(outgoing ? 1 : answer ? 2 : 3));
+        const std::array known{std::pair{buyer, seller}, std::pair{seller, buyer}, std::pair{buyer, market}};
+        Campaign historical;
+        ASSERT_TRUE(seed_inventory(historical, policy, 0, 8, 0, false, {}, 10, known));
+        for (const auto actor : {buyer, seller}) {
+            auto enrollment = personal_fixture::gift(historical.last_agenda_id() + 1, 1, 1, actor, false);
+            std::get<AgendaTransfer>(enrollment.payload).provenance = 97;
+            ASSERT_EQ(historical.schedule(enrollment), completed);
+        }
+        until(historical, 1);
+        auto spec = catalog();
+        spec.player = outgoing ? buyer : seller;
+        spec.rules.front() = {1, 1, outgoing ? 6u : 3u, 4, market, seller,
+            outgoing ? initiative::Trigger::opportunity : initiative::Trigger::memory,
+            outgoing ? 6u : 3u, 1, 40, 6, 8};
+        spec.tasks.front() = {1, 1, initiative::Domain::activity, 6, 1, true};
+        Campaign campaign;
+        Migration migration{};
+        ASSERT_EQ(campaign.enable_initiative(historical.serialize_once(), inventory_profile(), policy,
+            spec, branch, migration, config().limits), ok);
+        const auto first = campaign.last_agenda_id() + 1;
+        if (outgoing) {
+            EXPECT_EQ(campaign.propose_social(first, outsider, seller, 6), authorization_required);
+            EXPECT_EQ(campaign.propose_social(first, buyer, outsider, 6), authorization_required);
+            ASSERT_EQ(campaign.propose_social(first, buyer, seller, 6), completed);
+            EXPECT_EQ(campaign.propose_social(first, buyer, seller, 6), no_change);
+        } else {
+            auto stimulus = personal_fixture::gift(first, 3, 3, seller, false);
+            auto& effect = std::get<AgendaTransfer>(stimulus.payload);
+            effect.source = buyer;
+            effect.provenance = 97;
+            stimulus.actor = buyer;
+            stimulus.lifecycle->recipients = {buyer};
+            ASSERT_EQ(campaign.schedule(stimulus), completed);
+            until(campaign, 12);
+            U project{};
+            for (U id = first; id <= campaign.last_agenda_id(); ++id)
+                if (campaign.project(buyer, id)) project = id;
+            ASSERT_NE(project, 0u);
+            const auto offer = campaign.social_proposal(seller, project);
+            ASSERT_TRUE(offer);
+            EXPECT_EQ(offer->initiator, buyer);
+            EXPECT_EQ(offer->recipient, seller);
+            EXPECT_TRUE(offer->awaiting_player);
+            EXPECT_EQ(campaign.social_proposals(seller).items, std::vector{*offer});
+            EXPECT_EQ(campaign.social_proposals(seller).total, 1u);
+            EXPECT_EQ(campaign.social_proposals(seller).next, 0u);
+            EXPECT_TRUE(campaign.social_proposals(seller, project).items.empty());
+            EXPECT_EQ(campaign.social_proposals(seller, project).total, 1u);
+            EXPECT_TRUE(campaign.social_proposals(outsider).items.empty());
+            EXPECT_EQ(campaign.social_proposals(outsider).total, 0u);
+            EXPECT_EQ(campaign.social_proposals(outsider).next, 0u);
+            EXPECT_FALSE(campaign.social_proposal(outsider, project));
+            EXPECT_FALSE(campaign.social_proposal(outsider, UINT64_MAX));
+            EXPECT_FALSE(campaign.activity(seller, seller));
+            const auto id = campaign.last_agenda_id() + 1;
+            EXPECT_EQ(campaign.respond_social(id, outsider, offer->id, offer->terms, Answer::accept),
+                authorization_required);
+            EXPECT_EQ(campaign.respond_social(id, seller, offer->id, offer->terms + 1, Answer::accept),
+                authorization_required);
+            if (answer) {
+                ASSERT_EQ(campaign.respond_social(id, seller, offer->id, offer->terms, *answer), completed);
+                EXPECT_EQ(campaign.respond_social(id, seller, offer->id, offer->terms, *answer), no_change);
+                EXPECT_EQ(campaign.respond_social(id + 1, seller, offer->id, offer->terms, *answer),
+                    authorization_required);
+            }
+        }
+        const auto pending = campaign.serialize_once();
+        ASSERT_FALSE(pending.empty());
+        Campaign restored;
+        auto different_player = spec;
+        different_player.player = outsider;
+        EXPECT_EQ(restored.restore_initiative(pending, inventory_profile(), policy,
+            different_player, branch, config().limits), CampaignArchiveStatus::profile_incompatible);
+        ASSERT_EQ(restored.restore_initiative(pending, inventory_profile(), policy,
+            spec, branch, config().limits), ok);
+        EXPECT_EQ(restored.serialize_once(), pending);
+        until(campaign, 50);
+        until(restored, 50);
+        EXPECT_EQ(restored.serialize_once(), campaign.serialize_once());
+        const auto expected = outgoing || answer == Answer::accept ? initiative::ProjectState::achieved :
+            answer ? initiative::ProjectState::rejected : initiative::ProjectState::expired;
+        unsigned projects{};
+        for (U id = first; id <= restored.last_agenda_id(); ++id) {
+            if (const auto project = restored.project(buyer, id)) {
+                ++projects;
+                EXPECT_EQ(project->state, expected);
+                EXPECT_FALSE(restored.social_proposal(seller, id));
+            }
+        }
+        EXPECT_EQ(projects, 1u);
+        EXPECT_EQ(restored.usage().active_states, 0u);
+        EXPECT_EQ(bool(restored.activity(seller, seller)), expected == initiative::ProjectState::achieved);
+    }
+}
+
 TEST(InitiativePersistence, LogisticsLeafUsesAccreditedReplenishmentAndKeepsStockSeparate) {
     auto policy = project_policy();
     auto spec = two_sessions();
@@ -661,6 +896,120 @@ TEST(InitiativePersistence, AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcome
         EXPECT_EQ(restored.stock(buyer, origin)->remaining, 8u);
         EXPECT_EQ(restored.usage().active_states, 0u);
     }
+}
+
+TEST(InitiativePersistence, SharedScienceProjectReviewsThreeDistinctTrialsAfterRestore) {
+    auto policy = project_policy();
+    auto& ai = *policy.autonomy_rules;
+    const auto candidate = ai.catalog.back();
+    const auto session = ai.procedures.back();
+    ai.catalog.pop_back();
+    ai.procedures.pop_back();
+    const std::array meters{destination, second_source, seller_money};
+    for (unsigned index = 0; index < meters.size(); ++index) {
+        auto action = candidate;
+        auto trial = session;
+        action.action = trial.action = 6 + index;
+        trial.provenance = 25 + index;
+        trial.contact = autonomy::Contact::cooperation;
+        trial.participants = 2;
+        trial.recipe_version = 1;
+        trial.stages.front().operation = production::Operation::sink;
+        trial.stages.front().materials = {{origin, 2, true}};
+        trial.stages.front().trial = {meters[index], 3, 7};
+        ai.catalog.push_back(action);
+        ai.procedures.push_back(trial);
+    }
+    policy.organization_rules->units[1].steward = substitute;
+    const std::array known{std::pair{buyer, seller}, std::pair{seller, buyer}, std::pair{buyer, market},
+        std::pair{buyer, origin}, std::pair{seller, origin}, std::pair{buyer, destination},
+        std::pair{seller, destination}, std::pair{buyer, second_source}, std::pair{seller, second_source},
+        std::pair{buyer, seller_money}, std::pair{seller, seller_money}};
+    Campaign historical;
+    ASSERT_TRUE(seed_inventory(historical, policy, 2, 8, 7, false, {}, 5, known));
+    for (const auto actor : {buyer, seller}) {
+        auto enrollment = personal_fixture::gift(historical.last_agenda_id() + 1, 1, 1, actor, false);
+        std::get<AgendaTransfer>(enrollment.payload).provenance = 97;
+        ASSERT_EQ(historical.schedule(enrollment), completed);
+    }
+    until(historical, 1);
+    auto spec = catalog();
+    spec.rules.front() = {1, 1, 3, 4, market, seller, initiative::Trigger::memory, 3, 4, 100, 6, 8, true};
+    spec.tasks = {{1, 1, initiative::Domain::production, 6, 1, true},
+        {2, 1, initiative::Domain::production, 7, 1, true},
+        {3, 1, initiative::Domain::production, 8, 1, true}, {4, 1, initiative::Domain::compound}};
+    spec.methods = {{1, 1, 4, 0, {{1, 0}, {2, 1}, {3, 2}}}};
+    Campaign world;
+    Migration report{};
+    ASSERT_EQ(world.enable_initiative(historical.serialize_once(), inventory_profile(), policy,
+        spec, branch, report, config().limits), ok);
+    auto observation = personal_fixture::gift(world.last_agenda_id() + 1, 3, 3, seller, false);
+    auto& evidence = std::get<AgendaTransfer>(observation.payload);
+    evidence.source = buyer;
+    evidence.provenance = 97;
+    observation.actor = buyer;
+    observation.lifecycle->recipients = {buyer};
+    ASSERT_EQ(world.schedule(observation), completed);
+
+    std::array<Bytes, 3> cuts;
+    for (U tick = 4; tick <= 70; ++tick) {
+        until(world, tick);
+        const auto balance = world.stock(buyer, origin)->remaining;
+        ASSERT_GE(balance, 4u);
+        ASSERT_EQ(balance % 2, 0u);
+        if (balance == 10) continue;
+        auto& cut = cuts[(8 - balance) / 2];
+        if (!cut.empty()) continue;
+        cut = world.serialize_once();
+        ASSERT_FALSE(cut.empty());
+        const auto work = world.activity(buyer, buyer);
+        ASSERT_TRUE(work);
+        EXPECT_TRUE(world.material_receipt(buyer, work->checkpoint));
+        for (U id = work->checkpoint; id <= world.last_agenda_id(); ++id)
+            EXPECT_FALSE(world.experiment_result(substitute, id));
+    }
+    const auto final = world.serialize_once();
+    for (const auto& cut : cuts) {
+        ASSERT_FALSE(cut.empty());
+        Campaign restored;
+        ASSERT_EQ(restored.restore_initiative(cut, inventory_profile(), policy, spec, branch, config().limits), ok);
+        EXPECT_EQ(restored.capture().serialize(), cut);
+        until(restored, 70);
+        EXPECT_EQ(restored.serialize_once(), final);
+    }
+    const std::array outcomes{production::Outcome::unfavorable, production::Outcome::inconclusive,
+        production::Outcome::favorable};
+    unsigned checkpoints{}, reviews{}, projects{};
+    for (U id = 1; id <= world.last_agenda_id(); ++id) {
+        if (const auto receipt = world.material_receipt(buyer, id); receipt && receipt->batch.trial.measurement.is_valid()) {
+            ASSERT_LT(checkpoints, outcomes.size());
+            EXPECT_EQ(receipt->batch.trial.measurement, meters[checkpoints]);
+            EXPECT_EQ(receipt->receipt.intervention, static_cast<U>(outcomes[checkpoints]));
+            ASSERT_EQ(receipt->batch.movements.size(), 1u);
+            EXPECT_EQ(receipt->batch.movements.front().quantity, 2u);
+            EXPECT_TRUE(world.project_contribution(buyer, id));
+            EXPECT_TRUE(world.project_contribution(seller, id));
+            EXPECT_FALSE(world.project_contribution(substitute, id));
+            EXPECT_FALSE(world.material_receipt(outsider, id));
+            ++checkpoints;
+        }
+        if (const auto outcome = world.experiment_result(substitute, id)) {
+            ASSERT_LT(reviews, outcomes.size());
+            EXPECT_EQ(*outcome, outcomes[reviews++]);
+            EXPECT_FALSE(world.experiment_result(buyer, id));
+            EXPECT_FALSE(world.experiment_result(seller, id));
+        }
+        if (const auto project = world.project(buyer, id)) {
+            ++projects;
+            EXPECT_EQ(project->state, initiative::ProjectState::achieved);
+            EXPECT_EQ(project->completed, 3u);
+        }
+    }
+    EXPECT_EQ(checkpoints, 3u);
+    EXPECT_EQ(reviews, 3u);
+    EXPECT_EQ(projects, 1u);
+    EXPECT_EQ(world.usage().active_states, 0u);
+    EXPECT_EQ(world.stock(buyer, origin)->remaining, 4u);
 }
 
 } // namespace

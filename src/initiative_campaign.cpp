@@ -97,8 +97,25 @@ bool recognized(const Root& root, EntityId actor, EntityId entity) noexcept {
     return actor == entity || corerpg::detail::known_entity(root.world.knowledge_of(actor), entity);
 }
 
+bool player_opportunity(const Root& root, const initiative::Rule& rule, U action) {
+    if (!action || rule.trigger != initiative::Trigger::opportunity ||
+        rule.kind != action || rule.action != action || !rule.scope.is_valid() || !rule.object.is_valid())
+        return false;
+    if (std::ranges::count_if(root.initiative_rules->rules, [action](const auto& entry) {
+            return entry.trigger == initiative::Trigger::opportunity && entry.kind == action && entry.action == action;
+        }) != 1) return false;
+    const auto* task = find_task(*root.initiative_rules, rule.root);
+    if (!task || !task->initiative_only || task->domain != initiative::Domain::activity || task->operation != action)
+        return false;
+    const auto& procedures = root.policy().autonomy_rules->procedures;
+    const auto procedure = std::ranges::find(procedures, action, &autonomy::Procedure::action);
+    return procedure != procedures.end() && procedure->contact != autonomy::Contact::individual;
+}
+
 bool granted(const Root& root, EntityId actor, const initiative::Rule& rule, const Cause& cause,
              U scope, U object, U tick) {
+    if (root.player_controlled(actor) && (cause.trigger != initiative::Trigger::opportunity ||
+        !player_opportunity(root, rule, cause.kind))) return false;
     const auto& social = *root.policy().social_rules;
     const auto access = social.definitions[rule.goal - 1].access;
     if (!social.grant(root.world, actor, actor, memory::Use::owner, access)) return false;
@@ -151,6 +168,8 @@ bool opening_matches(const Root& root, const AgendaRequest& request, const initi
     const auto* observed_event = root.timeline.find(selection->request.causes.back().id);
     const auto source = observed_event ? observed(*observed_event, request.actor) : std::nullopt;
     return source && source->episode == value.episode && match(rule, *source, value.scope, value.object) &&
+        (!root.player_controlled(request.actor) || (source->trigger == initiative::Trigger::opportunity &&
+            player_opportunity(root, rule, source->kind))) &&
         value.end - observed_event->request.key.due <= rule.window;
 }
 
@@ -338,9 +357,50 @@ bool proposal_matches(const Root& root, const AgendaRecord& event, const i6::Pro
     });
 }
 
+U response_confirmation(const Timeline& timeline, const AgendaRequest& request,
+                        const AgendaRecord& offer, const i6::Response& response) {
+    for (const auto& edge : request.causes) {
+        const auto* prior = timeline.find(edge.id);
+        const auto* accepted = i6::get<i6::Response>(prior);
+        if (accepted && edge.kind == CauseKind::association && prior->request.actor == offer.request.actor &&
+            prior->receipt.state == TimedState::accepted && accepted->result == i6::ResponseResult::accept &&
+            accepted->proposal == response.proposal && accepted->terms == response.terms)
+            return edge.id;
+    }
+    return 0;
+}
+
+bool response_matches(const Timeline& timeline, const AgendaRequest& request, const i6::Response& response) {
+    const auto* offer = timeline.find(response.proposal);
+    const auto* proposal = i6::get<i6::Proposal>(offer);
+    if (!proposal || offer->receipt.state != TimedState::accepted ||
+        proposal->project != response.project || proposal->terms != response.terms ||
+        request.key.due >= proposal->end) return false;
+    if (request.actor == offer->request.actor) return request.key.due - offer->request.key.due == 1;
+    return request.actor.value() == proposal->participant && request.key.due >= proposal->begin - 1 &&
+        response_confirmation(timeline, request, *offer, response);
+}
+
 bool publishes_progress(const i6::Act& act) {
     return std::holds_alternative<i6::Plan>(act) || std::holds_alternative<i6::Milestone>(act) ||
         std::holds_alternative<i6::Proposal>(act) || std::holds_alternative<i6::Review>(act);
+}
+
+void clear_audience(Initiatives& index, const Timeline& timeline, U project) {
+    const auto* id = index.proposals.get(project);
+    const auto* event = id ? timeline.find(*id) : nullptr;
+    if (const auto* offer = i6::get<i6::Proposal>(event)) {
+        index.social_audience.erase({event->request.actor, project});
+        index.social_audience.erase({EntityId{offer->participant}, project});
+    }
+}
+
+void publish_proposal(Initiatives& index, const Timeline& timeline, const AgendaRequest& request,
+                      const i6::Proposal& proposal) {
+    clear_audience(index, timeline, proposal.project);
+    index.proposals.put(proposal.project, request.key.id);
+    index.social_audience.put({request.actor, proposal.project}, request.key.id);
+    index.social_audience.put({EntityId{proposal.participant}, proposal.project}, request.key.id);
 }
 
 std::optional<U> add(U tick, U delay) noexcept {
@@ -520,18 +580,15 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
         const auto next = projected(index, act);
         if (!next) return invalid_request;
         index.projects.put(next->id, *next);
+        clear_audience(index, root->timeline, next->id);
         index.closed(index_key, rule->id, close->cooldown);
         attach(*root, std::move(staged));
         root->initiatives = std::move(index);
         if (changed) receipt.revision_after = ++root->world.revision_;
     } else if (const auto* response = std::get_if<i6::Response>(&act)) {
         const auto* offer = root->timeline.find(response->proposal);
+        if (!response_matches(root->timeline, request, *response)) return invalid_request;
         const auto* proposal = i6::get<i6::Proposal>(offer);
-        const auto* origin = root->timeline.find(response->project);
-        if (!proposal || !i6::get<i6::Open>(origin) || offer->receipt.state != TimedState::accepted ||
-            proposal->project != response->project || response->terms != proposal->terms ||
-            (actor != offer->request.actor && actor.value() != proposal->participant))
-            return invalid_request;
         if (response->result == i6::ResponseResult::accept) {
             const auto context = work_cause(root->timeline, *offer);
             const auto* plan = i6::get<i6::Plan>(context.plan);
@@ -546,12 +603,16 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
                 view.count != 1 || !view.candidates[0].gates.allow() ||
                 request.key.due < view.candidates[0].begin || request.key.due >= view.candidates[0].end ||
                 !rules.permit(root->world, actor, view.candidates[0].key, request.key.due) ||
-                !rules.consent(actor, offer->request.actor, procedure->contact, view.candidates[0])) {
+                (!root->player_controlled(actor) &&
+                    !rules.consent(actor, offer->request.actor, procedure->contact, view.candidates[0]))) {
                 receipt.state = TimedState::rejected;
                 receipt.rejection = ActionRejection::precondition_failed;
                 return completed;
             }
         }
+        if (actor == offer->request.actor && response->result == i6::ResponseResult::accept &&
+            root->player_controlled(EntityId{proposal->participant}))
+            root->initiatives.player_replies.put(response->proposal, {request.key.id, 0});
         receipt.intervention = static_cast<U>(response->result);
     } else if (std::holds_alternative<i6::Evaluation>(act) || std::holds_alternative<i6::Search>(act)) {
         receipt.state = TimedState::no_change;
@@ -561,8 +622,8 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
         if (!next) return invalid_request;
         auto index = root->initiatives;
         index.projects.put(next->id, *next);
-        if (std::holds_alternative<i6::Proposal>(act))
-            index.proposals.put(next->id, request.key.id);
+        if (const auto* proposal = std::get_if<i6::Proposal>(&act))
+            publish_proposal(index, root->timeline, request, *proposal);
         root->initiatives = std::move(index);
     }
     receipt.state = TimedState::accepted;
@@ -615,6 +676,7 @@ void Root::replay_initiative(Block &block, const AgendaRecord &event) {
         const auto next = projected(initiatives, extension->act);
         require(next.has_value());
         initiatives.projects.put(next->id, *next);
+        clear_audience(initiatives, timeline, next->id);
         initiatives.closed(index_key, rule->id, close->cooldown);
     } else if (const auto* search = std::get_if<i6::Search>(&extension->act)) {
         const auto* origin = timeline.find(search->project);
@@ -684,17 +746,25 @@ void Root::replay_initiative(Block &block, const AgendaRecord &event) {
     } else if (const auto* response = std::get_if<i6::Response>(&extension->act)) {
         const auto* offer = timeline.find(response->proposal);
         const auto* proposal = i6::get<i6::Proposal>(offer);
-        require(proposal && response->terms == proposal->terms && response->project == proposal->project &&
-            request.key.due < proposal->end &&
-            (actor == offer->request.actor || actor.value() == proposal->participant));
+        require(response_matches(timeline, request, *response));
+        if (player_controlled(EntityId{proposal->participant})) {
+            if (actor == offer->request.actor) {
+                if (event.receipt.state == TimedState::accepted && response->result == i6::ResponseResult::accept)
+                    initiatives.player_replies.put(response->proposal, {request.key.id, 0});
+            } else {
+                const auto* reply = initiatives.player_replies.get(response->proposal);
+                require(reply && (!reply->answer || reply->answer == request.key.id));
+                initiatives.player_replies.put(response->proposal, {reply->confirmation, request.key.id});
+            }
+        }
     } else
         require(std::holds_alternative<i6::Evaluation>(extension->act));
     if (event.receipt.state == TimedState::accepted && publishes_progress(extension->act)) {
         const auto next = projected(initiatives, extension->act);
         require(next.has_value());
         initiatives.projects.put(next->id, *next);
-        if (std::holds_alternative<i6::Proposal>(extension->act))
-            initiatives.proposals.put(next->id, request.key.id);
+        if (const auto* proposal = std::get_if<i6::Proposal>(&extension->act))
+            publish_proposal(initiatives, timeline, request, *proposal);
     }
 }
 
@@ -1000,13 +1070,14 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
         if (procedure == policy.procedures.end()) return invalid_request;
         const bool consent = projected.count == 1 && projected.candidates[0].gates.allow() &&
             policy.permit(root->world, actor, projected.candidates[0].key, now()) &&
-            policy.consent(actor, actor, procedure->contact, projected.candidates[0]);
+            (root->player_controlled(actor) || policy.consent(actor, actor, procedure->contact, projected.candidates[0]));
         return append_initiative(request_for(actor, *next, id, i6::Response{proposal->project, current,
             actor.value(), proposal->terms, consent ? i6::ResponseResult::accept : i6::ResponseResult::decline},
             {{proposal->project, CauseKind::association}, {current, CauseKind::association}}));
     }
 
     if (const auto* response = std::get_if<i6::Response>(&act)) {
+        if (event.receipt.state == TimedState::no_change) return no_change;
         const auto* offer = timeline.find(response->proposal);
         const auto* proposal = i6::get<i6::Proposal>(offer);
         const auto* original = timeline.find(response->project);
@@ -1047,6 +1118,10 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
         const auto& policy = *root->policy().autonomy_rules;
         const auto procedure = std::ranges::find(policy.procedures, action, &autonomy::Procedure::action);
         if (actor == owner) {
+            if (root->player_controlled(peer))
+                return append_initiative(request_for(owner, proposal->end, id,
+                    i6::Close{response->project, open->cooldown, plan->generation, i6::CloseResult::expired},
+                    {{response->project, CauseKind::association}, {current, CauseKind::association}}));
             const auto projected = project_decision(peer, action, true);
             const bool consent = procedure != policy.procedures.end() && projected.count == 1 &&
                 recognized(*root, peer, owner) && projected.candidates[0].gates.allow() &&
@@ -1336,6 +1411,93 @@ TimelineStatus Campaign::withdraw_project(U id, EntityId participant, U project)
         return append_initiative(request_for(participant, now() + 1, id,
             i6::Withdraw{project, *proposal, offer->terms},
             {{project, CauseKind::association}, {*proposal, CauseKind::association}}));
+    } catch (const std::bad_alloc&) {
+        return allocation_failure;
+    }
+}
+
+TimelineStatus Campaign::propose_social(U id, EntityId player, EntityId recipient, std::uint32_t action) {
+    if (!root || !root->player_controlled(player)) return authorization_required;
+    if (root->partial() || now() == UINT64_MAX || !recipient.is_valid() || player == recipient || !action)
+        return invalid_request;
+    const auto& rules = root->initiative_rules->rules;
+    const auto rule = std::ranges::find_if(rules, [&](const auto& entry) {
+        return entry.object == recipient && player_opportunity(*root, entry, action);
+    });
+    if (rule == rules.end() || !recognized(*root, player, recipient) || !recognized(*root, player, rule->scope))
+        return authorization_required;
+    if (const auto* old = root->timeline.find(id)) {
+        const auto* wake = std::get_if<AgendaDecisionWake>(&old->request.payload);
+        return old->request.actor == player && wake && wake->trigger == DecisionTrigger::opportunity &&
+            wake->requested_action == action && old->request.causes.empty() ? no_change : key_conflict;
+    }
+    return wake(player, id, now() + 1, DecisionTrigger::opportunity, 0, action);
+}
+
+std::optional<initiative::SocialProposal> Campaign::social_proposal(EntityId principal, U project) const {
+    if (!root || root->partial() || !root->initiative_rules || !principal.is_valid()) return {};
+    const auto* state = root->initiatives.projects.get(project);
+    const auto* id = root->initiatives.proposals.get(project);
+    const auto* event = id ? root->timeline.find(*id) : nullptr;
+    const auto* offer = i6::get<i6::Proposal>(event);
+    if (!state || !offer || state->state >= initiative::ProjectState::achieved || now() >= offer->end ||
+        root->initiatives.controls.get(project) ||
+        !root->policy().visible(root->world, principal, principal, Purpose::self)) return {};
+    const EntityId recipient{offer->participant};
+    const EntityId initiator = event->request.actor;
+    if (principal == initiator) {
+        if (!this->project(principal, project) || !recognized(*root, principal, recipient)) return {};
+    } else if (principal != recipient || !recognized(*root, principal, initiator)) return {};
+    const auto* reply = root->initiatives.player_replies.get(*id);
+    return initiative::SocialProposal{*id, project, offer->begin, offer->end, offer->terms, initiator, recipient,
+        principal == recipient && reply && !reply->answer};
+}
+
+initiative::SocialProposals Campaign::social_proposals(EntityId principal, U after) const {
+    initiative::SocialProposals result;
+    if (!root || root->partial() || !root->initiative_rules || !principal.is_valid()) return result;
+    constexpr std::size_t page_size = 32;
+    root->initiatives.social_audience.each_from({principal, 0}, [&](const auto& key, U) {
+        if (key.first != principal) return false;
+        const auto visible = social_proposal(principal, key.second);
+        if (!visible) return true;
+        ++result.total;
+        if (key.second <= after) return true;
+        if (result.items.size() < page_size) result.items.push_back(*visible);
+        else result.next = result.items.back().project;
+        return true;
+    });
+    return result;
+}
+
+TimelineStatus Campaign::respond_social(U id, EntityId player, U proposal, std::uint32_t terms,
+                                       initiative::SocialResponse answer) {
+    if (!root || !root->player_controlled(player)) return authorization_required;
+    if (root->partial() || now() == UINT64_MAX || !terms ||
+        (answer != initiative::SocialResponse::accept && answer != initiative::SocialResponse::decline))
+        return invalid_request;
+    const auto result = answer == initiative::SocialResponse::accept ?
+        i6::ResponseResult::accept : i6::ResponseResult::decline;
+    if (const auto* old = root->timeline.find(id)) {
+        const auto* reply = i6::get<i6::Response>(old);
+        return old->request.actor == player && reply && reply->proposal == proposal && reply->terms == terms &&
+            reply->result == result ? no_change : key_conflict;
+    }
+    const auto* offer = i6::get<i6::Proposal>(root->timeline.find(proposal));
+    const auto* input = root->initiatives.player_replies.get(proposal);
+    const auto visible = offer ? social_proposal(player, offer->project) : std::nullopt;
+    if (!input || input->answer || !visible || visible->id != proposal || visible->recipient != player ||
+        visible->terms != terms || visible->end - now() <= 1)
+        return authorization_required;
+    try {
+        auto index = root->initiatives.player_replies;
+        index.put(proposal, {input->confirmation, id});
+        const auto status = append_initiative(request_for(player, now() + 1, id,
+            i6::Response{offer->project, proposal, player.value(), terms, result},
+            {{offer->project, CauseKind::association}, {proposal, CauseKind::association},
+                {input->confirmation, CauseKind::association}}));
+        if (status == completed) root->initiatives.player_replies = std::move(index);
+        return status;
     } catch (const std::bad_alloc&) {
         return allocation_failure;
     }

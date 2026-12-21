@@ -548,11 +548,13 @@ TimelineStatus Campaign::admit_session(U id, EntityId actor, Group members,
             }
             if (begin + duration(p) >= deadline) return authorization_required;
             if (p.contact != Contact::individual) {
+                if (!course && !initiative && root->player_controlled(member)) return authorization_required;
                 if (!contact(*root, member, actor) || !contact(*root, actor, member))
                     return authorization_required;
                 if (!course) {
                     const auto view = project_decision(member, p.action, initiative);
-                    if (view.count != 1 || !rules.consent(member, actor, p.contact, view.candidates[0]))
+                    if (view.count != 1 || (!(initiative && root->player_controlled(member)) &&
+                            !rules.consent(member, actor, p.contact, view.candidates[0])))
                         return authorization_required;
                 }
             }
@@ -763,7 +765,8 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
         if (!option.gates.allow() || view.tick < option.begin || view.tick >= option.end ||
             !rules.permit(root->world, actor, option.key, view.tick)) return false;
         if (p->contact != Contact::individual && (!contact(*root, actor, r.actor) || !contact(*root, r.actor, actor) ||
-            (!course && !rules.consent(actor, r.actor, p->contact, option)))) return false;
+            (!course && !(initiative && root->player_controlled(actor)) &&
+                !rules.consent(actor, r.actor, p->contact, option)))) return false;
         return true;
     };
     if (course) return permitted(course->subject) && permitted(course->target);

@@ -341,6 +341,7 @@ std::optional<std::vector<std::uint8_t>> descriptor(const Catalog& c) {
         for (const auto& child : m.children) w(child.task, child.predecessors);
         if (m.version >= 2) w(m.eligible_action);
     }
+    if (c.player.is_valid()) w(c.player.value());
     if (!w.ok) return {};
     return std::optional<std::vector<std::uint8_t>>{
         std::in_place, storage.data(), w.bytes.data()};
