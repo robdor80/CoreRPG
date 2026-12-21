@@ -257,7 +257,7 @@ class Campaign final {
                                  std::span<const std::uint64_t> roles = {});
     bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end) const;
     bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end,
-                       EntityId delivery, std::uint64_t supplied) const;
+                       std::span<std::pair<EntityId, std::uint64_t>> forecast) const;
     bool stage_allowed(const AgendaRequest &) const;
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);

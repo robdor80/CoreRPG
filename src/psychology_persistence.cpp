@@ -188,6 +188,10 @@ void describe_initiative(Bytes &out, const initiative::Catalog &catalog, const P
                 operation->version != task.operation_version ||
                 (task.domain == initiative::Domain::production && !procedure->recipe_version))
                 throw Status::profile_incompatible;
+            if (const auto* participant = std::get_if<initiative::ParticipantOption>(&task.parameters);
+                participant && (participant->person.value() > last_entity ||
+                    procedure->contact == autonomy::Contact::individual))
+                throw Status::profile_incompatible;
         } else if (task.domain == initiative::Domain::organization) {
             const auto& order = std::get<initiative::ProductionOrder>(task.parameters);
             const auto procedure = std::ranges::find(autonomy.procedures, order.recipe, &autonomy::Procedure::action);

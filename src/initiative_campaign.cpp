@@ -107,6 +107,8 @@ bool player_opportunity(const Root& root, const initiative::Rule& rule, U action
     const auto* task = find_task(*root.initiative_rules, rule.root);
     if (!task || !task->initiative_only || task->domain != initiative::Domain::activity || task->operation != action)
         return false;
+    if (const auto* participant = std::get_if<initiative::ParticipantOption>(&task->parameters);
+        participant && participant->person != rule.object) return false;
     const auto& procedures = root.policy().autonomy_rules->procedures;
     const auto procedure = std::ranges::find(procedures, action, &autonomy::Procedure::action);
     return procedure != procedures.end() && procedure->contact != autonomy::Contact::individual;
@@ -995,25 +997,50 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
                 // for this decomposition. Admission still requires actual stock.
                 for (auto node = planned.rbegin(); node != planned.rend(); ++node)
                     if (predecessors & (1U << node->index)) predecessors |= node->predecessors;
-                EntityId delivery;
-                U supplied{};
+                if (!predecessors)
+                    return campaign.routine_ready(context.actor, *procedure, context.end) ?
+                        i6::Feasibility::eligible : i6::Feasibility::waiting;
+                using Stock = std::pair<EntityId, U>;
+                std::array<Stock, 8 * production::max_movements> forecast{};
+                std::size_t accounts{};
+                const auto amount = [&](EntityId account) -> U* {
+                    const auto entries = std::span{forecast}.first(accounts);
+                    if (const auto existing = std::ranges::find(entries, account, &Stock::first);
+                        existing != entries.end()) return &existing->second;
+                    if (!std::ranges::any_of(procedure->stages, [&](const auto& stage) {
+                            return std::ranges::any_of(stage.materials, [&](const auto& line) {
+                                return line.input && line.stock == account;
+                            });
+                        })) return nullptr;
+                    const auto stock = root.timeline.stock(root.world, account);
+                    if (!stock) return nullptr;
+                    auto& slot = forecast[accounts++];
+                    slot = {account, stock->available()};
+                    return &slot.second;
+                };
                 for (const auto& node : planned) {
-                    if (node.domain == initiative::Domain::logistics && (predecessors & (1U << node.index))) {
+                    if (!(predecessors & (1U << node.index))) continue;
+                    if (node.domain == initiative::Domain::logistics) {
                         const auto* declaration = find_task(*root.initiative_rules, node.definition);
                         const auto* supply = declaration ? std::get_if<initiative::Replenishment>(&declaration->parameters) : nullptr;
-                        if (supply && supply->require_delivery) {
-                            delivery = EntityId{node.argument};
-                            supplied = supply->target_level;
-                        }
-                    } else if (supplied && node.domain == initiative::Domain::production) {
+                        if (supply && supply->require_delivery)
+                            if (auto* stock = amount(EntityId{node.argument}))
+                                *stock = std::max(*stock, supply->target_level);
+                    } else if (node.domain == initiative::Domain::production) {
                         const auto previous = std::ranges::find(procedures, node.definition, &autonomy::Procedure::action);
                         if (previous != procedures.end())
                             for (const auto& stage : previous->stages)
-                                for (const auto& line : stage.materials)
-                                    if (line.input && line.stock == delivery) supplied -= std::min(supplied, line.quantity);
+                                for (const auto& line : stage.materials) {
+                                    if (!line.input && line.when != production::Outcome::ordinary) continue;
+                                    auto* stock = amount(line.stock);
+                                    if (!stock) continue;
+                                    if (line.input) *stock -= std::min(*stock, line.quantity);
+                                    else if (const auto sum = add(*stock, line.quantity)) *stock = *sum;
+                                    else return i6::Feasibility::infeasible;
+                                }
                     }
                 }
-                return campaign.routine_ready(context.actor, *procedure, context.end, delivery, supplied) ?
+                return campaign.routine_ready(context.actor, *procedure, context.end, std::span{forecast}.first(accounts)) ?
                     i6::Feasibility::eligible : i6::Feasibility::waiting;
             },
             [](const void* input, std::uint32_t action) {
@@ -1353,6 +1380,12 @@ TimelineStatus Campaign::initiative_review(const AgendaRecord& event) {
     if (!payload || payload->act().operation != organization::Operation::review_experiment)
         return no_change;
     const auto& review = payload->act();
+    if (event.receipt.state != TimedState::accepted) {
+        const auto& units = root->policy().organization_rules->units;
+        const auto unit = std::ranges::find(units, review.scope, &organization::Unit::id);
+        if (unit == units.end() || unit->steward != event.request.actor ||
+            root->organization.closed.get(review.basis)) return no_change;
+    }
     auto& timeline = root->timeline;
     const auto* checkpoint = timeline.find(review.basis);
     const auto* stage = checkpoint ? std::get_if<AgendaCommitmentStep>(&checkpoint->request.payload) : nullptr;
@@ -1436,6 +1469,7 @@ TimelineStatus Campaign::propose_social(U id, EntityId player, EntityId recipien
 
 std::optional<initiative::SocialProposal> Campaign::social_proposal(EntityId principal, U project) const {
     if (!root || root->partial() || !root->initiative_rules || !principal.is_valid()) return {};
+    if (!root->initiatives.social_audience.get({principal, project})) return {};
     const auto* state = root->initiatives.projects.get(project);
     const auto* id = root->initiatives.proposals.get(project);
     const auto* event = id ? root->timeline.find(*id) : nullptr;

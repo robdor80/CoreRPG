@@ -4,6 +4,8 @@
 #include <corerpg/history.hpp>
 #include "persistence_internal.hpp"
 #include "psychology_internal.hpp"
+#include <chrono>
+#include <iostream>
 
 namespace corerpg::psych {
 struct InitiativeEvidence {
@@ -593,11 +595,59 @@ TEST(InitiativePersistence, PlayerProposesAndAnswersThroughCore) {
             EXPECT_EQ(campaign.social_proposals(outsider).next, 0u);
             EXPECT_FALSE(campaign.social_proposal(outsider, project));
             EXPECT_FALSE(campaign.social_proposal(outsider, UINT64_MAX));
+            if (!answer) {
+                using Clock = std::chrono::steady_clock;
+                const auto before = campaign.serialize_once();
+                std::array<Clock::duration, 9> hidden{}, missing{};
+                const auto measure = [&](U target) {
+                    const auto start = Clock::now();
+                    unsigned exposed{};
+                    for (unsigned query = 0; query < 512; ++query)
+                        exposed += campaign.social_proposal(outsider, target).has_value();
+                    const auto elapsed = Clock::now() - start;
+                    EXPECT_EQ(exposed, 0u);
+                    return elapsed;
+                };
+                for (std::size_t sample = 0; sample < hidden.size(); ++sample) {
+                    if (sample % 2) {
+                        hidden[sample] = measure(project);
+                        missing[sample] = measure(UINT64_MAX);
+                    } else {
+                        missing[sample] = measure(UINT64_MAX);
+                        hidden[sample] = measure(project);
+                    }
+                }
+                std::ranges::sort(hidden);
+                std::ranges::sort(missing);
+                const auto ns = [](Clock::duration elapsed) {
+                    return std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count();
+                };
+                std::cout << "P34 observer 512 queries, median ns, hidden " << ns(hidden[4])
+                          << ", nonexistent " << ns(missing[4]) << '\n';
+                EXPECT_EQ(campaign.serialize_once(), before);
+            }
             EXPECT_FALSE(campaign.activity(seller, seller));
             const auto id = campaign.last_agenda_id() + 1;
             EXPECT_EQ(campaign.respond_social(id, outsider, offer->id, offer->terms, Answer::accept),
                 authorization_required);
             EXPECT_EQ(campaign.respond_social(id, seller, offer->id, offer->terms + 1, Answer::accept),
+                authorization_required);
+            Campaign revoked;
+            ASSERT_EQ(revoked.restore_initiative(campaign.serialize_once(), inventory_profile(), policy,
+                spec, branch, config().limits), ok);
+            const std::array<typed::EntityTarget, 1> principals{seller};
+            const std::array dependencies{buyer};
+            const std::array<typed::CompositeEffect, 1> revoke{typed::ChangeObservation{
+                seller, buyer, FactKind::existence, {}, {}, typed::StructuralChange::remove}};
+            const auto revision = revoked.revision();
+            ASSERT_EQ(revoked.apply({1, personal_fixture::campaign, revision + 100, 12, seller, 7,
+                105, revision, 2, principals, dependencies, revoke}).status, typed::StateStatus::ok);
+            EXPECT_FALSE(revoked.social_proposal(seller, project));
+            const auto missing = revoked.social_proposals(seller);
+            EXPECT_EQ(missing.total, 0u);
+            EXPECT_EQ(missing.next, 0u);
+            EXPECT_TRUE(missing.items.empty());
+            EXPECT_EQ(revoked.respond_social(id, seller, offer->id, offer->terms, Answer::accept),
                 authorization_required);
             if (answer) {
                 ASSERT_EQ(campaign.respond_social(id, seller, offer->id, offer->terms, *answer), completed);
@@ -811,6 +861,268 @@ TEST(InitiativePersistence, InstitutionalProductionWaitsForAccreditedMaterialCom
     EXPECT_EQ(restored.serialize_once(), campaign.serialize_once());
 }
 
+TEST(InitiativeVertical, WorkshopConsumesObservesTrainsReplenishesAndInstalls) {
+    enum class Case { workshop, enough, hidden, insufficient };
+    for (const auto scenario : {Case::workshop, Case::enough, Case::hidden, Case::insufficient}) {
+        SCOPED_TRACE(static_cast<int>(scenario));
+        auto policy = project_policy();
+        auto& ai = *policy.autonomy_rules;
+        const auto baseline = ai.catalog.back();
+        const auto stage = ai.procedures.back();
+        auto& use = ai.procedures.back();
+        use.recipe_version = 1;
+        use.stages.front().kind = 6;
+        use.stages.front().operation = production::Operation::sink;
+        use.stages.front().materials = {{destination, 1, true}};
+        for (std::uint32_t action = 7; action <= 9; ++action) {
+            auto choice = baseline;
+            auto procedure = stage;
+            choice.action = procedure.action = action;
+            if (action == 7) {
+                choice.competence = 6;
+                choice.minimum_competence = 7;
+            }
+            procedure.provenance += action - 6;
+            ai.catalog.push_back(choice);
+            ai.procedures.push_back(procedure);
+        }
+        auto& collaboration = ai.procedures[ai.procedures.size() - 3];
+        collaboration.contact = autonomy::Contact::cooperation;
+        collaboration.participants = 2;
+        auto& make = ai.procedures[ai.procedures.size() - 2];
+        make.recipe_version = 1;
+        make.stages.front().kind = 8;
+        make.stages.front().operation = production::Operation::transform;
+        make.stages.front().materials = {{destination, 2, true}, {second_source, 1, false}};
+        auto& install = ai.procedures.back();
+        install.recipe_version = 1;
+        install.stages.front().kind = 9;
+        install.stages.front().operation = production::Operation::sink;
+        install.stages.front().materials = {{second_source, 1, true}};
+        ai.permit = [](const WorldState& state, EntityId actor, const autonomy::Key& action, U) noexcept {
+            if (action.action != 3 || actor != buyer) return true;
+            const auto quantity = typed::TypedState::property(state, destination, products::quantity);
+            const auto* scalar = quantity.value ? std::get_if<typed::ScalarValue>(&*quantity.value) : nullptr;
+            const auto* value = scalar ? std::get_if<typed::UnsignedValue>(scalar) : nullptr;
+            return value && value->amount.value() < 4;
+        };
+        ai.consent = [](EntityId actor, EntityId initiator, autonomy::Contact,
+                        const autonomy::Candidate& option) noexcept {
+            return option.key.action != 7 || actor == initiator || actor == substitute;
+        };
+        const auto training_effect = [](const Input& input, Proposal& changes) noexcept {
+            if (!continuity_fixture::outlook<continuity_fixture::Applicants::one>(input, changes)) return false;
+            if (changes.enrollment && input.recipient != substitute) changes.values[5].amount = 7;
+            return true;
+        };
+        policy.propose = training_effect;
+        policy.authorize = [](const WorldState& world, const AgendaRequest& request, const AgendaRecord* prior) noexcept {
+            const auto* effect = personal_fixture::transfer(request);
+            if (effect && effect->provenance == 97) return true;
+            return (effect && effect->provenance == 17 && effect->authority == 7 && effect->principal == 12 &&
+                effect->debit == "stock" && effect->credit == "stock") ||
+                personal_fixture::authorize(world, request, prior);
+        };
+        auto spec = two_sessions();
+        spec.rules.front() = {1, 2, 3, 1, market, destination, initiative::Trigger::activity, 25, 2, 100, 8, 8};
+        auto& rule = spec.rules.front();
+        rule.alternative_count = 1;
+        rule.alternatives.front() = {substitute, 3};
+        spec.tasks.front() = {1, 2, initiative::Domain::activity, 7, 1, true, initiative::ParticipantOption{seller, 2}};
+        spec.tasks.push_back({3, 2, initiative::Domain::logistics, static_cast<unsigned>(freight::Operation::replenish),
+            1, false, initiative::Replenishment{8, 1, true}});
+        spec.tasks.push_back({4, 1, initiative::Domain::production, 8, 1, true});
+        spec.tasks.push_back({5, 1, initiative::Domain::production, 9, 1, true});
+        spec.methods.front().children = {{1, 0}, {3, 1}, {4, 2}, {5, 4}};
+        std::vector<std::pair<EntityId, EntityId>> known{{buyer, destination}, {buyer, second_source},
+            {buyer, seller}, {seller, buyer}, {buyer, substitute}, {substitute, buyer}, {substitute, seller}};
+        if (scenario != Case::hidden) known.emplace_back(buyer, market);
+        for (const auto actor : {buyer, carrier, substitute, stranger, candidate}) {
+            known.emplace_back(actor, reporter);
+            for (const auto other : {buyer, carrier, substitute, stranger, candidate})
+                if (actor != other) known.emplace_back(actor, other);
+        }
+        Campaign historical;
+        ASSERT_TRUE(seed_inventory(historical, policy, scenario == Case::enough ? 9 : 1,
+            8, 0, false, {}, 0, known));
+        const std::array residents{buyer, seller, carrier, substitute, stranger, candidate};
+        for (const auto actor : residents) {
+            auto input = personal_fixture::gift(historical.last_agenda_id() + 1, 1, 1, actor, false);
+            auto& effect = std::get<AgendaTransfer>(input.payload);
+            effect.provenance = 97;
+            if (actor == effect.source) input.actor = effect.source = buyer;
+            ASSERT_EQ(historical.schedule(input), completed);
+        }
+        AgendaRequest school;
+        school.key = {2, AgendaClass::autonomous, historical.last_agenda_id() + 1};
+        school.actor = carrier;
+        school.payload.emplace<AgendaCommitmentStep>().operation = {
+            .operation = CommitmentOperation::register_resource, .resource = reporter, .quantity = 2,
+            .principal = 12, .authority = 7, .provenance = 90};
+        ASSERT_EQ(historical.schedule(school), completed);
+        for (const auto actor : {buyer, carrier, substitute, stranger, candidate})
+            queue(historical, 3, reporter, {Op::affiliate, workshop_unit, actor, {}, 0, 0, 1});
+        const auto assessment = queue(historical, 3, reporter, {Op::assess, workshop_unit, carrier, {}, 3, 0, 9});
+        queue(historical, 3, reporter, {Op::certify, workshop_unit, carrier, {}, assessment, 0, qualification});
+        queue(historical, 3, reporter, {Op::appoint, lead_post, carrier, {}, 0, 0, 0, {3, 150}});
+        auto offer = operation(freight::Operation::offer);
+        offer.scope = market;
+        offer.peer = buyer;
+        offer.expires = 95;
+        offer.quantity = 8;
+        offer.terms = scenario == Case::insufficient ? 2 : 1;
+        offer.lines = {{origin, destination, {}, 8}};
+        const auto offer_id = historical.last_agenda_id() + 1;
+        ASSERT_EQ(historical.provision(offer_id, 3, seller, offer), completed);
+        until(historical, 3);
+        ASSERT_EQ(historical.logistics_result(seller, offer_id), TimedState::accepted);
+        Campaign world;
+        Migration migration{};
+        ASSERT_EQ(world.enable_initiative(historical.serialize_once(), inventory_profile(), policy,
+            spec, branch, migration, config().limits), ok);
+        queue(world, 4, reporter, {Op::audit_unit, enterprise});
+        // The only operational input is ordinary use of the workshop.
+        ASSERT_EQ(world.wake(buyer, world.last_agenda_id() + 1, 22, DecisionTrigger::opportunity, 0, 6), completed);
+        until(world, 96);
+        unsigned projects{}, manufactured{}, installed{}, ordinary{};
+        for (U id = offer_id + 1; id <= world.last_agenda_id(); ++id) {
+            if (const auto project = world.project(buyer, id)) {
+                ++projects;
+                EXPECT_EQ(project->state, scenario == Case::workshop ?
+                    initiative::ProjectState::achieved : initiative::ProjectState::abandoned);
+                EXPECT_EQ(project->completed, scenario == Case::workshop ? 4u : 1u);
+            }
+            if (const auto receipt = world.material_receipt(buyer, id)) {
+                ordinary += receipt->batch.recipe == 6;
+                manufactured += receipt->batch.recipe == 8;
+                installed += receipt->batch.recipe == 9;
+            }
+        }
+        EXPECT_EQ(ordinary, 1u);
+        EXPECT_EQ(manufactured, scenario == Case::workshop ? 1u : 0u);
+        EXPECT_EQ(installed, manufactured);
+        EXPECT_EQ(projects, scenario == Case::workshop || scenario == Case::insufficient ? 1u : 0u);
+        EXPECT_EQ(world.stock(buyer, origin)->remaining, scenario == Case::workshop ? 2u : 10u);
+        EXPECT_EQ(world.stock(buyer, destination)->remaining, scenario == Case::workshop ? 6u :
+            scenario == Case::enough ? 8u : 0u);
+        EXPECT_EQ(world.stock(buyer, second_source)->remaining, 0u);
+        if (scenario == Case::workshop) {
+            const auto status = world.staffing_report(reporter, lead_post);
+            ASSERT_TRUE(status && status->call);
+            const auto training = world.training_record(substitute, status->call, substitute);
+            ASSERT_TRUE(training);
+            EXPECT_EQ(training->outcome, org::CourseOutcome::passed);
+            const auto participation = world.activity(substitute, substitute);
+            ASSERT_TRUE(participation);
+            const auto credit = world.project_contribution(substitute, participation->checkpoint);
+            ASSERT_TRUE(credit);
+            EXPECT_EQ(credit->role, 3u);
+            EXPECT_FALSE(world.project_contribution(seller, participation->checkpoint));
+        }
+    }
+}
+
+TEST(InitiativeVertical, Uda08ContentionRefusalAlternateAndRememberedEncounter) {
+    const auto spec = coexistence_catalog();
+    for (const bool remember : {false, true}) {
+        SCOPED_TRACE(remember);
+        const auto policy = coexistence_policy(remember);
+        Campaign world;
+        ASSERT_TRUE(coexistence_start(world, policy, spec));
+        std::array<Bytes, 3> cuts;
+        U meeting{}, checkpoint{};
+        for (U tick = 3; tick <= 60; ++tick) {
+            until(world, tick, 7);
+            for (U id = 1; id <= world.last_agenda_id(); ++id) {
+                if (const auto p = world.project(buyer, id); p && p->object == seller && !meeting) meeting = id;
+                EXPECT_FALSE(world.project(outsider, id));
+            }
+            if (meeting && cuts[0].empty()) {
+                const auto offer = world.social_proposal(seller, meeting);
+                if (offer) cuts[0] = world.capture().serialize();
+            }
+            const auto encounter = world.activity(substitute, substitute);
+            if (encounter && encounter->state == CommitmentState::active && cuts[1].empty()) {
+                ASSERT_TRUE(world.availability(candidate));
+                EXPECT_EQ(world.availability(candidate)->reserved, 1u);
+                cuts[1] = world.capture().serialize();
+            }
+            if (encounter && encounter->checkpoint && !checkpoint) {
+                checkpoint = encounter->checkpoint;
+                cuts[2] = world.capture().serialize();
+            }
+        }
+        unsigned follow_ups{}, conflicting{};
+        for (U id = 1; id <= world.last_agenda_id(); ++id) {
+            if (id > meeting) {
+                if (const auto next = world.project(buyer, id)) {
+                    ++follow_ups;
+                    EXPECT_EQ(next->state, initiative::ProjectState::achieved);
+                    EXPECT_EQ(next->completed, remember ? 2u : 1u);
+                }
+            }
+            if (const auto rival = world.project(carrier, id)) {
+                ++conflicting;
+                EXPECT_EQ(rival->state, initiative::ProjectState::abandoned);
+                EXPECT_EQ(rival->completed, 0u);
+            }
+        }
+        ASSERT_TRUE(world.project(buyer, meeting));
+        EXPECT_EQ(world.project(buyer, meeting)->state, initiative::ProjectState::achieved);
+        EXPECT_EQ(follow_ups, 1u);
+        EXPECT_EQ(conflicting, 1u);
+        EXPECT_EQ(world.availability(candidate)->reserved, 0u);
+        ASSERT_NE(checkpoint, 0u);
+        const auto owner = world.project_contribution(buyer, checkpoint);
+        const auto alternative = world.project_contribution(substitute, checkpoint);
+        ASSERT_TRUE(owner && alternative);
+        EXPECT_EQ(owner->role, 1u);
+        EXPECT_EQ(alternative->role, 2u);
+        EXPECT_FALSE(world.project_contribution(seller, checkpoint));
+        EXPECT_FALSE(world.project_contribution(carrier, checkpoint));
+        const auto final = world.serialize_once();
+        for (const auto& cut : cuts) {
+            ASSERT_FALSE(cut.empty());
+            Campaign restored;
+            ASSERT_EQ(restored.restore_initiative(cut, inventory_profile(), policy, spec, branch, config().limits), ok);
+            EXPECT_EQ(restored.serialize_once(), cut);
+            until(restored, 60, 1);
+            EXPECT_EQ(restored.serialize_once(), final);
+        }
+
+        Campaign acknowledging;
+        ASSERT_EQ(acknowledging.restore_initiative(cuts[1], inventory_profile(), policy, spec, branch,
+            config().limits), ok);
+        Bytes uncredited;
+        for (unsigned step = 0; step < 128; ++step) {
+            const auto part = acknowledging.advance(60, {1, 64, 64, 64});
+            ASSERT_EQ(part.status, action_limit);
+            const auto pending = acknowledging.pending();
+            if (pending && pending->terminal.request.key.id == checkpoint && pending->cursor.recipient == 1) {
+                EXPECT_EQ(pending->recipient, buyer);
+                uncredited = acknowledging.capture().serialize();
+                break;
+            }
+        }
+        ASSERT_FALSE(uncredited.empty());
+        ASSERT_EQ(acknowledging.restore_initiative(uncredited, inventory_profile(), policy, spec, branch,
+            config().limits), ok);
+        until(acknowledging, 60);
+        EXPECT_EQ(acknowledging.serialize_once(), final);
+
+        Campaign withdrawn;
+        ASSERT_EQ(withdrawn.restore_initiative(cuts[2], inventory_profile(), policy, spec, branch, config().limits), ok);
+        const auto control = withdrawn.last_agenda_id() + 1;
+        ASSERT_EQ(withdrawn.withdraw_project(control, substitute, meeting), completed);
+        until(withdrawn, 60);
+        ASSERT_TRUE(withdrawn.project(buyer, meeting));
+        EXPECT_EQ(withdrawn.project(buyer, meeting)->state, initiative::ProjectState::abandoned);
+        EXPECT_TRUE(withdrawn.project_contribution(substitute, checkpoint));
+        EXPECT_EQ(withdrawn.availability(candidate)->reserved, 0u);
+        EXPECT_EQ(withdrawn.activity(substitute, substitute)->checkpoint, checkpoint);
+    }
+}
+
 TEST(InitiativePersistence, AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcomes) {
     for (const auto [value, expected] : std::array{
             std::pair{2u, production::Outcome::unfavorable},
@@ -980,8 +1292,10 @@ TEST(InitiativePersistence, SharedScienceProjectReviewsThreeDistinctTrialsAfterR
     const std::array outcomes{production::Outcome::unfavorable, production::Outcome::inconclusive,
         production::Outcome::favorable};
     unsigned checkpoints{}, reviews{}, projects{};
+    U first_trial{};
     for (U id = 1; id <= world.last_agenda_id(); ++id) {
         if (const auto receipt = world.material_receipt(buyer, id); receipt && receipt->batch.trial.measurement.is_valid()) {
+            if (!first_trial) first_trial = id;
             ASSERT_LT(checkpoints, outcomes.size());
             EXPECT_EQ(receipt->batch.trial.measurement, meters[checkpoints]);
             EXPECT_EQ(receipt->receipt.intervention, static_cast<U>(outcomes[checkpoints]));
@@ -990,6 +1304,7 @@ TEST(InitiativePersistence, SharedScienceProjectReviewsThreeDistinctTrialsAfterR
             EXPECT_TRUE(world.project_contribution(buyer, id));
             EXPECT_TRUE(world.project_contribution(seller, id));
             EXPECT_FALSE(world.project_contribution(substitute, id));
+            EXPECT_FALSE(world.material_receipt(substitute, id));
             EXPECT_FALSE(world.material_receipt(outsider, id));
             ++checkpoints;
         }
@@ -1010,6 +1325,146 @@ TEST(InitiativePersistence, SharedScienceProjectReviewsThreeDistinctTrialsAfterR
     EXPECT_EQ(projects, 1u);
     EXPECT_EQ(world.usage().active_states, 0u);
     EXPECT_EQ(world.stock(buyer, origin)->remaining, 4u);
+    ASSERT_TRUE(first_trial);
+    const auto duplicate = queue(world, 71, substitute, {Op::review_experiment, market, {}, {}, first_trial});
+    const auto participant_review = queue(world, 71, seller, {Op::review_experiment, market, {}, {}, first_trial});
+    until(world, 72);
+    EXPECT_EQ(world.organization_result(substitute, duplicate), denied);
+    EXPECT_EQ(world.organization_result(seller, participant_review), denied);
+    EXPECT_EQ(world.stock(buyer, origin)->remaining, 4u);
+    EXPECT_EQ(world.usage().active_states, 0u);
+}
+
+TEST(InitiativeVertical, StationObservationSuppliesCollectiveTrialAndChoosesFollowUp) {
+    enum class Condition { ready, no_supply, no_site, uncalibrated, invalid_measurement, unqualified };
+    for (const auto [meter, condition] : std::array{
+            std::pair{2u, Condition::ready}, std::pair{5u, Condition::ready}, std::pair{7u, Condition::ready},
+            std::pair{7u, Condition::no_supply}, std::pair{7u, Condition::no_site},
+            std::pair{7u, Condition::uncalibrated}, std::pair{7u, Condition::invalid_measurement},
+            std::pair{7u, Condition::unqualified}}) {
+        SCOPED_TRACE(meter);
+        SCOPED_TRACE(static_cast<int>(condition));
+        const auto successful = condition == Condition::ready;
+        const auto delivered = successful || condition == Condition::invalid_measurement;
+        auto policy = project_policy();
+        auto& ai = *policy.autonomy_rules;
+        ai.initial_site = [](EntityId) noexcept { return reporter; };
+        const auto initial = ai.procedures.back();
+        auto& observation = ai.procedures.back();
+        observation.recipe_version = 1;
+        observation.stages.front().operation = production::Operation::sink;
+        observation.stages.front().materials = {{destination, 1, true}};
+        for (std::uint32_t action = 7; action <= 9; ++action) {
+            auto option = ai.catalog.front();
+            auto method = initial;
+            option.action = method.action = action;
+            method.provenance += action - 6;
+            if (action == 7) {
+                option.credential = FactKey{reserve_supervisor};
+                option.competence = 6;
+                option.minimum_competence = condition == Condition::unqualified ? 8 : 6;
+                method.contact = autonomy::Contact::cooperation;
+                method.participants = 2;
+                method.site = reporter;
+                method.equipment = candidate;
+                method.recipe_version = 1;
+                method.stages.front().operation = production::Operation::sink;
+                method.stages.front().materials = {{destination, 2, true}};
+                method.stages.front().trial = {condition == Condition::invalid_measurement ? candidate : second_source, 3, 7};
+            } else if (action == 9) {
+                method.stages.push_back(method.stages.front());
+            }
+            ai.catalog.push_back(option);
+            ai.procedures.push_back(method);
+        }
+        policy.organization_rules->units[1].steward = substitute;
+        auto spec = two_sessions();
+        spec.rules.front() = {1, 1, 3, 1, market, destination, initiative::Trigger::activity, 25, 2, 60, 6, 8, true};
+        spec.tasks.front() = {1, 2, initiative::Domain::production, 7, 1, true, initiative::ParticipantOption{seller, 2}};
+        spec.tasks.push_back({3, 2, initiative::Domain::logistics, static_cast<unsigned>(freight::Operation::replenish),
+            1, false, initiative::Replenishment{8, 1, true}});
+        spec.methods.front().children = {{3, 0}, {1, 1}};
+        spec.tasks.push_back({4, 1, initiative::Domain::activity, 8, 1, true});
+        spec.tasks.push_back({5, 1, initiative::Domain::activity, 9, 1, true});
+        spec.rules.push_back({2, 1, 8, 4, market, second_source, initiative::Trigger::experiment,
+            static_cast<U>(production::Outcome::unfavorable), 4, 40, 6, 8});
+        spec.rules.push_back({3, 1, 9, 4, market, second_source, initiative::Trigger::experiment,
+            static_cast<U>(production::Outcome::inconclusive), 5, 40, 6, 8});
+        std::vector<std::pair<EntityId, EntityId>> known{std::pair{buyer, market}, std::pair{buyer, destination},
+            std::pair{buyer, second_source}, std::pair{buyer, seller}, std::pair{seller, buyer},
+            std::pair{seller, destination}, std::pair{seller, second_source}, std::pair{buyer, candidate},
+            std::pair{seller, candidate}};
+        if (condition != Condition::uncalibrated) {
+            known.emplace_back(buyer, reserve_supervisor);
+            known.emplace_back(seller, reserve_supervisor);
+        }
+        Campaign historical;
+        ASSERT_TRUE(seed_inventory(historical, policy, 1, 8, 0, false, {}, meter, known));
+        for (const auto actor : {buyer, seller}) {
+            auto enrollment = personal_fixture::gift(historical.last_agenda_id() + 1, 1, 1, actor, false);
+            std::get<AgendaTransfer>(enrollment.payload).provenance = 97;
+            ASSERT_EQ(historical.schedule(enrollment), completed);
+        }
+        for (const auto resource : {reporter, candidate}) {
+            if (resource == reporter && condition == Condition::no_site) continue;
+            AgendaRequest facility;
+            facility.key = {2, AgendaClass::autonomous, historical.last_agenda_id() + 1};
+            facility.actor = buyer;
+            facility.payload.emplace<AgendaCommitmentStep>().operation = {
+                .operation = CommitmentOperation::register_resource, .resource = resource,
+                .quantity = resource == reporter ? 2u : 1u,
+                .principal = 12, .authority = 7, .provenance = 90};
+            ASSERT_EQ(historical.schedule(facility), completed);
+        }
+        if (condition != Condition::no_supply) {
+            auto offer = operation(freight::Operation::offer);
+            offer.scope = market;
+            offer.peer = buyer;
+            offer.expires = 50;
+            offer.quantity = 8;
+            offer.terms = 1;
+            offer.lines = {{origin, destination, {}, 8}};
+            ASSERT_EQ(historical.provision(historical.last_agenda_id() + 1, 2, seller, offer), completed);
+        }
+        until(historical, 2);
+        Campaign world;
+        Migration migration{};
+        ASSERT_EQ(world.enable_initiative(historical.serialize_once(), inventory_profile(), policy,
+            spec, branch, migration, config().limits), ok);
+        ASSERT_EQ(world.wake(buyer, world.last_agenda_id() + 1, 3, DecisionTrigger::opportunity, 0, 6), completed);
+        until(world, 65);
+        unsigned studies{}, follow_ups{}, credited{}, reviewed{};
+        for (U id = 1; id <= world.last_agenda_id(); ++id) {
+            if (const auto project = world.project(buyer, id)) {
+                if (project->object == destination) {
+                    ++studies;
+                    EXPECT_EQ(project->completed, successful ? 2u : delivered ? 1u : 0u);
+                    EXPECT_EQ(project->state, successful ? initiative::ProjectState::achieved : initiative::ProjectState::abandoned);
+                } else {
+                    EXPECT_EQ(project->object, second_source);
+                    EXPECT_EQ(project->state, initiative::ProjectState::achieved);
+                    ++follow_ups;
+                }
+            }
+            if (const auto trial = world.material_receipt(buyer, id); trial && trial->batch.trial.measurement.is_valid()) {
+                ++credited;
+                EXPECT_TRUE(world.project_contribution(seller, id));
+                EXPECT_FALSE(world.project_contribution(substitute, id));
+            }
+            if (const auto outcome = world.experiment_result(substitute, id)) {
+                ++reviewed;
+                EXPECT_EQ(*outcome, meter == 2 ? production::Outcome::unfavorable :
+                    meter == 5 ? production::Outcome::inconclusive : production::Outcome::favorable);
+            }
+        }
+        EXPECT_EQ(studies, 1u);
+        EXPECT_EQ(follow_ups, successful && meter != 7 ? 1u : 0u);
+        EXPECT_EQ(credited, successful ? 1u : 0u);
+        EXPECT_EQ(reviewed, credited);
+        EXPECT_EQ(world.stock(buyer, origin)->remaining, delivered ? 2u : 10u);
+        EXPECT_EQ(world.stock(buyer, destination)->remaining, successful ? 6u : delivered ? 8u : 0u);
+        EXPECT_EQ(world.stock(buyer, second_source)->remaining, meter);
+    }
 }
 
 } // namespace

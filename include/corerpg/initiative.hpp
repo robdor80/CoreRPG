@@ -61,7 +61,7 @@ struct Task {
     Domain domain{};
     std::uint32_t operation{}, operation_version{};
     bool initiative_only{};
-    std::variant<std::monostate, Replenishment, ProductionOrder> parameters{};
+    std::variant<std::monostate, Replenishment, ProductionOrder, ParticipantOption> parameters{};
 };
 
 struct Child {

@@ -437,10 +437,11 @@ std::optional<ReservationCapacity> Campaign::availability(EntityId resource) con
 }
 
 bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
-    return routine_ready(actor, p, end, {}, 0);
+    return routine_ready(actor, p, end, {});
 }
 
-bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end, EntityId delivery, U supplied) const {
+bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end,
+                             std::span<std::pair<EntityId, U>> forecast) const {
     if (p.automated || now() >= end || end - now() <= duration(p) + 1 || !access(*root, actor, p)) return false;
     const auto it = root->occupations.find(actor);
     EntityId position;
@@ -458,9 +459,10 @@ bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end, EntityId
         if (stage.consume && !available(stage.counterparty, stage.amount)) return false;
         for (const auto &line : stage.materials) {
             if (!line.input) continue;
-            if (delivery.is_valid() && line.stock == delivery) {
-                if (line.quantity > supplied) return false;
-                supplied -= line.quantity;
+            const auto planned = std::ranges::find(forecast, line.stock, &std::pair<EntityId, U>::first);
+            if (planned != forecast.end()) {
+                if (line.quantity > planned->second) return false;
+                planned->second -= line.quantity;
                 continue;
             }
             const auto stock = root->timeline.stock(root->world, line.stock);

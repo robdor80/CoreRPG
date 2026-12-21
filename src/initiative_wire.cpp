@@ -228,6 +228,9 @@ bool catalog_valid(const Catalog& c) {
                 (supply->require_delivery && t.version < 2)) return false;
         } else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters)) {
             if (t.domain != Domain::organization || !order->site.is_valid() || !order->recipe) return false;
+        } else if (const auto* participant = std::get_if<ParticipantOption>(&t.parameters)) {
+            if (t.version < 2 || (t.domain != Domain::activity && t.domain != Domain::production) ||
+                !participant->person.is_valid() || !participant->role) return false;
         } else if (t.domain == Domain::logistics || t.domain == Domain::organization) return false;
         prior = t.id;
     }
@@ -335,6 +338,8 @@ std::optional<std::vector<std::uint8_t>> descriptor(const Catalog& c) {
             if (t.version >= 2) w(static_cast<std::uint8_t>(supply->require_delivery));
         } else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters))
             w(order->site.value(), order->recipe);
+        else if (const auto* participant = std::get_if<ParticipantOption>(&t.parameters))
+            w(participant->person.value(), participant->role);
     }
     for (const auto& m : c.methods) {
         w(m.id, m.version, m.task, m.order, static_cast<std::uint8_t>(m.children.size()));

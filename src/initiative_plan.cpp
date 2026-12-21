@@ -76,6 +76,8 @@ bool matches_node(const Catalog& catalog, const Node& n) noexcept {
         if (t.domain != n.domain) return false;
         if (t.domain == Domain::organization || t.domain == Domain::logistics)
             return t.id == n.definition && t.version == n.version;
+        if (const auto* participant = std::get_if<ParticipantOption>(&t.parameters);
+            participant && (participant->person.value() != n.argument || participant->role != n.role)) return false;
         return t.operation == n.definition && t.operation_version == n.version;
     });
 }
@@ -192,9 +194,11 @@ void expand(const Catalog& catalog, Search& state, const PlanningView& view) {
             return;
         }
         const bool domain_act = task.domain == Domain::organization || task.domain == Domain::logistics;
+        const auto* participant = std::get_if<ParticipantOption>(&task.parameters);
         state.nodes.push_back({static_cast<std::uint8_t>(state.nodes.size()), task.domain,
             domain_act ? task.id : task.operation, domain_act ? task.version : task.operation_version,
-            view.actor.value(), view.object.value(), frame.predecessors, 1});
+            view.actor.value(), participant ? participant->person.value() : view.object.value(),
+            frame.predecessors, participant ? participant->role : std::uint16_t{1}});
         complete_child(state);
     }
 }

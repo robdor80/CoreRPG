@@ -638,6 +638,14 @@ std::optional<MaterialReceipt> Campaign::material_receipt(EntityId principal, U 
     const auto *step = event ? std::get_if<AgendaCommitmentStep>(&event->request.payload) : nullptr;
     if (!step || !step->batch() || event->receipt.state == TimedState::pending) return {};
     const auto measurement = step->batch()->trial.measurement;
+    if (measurement.is_valid() && root->initiative_rules) {
+        const auto* activity = root->timeline.find(step->operation.commitment);
+        const bool initiative_trial = activity && std::ranges::any_of(activity->request.causes, [&](const auto& edge) {
+            return i6::work(root->timeline, root->timeline.find(edge.id)).hypothesis != nullptr;
+        });
+        if (initiative_trial && (!std::ranges::binary_search(audience(event->request), principal) ||
+            !remembers_cause(*root, principal, event->request, now()))) return {};
+    }
     if (measurement.is_valid() &&
         !root->policy().visible(root->world, principal, measurement, Purpose::inspection)) return {};
     for (const auto &line : step->batch()->movements)
