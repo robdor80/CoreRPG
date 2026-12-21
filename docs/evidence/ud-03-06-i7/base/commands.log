@@ -1,0 +1,8 @@
+git rev-parse HEAD
+cmake --version
+g++ --version
+uname -sm
+grep -E 'BUILD_TESTING:|CMAKE_BUILD_TYPE:|CORERPG_BUILD_CONTENT_JSON:' build/dev/CMakeCache.txt
+cmake --build --preset dev --parallel 2
+ctest --test-dir build/dev --no-tests=error --output-on-failure -j2 -R '^(AgendaI[24]\.|(Physiology\.)?(Autonomy|Activity|Organization|Production|Logistics)|Initiative)'
+ctest --test-dir build/dev --no-tests=error --output-on-failure -j2
