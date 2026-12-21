@@ -304,8 +304,13 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         if (!staged->fits(root->state()))
             return {capacity_failure};
         const auto &rules = root->policy().autonomy_rules;
-        if (staged->expanded && rules && decision.changed() && transfer(e.terminal.request) &&
-            std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)) {
+        const auto* step = std::get_if<AgendaCommitmentStep>(&e.terminal.request.payload);
+        const auto* progress = step ? root->timeline.commitment(step->operation.commitment) : nullptr;
+        const bool measured = root->adaptation && key.first > root->adaptation_cut &&
+            e.terminal.receipt.state == TimedState::accepted && progress && progress->cursor < progress->stages &&
+            step->batch() && step->batch()->trial.measurement.is_valid();
+        if (staged->expanded && rules && (measured || (decision.changed() && transfer(e.terminal.request) &&
+            std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)))) {
             auto &slot = root->world.typed_state_;
             std::shared_ptr<State> detached;
             if (slot.share().use_count() > 1)

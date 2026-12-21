@@ -1,5 +1,5 @@
 #include "fixtures/continuity_fixture.hpp"
-#include "fixtures/initiative_active.hpp"
+#include "fixtures/adaptation.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -85,6 +85,59 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "adaptation") {
+        namespace fixture = adaptation_fixture;
+        for (auto scenario : {fixture::Case::after, fixture::Case::shift}) {
+            const bool shift = scenario == fixture::Case::shift;
+            const auto policy = fixture::workshop_policy(scenario);
+            const auto catalog = fixture::two_sessions();
+            const auto profile = fixture::inventory_profile();
+            const auto limits = fixture::config().limits;
+            const auto restore = [&](Campaign& campaign, const Bytes& image) {
+                return campaign.restore_adaptation(image, profile, policy, catalog, branch,
+                    fixture::pack, shift ? 4 : 1, limits);
+            };
+            Campaign source;
+            if (!fixture::start(source, policy, scenario)) return 91;
+            fixture::until(source, shift ? 7 : 6);
+            const auto snapshot = source.serialize_once();
+            const auto horizon = shift ? 11u : 14u;
+            fixture::until(source, horizon);
+            const auto expected = source.serialize_once();
+            for (std::size_t n = 0;; ++n) {
+                Campaign world;
+                if (restore(world, snapshot) != fixture::ok) return 92;
+                const auto held = world.capture();
+                failed = false;
+                cut = n;
+                current_operation = shift ? "I7 relief" : "I7 interruption";
+                remaining = n;
+                const auto result = world.advance(horizon);
+                remaining = SIZE_MAX;
+                if (held.serialize() != snapshot) return 93;
+                if (result.status != TimelineStatus::completed && result.status != TimelineStatus::action_limit &&
+                    result.status != TimelineStatus::allocation_failure) {
+                    std::cerr << current_operation << " status " << int(result.status) << " cut " << n << "\n";
+                    return 94;
+                }
+                const auto prefix = world.serialize_once();
+                if (restore(world, prefix) != fixture::ok || world.serialize_once() != prefix) {
+                    std::cerr << current_operation << " prefix cut " << n << "\n";
+                    return 95;
+                }
+                fixture::until(world, horizon);
+                if (world.serialize_once() != expected) {
+                    std::cerr << current_operation << " divergence at cut " << n << "\n";
+                    return 96;
+                }
+                if (!failed) {
+                    std::cout << current_operation << " " << n << " allocation cuts\n";
+                    break;
+                }
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "initiative") {
         namespace i6 = initiative_fixture;
         const auto policy = i6::project_policy();

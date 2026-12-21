@@ -246,6 +246,17 @@ struct Migration {
     std::uint64_t source_size{}, target_size{}, activation_id{};
     ProceduralFingerprint source{}, target{};
 };
+// A private projection of the last decision about the caller's own work.
+enum class RecoveryReason : std::uint8_t { priority = 1, unavailable, capacity, permission, resources,
+                                           evidence, deadline, limit, withdrawal };
+struct RecoveryView {
+    RecoveryReason reason{};
+    std::uint32_t confirmed{};
+    std::uint8_t attempt{}, retries{};
+    bool resuming{}, abandoned{};
+    bool operator==(const RecoveryView&) const = default;
+};
+
 // Trusted single writer. Deliberately offers no mutable aliases to the three
 // live destinations. The host authenticates the principal before any query.
 class Campaign final {
@@ -396,6 +407,7 @@ class Campaign final {
                                            const organization::Act &, std::uint64_t cause = 0);
     [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
                                           const logistics::Act &);
+    [[nodiscard]] std::optional<RecoveryView> recovery(EntityId principal, std::uint64_t origin) const;
     [[nodiscard]] std::optional<initiative::ProjectView> project(EntityId principal, std::uint64_t id) const;
     // Core entry points for an authenticated player principal. The action and
     // recipient select a declared opportunity, and a response binds exact terms.

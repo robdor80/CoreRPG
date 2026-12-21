@@ -530,3 +530,4 @@ set_tests_properties(InitiativeProcess.write PROPERTIES FIXTURES_SETUP initiativ
 set_tests_properties(InitiativeProcess.read PROPERTIES FIXTURES_REQUIRED initiative_image)
 
 add_test(NAME InitiativeAllocation.PreparationAndRestore COMMAND corerpg_psychology_allocation initiative)
+add_test(NAME AdaptationAllocation.FenceAndReassignment COMMAND corerpg_psychology_allocation adaptation)

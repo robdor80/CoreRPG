@@ -45,6 +45,21 @@ int main(int argc, char** argv) {
     const auto final = base / "final.crpg";
     Campaign campaign;
     using adaptation_fixture::Case;
+    const auto study = adaptation_fixture::study_policy(true);
+    if (std::string_view{argv[1]} == "write") {
+        std::filesystem::create_directories(base);
+        Campaign live;
+        if (!adaptation_fixture::study_start(live, study, 2) || !run_to(live, std::array{64u}, false, 12) ||
+            !save_file(base / "trial-cut", live.serialize_once()) || !run_to(live, std::array{64u}, false, 44) ||
+            !save_file(base / "trial-end", live.serialize_once())) return 17;
+    } else {
+        const auto cut = read_file(base / "trial-cut");
+        Campaign copy;
+        if (copy.restore_adaptation(cut, inventory_profile(), study, adaptation_fixture::study_catalog(),
+                branch, adaptation_fixture::pack, 1, config().limits) != ok || copy.capture().serialize() != cut ||
+            !run_to(copy, std::array{7u, 1u, 64u}, true, 44) ||
+            copy.serialize_once() != read_file(base / "trial-end")) return 18;
+    }
     for (auto test : {Case::after, Case::temporary, Case::shift, Case::uncovered}) {
         const auto p = adaptation_fixture::workshop_policy(test);
         const auto path = base / ("recovery-" + std::to_string(static_cast<unsigned>(test)));

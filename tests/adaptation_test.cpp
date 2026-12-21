@@ -432,3 +432,98 @@ TEST(AdaptationWorkshop, EmptyCoverageWithAndWithoutLaterCertification) {
     for (auto scenario : {Case::uncovered, Case::late}) workshop(scenario, 'G');
 }
 } // namespace
+
+namespace {
+TEST(AdaptationStudy, OnlyOwnAdverseMeasurementChangesCompatibleMethod) {
+    for (auto meter : {2u, 5u, 7u}) for (bool visible : {true, false}) for (bool compatible : {true, false}) {
+        SCOPED_TRACE(meter);
+        SCOPED_TRACE(visible);
+        SCOPED_TRACE(compatible);
+        const auto p = adaptation_fixture::study_policy(visible, compatible);
+        const auto spec = adaptation_fixture::study_catalog();
+        Campaign live;
+        ASSERT_TRUE(adaptation_fixture::study_start(live, p, meter));
+        std::vector<ByteVec> cuts;
+        for (auto tick : {5u, 7u, 10u, 12u, 13u, 14u, 15u}) {
+            until(live, tick);
+            cuts.push_back(live.capture().serialize());
+        }
+        until(live, 44);
+        const bool changed = visible && compatible && meter < 3;
+        const auto pauses = links(live, i7::Kind::suspend);
+        ASSERT_EQ(pauses.size(), unsigned(changed));
+        ASSERT_EQ(authors(live, 25).size(), changed ? 1u : 2u);
+        EXPECT_EQ(authors(live, 26).size(), unsigned(changed));
+        EXPECT_EQ(live.stock(buyer, destination)->remaining, 3u);
+        EXPECT_EQ(live.stock(buyer, second_source)->remaining, meter + 1);
+        EXPECT_EQ(live.usage().active_states, 0u);
+        if (changed) {
+            const auto origin = pauses.front().origin;
+            EXPECT_FALSE(live.recovery(outsider, origin));
+            auto self = live.recovery(buyer, origin);
+            ASSERT_TRUE(self);
+            EXPECT_EQ(self->reason, RecoveryReason::evidence);
+            EXPECT_TRUE(self->resuming);
+            EXPECT_EQ(self->confirmed, 1u);
+        }
+        const auto expected = live.serialize_once();
+        for (const auto& cut : cuts) {
+            Campaign copy;
+            ASSERT_EQ(copy.restore_adaptation(cut, inventory_profile(), p, spec, branch, manifest, 1,
+                config().limits), ok);
+            until(copy, 44, 1);
+            ASSERT_EQ(copy.serialize_once(), expected);
+            EXPECT_EQ(InitiativeEvidence::random(live), InitiativeEvidence::random(copy));
+        }
+    }
+}
+} // namespace
+
+namespace {
+TEST(AdaptationWorkshop, RepairedChecksumCannotChangeExecutorCursorOrAttempt) {
+    auto p = adaptation_fixture::workshop_policy(Case::shift);
+    Campaign live;
+    ASSERT_TRUE(adaptation_fixture::start(live, p, Case::shift));
+    until(live, 20);
+    const auto resumes = links(live, i7::Kind::resume);
+    ASSERT_EQ(resumes.size(), 2u);
+    const auto image = live.serialize_once();
+    const auto body = i7::encode(resumes.back());
+    const auto pos = std::ranges::search(image, body);
+    ASSERT_FALSE(pos.empty());
+    const auto offset = pos.begin() - image.begin();
+    ASSERT_GE(offset, 32);
+    for (const int field : {-16, 2, 3, 4, 12, 20, 28, 36, 44, 48}) {
+        SCOPED_TRACE(field);
+        auto fake = image;
+        fake[offset + field] ^= field == -16 ? 3 : 1;
+        repair(fake, 0, fake.size());
+        EXPECT_NE(restore(live, fake, p, 4), ok);
+        EXPECT_EQ(live.serialize_once(), image);
+    }
+}
+
+TEST(AdaptationWorkshop, EveryActionBoundaryIncludingPendingReceipt) {
+    const auto scenario = Case::after;
+    const auto policy = adaptation_fixture::workshop_policy(scenario);
+    Campaign live, control;
+    ASSERT_TRUE(adaptation_fixture::start(control, policy, scenario));
+    ASSERT_TRUE(adaptation_fixture::start(live, policy, scenario));
+    until(control, 24);
+    const auto expected = control.serialize_once();
+    bool pending = false;
+    for (unsigned n = 0; n < 128; ++n) {
+        const auto result = live.advance(24, {1, 64, 64, 1});
+        pending |= live.pending().has_value();
+        const auto cut = live.capture().serialize();
+        Campaign copy;
+        ASSERT_EQ(restore(copy, cut, policy, 1), ok) << n;
+        ASSERT_EQ(copy.serialize_once(), cut);
+        until(copy, 24);
+        ASSERT_EQ(copy.serialize_once(), expected) << n;
+        if (!result.more) break;
+    }
+    EXPECT_TRUE(pending);
+    EXPECT_EQ(live.serialize_once(), expected);
+}
+} // namespace

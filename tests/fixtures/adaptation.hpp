@@ -109,3 +109,70 @@ inline bool start(Campaign& c, const Policy& p, Case scenario) {
         c.wake(buyer, c.last_agenda_id() + 1, due, DecisionTrigger::need) == completed;
 }
 } // namespace adaptation_fixture
+
+namespace adaptation_fixture {
+inline initiative::Catalog study_catalog() {
+    auto spec = two_sessions();
+    spec.tasks[0].domain = initiative::Domain::production;
+    spec.tasks[0].initiative_only = true;
+    spec.tasks.push_back({3, 1, initiative::Domain::production, 7, 1, true});
+    spec.methods.front().children = {{1, 0}};
+    spec.methods.push_back({2, 1, 2, 1, {{3, 0}}});
+    return spec;
+}
+
+inline Policy study_policy(bool visible, bool compatible = true) {
+    auto p = workshop_policy(Case::temporary);
+    auto& ai = *p.autonomy_rules;
+    ai.permit = [](const WorldState&, EntityId, const ai::Key&, U) noexcept { return true; };
+    ai.procedures.back().stages.front().trial = {second_source, 3, 7};
+    auto alternate = ai.procedures.back();
+    auto option = ai.catalog.back();
+    option.action = alternate.action = 7;
+    alternate.provenance = 26;
+    if (!compatible) alternate.stages.front().duration++;
+    alternate.stages.back().duration = 4;
+    option.remembered_kind = 2;
+    option.weights[memory_signal] = 10;
+    option.memory_access = visible ? memory::Access::personal : memory::Access::restricted;
+    ai.catalog.push_back(option);
+    ai.procedures.push_back(alternate);
+    p.memory_rules->manifest.push_back('X');
+    p.memory_rules->observe = [](const Input& input, std::optional<memory::Observation>& result) noexcept {
+        auto& evidence = result.emplace();
+        evidence.kind = 2;
+        evidence.claim = {90, 2, 1, memory::Meaning::number, 1};
+        evidence.channel = memory::Channel::participation;
+        evidence.role = memory::Role::support;
+        evidence.observed = input.terminal.request.key.due;
+        evidence.confidence = 80;
+        evidence.relevance = 10;
+        if (input.terminal.receipt.intervention == static_cast<U>(production::Outcome::unfavorable))
+            evidence.interpretation = 30;
+        return true;
+    };
+    return p;
+}
+
+inline bool study_start(Campaign& c, const Policy& p, U meter) {
+    Campaign base, legacy;
+    const auto spec = study_catalog();
+    const std::array known{std::pair{buyer, destination}, std::pair{buyer, second_source}, std::pair{buyer, market}};
+    if (!seed_inventory(base, p, 6, 8, 0, false, {}, meter, known)) return false;
+    auto gift = personal_fixture::gift(1, 1, 1, buyer, false);
+    std::get<AgendaTransfer>(gift.payload).provenance = 97;
+    if (base.schedule(gift) != completed) return false;
+    until(base, 1);
+    Migration report{};
+    if (legacy.enable_initiative(base.serialize_once(), inventory_profile(), p, spec, branch,
+            report, config().limits) != ok ||
+        c.enable_adaptation(legacy.serialize_once(), inventory_profile(), p, spec, branch,
+            pack, report, config().limits) != ok) return false;
+    auto demand = operation(freight::Operation::need);
+    demand.scope = market;
+    demand.account = destination;
+    demand.quantity = 8;
+    demand.terms = 1;
+    return c.provision(c.last_agenda_id() + 1, 3, buyer, demand) == completed;
+}
+} // namespace adaptation_fixture

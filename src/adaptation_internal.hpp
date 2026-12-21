@@ -47,5 +47,37 @@ inline i6::Work work(const Timeline& t, const AgendaRequest& proposal) {
         if (auto w = i6::work(t, t.find(edge.id))) return w;
     return {};
 }
+// Only sibling methods of the same single-leaf task can replace a live
+// primitive. An arbitrary action with the same recipe is not a method.
+inline std::uint32_t family(const Root& root, U origin, std::uint32_t action, std::uint32_t alternate) {
+    const auto& catalog = *root.initiative_rules;
+    const auto w = work(root.timeline, root.timeline.find(origin)->request);
+    const auto* plan = i6::get<i6::Plan>(w.plan);
+    if (plan && (plan->nodes.size() != 1 || w.proposal)) return 0;
+    const auto* open = plan ? i6::get<i6::Open>(root.timeline.find(plan->project)) : nullptr;
+    if (plan && !open) return 0;
+    for (const auto& rule : catalog.rules) {
+        if (open ? open->rule != rule.id : rule.action != action) continue;
+        bool from = false, to = false;
+        for (const auto& method : std::ranges::equal_range(catalog.methods, rule.root, {}, &initiative::Method::task)) {
+            if (method.children.size() != 1) continue;
+            const auto leaf = std::ranges::lower_bound(catalog.tasks, method.children.front().task, {}, &initiative::Task::id);
+            if (leaf == catalog.tasks.end() || leaf->id != method.children.front().task ||
+                (leaf->domain != initiative::Domain::activity && leaf->domain != initiative::Domain::production) ||
+                (!open && leaf->initiative_only) || !std::holds_alternative<std::monostate>(leaf->parameters)) continue;
+            from |= leaf->operation == action;
+            to |= leaf->operation == alternate;
+        }
+        if (from && to) return rule.root;
+    }
+    return 0;
+}
+
+inline const i6::Search* search_for(const Timeline& t, const i6::Work& w) {
+    if (w.plan) for (auto edge : w.plan->request.causes)
+        if (auto* search = i6::get<i6::Search>(t.find(edge.id))) return search;
+    return nullptr;
+}
+
 void validate(Root&, const Policy&, const AgendaRecord&, const Link&);
 } // namespace corerpg::psych::detail::adapt

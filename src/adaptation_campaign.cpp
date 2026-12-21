@@ -1,4 +1,5 @@
 #include "adaptation_internal.hpp"
+#include "initiative_plan.hpp"
 
 namespace corerpg::psych {
 using namespace detail;
@@ -99,13 +100,15 @@ void detail::adapt::validate(Root& root, const Policy& policy, const AgendaRecor
             previous->request.key < r.key && prior->end == a.end && prior->kind != Kind::abandon)));
     index_link(root.recovery, t, a, r.key.id);
     if (a.kind == Kind::suspend) {
+        const auto* search = search_for(t, work(t, original->request));
         const auto* parent = link_of(t, job->request);
         require(get(root.recovery.suspended, a.segment) == r.key.id && r.actor == job->request.actor &&
             valid_signal(root, *source, *job) && parent == previous &&
             (prior ? prior->kind == Kind::resume && a.generation == prior->generation &&
                 a.attempt == prior->attempt && a.retries == prior->retries :
                 a.origin == a.segment && a.end == deadline(root, *original, source->request.key.due) &&
-                a.generation == 1 && a.attempt == 1 && !a.retries) &&
+                a.generation == 1 && a.attempt == (search ? search->attempt : 1) &&
+                a.retries == (search ? search->reactivations : 0)) &&
             a.cursor == cursor(t, *p, a.origin, a.segment, prior));
         const auto* fence = t.find(r.key.id - 1);
         require(fence && fence->request.actor == r.actor && fence->request.key.due == r.key.due &&
@@ -137,6 +140,22 @@ void detail::adapt::validate(Root& root, const Policy& policy, const AgendaRecor
         require(review && review->scope == warrant->scope && during(review->window, r.key.due) &&
             source->receipt.intervention == r.actor.value());
     } else require(r.actor == job->request.actor && a.cause == prior->cause);
+}
+
+std::optional<RecoveryView> Campaign::recovery(EntityId principal, U origin) const {
+    if (!root || !root->adaptation || root->partial() || !principal.is_valid() ||
+        !root->policy().visible(root->world, principal, principal, Purpose::self)) return {};
+    const auto& t = root->timeline;
+    const auto* job = t.find(origin);
+    if (!job || job->request.actor != principal) return {};
+    const auto* record = t.find(get(root->recovery.latest, origin));
+    const auto* link = i6::get<Link>(record);
+    if (link && record->receipt.state == TimedState::pending)
+        link = i6::get<Link>(record = t.find(link->previous));
+    if (!link || record->request.actor != principal || t.find(link->segment)->request.actor != principal)
+        return {};
+    return RecoveryView{static_cast<RecoveryReason>(link->reason), link->cursor, link->attempt, link->retries,
+        link->kind == Kind::resume, link->kind == Kind::abandon};
 }
 
 TimelineStatus Campaign::schedule_adaptation(const AgendaRequest& r) {
@@ -228,7 +247,14 @@ TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
         if (incumbent) {
             auto winner = autonomy::select(view.options(), now(), incumbent, rules.hysteresis);
             if (!winner.choice || winner.choice->key == *incumbent) return completed;
-            reason = Reason::priority;
+            const auto* original = procedure(policy, prior ? t.find(prior->origin) : job);
+            const auto alternate = std::ranges::find(rules.procedures, winner.choice->key.action, &Procedure::action);
+            if (alternate != rules.procedures.end() && family(*root, prior ? prior->origin : segment,
+                    original->action, alternate->action)) {
+                if (!compatible(*original, *alternate, cursor(t, *p, prior ? prior->origin : segment, segment, prior)))
+                    return completed;
+                reason = Reason::evidence;
+            } else reason = Reason::priority;
         }
     }
 
@@ -237,6 +263,12 @@ TimelineStatus Campaign::adapt_event(const AgendaRecord& event) {
     const U origin = prior ? prior->origin : segment;
     if (!due || due >= end || t.last_agenda_id() >= UINT64_MAX - 1) return no_change;
     auto a = prior ? *prior : Link{Kind::suspend, reason, 1, 0, origin, segment, 0, id, end, 1, 0};
+    if (!prior) {
+        if (const auto* search = search_for(t, work(t, job->request))) {
+            a.attempt = search->attempt;
+            a.retries = search->reactivations;
+        }
+    }
     a.kind = Kind::suspend;
     a.reason = reason;
     a.previous = parent ? parent->request.key.id : 0;
@@ -347,6 +379,68 @@ TimelineStatus Campaign::dispatch_adaptation(const AgendaRecord& event) {
     }
 
     if (a.cursor >= original->stages.size() || a.end - now() <= 1) return retry(a.end - now());
+    if (!order) {
+        const auto* current_method = procedure(policy, job);
+        std::optional<autonomy::Key> incumbent;
+        for (auto& option : std::span{view.candidates}.first(view.count)) {
+            const auto p = std::ranges::find(rules.procedures, option.key.action, &Procedure::action);
+            bool feasible = p != rules.procedures.end() && permit(option) &&
+                compatible(*original, *p, a.cursor) &&
+                (p->action == original->action || family(*root, a.origin, original->action, p->action));
+            if (feasible) {
+                auto remaining = *p;
+                trim(remaining, t, a);
+                feasible = routine_ready(candidate, remaining, std::min(option.end, a.end) - unsigned(!admitting));
+                if (p->action == current_method->action) incumbent = option.key;
+            }
+            option.gates.feasible = feasible;
+        }
+        const auto selection = autonomy::select(view.options(), now(), incumbent, rules.hysteresis);
+        if (!selection.choice) return wait();
+        const auto chosen = selection.choice->key;
+        if (chosen.action != original->action) {
+            // At most four single-child methods, hence one charged I6 page.
+            // Revalidate the guard at admission without expanding a second page.
+            const auto task = family(*root, a.origin, original->action, chosen.action);
+            const auto& catalog = *root->initiative_rules;
+            if (!task) return wait();
+            const auto eligible = project_decision(candidate, 0, bool(w));
+            struct Context {
+                const autonomy::OperationalView& options;
+                std::uint32_t selected;
+            } context{eligible, chosen.action};
+            const auto guard = [](const void* input, std::uint32_t action) {
+                const auto& guard_view = static_cast<const Context*>(input)->options;
+                return std::ranges::any_of(guard_view.options(), [&](const auto& opt) {
+                    return opt.key.action == action && opt.gates.allow() &&
+                        opt.begin <= guard_view.tick && guard_view.tick < opt.end;
+                });
+            };
+            if (!admitting) {
+                const auto* prior = search_for(t, w);
+                const auto examined = prior && prior->attempt == a.attempt ? prior->examined : std::uint8_t{};
+                i6::Search search{a.origin, revision(), a.generation, a.attempt, a.retries, examined,
+                    i6::SearchResult::pending, {{task}}, {}};
+                i6::expand(catalog, search, {&context, candidate, chosen.destination,
+                    [](const void* input, const initiative::Task& leaf, std::span<const i6::Node>, std::uint32_t) {
+                        return leaf.operation == static_cast<const Context*>(input)->selected ?
+                            i6::Feasibility::eligible : i6::Feasibility::infeasible;
+                    }, guard});
+                if (search.result != i6::SearchResult::found || search.nodes.size() != 1 ||
+                    search.nodes.front().definition != chosen.action) return wait();
+            } else {
+                const bool valid_guard = std::ranges::any_of(catalog.methods, [&](const auto& method) {
+                    if (method.task != task || method.children.size() != 1) return false;
+                    const auto leaf = std::ranges::find(catalog.tasks, method.children.front().task, &initiative::Task::id);
+                    return leaf != catalog.tasks.end() && leaf->operation == chosen.action &&
+                        (!method.eligible_action || guard(&context, method.eligible_action));
+                });
+                if (!valid_guard) return wait();
+            }
+        }
+        for (auto& option : std::span{view.candidates}.first(view.count))
+            option.gates.feasible &= option.key == chosen;
+    }
     for (auto& option : std::span{view.candidates}.first(view.count)) {
         const auto p = std::ranges::find(rules.procedures, option.key.action, &Procedure::action);
         if (p == rules.procedures.end() || !permit(option)) continue;
@@ -357,7 +451,6 @@ TimelineStatus Campaign::dispatch_adaptation(const AgendaRecord& event) {
                 p->contact != original->contact || p->participants != original->participants ||
                 !std::ranges::equal(p->stages, std::span{original->stages}.subspan(a.cursor))) continue;
         } else {
-            if (p->action != original->action) continue;
             trim(remaining, t, a);
         }
         const U end = std::min(option.end, a.end);

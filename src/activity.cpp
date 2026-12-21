@@ -895,7 +895,8 @@ void detail::Root::rebuild_activities(const Block &b) {
                         issuer->request.key.due == permit->request.key.due + 1);
                 } else {
                     require(!adapt::mandate(timeline, timeline.find(link.segment)->request) &&
-                        original == p && adapt::compatible(*original, *p, link.cursor));
+                        (original == p || adapt::family(*this, link.origin, original->action, p->action)) &&
+                        adapt::compatible(*original, *p, link.cursor));
                     suffix.emplace(*p);
                     adapt::trim(*suffix, timeline, link);
                     p = &*suffix;
