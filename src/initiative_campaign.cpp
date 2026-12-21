@@ -91,6 +91,10 @@ bool granted(const Root& root, EntityId actor, const initiative::Rule& rule, con
             cause.scope.value() == scope && root.policy().logistics_rules->permit(root.world, actor,
                 EntityId{object}, logistics::Access::inspect, source->act().terms, tick);
     }
+    if (cause.trigger == initiative::Trigger::memory) {
+        const auto* event = root.timeline.find(cause.episode);
+        if (!event || !remembers_cause(root, actor, event->request, tick)) return false;
+    }
     return recognized(root, actor, EntityId{scope}) && recognized(root, actor, EntityId{object});
 }
 
@@ -346,12 +350,6 @@ TimelineStatus Campaign::initiative_notice(const AgendaRecord& event, EntityId a
     if (!root->block().row(actor)) return no_change;
     const auto observation = observed(event, actor);
     if (!observation || now() == UINT64_MAX) return no_change;
-    if (observation->trigger == initiative::Trigger::memory) {
-        const auto* journal = root->block().memories.find({actor, memory::Access::personal});
-        if (!journal || std::ranges::none_of(*journal, [&](const auto& memory) {
-            return memory.event == observation->episode && !memory.withdrawn;
-        })) return no_change;
-    }
     auto& t = root->timeline;
     const auto start = t.last_agenda_id() + 1;
     const auto resume = t.continuation();
@@ -1007,7 +1005,7 @@ TimelineStatus Campaign::start_initiative_node(const AgendaRecord& event) {
         const auto* task = find_task(*root->initiative_rules, node.definition);
         if (!task || task->version != node.version) return invalid_request;
         if (const auto* levels = std::get_if<initiative::Replenishment>(&task->parameters)) {
-            logistics::Act request;
+            auto request = i6::empty_logistics_act();
             request.operation = logistics::Operation::replenish;
             request.scope = EntityId{open->scope};
             request.account = EntityId{open->object};

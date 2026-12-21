@@ -340,6 +340,16 @@ auto visible_digest(const std::vector<Recollection> &items) {
 }
 } // namespace
 
+bool detail::remembers_cause(const Root &root, EntityId owner, const AgendaRequest &cause, U tick) {
+    const auto &policy = root.policy().memory_rules;
+    if (!policy) return false;
+    const auto access = policy->partition(cause, owner);
+    const auto *journal = authorized_journal(&root, owner, owner, Use::owner, access, true);
+    return journal && std::ranges::any_of(*journal, [&](const Episode &episode) {
+        return episode.event == cause.key.id && !episode.withdrawn && episode.anchor <= tick && access_at(episode, tick);
+    });
+}
+
 autonomy::Signals detail::memory_signals(const Root &root, EntityId owner, const autonomy::Rule &rule) {
     using autonomy::Signal;
     autonomy::Signals signals{};

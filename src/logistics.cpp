@@ -10,6 +10,7 @@ namespace corerpg::psych {
 using namespace detail;
 using namespace logistics;
 using enum TimelineStatus;
+namespace i6 = corerpg::detail::i6;
 
 namespace {
 constexpr typed::PropertyId stock_key{production::stock_property};
@@ -178,7 +179,7 @@ TimelineStatus Campaign::provision_internal(U id, U due, EntityId actor, const A
         AgendaRequest request;
         request.key = {due, control(act.operation) ? AgendaClass::control : AgendaClass::autonomous, id};
         request.actor = actor;
-        request.payload.emplace<Payload>(act);
+        request.payload = i6::PayloadAccess::copy_logistics(act);
         std::array causes{act.root, act.previous, act.prerequisite};
         std::ranges::sort(causes);
         U seen = 0;
@@ -346,11 +347,11 @@ TimelineStatus Campaign::dispatch_logistics(const AgendaRecord &record) {
     AgendaRequest pending;
     pending.key = {due, AgendaClass::autonomous, root->timeline.last_agenda_id() + 1};
     pending.actor = actor;
-    Act follow;
+    auto follow = i6::empty_logistics_act();
     follow.operation = next;
     follow.root = root_id;
     follow.previous = id;
-    pending.payload.emplace<Payload>(std::move(follow));
+    pending.payload = i6::PayloadAccess::copy_logistics(follow);
     pending.causes = {{root_id, CauseKind::association}};
     if (id != root_id) pending.causes.push_back({id, CauseKind::association});
     return root->timeline.schedule(root->world, pending);
@@ -874,7 +875,7 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
         return reject();
     view.latest = id;
     std::map<U, LogisticsRow> new_rows;
-    if (new_row) new_rows.emplace(id, std::move(row));
+    if (new_row) new_rows.try_emplace(id).first->second = std::move(row);
     if (!replay && edits) {
         const auto result = typed::TypedState::apply(world, typed::CompositeTransaction{
             1, state().profile.campaign, id, actor.value(), actor, origin->scope.value(), id, world.revision(), origin->terms,

@@ -300,7 +300,7 @@ struct Reader {
             bytes = bytes.subspan(body.size());
         } else if (tag == 9 && logistics_enabled) {
             if (bytes.size() < logistics_payload) return false;
-            logistics::Act act;
+            auto act = i6::empty_logistics_act();
             act.operation = static_cast<logistics::Operation>(get(1));
             act.scope = EntityId{get()}; act.peer = EntityId{get()}; act.account = EntityId{get()};
             act.root = get(); act.previous = get(); act.prerequisite = get();
@@ -321,7 +321,7 @@ struct Reader {
             act.route.reserve(legs);
             for (std::uint64_t i = 0; i < legs; ++i)
                 act.route.push_back({EntityId{get()}, EntityId{get()}, get()});
-            r.payload.emplace<logistics::Payload>(std::move(act));
+            r.payload = i6::PayloadAccess::copy_logistics(act);
         } else if (tag == 8 && organizations) {
             if (bytes.size() < organization_payload) return false;
             const auto kind = static_cast<organization::Operation>(get(1));

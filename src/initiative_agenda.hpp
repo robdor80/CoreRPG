@@ -7,6 +7,13 @@
 
 namespace corerpg::detail::i6 {
 
+inline logistics::Act empty_logistics_act() {
+    // Checked iterators allocate a proxy. The count constructor can report
+    // allocation failure to the enclosing agenda operation.
+    return {.operation = {}, .scope = {}, .peer = {}, .account = {},
+            .lines = std::vector<logistics::Line>(0), .route = std::vector<logistics::Leg>(0)};
+}
+
 struct PayloadAccess {
     // The existing agenda envelope offers an owning pointer in its last
     // alternative. A tagged control block keeps AgendaRequest and Timeline
@@ -21,12 +28,14 @@ struct PayloadAccess {
     };
 
     static logistics::Payload make(Act act, std::span<const std::uint8_t> bytes) {
-        static const logistics::Act marker{
-            .operation = {}, .scope = {}, .peer = {}, .account = {},
-            .lines = std::vector<logistics::Line>(0), .route = std::vector<logistics::Leg>(0)};
+        static const auto marker = empty_logistics_act();
         // The shared pointer's deleter must move without allocating.
         return logistics::Payload{std::shared_ptr<const logistics::Act>{
             &marker, Deleter{new Extension{std::move(act), {bytes.begin(), bytes.end()}}}}};
+    }
+
+    static logistics::Payload copy_logistics(const logistics::Act& act) {
+        return logistics::Payload{std::make_shared<const logistics::Act>(act)};
     }
 
     static const Extension* get(const logistics::Payload& payload) noexcept {

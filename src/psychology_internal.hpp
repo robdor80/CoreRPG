@@ -114,6 +114,7 @@ struct Bodies {
 void describe_body(Bytes &, const Policy &);
 void describe_autonomy(Bytes &, const Policy &);
 autonomy::Signals memory_signals(const Root &, EntityId, const autonomy::Rule &);
+bool remembers_cause(const Root &, EntityId, const AgendaRequest &, U tick);
 struct Decision;
 inline constexpr U intention_bytes = 56;
 struct Block {
@@ -203,9 +204,10 @@ void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
                                              EntityId, std::string_view, U tick);
 struct LogisticsRow {
-    logistics::Progress progress;
-    std::vector<logistics::Line> manifest;
-    std::vector<logistics::Leg> route;
+    logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
+        .location = {}, .cargo = std::vector<U>(0)};
+    std::vector<logistics::Line> manifest = std::vector<logistics::Line>(0);
+    std::vector<logistics::Leg> route = std::vector<logistics::Leg>(0);
     U demand{}, remaining_ticks{}, chain{}, depth{}, assigned{}, settlement{};
     bool receivable{};
 };
