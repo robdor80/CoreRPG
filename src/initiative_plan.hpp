@@ -9,7 +9,8 @@ enum class Feasibility { eligible, infeasible, waiting };
 struct PlanningView {
     const void* input{};
     EntityId actor, object;
-    Feasibility (*leaf)(const void*, const Task&, std::span<const Node>) {};
+    Feasibility (*leaf)(const void*, const Task&, std::span<const Node>, std::uint32_t predecessors) {};
+    bool (*eligible)(const void*, std::uint32_t action) {};
 };
 
 // The state is the value of the next immutable search act. A page performs

@@ -437,6 +437,10 @@ std::optional<ReservationCapacity> Campaign::availability(EntityId resource) con
 }
 
 bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
+    return routine_ready(actor, p, end, {}, 0);
+}
+
+bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end, EntityId delivery, U supplied) const {
     if (p.automated || now() >= end || end - now() <= duration(p) + 1 || !access(*root, actor, p)) return false;
     const auto it = root->occupations.find(actor);
     EntityId position;
@@ -454,6 +458,11 @@ bool Campaign::routine_ready(EntityId actor, const Procedure &p, U end) const {
         if (stage.consume && !available(stage.counterparty, stage.amount)) return false;
         for (const auto &line : stage.materials) {
             if (!line.input) continue;
+            if (delivery.is_valid() && line.stock == delivery) {
+                if (line.quantity > supplied) return false;
+                supplied -= line.quantity;
+                continue;
+            }
             const auto stock = root->timeline.stock(root->world, line.stock);
             if (!stock || stock->available() < line.quantity) return false;
         }

@@ -18,9 +18,9 @@ salvo los opcionales indicados expresamente.
 | Registro | Campos en orden | Cardinalidad |
 |---|---|---:|
 | Cabecera | versión de catálogo:u32, longitud de manifiesto:u16, bytes de manifiesto, número de reglas:u8, número de tareas:u8, número de métodos:u8 | uno |
-| Regla | ID:u32, versión:u32, acción de selección I1:u32, definición de meta:u64, ámbito:u64, objeto:u64, clase de causa:u8, clase de disparo:u64, tarea raíz:u32, ventana:u32, enfriamiento:u32, prioridad:i16, revisión requerida:u8 (0/1) | 1–32 |
+| Regla | ID:u32, versión:u32, acción de selección I1:u32, definición de meta:u64, ámbito:u64, objeto:u64, clase de causa:u8, clase de disparo:u64, tarea raíz:u32, ventana:u32, enfriamiento:u32, prioridad:i16, revisión requerida:u8 (0/1). A partir de versión 2, nº de alternativas:u8 y pares persona:u64, rol:u16 ordenados por preferencia del catálogo | 1–32 reglas, 0–6 alternativas por regla |
 | Tarea | ID:u32, versión:u32, dominio:u8, operación/definición:u32, versión de operación:u32, uso exclusivo I6:u8 (0/1), parámetros:u8 y cuerpo según tipo | 1–64 |
-| Método | ID:u32, versión:u32, tarea compuesta:u32, orden:u8, número de hijos:u8, hijos (tarea:u32, precedencias:u32) | 0–63 |
+| Método | ID:u32, versión:u32, tarea compuesta:u32, orden:u8, número de hijos:u8, hijos (tarea:u32, precedencias:u32), acción de elegibilidad I1:u32 a partir de la versión de método 2 (cero indica ausencia) | 0–63 |
 
 El manifiesto es obligatorio y ocupa 1–4.096 bytes. Las reglas y tareas se
 ordenan por ID. Los métodos se ordenan por tarea, orden e ID. Una tarea
@@ -28,20 +28,25 @@ compuesta tiene dominio cero, operación y versión de operación cero y 1–4
 métodos. Una tarea primitiva carece de métodos. Dominios de hojas y recibos
 `1 I2 actividad, 2 I3 organización, 3 I4 producción, 4 I5 logística`.
 Los parámetros de tarea usan `0` para actividad, producción directa y tarea
-compuesta, `1` para reposición I5 con nivel objetivo y términos `u64,u64` y
+compuesta, `1` para reposición I5 con nivel objetivo y términos `u64,u64`
+seguidos desde la versión de tarea 2 de un indicador `u8` de entrega requerida (0/1), y
 `2` para solicitud institucional I3 con instalación y receta `u64,u32`.
 El nodo de una hoja de I3 o I5 referencia la tarea y su versión. Las hojas
-I2/I4 referencian la acción del catálogo y su versión. El hito de reposición
-acredita la solicitud existente. La disponibilidad de existencias se vuelve
-a validar en la hoja material posterior. La solicitud institucional acredita
+I2/I4 referencian la acción del catálogo y su versión. Una reposición sin entrega
+requerida acredita la solicitud. Con entrega requerida, el hito enlaza la liquidación
+I5 con una oferta autorizada. Un nodo dependiente puede incorporar el mínimo de
+aprovisionamiento al buscar el plan. La hoja material posterior comprueba existencias
+efectivas en la frontera de admisión. La solicitud institucional acredita
 la ejecución material mediante el recibo de conclusión I4.
 
 Cada máscara identifica sólo hijos anteriores. Los hijos tienen orden
 declarativo, hasta 32 por método. Tareas y métodos suman como máximo 64.
 El grafo del catálogo es acíclico y tiene profundidad máxima 8, incluida
 la raíz. La clase de causa identifica `1 cruce, 2 actividad, 3 organización,
-4 logística, 5 memoria, 6 oportunidad`. Una clase de disparo cero acepta
-cualquier tipo válido dentro de su clase. Ámbito y objeto cero en una regla
+4 logística, 5 memoria, 6 oportunidad, 7 resultado de ensayo`. Una clase de disparo cero acepta
+cualquier tipo válido dentro de su clase. Para un ensayo, los discriminantes del
+resultado se toman del recibo I4 y se exige memoria accesible del checkpoint.
+Ámbito y objeto cero en una regla
 se vinculan a los del acto local que acredita el episodio.
 
 ## Actos de agenda
@@ -82,7 +87,9 @@ realiza hasta ocho expansiones. Resultado de búsqueda `0 pendiente,
 La concesión de revisión puede ser cero para una atribución institucional
 implícita vigente. Una respuesta aceptada repite su resultado en el recibo común de agenda.
 La admisión de una colaboración exige ese recibo para cada persona y los
-términos vigentes. Revisión `1 aceptada, 2 rechazada, 3 requiere evidencia`. El ensayo conserva
+términos vigentes. El número de términos es `índice de nodo + 1 + 32 × ordinal de alternativa`.
+La propuesta sustituta enlaza la negativa del destinatario anterior y su nueva
+ventana exige otra aceptación de ambas personas. Revisión `1 aceptada, 2 rechazada, 3 requiere evidencia`. El ensayo conserva
 su resultado en el recibo I4.
 
 Un marco ocupa 52 bytes (tarea:u32, método:u32, precedencias:u32,

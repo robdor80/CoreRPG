@@ -115,7 +115,7 @@ TEST(InitiativePlanning, FailedMethodAndPageRestoreKeepCanonicalPrecedences) {
     ASSERT_TRUE(descriptor(c));
     Search search{10, 4, 1, 1, 0, 0, SearchResult::pending, {{1}}, {}};
     const PlanningView view{nullptr, EntityId{2}, EntityId{3},
-        [](const void*, const Task& task, std::span<const Node>) {
+        [](const void*, const Task& task, std::span<const Node>, std::uint32_t) {
             return task.operation == 2 ? Feasibility::infeasible : Feasibility::eligible;
         }};
     expand(c, search, view);
@@ -133,6 +133,26 @@ TEST(InitiativePlanning, FailedMethodAndPageRestoreKeepCanonicalPrecedences) {
     const std::array<unsigned, 9> actual_expected{0,0,3,4,0,0,0,0,0};
     for (std::size_t n = 0; n < actual_expected.size(); ++n)
         EXPECT_EQ(resumed.nodes[n].predecessors, actual_expected[n]);
+}
+
+TEST(InitiativePlanning, DeclaredMethodPredicatePrecedesLeafValidation) {
+    auto c = catalog();
+    c.tasks.push_back({3, 1, Domain::activity, 2, 1});
+    c.methods = {{1, 2, 1, 0, {{3, 0}}, 7}, {2, 1, 1, 1, {{2, 0}}}};
+    ASSERT_TRUE(descriptor(c));
+    for (const bool eligible : {false, true}) {
+        Search search{10, 4, 1, 1, 0, 0, SearchResult::pending, {{1}}, {}};
+        const PlanningView view{&eligible, EntityId{2}, EntityId{3},
+            [](const void*, const Task&, std::span<const Node>, std::uint32_t) { return Feasibility::eligible; },
+            [](const void* input, std::uint32_t action) { return action == 7 && *static_cast<const bool*>(input); }};
+        expand(c, search, view);
+        ASSERT_EQ(search.result, SearchResult::found);
+        ASSERT_EQ(search.nodes.size(), 1u);
+        EXPECT_EQ(search.nodes.front().definition, eligible ? 2u : 1u);
+        EXPECT_EQ(search.examined, eligible ? 2 : 3);
+    }
+    c.methods.front().version = 1;
+    EXPECT_FALSE(descriptor(c));
 }
 
 } // namespace

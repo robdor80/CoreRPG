@@ -169,7 +169,14 @@ void describe_initiative(Bytes &out, const initiative::Catalog &catalog, const P
     for (const auto &rule : catalog.rules) {
         if (rule.scope.value() > last_entity || rule.object.value() > last_entity ||
             rule.goal > policy.social_rules->definitions.size() ||
+            std::ranges::any_of(std::span{rule.alternatives}.first(rule.alternative_count),
+                [last_entity](const auto& entry) { return entry.person.value() > last_entity; }) ||
             std::ranges::find(autonomy.catalog, rule.action, &autonomy::Rule::action) == autonomy.catalog.end())
+            throw Status::profile_incompatible;
+    }
+    for (const auto &method : catalog.methods) {
+        if (method.eligible_action &&
+            std::ranges::find(autonomy.catalog, method.eligible_action, &autonomy::Rule::action) == autonomy.catalog.end())
             throw Status::profile_incompatible;
     }
     for (const auto &task : catalog.tasks) {

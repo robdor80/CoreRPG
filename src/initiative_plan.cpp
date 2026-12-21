@@ -160,10 +160,12 @@ void expand(const Catalog& catalog, Search& state, const PlanningView& view) {
         ++expanded;
         ++state.examined;
         if (task.domain == Domain::compound) {
-            frame.method = choices[frame.next_method++].id;
+            const auto& method = choices[frame.next_method++];
+            if (!method.eligible_action || (view.eligible && view.eligible(view.input, method.eligible_action)))
+                frame.method = method.id;
             continue;
         }
-        const auto feasible = view.leaf(view.input, task, state.nodes);
+        const auto feasible = view.leaf(view.input, task, state.nodes, frame.predecessors);
         if (feasible != Feasibility::eligible) {
             if (feasible == Feasibility::waiting) state.result = SearchResult::pending_wait;
             reject_child(state);

@@ -1,5 +1,7 @@
 #include "initiative_wire.hpp"
 
+#include <corerpg/commitment.hpp>
+
 #include <algorithm>
 #include <bit>
 #include <limits>
@@ -222,7 +224,8 @@ bool catalog_valid(const Catalog& c) {
                                            !domain(t.domain) || !t.operation || !t.operation_version))
             return false;
         if (const auto* supply = std::get_if<Replenishment>(&t.parameters)) {
-            if (t.domain != Domain::logistics || !supply->target_level || !supply->terms) return false;
+            if (t.domain != Domain::logistics || !supply->target_level || !supply->terms ||
+                (supply->require_delivery && t.version < 2)) return false;
         } else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters)) {
             if (t.domain != Domain::organization || !order->site.is_valid() || !order->recipe) return false;
         } else if (t.domain == Domain::logistics || t.domain == Domain::organization) return false;
@@ -230,9 +233,15 @@ bool catalog_valid(const Catalog& c) {
     }
     prior = 0;
     for (const auto& rule : c.rules) {
-        if (rule.id <= prior || !rule.version || !rule.action || !rule.goal || rule.trigger < Trigger::crossing || rule.trigger > Trigger::opportunity ||
-            !task(c, rule.root) || !rule.window || !rule.cooldown || rule.priority < -1000 || rule.priority > 1000)
+        if (rule.id <= prior || !rule.version || !rule.action || !rule.goal || rule.trigger < Trigger::crossing || rule.trigger > Trigger::experiment ||
+            (rule.trigger == Trigger::experiment && rule.kind > static_cast<U>(production::Outcome::inconclusive)) ||
+            !task(c, rule.root) || !rule.window || !rule.cooldown || rule.priority < -1000 || rule.priority > 1000 ||
+            rule.alternative_count > rule.alternatives.size() || (rule.alternative_count && rule.version < 2))
             return false;
+        const auto alternatives = std::span{rule.alternatives}.first(rule.alternative_count);
+        for (const auto& candidate : alternatives)
+            if (!candidate.person.is_valid() || !candidate.role || candidate.person == rule.object ||
+                std::ranges::count(alternatives, candidate.person, &ParticipantOption::person) != 1) return false;
         prior = rule.id;
     }
 
@@ -243,6 +252,7 @@ bool catalog_valid(const Catalog& c) {
         const auto order = std::tuple{method.task, method.order, method.id};
         const auto* parent = task(c, method.task);
         if (!method.id || !method.version || !parent || parent->domain != Domain::compound ||
+            (method.eligible_action && method.version < 2) ||
             order <= previous || method.children.empty() || method.children.size() > max_nodes ||
             ++counts[parent - c.tasks.data()] > max_methods ||
             std::ranges::count(c.methods, method.id, &Method::id) != 1)
@@ -308,20 +318,28 @@ std::optional<std::vector<std::uint8_t>> descriptor(const Catalog& c) {
     for (auto byte : c.manifest) w(byte);
     w(static_cast<std::uint8_t>(c.rules.size()), static_cast<std::uint8_t>(c.tasks.size()),
         static_cast<std::uint8_t>(c.methods.size()));
-    for (const auto& r : c.rules)
+    for (const auto& r : c.rules) {
         w(r.id, r.version, r.action, r.goal, r.scope.value(), r.object.value(), r.trigger,
             r.kind, r.root, r.window, r.cooldown, r.priority, static_cast<std::uint8_t>(r.review_required));
+        if (r.version >= 2) {
+            w(r.alternative_count);
+            for (const auto& candidate : std::span{r.alternatives}.first(r.alternative_count))
+                w(candidate.person.value(), candidate.role);
+        }
+    }
     for (const auto& t : c.tasks) {
         w(t.id, t.version, t.domain, t.operation, t.operation_version,
             static_cast<std::uint8_t>(t.initiative_only), static_cast<std::uint8_t>(t.parameters.index()));
-        if (const auto* supply = std::get_if<Replenishment>(&t.parameters))
+        if (const auto* supply = std::get_if<Replenishment>(&t.parameters)) {
             w(supply->target_level, supply->terms);
-        else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters))
+            if (t.version >= 2) w(static_cast<std::uint8_t>(supply->require_delivery));
+        } else if (const auto* order = std::get_if<ProductionOrder>(&t.parameters))
             w(order->site.value(), order->recipe);
     }
     for (const auto& m : c.methods) {
         w(m.id, m.version, m.task, m.order, static_cast<std::uint8_t>(m.children.size()));
         for (const auto& child : m.children) w(child.task, child.predecessors);
+        if (m.version >= 2) w(m.eligible_action);
     }
     if (!w.ok) return {};
     return std::optional<std::vector<std::uint8_t>>{

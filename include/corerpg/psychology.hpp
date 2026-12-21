@@ -256,6 +256,8 @@ class Campaign final {
                                  std::uint64_t organization_order = 0,
                                  std::span<const std::uint64_t> roles = {});
     bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end) const;
+    bool routine_ready(EntityId, const autonomy::Procedure &, std::uint64_t end,
+                       EntityId delivery, std::uint64_t supplied) const;
     bool stage_allowed(const AgendaRequest &) const;
     void index_activity(const AgendaRecord &) noexcept;
     static void attach(detail::Root &, std::shared_ptr<const detail::Block>);
@@ -274,6 +276,8 @@ class Campaign final {
                                                    const organization::Act &, std::uint64_t, bool, std::uint64_t context = 0);
     [[nodiscard]] TimelineStatus provision_internal(std::uint64_t, std::uint64_t, EntityId,
                                                     const logistics::Act &, std::uint64_t context);
+    void supply_offers_internal(EntityId principal, EntityId scope, EntityId account,
+                                std::uint64_t after, logistics::Offers &) const;
     [[nodiscard]] TimelineStatus execute_logistics(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus dispatch_logistics(const AgendaRecord &);
     [[nodiscard]] bool production_capacity(const AgendaCommitmentStep &, production::Outcome) const;
@@ -378,6 +382,8 @@ class Campaign final {
     [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
                                           const logistics::Act &);
     [[nodiscard]] std::optional<initiative::ProjectView> project(EntityId principal, std::uint64_t id) const;
+    [[nodiscard]] std::optional<initiative::Contribution> project_contribution(EntityId participant,
+                                                                                std::uint64_t checkpoint) const;
     [[nodiscard]] TimelineStatus cancel_project(std::uint64_t id, EntityId owner, std::uint64_t project);
     [[nodiscard]] TimelineStatus withdraw_project(std::uint64_t id, EntityId participant, std::uint64_t project);
     [[nodiscard]] std::optional<logistics::Progress> logistics_progress(EntityId principal, std::uint64_t id) const;

@@ -188,7 +188,7 @@ TimelineStatus Campaign::provision_internal(U id, U due, EntityId actor, const A
             request.causes.push_back({cause, cause == act.prerequisite ? CauseKind::requires_success : CauseKind::association});
             seen = cause;
         }
-        if (context) {
+        if (context && !std::ranges::binary_search(causes, context)) {
             request.causes.push_back({context, CauseKind::association});
             std::ranges::sort(request.causes, {}, &AgendaCause::id);
         }
@@ -260,18 +260,24 @@ std::optional<LogisticsReceipt> Campaign::logistics_receipt(EntityId principal, 
 }
 
 Offers Campaign::supply_offers(EntityId principal, EntityId scope, EntityId resource, U after) const {
-    Offers result;
-    if (!root || !root->policy().logistics_rules || root->partial() ||
-        !visible(*root, principal, scope, 0) || !visible(*root, principal, resource, 0)) return result;
+    Offers result{std::vector<U>(0), 0};
+    if (root && root->policy().logistics_rules && !root->partial())
+        supply_offers_internal(principal, scope, resource, after, result);
+    return result;
+}
+
+void Campaign::supply_offers_internal(EntityId principal, EntityId scope, EntityId resource, U after,
+                                     Offers &result) const {
+    if (!principal.is_valid() || !visible(*root, principal, scope, 0) || !visible(*root, principal, resource, 0)) return;
     const auto item = account(*root, resource);
-    if (!item) return result;
+    if (!item) return;
     const auto &index = root->logistics.offers;
     auto it = index.lower_bound({principal, scope, item->type, 0, 0, 0});
     if (after) {
         const auto *prior = act_for(root->timeline, after);
-        if (!prior || prior->peer != principal || prior->scope != scope) return result;
+        if (!prior || prior->peer != principal || prior->scope != scope) return;
         const auto previous = index.find({principal, scope, item->type, UINT32_MAX - prior->priority, prior->quantity, after});
-        if (previous == index.end()) return result;
+        if (previous == index.end()) return;
         it = std::next(previous);
     }
     const auto belongs = [&] {
@@ -285,7 +291,9 @@ Offers Campaign::supply_offers(EntityId principal, EntityId scope, EntityId reso
         if (root->logistics.rows.find(last)->second.progress.state != logistics::State::open || offer->expires <= now())
             continue;
         if (!std::ranges::all_of(offer->lines, [&](const auto &line) {
-                const auto balance = stock(principal, line.source);
+                const auto balance = !root->policy().logistics_rules->transit_account(root->world, line.source) &&
+                    root->policy().visible(root->world, principal, line.source, Purpose::inspection) ?
+                    root->timeline.stock(root->world, line.source) : std::nullopt;
                 const auto receiver = account(*root, line.destination);
                 const auto inbound = counted(root->timeline.commitments_.held_receiving, line.destination);
                 return balance && balance->available() >= line.quantity && receiver && receiver->balance <= receiver->capacity &&
@@ -296,7 +304,6 @@ Offers Campaign::supply_offers(EntityId principal, EntityId scope, EntityId reso
         result.candidates.push_back(last);
     }
     if (belongs()) result.after = last;
-    return result;
 }
 
 bool Campaign::production_capacity(const AgendaCommitmentStep &step, production::Outcome outcome) const {
@@ -316,6 +323,14 @@ bool Campaign::production_capacity(const AgendaCommitmentStep &step, production:
 }
 
 TimelineStatus Campaign::execute_logistics(const AgendaRequest &request, AgendaReceipt &receipt) {
+    if (root->initiative_rules) {
+        const auto work = i6::delivery_work(root->timeline, request);
+        const auto* plan = i6::get<i6::Plan>(work.plan);
+        if (plan && root->initiatives.controls.get(plan->project)) {
+            receipt.state = TimedState::no_change;
+            return completed;
+        }
+    }
     return root->logistics_transition(root->block(), request, receipt, false);
 }
 
@@ -386,7 +401,8 @@ TimelineStatus Root::logistics_transition(const Block &block, const AgendaReques
         return replay || rules.traverse(world, executor, leg, origin->terms, tick);
     };
     const auto transit = [&](EntityId object) { return rules.transit_account(world, object); };
-    LogisticsRow row = new_row ? LogisticsRow{} : current->second;
+    LogisticsRow row;
+    if (!new_row) row = current->second;
     auto &view = row.progress;
     std::map<EntityId, BalanceChange> changes;
     AccountTotals asset_holds;

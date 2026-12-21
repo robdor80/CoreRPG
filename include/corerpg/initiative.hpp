@@ -2,6 +2,7 @@
 
 #include <corerpg/entity_id.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <variant>
@@ -25,7 +26,12 @@ inline constexpr std::size_t max_attempts = 3;
 inline constexpr std::size_t max_reactivations = 2;
 
 enum class Domain : std::uint8_t { compound, activity, organization, production, logistics };
-enum class Trigger : std::uint8_t { crossing = 1, activity, organization, logistics, memory, opportunity };
+enum class Trigger : std::uint8_t { crossing = 1, activity, organization, logistics, memory, opportunity, experiment };
+
+struct ParticipantOption {
+    EntityId person;
+    std::uint16_t role{};
+};
 
 struct Rule {
     std::uint32_t id{}, version{}, action{};
@@ -36,10 +42,13 @@ struct Rule {
     std::uint32_t root{}, window{}, cooldown{};
     std::int16_t priority{};
     bool review_required{};
+    std::uint8_t alternative_count{};
+    std::array<ParticipantOption, max_participants - 2> alternatives{};
 };
 
 struct Replenishment {
     std::uint64_t target_level{}, terms{};
+    bool require_delivery{}; // Available from task version 2.
 };
 
 struct ProductionOrder {
@@ -63,6 +72,7 @@ struct Method {
     std::uint32_t id{}, version{}, task{};
     std::uint8_t order{};
     std::vector<Child> children;
+    std::uint32_t eligible_action{}; // Optional I1 eligibility predicate, encoded from method version 2.
 };
 
 struct Catalog {
@@ -82,6 +92,13 @@ struct ProjectView {
     EntityId owner, scope, object;
     ProjectState state{};
     std::uint8_t stages{}, completed{};
+};
+
+struct Contribution {
+    std::uint64_t project{}, checkpoint{};
+    std::uint32_t generation{};
+    std::uint16_t role{};
+    std::uint8_t node{};
 };
 
 } // namespace corerpg::psych::initiative

@@ -55,6 +55,35 @@ inline const logistics::Payload* logistics_payload(const AgendaRequest& request)
     return payload && !PayloadAccess::get(*payload) ? payload : nullptr;
 }
 
+inline const AgendaRecord* replenishment_for(const Timeline& timeline, const AgendaRequest& request) noexcept {
+    const auto* payload = logistics_payload(request);
+    if (!payload) return nullptr;
+    const auto& act = payload->act();
+    using enum logistics::Operation;
+    const auto matches = [&](const AgendaRecord* candidate) {
+        const auto* origin = candidate ? logistics_payload(candidate->request) : nullptr;
+        return origin && origin->act().operation == replenish && origin->act().terms == act.terms &&
+            candidate->request.actor == request.actor && candidate->receipt.state == TimedState::accepted;
+    };
+    if (act.operation == accept) {
+        for (const auto& cause : request.causes) {
+            if (cause.kind != CauseKind::association) continue;
+            const auto* origin = timeline.find(cause.id);
+            if (matches(origin)) return origin;
+        }
+    }
+    if (act.operation == settle) {
+        const auto* approval = timeline.find(act.previous);
+        const auto* accepted = approval ? logistics_payload(approval->request) : nullptr;
+        const auto* origin = timeline.find(act.prerequisite);
+        if (accepted && accepted->act().operation == accept && accepted->act().root == act.root &&
+            approval->receipt.state == TimedState::accepted && matches(origin) &&
+            std::ranges::find(approval->request.causes, AgendaCause{act.prerequisite, CauseKind::association}) !=
+                approval->request.causes.end()) return origin;
+    }
+    return nullptr;
+}
+
 inline AgendaClass priority(const Act& act) noexcept {
     if (std::holds_alternative<Evaluation>(act) || std::holds_alternative<Search>(act) ||
         std::holds_alternative<Response>(act)) return AgendaClass::decision;
@@ -124,6 +153,10 @@ inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
         if (!offer || offer->project != response->project || offer->terms != response->terms ||
             basis->receipt.state != TimedState::accepted || response->result != ResponseResult::accept)
             return {};
+        basis = proposal;
+    }
+    if (get<Proposal>(basis)) {
+        proposal = basis;
         basis = nullptr;
         for (const auto& cause : proposal->request.causes) {
             const auto* source = timeline.find(cause.id);
@@ -160,6 +193,20 @@ inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
             const auto* plan = timeline.find(cause.id);
             if (get<Plan>(plan)) return {plan, basis, proposal, hypothesis, static_cast<std::uint8_t>(milestone->node + 1)};
         }
+    }
+    return {};
+}
+
+inline Work delivery_work(const Timeline& timeline, const AgendaRequest& request) noexcept {
+    const auto* payload = logistics_payload(request);
+    if (!payload) return {};
+    const auto* opening = replenishment_for(timeline, request);
+    if (!opening && payload->act().operation != logistics::Operation::replenish) return {};
+    const auto& original = opening ? opening->request : request;
+    for (const auto& cause : original.causes) {
+        if (cause.kind != CauseKind::association) continue;
+        const auto result = work(timeline, timeline.find(cause.id));
+        if (result) return result;
     }
     return {};
 }

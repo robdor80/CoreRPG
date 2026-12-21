@@ -36,6 +36,8 @@ struct Cause {
     U kind{};
     EntityId scope, object;
     U episode{};
+    EntityId instrument{};
+    U outcome{};
 };
 
 std::optional<Cause> observed(const AgendaRecord& event, EntityId actor) noexcept {
@@ -61,18 +63,34 @@ std::optional<Cause> observed(const AgendaRecord& event, EntityId actor) noexcep
     if (event.receipt.state != TimedState::accepted) return {};
     if (const auto* step = std::get_if<AgendaCommitmentStep>(&request.payload);
         step && step->operation.operation == CommitmentOperation::checkpoint &&
-        std::ranges::binary_search(audience(request), actor))
-        return Cause{initiative::Trigger::activity, step->operation.provenance, {}, step->operation.resource, id};
+        std::ranges::binary_search(audience(request), actor)) {
+        Cause result{initiative::Trigger::activity, step->operation.provenance, {}, step->operation.resource, id};
+        const auto* batch = step->batch();
+        if (batch && batch->trial.measurement.is_valid() && event.receipt.intervention &&
+            event.receipt.intervention <= static_cast<U>(production::Outcome::inconclusive)) {
+            result.instrument = batch->trial.measurement;
+            result.outcome = event.receipt.intervention;
+        }
+        return result;
+    }
     if (const auto* effect = transfer(request); effect && std::ranges::binary_search(audience(request), actor))
         return Cause{initiative::Trigger::memory, effect->action_kind, effect->read_dependency,
             effect->source == actor ? effect->target : effect->source, id};
     return {};
 }
 
+EntityId cause_object(const initiative::Rule& rule, const Cause& cause) noexcept {
+    if (rule.object.is_valid()) return rule.object;
+    return rule.trigger == initiative::Trigger::experiment ? cause.instrument : cause.object;
+}
+
 bool match(const initiative::Rule& rule, const Cause& cause, U scope, U object) noexcept {
-    return rule.trigger == cause.trigger && (!rule.kind || rule.kind == cause.kind) &&
+    const bool experiment = rule.trigger == initiative::Trigger::experiment;
+    const auto kind = experiment ? cause.outcome : cause.kind;
+    return (experiment ? cause.instrument.is_valid() : rule.trigger == cause.trigger) &&
+        (!rule.kind || rule.kind == kind) &&
         (rule.scope.is_valid() ? rule.scope : cause.scope).value() == scope &&
-        (rule.object.is_valid() ? rule.object : cause.object).value() == object;
+        cause_object(rule, cause).value() == object;
 }
 
 bool recognized(const Root& root, EntityId actor, EntityId entity) noexcept {
@@ -91,7 +109,7 @@ bool granted(const Root& root, EntityId actor, const initiative::Rule& rule, con
             cause.scope.value() == scope && root.policy().logistics_rules->permit(root.world, actor,
                 EntityId{object}, logistics::Access::inspect, source->act().terms, tick);
     }
-    if (cause.trigger == initiative::Trigger::memory) {
+    if (cause.trigger == initiative::Trigger::memory || rule.trigger == initiative::Trigger::experiment) {
         const auto* event = root.timeline.find(cause.episode);
         if (!event || !remembers_cause(root, actor, event->request, tick)) return false;
     }
@@ -284,6 +302,42 @@ bool control_matches(const Root& root, const AgendaRequest& request, const i6::A
         (origin->request.actor == actor || proposal->participant == actor.value());
 }
 
+std::optional<initiative::ParticipantOption> participant_option(const initiative::Rule& rule,
+    const i6::Node& node, unsigned ordinal) {
+    if (!ordinal) return initiative::ParticipantOption{EntityId{node.argument}, node.role};
+    if (ordinal > rule.alternative_count) return {};
+    const auto candidate = rule.alternatives[ordinal - 1];
+    return candidate.person.value() == node.argument ? std::nullopt : std::optional{candidate};
+}
+
+bool proposal_matches(const Root& root, const AgendaRecord& event, const i6::Proposal& proposal) {
+    const auto* origin = root.timeline.find(proposal.project);
+    const auto* open = i6::get<i6::Open>(origin);
+    const auto work = i6::work(root.timeline, &event);
+    const auto* plan = i6::get<i6::Plan>(work.plan);
+    if (!open || !plan || plan->project != proposal.project || work.node >= plan->nodes.size() ||
+        proposal.participant == event.request.actor.value() || origin->request.actor != event.request.actor ||
+        proposal.begin - event.request.key.due != 3 || proposal.end > open->end) return false;
+    const auto* rule = find_rule(*root.initiative_rules, open->rule);
+    if (!rule || (proposal.terms - 1) % initiative::max_nodes != work.node) return false;
+    const auto ordinal = (proposal.terms - 1) / initiative::max_nodes;
+    const auto candidate = participant_option(*rule, plan->nodes[work.node], static_cast<unsigned>(ordinal));
+    if (!candidate || candidate->person.value() != proposal.participant || candidate->role != proposal.role)
+        return false;
+    if (!ordinal) return true;
+    return std::ranges::any_of(event.request.causes, [&](const auto& edge) {
+        const auto* prior = root.timeline.find(edge.id);
+        const auto* response = i6::get<i6::Response>(prior);
+        const auto* previous = response ? i6::get<i6::Proposal>(root.timeline.find(response->proposal)) : nullptr;
+        return previous && previous->project == proposal.project && previous->end == proposal.end &&
+            previous->participant == response->participant && response->terms == previous->terms &&
+            (previous->terms - 1) % initiative::max_nodes == work.node && previous->terms < proposal.terms &&
+            prior->request.actor != event.request.actor && prior->request.key.due + 1 == event.request.key.due &&
+            (prior->receipt.state == TimedState::rejected || (prior->receipt.state == TimedState::accepted &&
+                response->result == i6::ResponseResult::decline));
+    });
+}
+
 bool publishes_progress(const i6::Act& act) {
     return std::holds_alternative<i6::Plan>(act) || std::holds_alternative<i6::Milestone>(act) ||
         std::holds_alternative<i6::Proposal>(act) || std::holds_alternative<i6::Review>(act);
@@ -357,7 +411,7 @@ TimelineStatus Campaign::initiative_notice(const AgendaRecord& event, EntityId a
     try {
         for (const auto& rule : root->initiative_rules->rules) {
             const auto scope = (rule.scope.is_valid() ? rule.scope : observation->scope).value();
-            const auto object = (rule.object.is_valid() ? rule.object : observation->object).value();
+            const auto object = cause_object(rule, *observation).value();
             if (!scope || !object || !match(rule, *observation, scope, object) ||
                 !granted(*root, actor, rule, *observation, scope, object, now()) ||
                 !eligible_episode(*root, staged, {actor, rule.goal, scope, object}, rule, *observation, now()))
@@ -588,9 +642,13 @@ void Root::replay_initiative(Block &block, const AgendaRecord &event) {
         i6::Work work;
         if (milestone->domain == initiative::Domain::logistics) {
             const auto* freight = i6::logistics_payload(domain->request);
-            require(freight && freight->act().operation == logistics::Operation::replenish &&
-                domain->request.actor == actor);
-            work = work_cause(timeline, *domain);
+            require(freight && domain->request.actor == actor);
+            work = i6::delivery_work(timeline, domain->request);
+            const auto* plan = i6::get<i6::Plan>(work.plan);
+            const auto* task = plan && work.node < plan->nodes.size() ? find_task(catalog, plan->nodes[work.node].definition) : nullptr;
+            const auto* supply = task ? std::get_if<initiative::Replenishment>(&task->parameters) : nullptr;
+            require(supply && freight->act().operation == (supply->require_delivery ?
+                logistics::Operation::settle : logistics::Operation::replenish));
         } else {
             const auto* step = std::get_if<AgendaCommitmentStep>(&domain->request.payload);
             require(step && step->operation.operation == CommitmentOperation::complete);
@@ -603,10 +661,7 @@ void Root::replay_initiative(Block &block, const AgendaRecord &event) {
             work.node == milestone->node && work.node < plan->nodes.size() &&
             plan->generation == milestone->generation && plan->nodes[work.node].domain == milestone->domain);
     } else if (const auto* proposal = std::get_if<i6::Proposal>(&extension->act)) {
-        const auto* origin = timeline.find(proposal->project);
-        const auto* open = i6::get<i6::Open>(origin);
-        require(open && origin->request.actor == actor && proposal->participant != actor.value() &&
-            proposal->end <= open->end);
+        require(proposal_matches(*this, event, *proposal));
     } else if (const auto* hypothesis = std::get_if<i6::Hypothesis>(&extension->act)) {
         const auto work = i6::work(timeline, &event);
         const auto* plan = i6::get<i6::Plan>(work.plan);
@@ -831,7 +886,8 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
         struct Inputs { const Campaign* owner; EntityId actor, scope, object; U end; };
         const Inputs inputs{this, actor, EntityId{open->scope}, EntityId{open->object}, open->end};
         const i6::PlanningView view{&inputs, actor, EntityId{open->object},
-            [](const void* input, const initiative::Task& task, std::span<const i6::Node>) {
+            [](const void* input, const initiative::Task& task, std::span<const i6::Node> planned,
+                std::uint32_t predecessors) {
                 const auto& context = *static_cast<const Inputs*>(input);
                 const auto& campaign = *context.owner;
                 const auto& root = *campaign.root;
@@ -865,8 +921,40 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
                 const auto procedure = std::ranges::find(procedures, task.operation, &autonomy::Procedure::action);
                 if (procedure == procedures.end() || procedure->automated)
                     return i6::Feasibility::infeasible;
-                return campaign.routine_ready(context.actor, *procedure, context.end) ?
+                // Follow recorded dependencies. The amount is a constraint
+                // for this decomposition. Admission still requires actual stock.
+                for (auto node = planned.rbegin(); node != planned.rend(); ++node)
+                    if (predecessors & (1U << node->index)) predecessors |= node->predecessors;
+                EntityId delivery;
+                U supplied{};
+                for (const auto& node : planned) {
+                    if (node.domain == initiative::Domain::logistics && (predecessors & (1U << node.index))) {
+                        const auto* declaration = find_task(*root.initiative_rules, node.definition);
+                        const auto* supply = declaration ? std::get_if<initiative::Replenishment>(&declaration->parameters) : nullptr;
+                        if (supply && supply->require_delivery) {
+                            delivery = EntityId{node.argument};
+                            supplied = supply->target_level;
+                        }
+                    } else if (supplied && node.domain == initiative::Domain::production) {
+                        const auto previous = std::ranges::find(procedures, node.definition, &autonomy::Procedure::action);
+                        if (previous != procedures.end())
+                            for (const auto& stage : previous->stages)
+                                for (const auto& line : stage.materials)
+                                    if (line.input && line.stock == delivery) supplied -= std::min(supplied, line.quantity);
+                    }
+                }
+                return campaign.routine_ready(context.actor, *procedure, context.end, delivery, supplied) ?
                     i6::Feasibility::eligible : i6::Feasibility::waiting;
+            },
+            [](const void* input, std::uint32_t action) {
+                const auto& context = *static_cast<const Inputs*>(input);
+                const auto& campaign = *context.owner;
+                const auto projection = campaign.project_decision(context.actor, action, true);
+                const auto& candidate = projection.candidates.front();
+                return projection.count == 1 && candidate.gates.allow() &&
+                    candidate.begin <= projection.tick && projection.tick < candidate.end &&
+                    campaign.root->policy().autonomy_rules->permit(campaign.root->world, context.actor,
+                        candidate.key, projection.tick);
             }};
         i6::expand(catalog, search, view);
         return append_initiative(request_for(actor, *next, id, std::move(search), causes));
@@ -929,6 +1017,24 @@ TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
             *next >= proposal->end) {
             const bool rejected = event.receipt.state == TimedState::rejected ||
                 response->result == i6::ResponseResult::decline;
+            if (rejected && actor != owner && *next < proposal->end && proposal->end - *next > 3) {
+                const auto work = i6::work(timeline, offer);
+                const auto* plan = i6::get<i6::Plan>(work.plan);
+                const auto* rule = find_rule(catalog, open->rule);
+                if (!plan || !rule || work.node >= plan->nodes.size()) return invalid_request;
+                const auto ordinal = (proposal->terms - 1) / initiative::max_nodes;
+                for (auto index = ordinal + 1; index <= rule->alternative_count; ++index) {
+                    const auto alternative = participant_option(*rule, plan->nodes[work.node], static_cast<unsigned>(index));
+                    if (!alternative || alternative->person == owner || !recognized(*root, owner, alternative->person) ||
+                        !root->block().row(alternative->person)) continue;
+                    const auto terms = static_cast<std::uint32_t>(work.node + 1 + index * initiative::max_nodes);
+                    const auto* anchor = work.hypothesis ? work.hypothesis : work.anchor;
+                    return append_initiative(request_for(owner, *next, id, i6::Proposal{response->project,
+                        alternative->person.value(), *next + 3, proposal->end, terms, alternative->role},
+                        {{response->project, CauseKind::association}, {anchor->request.key.id, CauseKind::association},
+                            {current, CauseKind::association}}));
+                }
+            }
             return append_initiative(request_for(owner, *next, id, i6::Close{response->project, open->cooldown,
                 1, rejected ? i6::CloseResult::rejected : i6::CloseResult::expired},
                 {{response->project, CauseKind::association}, {current, CauseKind::association}}));
@@ -1054,6 +1160,7 @@ TimelineStatus Campaign::initiative_completion(const AgendaRecord& event) {
     i6::Work outgoing;
     bool successful = false;
     const CommitmentProgress* progress = nullptr;
+    const auto* freight = i6::logistics_payload(event.request);
     if (step && (step->operation.operation == CommitmentOperation::complete ||
                  step->operation.operation == CommitmentOperation::expire)) {
         const auto* activity = timeline.find(step->operation.commitment);
@@ -1064,9 +1171,8 @@ TimelineStatus Campaign::initiative_completion(const AgendaRecord& event) {
             event.receipt.state == TimedState::accepted;
         if (!successful && (step->operation.operation != CommitmentOperation::expire ||
             (progress && progress->state == CommitmentState::completed))) return no_change;
-    } else if (const auto* freight = i6::logistics_payload(event.request); freight &&
-               freight->act().operation == logistics::Operation::replenish) {
-        outgoing = work_cause(timeline, event);
+    } else if (freight) {
+        outgoing = i6::delivery_work(timeline, event.request);
         successful = event.receipt.state == TimedState::accepted;
     } else if (const auto* organization = std::get_if<organization::Payload>(&event.request.payload);
                organization && event.receipt.state != TimedState::accepted) {
@@ -1084,6 +1190,59 @@ TimelineStatus Campaign::initiative_completion(const AgendaRecord& event) {
         const auto due = add(now(), 1);
         if (!due || timeline.last_agenda_id() == UINT64_MAX) return limit_exceeded;
         const auto id = timeline.last_agenda_id() + 1;
+        if (successful && freight) {
+            using enum logistics::Operation;
+            const auto& act = freight->act();
+            const auto* task = find_task(*root->initiative_rules, plan->nodes[work.node].definition);
+            const auto* supply = task ? std::get_if<initiative::Replenishment>(&task->parameters) : nullptr;
+            if (!supply) return invalid_request;
+            if (supply->require_delivery && act.operation == replenish) {
+                U cursor{};
+                const auto settlement_tick = add(*due, 1);
+                if (settlement_tick && *settlement_tick < open->end) {
+                    for (unsigned page = 0; page < 2; ++page) {
+                        logistics::Offers offers{std::vector<U>(0), 0};
+                        supply_offers_internal(actor, act.scope, act.account, cursor, offers);
+                        for (const auto candidate : offers.candidates) {
+                            const auto* record = timeline.find(candidate);
+                            const auto& offer = i6::logistics_payload(record->request)->act();
+                            if (offer.expires <= *settlement_tick || offer.terms != act.terms) continue;
+                            U remaining = event.receipt.intervention;
+                            bool suitable = true;
+                            for (const auto& line : offer.lines) {
+                                if (line.consideration) continue;
+                                if (line.destination != act.account || line.quantity > remaining) {
+                                    suitable = false;
+                                    break;
+                                }
+                                remaining -= line.quantity;
+                            }
+                            if (!suitable || remaining) continue;
+                            auto order = i6::empty_logistics_act();
+                            order.operation = accept;
+                            order.root = order.previous = candidate;
+                            order.terms = act.terms;
+                            return provision_internal(id, *due, actor, order, current);
+                        }
+                        cursor = offers.after;
+                        if (!cursor) break;
+                    }
+                }
+                successful = false;
+            } else if (supply->require_delivery && act.operation == accept) {
+                const auto* demand = i6::replenishment_for(timeline, event.request);
+                if (demand && *due < open->end) {
+                    auto order = i6::empty_logistics_act();
+                    order.operation = settle;
+                    order.root = act.root;
+                    order.previous = current;
+                    order.prerequisite = demand->request.key.id;
+                    order.terms = act.terms;
+                    return provision_internal(id, *due, actor, order, current);
+                }
+                successful = false;
+            }
+        }
         if (successful && work.hypothesis) {
             const auto* rule = find_rule(*root->initiative_rules, open->rule);
             if (!rule) return invalid_request;
@@ -1211,6 +1370,29 @@ std::optional<initiative::ProjectView> Campaign::project(EntityId principal, U i
             }
     }
     return view;
+}
+
+std::optional<initiative::Contribution> Campaign::project_contribution(EntityId participant, U checkpoint) const {
+    if (!root || !root->initiative_rules || root->partial() || !participant.is_valid() ||
+        !root->policy().visible(root->world, participant, participant, Purpose::self)) return {};
+    const auto* receipt = root->block().receipts.get({checkpoint, participant});
+    if (!receipt || (receipt->outcome != Outcome::applied && receipt->outcome != Outcome::unchanged)) return {};
+    const auto& timeline = root->timeline;
+    const auto* record = timeline.find(checkpoint);
+    const auto* step = record ? std::get_if<AgendaCommitmentStep>(&record->request.payload) : nullptr;
+    if (!step || step->operation.operation != CommitmentOperation::checkpoint ||
+        record->receipt.state != TimedState::accepted || !remembers_cause(*root, participant, record->request, now())) return {};
+    const auto* activity = timeline.find(step->operation.commitment);
+    if (!activity) return {};
+    const auto work = work_cause(timeline, *activity);
+    const auto* plan = i6::get<i6::Plan>(work.plan);
+    if (!plan || work.node >= plan->nodes.size()) return {};
+    if (participant == work.plan->request.actor)
+        return initiative::Contribution{plan->project, checkpoint, plan->generation, plan->nodes[work.node].role, work.node};
+    const auto* participation = i6::get<i6::Proposal>(work.proposal);
+    if (!participation || participation->participant != participant.value()) return {};
+    return initiative::Contribution{plan->project, checkpoint, plan->generation,
+        static_cast<std::uint16_t>(participation->role), work.node};
 }
 
 } // namespace corerpg::psych
