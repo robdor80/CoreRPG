@@ -13,6 +13,9 @@ struct InitiativeEvidence {
         const auto snapshot = Persistence::capture(campaign.root->world, campaign.root->rng);
         return std::pair{snapshot.master_seed, snapshot.streams};
     }
+    static const AgendaRecord* record(const Campaign& campaign, std::uint64_t id) {
+        return campaign.root->timeline.find(id);
+    }
 };
 }
 
@@ -1208,6 +1211,136 @@ TEST(InitiativePersistence, AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcome
         EXPECT_EQ(restored.stock(buyer, origin)->remaining, 8u);
         EXPECT_EQ(restored.usage().active_states, 0u);
     }
+}
+
+TEST(InitiativePersistence, RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption) {
+    auto policy = project_policy();
+    auto& procedure = policy.autonomy_rules->procedures.back();
+    procedure.recipe_version = 1;
+    procedure.stages.front().operation = production::Operation::sink;
+    procedure.stages.front().materials = {{origin, 2, true}};
+    procedure.stages.front().trial = {destination, 3, 7};
+    // The pack's trial permit is a separate fact from instrument or stock access.
+    policy.autonomy_rules->permit = [](const WorldState& state, EntityId actor,
+                                       const autonomy::Key& action, U) noexcept {
+        return action.action != 6 || std::ranges::any_of(state.knowledge_of(actor), [](const auto& entry) {
+            return entry.fact.key == FactKey{candidate} && entry.fact.present;
+        });
+    };
+    policy.organization_rules->units[1].steward = seller;
+    const std::array known{std::pair{buyer, origin}, std::pair{buyer, destination},
+        std::pair{buyer, market}, std::pair{buyer, candidate}};
+    Campaign historical;
+    ASSERT_TRUE(seed_inventory(historical, policy, 7, 8, 0, false, {}, 10, known));
+    auto entrance = personal_fixture::gift(1, 1, 1, buyer, false);
+    std::get<AgendaTransfer>(entrance.payload).provenance = 97;
+    ASSERT_EQ(historical.schedule(entrance), completed);
+    until(historical, 1);
+    auto spec = catalog();
+    spec.rules.front().action = 3;
+    spec.rules.front().kind = static_cast<U>(freight::Operation::need);
+    spec.rules.front().window = 40;
+    spec.rules.front().review_required = true;
+    spec.tasks.front() = {1, 1, initiative::Domain::production, 6, 1, true};
+    Campaign revoked;
+    Migration migration{};
+    ASSERT_EQ(revoked.enable_initiative(historical.serialize_once(), inventory_profile(), policy,
+        spec, branch, migration, config().limits), ok);
+    auto observation = operation(freight::Operation::need);
+    observation.scope = market;
+    observation.account = destination;
+    observation.quantity = 8;
+    observation.terms = 1;
+    ASSERT_EQ(revoked.provision(revoked.last_agenda_id() + 1, 3, buyer, observation), completed);
+    for (U tick = 4; tick <= 11; ++tick) {
+        until(revoked, tick);
+        const auto activity = revoked.activity(buyer, buyer);
+        if (activity && activity->state == CommitmentState::active) break;
+    }
+    const auto activity = revoked.activity(buyer, buyer);
+    ASSERT_TRUE(activity);
+    ASSERT_EQ(activity->state, CommitmentState::active);
+    ASSERT_EQ(activity->checkpoint, 0u);
+    const auto reserved = revoked.stock(buyer, origin);
+    ASSERT_TRUE(reserved);
+    ASSERT_EQ(reserved->remaining, 10u);
+    ASSERT_EQ(reserved->reserved, 2u);
+
+    using Evidence = corerpg::psych::InitiativeEvidence;
+    U checkpoint{}, due{}, project{};
+    for (U id = 1; id <= revoked.last_agenda_id(); ++id) {
+        if (revoked.project(buyer, id)) {
+            ASSERT_EQ(project, 0u);
+            project = id;
+        }
+        const auto* record = Evidence::record(revoked, id);
+        const auto* step = record ? std::get_if<AgendaCommitmentStep>(&record->request.payload) : nullptr;
+        if (step && step->batch() && step->batch()->trial.measurement == destination) {
+            ASSERT_EQ(checkpoint, 0u);
+            ASSERT_EQ(record->receipt.state, TimedState::pending);
+            checkpoint = id;
+            due = record->request.key.due;
+        }
+    }
+    ASSERT_NE(project, 0u);
+    ASSERT_NE(checkpoint, 0u);
+    const auto revoked_at = revoked.now();
+    ASSERT_LT(revoked_at, due);
+    Campaign permitted;
+    ASSERT_EQ(permitted.restore_initiative(revoked.serialize_once(), inventory_profile(), policy,
+        spec, branch, config().limits), ok);
+
+    const std::array<typed::EntityTarget, 1> principals{buyer};
+    const std::array dependencies{candidate};
+    const std::array<typed::CompositeEffect, 1> effects{typed::ChangeObservation{
+        buyer, candidate, FactKind::existence, {}, {}, typed::StructuralChange::remove}};
+    const auto revision = revoked.revision();
+    ASSERT_EQ(revoked.apply({1, personal_fixture::campaign, revision + 100, 12, buyer, 7,
+        105, revision, 2, principals, dependencies, effects}).status, typed::StateStatus::ok);
+    ASSERT_EQ(revoked.now(), revoked_at);
+    ASSERT_EQ(Evidence::record(revoked, checkpoint)->receipt.state, TimedState::pending);
+
+    until(permitted, 28);
+    const auto control = permitted.material_receipt(buyer, checkpoint);
+    ASSERT_TRUE(control);
+    ASSERT_EQ(control->receipt.state, TimedState::accepted);
+    EXPECT_EQ(control->receipt.intervention, static_cast<U>(production::Outcome::favorable));
+    ASSERT_TRUE(permitted.stock(buyer, origin));
+    EXPECT_EQ(permitted.stock(buyer, origin)->remaining, 8u);
+    unsigned control_reviews{};
+    for (U id = 1; id <= permitted.last_agenda_id(); ++id)
+        if (const auto outcome = permitted.experiment_result(seller, id)) {
+            ++control_reviews;
+            EXPECT_EQ(*outcome, production::Outcome::favorable);
+        }
+    EXPECT_EQ(control_reviews, 1u);
+
+    until(revoked, 28);
+    const auto* rejected = Evidence::record(revoked, checkpoint);
+    ASSERT_TRUE(rejected);
+    EXPECT_EQ(rejected->receipt.state, TimedState::rejected);
+    EXPECT_EQ(rejected->receipt.rejection, ActionRejection::precondition_failed);
+    EXPECT_EQ(rejected->receipt.revision_before, rejected->receipt.revision_after);
+    EXPECT_EQ(rejected->receipt.intervention, 0u);
+    const auto balance = revoked.stock(buyer, origin);
+    ASSERT_TRUE(balance);
+    EXPECT_EQ(balance->remaining, reserved->remaining);
+    EXPECT_EQ(balance->reserved, 0u);
+    EXPECT_FALSE(revoked.material_receipt(buyer, checkpoint));
+    EXPECT_FALSE(revoked.project_contribution(buyer, checkpoint));
+    for (U id = 1; id <= revoked.last_agenda_id(); ++id)
+        EXPECT_FALSE(revoked.experiment_result(seller, id));
+    const auto closed = revoked.project(buyer, project);
+    ASSERT_TRUE(closed);
+    EXPECT_EQ(closed->state, initiative::ProjectState::abandoned);
+    EXPECT_EQ(closed->completed, 0u);
+    std::cout << "P35 project=" << project << " checkpoint=" << checkpoint
+              << " revoked_at=" << revoked_at << " due=" << due
+              << " stock_before=" << reserved->remaining << " stock_after=" << balance->remaining
+              << " reserved_before=" << reserved->reserved << " reserved_after=" << balance->reserved
+              << " measurement=" << rejected->receipt.intervention
+              << " control_stock=" << permitted.stock(buyer, origin)->remaining
+              << " control_reviews=" << control_reviews << '\n';
 }
 
 TEST(InitiativePersistence, SharedScienceProjectReviewsThreeDistinctTrialsAfterRestore) {
