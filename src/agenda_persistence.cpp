@@ -268,7 +268,7 @@ struct Reader {
             }
             if (effect == 2) {
                 if (bytes.size() < batch_header) return false;
-                production::Batch batch;
+                production::Batch batch{0, 0, std::vector<production::Movement>(0)};
                 batch.recipe = get();
                 batch.version = static_cast<std::uint32_t>(get(4));
                 batch.operation = static_cast<production::Operation>(get(1));
@@ -288,7 +288,7 @@ struct Reader {
                     const auto quantity = get(), reservation = get();
                     batch.movements.push_back({stock, quantity, reservation, static_cast<production::Outcome>(get(1))});
                 }
-                step.set_batch(std::move(batch));
+                step.set_batch(batch_source(batch));
             }
         } else if (tag == i7::wire_tag && adaptation && initiative_enabled) {
             if (lifecycle || !causes || causes > 4 || bytes.size() < 4 + i7::body_size ||

@@ -220,7 +220,8 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
             std::get<AgendaCommitmentStep>(r.payload).set_effect(t);
         }
         if (!s.materials.empty()) {
-            production::Batch batch{s.kind, p.recipe_version, {}, s.trial, s.operation};
+            production::Batch batch{s.kind, p.recipe_version,
+                std::vector<production::Movement>(0), s.trial, s.operation};
             batch.movements.reserve(s.materials.size());
             for (std::size_t i = 0; i < s.materials.size(); ++i) {
                 const auto &line = s.materials[i];
@@ -228,7 +229,7 @@ void compile(const Procedure &p, typed::CampaignId campaign, U id, U begin, Enti
                 batch.movements.push_back({line.stock, line.quantity, hold, line.when});
                 link(hold);
             }
-            std::get<AgendaCommitmentStep>(r.payload).set_batch(std::move(batch));
+            std::get<AgendaCommitmentStep>(r.payload).set_batch(corerpg::detail::batch_source(batch));
         }
         if (roles.empty() && !members.empty()) r.lifecycle.emplace().recipients.assign(members.begin(), members.end());
         else for (const auto member : members) {
