@@ -1,0 +1,9 @@
+scenario prefixes deferred allocation_cuts peak_extra_bytes final_ids final_bytes
+0 46 8 304 9712 22 11481
+1 26 4 182 1898 13 9294
+2 70 4 302 11844 36 14380
+3 106 6 500 12648 57 19182
+4 70 3 309 12624 39 15434
+5 64 3 352 11488 33 13069
+6 8 0 36 768 4 6726
+PASS 418 prefixes 1985 allocation cuts
