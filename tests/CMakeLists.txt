@@ -531,3 +531,16 @@ set_tests_properties(InitiativeProcess.read PROPERTIES FIXTURES_REQUIRED initiat
 
 add_test(NAME InitiativeAllocation.PreparationAndRestore COMMAND corerpg_psychology_allocation initiative)
 add_test(NAME AdaptationAllocation.FenceAndReassignment COMMAND corerpg_psychology_allocation adaptation)
+
+add_executable(corerpg_recovery_process recovery_process.cpp)
+target_link_libraries(corerpg_recovery_process PRIVATE CoreRPG::CoreRPG)
+target_include_directories(corerpg_recovery_process PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(corerpg_recovery_process PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_recovery_process PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+foreach(mode write read)
+    add_test(NAME RecoveryProcess.${mode} COMMAND corerpg_recovery_process ${mode}
+        "${CMAKE_CURRENT_BINARY_DIR}/recovery-process")
+endforeach()
+set_tests_properties(RecoveryProcess.write PROPERTIES FIXTURES_SETUP recovery_image)
+set_tests_properties(RecoveryProcess.read PROPERTIES FIXTURES_REQUIRED recovery_image)
+add_test(NAME RecoveryAllocation.RestoreCreditAndAck COMMAND corerpg_psychology_allocation recovery)

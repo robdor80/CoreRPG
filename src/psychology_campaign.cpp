@@ -274,6 +274,22 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
     if (!root || !root->matches(e) || !root->block().selected(e.terminal.request))
         return {key_conflict};
     const auto &b = root->block();
+    // A selected delivery can be consumed explicitly or by advance(). Both
+    // paths must publish the same downstream work before moving the cursor.
+    // On failure the receipt is durable and a retry owes just the notice + ACK.
+    const auto finish_delivery = [&](Result result) {
+        if (defer || e.cursor != root->cursor()) return result;
+        if (root->initiative_rules) {
+            const auto status = initiative_notice(*root->current(), e.recipient);
+            if (status != completed && status != no_change) {
+                result.status = status;
+                return result;
+            }
+        }
+        root->ack();
+        ++result.effects;
+        return result;
+    };
     Pair key{e.terminal.request.key.id, e.recipient};
     if (const auto *prior = b.receipts.get(key)) {
         if (e.cursor > root->cursor())
@@ -281,9 +297,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         const bool ack = e.cursor == root->cursor() && !defer;
         if (ack && !budget)
             return {effect_limit};
-        if (ack)
-            root->ack();
-        return {no_change, *prior, ack ? 1U : 0U};
+        return finish_delivery({no_change, *prior});
     }
     if (!root->live(e) || e.cursor != root->cursor() || !root->blocked() || expected != revision() ||
         e.terminal.request.key.due != now())
@@ -324,9 +338,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         }
         if (decision.changed())
             ++root->world.revision_;
-        if (!defer)
-            root->ack();
-        return {completed, receipt, cost};
+        return finish_delivery({completed, receipt, decision.edits + 1U});
     } catch (const Invalid &) {
         return {authorization_required};
     } catch (const std::bad_alloc &) {
@@ -483,20 +495,11 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 const auto delivery = pending();
                 if (!delivery)
                     return finish(invalid_request);
-                const bool initiative = bool(root->initiative_rules);
-                if (initiative && budget.effects == out.effects) return finish(effect_limit);
-                auto result = receive(*delivery, revision(), initiative,
-                    budget.effects - out.effects - unsigned(initiative));
+                if (root->initiative_rules && budget.effects == out.effects) return finish(effect_limit);
+                const auto result = receive(*delivery, revision(), false, budget.effects - out.effects);
                 ++out.processed;
-                if (!result.receipt)
-                    return finish(result.status);
                 out.effects += result.effects;
-                if (initiative) {
-                    const auto status = initiative_notice(delivery->terminal, delivery->recipient);
-                    if (status != completed && status != no_change) return finish(status);
-                    root->ack();
-                    ++out.effects;
-                }
+                if (result.status != completed && result.status != no_change) return finish(result.status);
             } catch (const std::bad_alloc &) {
                 return finish(allocation_failure);
             }

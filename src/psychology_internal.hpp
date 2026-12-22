@@ -188,6 +188,8 @@ struct Organization {
     Index<EntityId, U> appointments, nominal, coverage, duties, orders;
     Index<ScopeKey, U> affiliates;
     Index<std::tuple<EntityId, EntityId, EntityId>, U> relationships;
+    // Derived visibility candidates only. Never substitutes for live authority.
+    Index<EntityId, Index<U, bool>> registry_documents;
     Index<ScopeKey, organization::Career> careers;
     Index<Certification, U> credentials;
     Index<EntityId, U> absences;

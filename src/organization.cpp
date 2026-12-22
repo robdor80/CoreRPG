@@ -634,6 +634,20 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         if (get(state.relationships, key) ||
             (!replay && !reciprocal(world, rules.relationship, first, declaration->subject))) return {};
         state.relationships.put(key, id);
+        // Keep history discoverable by its parties even after a later end.
+        // Index only IDs, bounded by the validated unit ancestry.
+        const auto expose = [&](EntityId reader) {
+            Index<U, bool> ids;
+            if (const auto* current = state.registry_documents.get(reader)) ids = *current;
+            ids.put(id, true);
+            state.registry_documents.put(reader, ids);
+        };
+        expose(first);
+        expose(declaration->subject);
+        for (auto scope = unit(rules, where); scope; scope = unit(rules, scope->parent)) {
+            expose(scope->id);
+            expose(scope->steward);
+        }
         close(a.basis);
         break;
     }
@@ -1029,6 +1043,29 @@ std::optional<CommitmentProgress> Campaign::organizational_work(EntityId princip
 
 std::optional<Registration> Campaign::registration(EntityId principal, U id, U grant) const {
     if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid()) return {};
+    // Resolve the principal's possible audience before probing the global
+    // timeline. A revoked delegate must not pay extra for a real document.
+    const auto& state = root->organization;
+    const auto& rules = *root->policy().organization_rules;
+    const auto indexed = [&](EntityId reader) {
+        const auto* ids = state.registry_documents.get(reader);
+        return ids && ids->get(id);
+    };
+    if (!indexed(principal)) {
+        if (grant) {
+            const auto* delegation = accepted(root->timeline, grant, Op::delegate);
+            if (!delegation || delegation->subject != principal || get(state.closed, grant) ||
+                delegation->target.is_valid() || !(delegation->value & static_cast<U>(OrgPermission::registry)) ||
+                !during(delegation->window, now()) || !indexed(delegation->scope)) return {};
+        } else {
+            const auto current = duty(root->timeline, get(state.duties, principal));
+            const auto* assignment = act_of(root->timeline.find(current.event));
+            const auto* seat = assignment ? post(rules, assignment->scope) : nullptr;
+            if (!seat || !(seat->powers & static_cast<U>(OrgPermission::registry)) ||
+                !during(current.window, now()) || !root->has_organization_authority(root->block(), state,
+                    principal, seat->unit, OrgPermission::registry, 0, now()) || !indexed(seat->unit)) return {};
+        }
+    }
     const auto *document = accepted(root->timeline, id, Op::register_relationship);
     if (!document) return {};
     const auto *declaration = accepted(root->timeline, document->basis, Op::declare_relationship);

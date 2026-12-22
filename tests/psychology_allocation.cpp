@@ -1,5 +1,5 @@
 #include "fixtures/continuity_fixture.hpp"
-#include "fixtures/adaptation.hpp"
+#include "fixtures/social_recovery.hpp"
 #include "fixtures/physiology/pack.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -85,6 +85,71 @@ int main(int argc, char **argv) {
         std::fflush(stderr);
         std::_Exit(EXIT_FAILURE);
     });
+    if (argc == 2 && std::string_view(argv[1]) == "recovery") {
+        namespace sr = social_recovery;
+        const auto policy = sr::community();
+        const auto spec = sr::invitation();
+        const auto profile = sr::inventory_profile();
+        const auto limits = sr::config().limits;
+        const auto restore = [&](Campaign& c, const Bytes& image) {
+            return c.restore_adaptation(image, profile, policy, spec, branch, sr::pack, 0, limits);
+        };
+        Campaign source;
+        if (!sr::begin(source, policy, false, spec)) return 101;
+        sr::until(source, 2);
+        if (source.advance(3, {1, 64, 1, 0}).status != TimelineStatus::action_limit || !source.pending())
+            return 102;
+        const auto pending = source.serialize_once();
+        if (!source.receive(*source.pending(), source.revision(), true).receipt) return 103;
+        const auto owed = source.serialize_once();
+        sr::until(source, 42);
+        const auto expected = source.serialize_once();
+        for (unsigned mode = 0; mode < 3; ++mode) {
+            current_operation = mode == 0 ? "TIME18 restore" : mode == 1 ? "credit and ACK" : "pending ACK";
+            for (std::size_t n = 0;; ++n) {
+                Campaign c;
+                const auto& initial = mode == 0 ? expected : mode == 1 ? pending : owed;
+                if (restore(c, initial) != sr::ok) return 104;
+                const auto held = c.capture();
+                failed = false;
+                cut = n;
+                if (!mode) {
+                    remaining = n;
+                    const auto status = restore(c, owed);
+                    remaining = SIZE_MAX;
+                    if (status != sr::ok && status != CampaignArchiveStatus::allocation_failure) {
+                        std::cerr << "restore cut " << n << " status " << int(status) << '\n';
+                        return 105;
+                    }
+                    if (c.serialize_once() != (status == sr::ok ? owed : expected)) return 106;
+                    if (!failed && status != sr::ok) return 107;
+                } else {
+                    const auto delivery = c.pending();
+                    if (!delivery) return 108;
+                    remaining = n;
+                    const auto r = c.receive(*delivery, c.revision());
+                    remaining = SIZE_MAX;
+                    if (r.status != TimelineStatus::allocation_failure &&
+                        r.status != (mode == 1 ? TimelineStatus::completed : TimelineStatus::no_change)) return 109;
+                    const auto prefix = c.serialize_once();
+                    if (r.status == TimelineStatus::allocation_failure &&
+                        (!failed || !c.pending() || prefix != (r.receipt ? owed : initial))) return 110;
+                    if (restore(c, prefix) != sr::ok) return 111;
+                }
+                if (held.serialize() != initial) return 112;
+                sr::until(c, 42);
+                if (c.serialize_once() != expected) {
+                    std::cerr << current_operation << " divergence at cut " << n << '\n';
+                    return 113;
+                }
+                if (!failed) {
+                    std::cout << current_operation << " " << n << " allocation cuts\n";
+                    break;
+                }
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "adaptation") {
         namespace fixture = adaptation_fixture;
         for (auto scenario : {fixture::Case::after, fixture::Case::shift}) {
