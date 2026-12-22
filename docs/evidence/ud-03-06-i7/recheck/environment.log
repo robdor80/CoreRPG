@@ -1,0 +1,13 @@
+c3f746bff7b875b327de164930bd3ea194f620cd
+cmake version 3.31.6
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+g++ (Debian 14.2.0-19) 14.2.0
+Copyright (C) 2024 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Linux x86_64
+BUILD_TESTING:BOOL=TRUE
+CMAKE_BUILD_TYPE:STRING=Debug
+CORERPG_BUILD_CONTENT_JSON:BOOL=TRUE
