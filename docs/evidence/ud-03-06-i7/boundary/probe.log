@@ -1,0 +1,17 @@
+6e6fea75ead4d3cbdfa5a00770ea8977a4996ea3
+g++ (Debian 14.2.0-19) 14.2.0
+#!/bin/bash
+set -e
+g++ -DCORERPG_SOURCE_DIR=\"/workspace/CoreRPG\" -Isrc -Iinclude -isystem build/dev/_deps/googletest-src/googletest/include -std=gnu++20 tests/$1.cpp build/dev/libCoreRPG.a build/dev/lib/libgtest_main.a build/dev/lib/libgtest.a -o ../scratch/$1
+../scratch/$1 "${@:2}"
+Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from RecoveryBoundary
+[ RUN      ] RecoveryBoundary.Time18StructuralRoundTripLosesTheInterval
+[       OK ] RecoveryBoundary.Time18StructuralRoundTripLosesTheInterval (14 ms)
+[----------] 1 test from RecoveryBoundary (14 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (14 ms total)
+[  PASSED  ] 1 test.
