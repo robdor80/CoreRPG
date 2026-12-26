@@ -16,7 +16,9 @@ enum class Run {
     study,
     shipment,
     reunion,
-    household
+    household,
+    silence,
+    withdrawal
 };
 bool social_run(Run r) {
     return r <= Run::refusal || r >= Run::reunion;
@@ -36,11 +38,12 @@ struct Scenario {
     bool bonded;
     mutable bond_fixture::Fixture fixture;
     explicit Scenario(Run r, bool extended)
-        : run{r}, policy{r == Run::household  ? bond_fixture::household()
-                         : social_run(r)      ? community()
-                         : r == Run::study    ? study_policy(true)
-                         : r == Run::shipment ? project_policy()
-                                              : workshop_policy(workshop())},
+        : run{r}, policy{r == Run::silence     ? bond_fixture::unavailable()
+                         : r == Run::household ? bond_fixture::household()
+                         : social_run(r)       ? community()
+                         : r == Run::study     ? study_policy(true)
+                         : r == Run::shipment  ? project_policy()
+                                               : workshop_policy(workshop())},
           spec{r == Run::household ? bond_fixture::obligations()
                : social_run(r)     ? invitation()
                : r == Run::study   ? study_catalog()
@@ -89,7 +92,9 @@ struct Scenario {
     void previous(Campaign& c) const {
         if (social_run(run)) {
             check(social_recovery::begin(c, policy, run == Run::refusal, spec), "encounter");
-            if (run >= Run::reunion) {
+            if (run == Run::withdrawal)
+                check(bond_fixture::incident(c) == completed, "new incident");
+            if (run == Run::reunion || run == Run::household) {
                 using List = std::vector<std::pair<unsigned, unsigned>>;
                 const auto stimuli = run == Run::reunion
                                          ? List{{43, 2}, {46, 4}, {48, 3}}
@@ -142,6 +147,19 @@ struct Scenario {
                 using namespace bond_fixture;
                 const auto& root = Engine::inspect(c);
                 const auto history = root.page(seller, b::Plane::shared, seller, 0, 10);
+                if (run >= Run::silence) {
+                    check(history && history->count == 2 && history->rows[0].operation == 1 &&
+                              history->rows[1].operation == (run == Run::silence ? 2 : 4),
+                          "silent or withdrawn");
+                    check(!root.ledger.live.get({1, 3, 5}) && root.ledger.bytes == 5 * 108,
+                          "released");
+                    check(!root.page(outsider, b::Plane::shared, seller, 0, 1), "hidden vote");
+                    for (U id = 1; id <= c.last_agenda_id(); ++id)
+                        check(bool(c.project_contribution(buyer, id)) ==
+                                  bool(c.project_contribution(seller, id)),
+                              "roles");
+                    return;
+                }
                 check(history && history->count == (run == Run::household   ? 5u
                                                     : run == Run::reunion   ? 9u
                                                     : run == Run::encounter ? 4u
@@ -356,8 +374,9 @@ int main(int argc, char** argv) {
         return 1;
     const auto mode = std::string_view{argv[1]};
     const bool extended = mode.starts_with("bond-");
-    for (auto run : {Run::encounter, Run::refusal, Run::interruption, Run::relief, Run::uncovered,
-                     Run::study, Run::shipment, Run::reunion, Run::household}) {
+    for (auto run :
+         {Run::encounter, Run::refusal, Run::interruption, Run::relief, Run::uncovered, Run::study,
+          Run::shipment, Run::reunion, Run::household, Run::silence, Run::withdrawal}) {
         if (!extended && run >= Run::reunion)
             continue;
         const auto dir = Path{argv[2]} / std::to_string(static_cast<unsigned>(run));

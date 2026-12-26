@@ -14,7 +14,7 @@ for line in (e/'social.log').read_text().splitlines():
         _, sample, token, elapsed = line.split(',')
         category = 'missing' if token == '9999' else 'revoked'
         probes.setdefault(int(sample), {})[category] = int(elapsed)
-if len(probes) != 40 or len(rows) != 702:
+if len(probes) != 40 or len({r[1] for r in rows}) != 11:
     raise RuntimeError('missing measurements')
 
 

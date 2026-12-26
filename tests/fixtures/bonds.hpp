@@ -101,6 +101,22 @@ inline initiative::Catalog obligations() {
     }
     return spec;
 }
+inline Policy unavailable() {
+    auto p = social_recovery::community();
+    p.autonomy_rules->manifest.push_back('U');
+    p.autonomy_rules->permit = [](const WorldState&, EntityId person, const ai::Key&,
+                                  U tick) noexcept { return person != seller || tick < 11; };
+    return p;
+}
+inline auto incident(Campaign& c) {
+    auto r = personal_fixture::gift(c.last_agenda_id() + 1, 10, 2, buyer, false);
+    auto& t = std::get<AgendaTransfer>(r.payload);
+    r.actor = t.source = seller;
+    t.provenance = 97;
+    r.lifecycle->expires_at.reset();
+    r.lifecycle->recipients = {buyer};
+    return c.schedule(r);
+}
 struct Fixture {
     typed::Profile profile = inventory_profile();
     U cut{};

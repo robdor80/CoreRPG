@@ -208,23 +208,13 @@ void start(Fixture& f, Campaign& c, bool conflict, bool resilient, bool unavaila
     f.p = social_recovery::community(resilient);
     f.catalog = social_recovery::invitation();
     f.authority->community = true;
-    if (unavailable) {
-        f.p.autonomy_rules->manifest.push_back('U');
-        f.p.autonomy_rules->permit = [](const WorldState&, EntityId person, const ai::Key&,
-                                        U tick) noexcept { return person != seller || tick < 11; };
-    }
+    if (unavailable)
+        f.p = bond_fixture::unavailable();
     Campaign prior;
     ASSERT_TRUE(social_recovery::begin(prior, f.p, conflict, f.catalog));
     ASSERT_EQ(f.activate(c, prior.serialize_once()), ok);
-    if (retract) {
-        auto r = personal_fixture::gift(c.last_agenda_id() + 1, 10, 2, buyer, false);
-        auto& t = std::get<AgendaTransfer>(r.payload);
-        r.actor = t.source = seller;
-        t.provenance = 97;
-        r.lifecycle->expires_at.reset();
-        r.lifecycle->recipients = {buyer};
-        ASSERT_EQ(c.schedule(r), completed);
-    }
+    if (retract)
+        ASSERT_EQ(incident(c), completed);
 }
 TEST(Time19, SilentExpiryAndPersonalWithdrawal) {
     for (bool withdraw : {false, true}) {
@@ -427,5 +417,54 @@ TEST(Time19, AutonomousOpeningResumesWithOneEffect) {
     until(c, 51);
     until(reboot, 51, 1);
     EXPECT_EQ(c.serialize_once(), reboot.serialize_once());
+}
+TEST(Time19, AdmissionAndHistoricalCatalogFences) {
+    Fixture f;
+    Campaign c;
+    ASSERT_NO_FATAL_FAILURE(seed_history(f, c, true));
+    const auto old = c.serialize_once();
+    admission_fixture::Fixture producer;
+    const auto trusted = producer.trusted();
+    const auto key = *ProceduralKey::parse("test.pack", "valley", "person", "new/19");
+    const auto other = *ProceduralKey::parse("test.pack", "valley", "person", "new/20");
+    const std::array actors{helper, learner};
+    for (typed::AdmissionTarget target :
+         {typed::AdmissionTarget{learner}, typed::AdmissionTarget{&other}}) {
+        const std::array links{typed::AdmissionRelation{RelationKind{51}, target}};
+        const std::array people{typed::AdmissionCandidate{key,
+                                                          producer.person_recipe,
+                                                          typed::OriginKind::procedural,
+                                                          producer.resident,
+                                                          personal_fixture::person,
+                                                          typed::Lifecycle::active,
+                                                          {},
+                                                          {},
+                                                          links},
+                                typed::AdmissionCandidate{other,
+                                                          producer.person_recipe,
+                                                          typed::OriginKind::procedural,
+                                                          producer.resident,
+                                                          personal_fixture::person,
+                                                          typed::Lifecycle::active,
+                                                          {},
+                                                          {},
+                                                          {}}};
+        auto request = producer.request(people, helper, actors);
+        request.expected_revision = c.revision();
+        EXPECT_EQ(c.admit(request, trusted).status, typed::StateStatus::read_only);
+        EXPECT_EQ(c.serialize_once(), old);
+    }
+    auto alternative = f;
+    alternative.p.autonomy_rules->manifest.push_back('X');
+    EXPECT_NE(alternative.restore(c, old), ok);
+    EXPECT_EQ(c.serialize_once(), old);
+    alternative = f;
+    alternative.catalog.manifest.push_back('Y');
+    EXPECT_NE(alternative.restore(c, old), ok);
+    EXPECT_EQ(c.serialize_once(), old);
+    EXPECT_EQ(
+        c.restore_adaptation(old, f.profile, f.p, f.catalog, branch, pack, f.cut, config().limits),
+        CampaignArchiveStatus::unsupported_version);
+    EXPECT_EQ(c.serialize_once(), old);
 }
 } // namespace

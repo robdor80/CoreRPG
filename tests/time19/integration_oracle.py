@@ -80,7 +80,7 @@ def records(data, offset, pending, total):
 
 
 def check_actions(choices, scenario):
-    wanted = {0: '1225', 1: '123', 7: '122561225', 8: '12256'}.get(scenario, '')
+    wanted = {0: '1225', 1: '123', 7: '122561225', 8: '12256', 9: '12', 10: '14'}.get(scenario, '')
     ops = ''.join(str(v[3]) for v in choices)
     assert wanted.startswith(ops)
     active = previous = proposal = 0
@@ -93,6 +93,8 @@ def check_actions(choices, scenario):
         elif op in (2, 3):
             assert base == proposal and actor not in votes
             votes[actor] = key
+        elif op == 4:
+            assert actor == 5 and base == proposal
         elif op == 5:
             assert not active and base == proposal and actor == 5
             assert votes == {3: a, 5: b}
@@ -120,7 +122,7 @@ def read(path, scenario, last):
     last.update(current)
     ops, wanted, active = check_actions(choices, scenario)
     edges, = struct.unpack_from('<Q', data, 288)
-    if scenario in (0, 1, 7, 8):
+    if scenario in (0, 1, 7, 8, 9, 10):
         assert edges == 2 * active
     if path.name == 'control':
         assert not pending and ops == wanted
@@ -159,7 +161,7 @@ def audit(scenario):
 
 seen = set()
 print('scenario prefixes deferred final_ids final_bytes')
-for run in range(9):
+for run in range(11):
     audit(run)
 print('PASS CRC32C, IDs, retained receipts, references, votes, intervals, credits and ACK', len(seen))
 with (root/'h1.csv').open() as source, (results/'writer.csv').open() as output:

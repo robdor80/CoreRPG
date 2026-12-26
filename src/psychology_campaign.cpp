@@ -355,7 +355,20 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
     budget.effects = std::min<std::size_t>(64, budget.effects);
     budget.decisions = std::min<std::size_t>(64, budget.decisions);
     auto &t = root->timeline;
+    // A silent opportunity can move the clock across several response keys
+    // before an ordinary agenda action is attempted. Keep that whole time
+    // projection reversible until an action or a budget boundary commits it.
+    struct Projection {
+        U tick, charge;
+        bonds::Ledger ledger;
+    };
+    std::optional<Projection> projection;
     auto finish = [&](TimelineStatus status) {
+        if (projection && status == allocation_failure) {
+            t.state_.now = projection->tick;
+            t.charged_bytes_ = projection->charge;
+            root->ledger = std::move(projection->ledger);
+        }
         out.reached_tick = now();
         out.status = status;
         out.continuation = t.continuation();
@@ -541,6 +554,8 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         if (const auto boundary = root->social_boundary();
             boundary && boundary->due <= horizon &&
             (t.queue_.empty() || *boundary < t.queue_.front())) {
+            if (!projection)
+                projection.emplace(now(), t.charged_bytes_, root->ledger);
             const auto prior = now();
             const auto ledger = root->ledger;
             const auto charge = t.charged_bytes_;
@@ -557,8 +572,10 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 status = root->deliberate(*this, budget, out);
             } catch (const std::bad_alloc&) {
             }
-            if (status == completed)
+            if (status == completed) {
+                projection.reset();
                 continue;
+            }
             if (root->pending_choice)
                 return finish(status);
             if (status != no_change) {
@@ -613,6 +630,8 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                                 {std::min<std::size_t>(1, budget.actions - out.processed),
                                  budget.effects - out.effects, budget.events - out.events},
                                 authorize, this);
+        if (result.processed || result.status == completed)
+            projection.reset();
         if (expired && now() == until && expired->bytes != before_expiry) {
             // I3 can simultaneously move a document reservation. Only expiry
             // directories and offer holds belong to the time transition.

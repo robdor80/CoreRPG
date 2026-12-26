@@ -186,7 +186,8 @@ void prefixes(const File& out, unsigned run) {
     using namespace social_recovery;
     const bool personal = run <= 1 || run >= 7;
     Fixture f;
-    f.p = run == 8   ? household()
+    f.p = run == 9   ? bond_fixture::unavailable()
+          : run == 8 ? household()
           : personal ? community()
           : run == 5 ? study_policy(true)
           : run == 6 ? project_policy()
@@ -333,7 +334,7 @@ void sweep(const File& dir, bool include_prefixes) {
         }
     }
     if (include_prefixes)
-        for (unsigned run = 0; run < 9; ++run)
+        for (unsigned run = 0; run < 11; ++run)
             prefixes(dir, run);
     rusage data{};
     getrusage(RUSAGE_SELF, &data);
@@ -341,6 +342,12 @@ void sweep(const File& dir, bool include_prefixes) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[2]) == "--responses-only") {
+        std::filesystem::create_directories(File{argv[1]} / "disk" / "directory");
+        for (unsigned run : {9u, 10u})
+            prefixes(argv[1], run);
+        return 0;
+    }
     if (argc != 2 && !(argc == 3 && std::string_view(argv[2]) == "--h1-only"))
         return 1;
     sweep(argv[1], argc == 2);

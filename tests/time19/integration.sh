@@ -46,5 +46,5 @@ previous="$PWD/docs/evidence/ud-03-06-i7/b"
 (cd build/dev/tests/recovery-process && sha256sum -c "$previous/prefixes.sha256") >"$out/time18.log"
 grep -c ': OK$' "$out/time18.log" >"$e/time18-verified.log"
 (cd "$out/recovery" && find . -type f | LC_ALL=C sort | xargs sha256sum) >"$e/prefixes.sha256"
-for n in {0..8}; do cp "$out/recovery/$n/trace" "$e/trace-$n.txt"; done
+for n in {0..10}; do cp "$out/recovery/$n/trace" "$e/trace-$n.txt"; done
 (cd "$e" && find . -type f ! -name SHA256SUMS | LC_ALL=C sort | xargs sha256sum >SHA256SUMS)
