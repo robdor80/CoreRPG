@@ -1,0 +1,108 @@
+Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+Note: Google Test filter = Time19.*
+[==========] Running 9 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 9 tests from Time19
+[ RUN      ] Time19.ConcurrentResponsesAndDirectFences
+[       OK ] Time19.ConcurrentResponsesAndDirectFences (41 ms)
+[ RUN      ] Time19.ExactIntervalDelegationExpiryAndPrivatePagination
+privacy,0,9999,159247
+privacy,0,7,248976
+privacy,1,7,154853
+privacy,1,9999,216243
+privacy,2,9999,270273
+privacy,2,7,178006
+privacy,3,7,155050
+privacy,3,9999,155254
+privacy,4,9999,155253
+privacy,4,7,206519
+privacy,5,7,230065
+privacy,5,9999,175294
+privacy,6,9999,154960
+privacy,6,7,187530
+privacy,7,7,156409
+privacy,7,9999,277140
+privacy,8,9999,221009
+privacy,8,7,155062
+privacy,9,7,155027
+privacy,9,9999,217586
+privacy,10,9999,155071
+privacy,10,7,290251
+privacy,11,7,223115
+privacy,11,9999,154495
+privacy,12,9999,155634
+privacy,12,7,155144
+privacy,13,7,154831
+privacy,13,9999,177124
+privacy,14,9999,160092
+privacy,14,7,672426
+privacy,15,7,177105
+privacy,15,9999,155162
+privacy,16,9999,830870
+privacy,16,7,435825
+privacy,17,7,180962
+privacy,17,9999,155126
+privacy,18,9999,176546
+privacy,18,7,887104
+privacy,19,7,438700
+privacy,19,9999,154895
+privacy,20,9999,242032
+privacy,20,7,178674
+privacy,21,7,221838
+privacy,21,9999,154978
+privacy,22,9999,347692
+privacy,22,7,158556
+privacy,23,7,254427
+privacy,23,9999,154668
+privacy,24,9999,164224
+privacy,24,7,155116
+privacy,25,7,154616
+privacy,25,9999,1278307
+privacy,26,9999,170670
+privacy,26,7,155160
+privacy,27,7,596238
+privacy,27,9999,201716
+privacy,28,9999,313213
+privacy,28,7,180399
+privacy,29,7,774285
+privacy,29,9999,155458
+privacy,30,9999,601036
+privacy,30,7,155748
+privacy,31,7,317554
+privacy,31,9999,160861
+privacy,32,9999,1624317
+privacy,32,7,156010
+privacy,33,7,154884
+privacy,33,9999,621887
+privacy,34,9999,170363
+privacy,34,7,154420
+privacy,35,7,167886
+privacy,35,9999,1896767
+privacy,36,9999,566785
+privacy,36,7,167360
+privacy,37,7,156917
+privacy,37,9999,302824
+privacy,38,9999,227091
+privacy,38,7,155269
+privacy,39,7,214386
+privacy,39,9999,165867
+[       OK ] Time19.ExactIntervalDelegationExpiryAndPrivatePagination (53 ms)
+[ RUN      ] Time19.FractionalGroupAndRetriesAreOneCommit
+[       OK ] Time19.FractionalGroupAndRetriesAreOneCommit (152 ms)
+[ RUN      ] Time19.SilentExpiryAndPersonalWithdrawal
+[       OK ] Time19.SilentExpiryAndPersonalWithdrawal (49 ms)
+[ RUN      ] Time19.SameCommunicationsDifferentPrivateKnowledge
+[       OK ] Time19.SameCommunicationsDifferentPrivateKnowledge (54 ms)
+[ RUN      ] Time19.QueuedDelegationCannotFollowReconciliation
+[       OK ] Time19.QueuedDelegationCannotFollowReconciliation (39 ms)
+[ RUN      ] Time19.AbsentHolderReturnsBeforeJointInvalidation
+[       OK ] Time19.AbsentHolderReturnsBeforeJointInvalidation (39 ms)
+[ RUN      ] Time19.AutonomousOpeningResumesWithOneEffect
+[       OK ] Time19.AutonomousOpeningResumesWithOneEffect (23 ms)
+[ RUN      ] Time19.AdmissionAndHistoricalCatalogFences
+[       OK ] Time19.AdmissionAndHistoricalCatalogFences (21 ms)
+[----------] 9 tests from Time19 (476 ms total)
+
+[----------] Global test environment tear-down
+[==========] 9 tests from 1 test suite ran. (477 ms total)
+[  PASSED  ] 9 tests.
