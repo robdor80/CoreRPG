@@ -13,6 +13,7 @@ constexpr std::array modes{b::Mode{RelationKind{51}, 1, 6, 1}};
 
 struct Source final : b::Authority {
     bool enabled = true, communicate = true, community = false;
+    U denied_historical_act{};
     std::map<U, std::pair<U, b::Vital>> facts;
     b::Fact add(U tick, U serial, std::vector<U> people, std::uint8_t cause = 1) {
         b::Vital v{cause, 41, 900, serial, std::move(people)};
@@ -55,8 +56,9 @@ struct Source final : b::Authority {
         return (historical || communicate) && v.x == market.value() &&
                (v.reason != 5 || (actor == market && v.key == ab));
     }
-    bool organization_allowed(Lineage l, const AgendaRequest& r, bool) const noexcept override {
-        return available(l) && std::holds_alternative<org::Payload>(r.payload);
+    bool organization_allowed(Lineage l, const AgendaRequest& r, bool historical) const noexcept override {
+        return available(l) && std::holds_alternative<org::Payload>(r.payload) &&
+               (!historical || r.key.id != denied_historical_act);
     }
     bool verifies(Lineage l, AgendaKey k, EntityId actor, const b::Vital& v,
                   bool) const noexcept override {

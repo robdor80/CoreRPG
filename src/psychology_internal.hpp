@@ -308,14 +308,18 @@ struct Root {
     void rebuild_pending_initiatives(Block &);
     [[nodiscard]] TimelineStatus logistics_transition(const Block &, const AgendaRequest &, AgendaReceipt &, bool replay);
     void rebuild_organization(const Block &);
+    [[nodiscard]] std::optional<U> prepare_organization(const Block &, Organization &, bonds::Ledger &,
+        const AgendaRequest &, std::optional<U> replay = {}, bool inherited = false,
+        const Campaign *live = nullptr) const;
     [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,
-        const AgendaRequest &, std::optional<U> replay) const;
+        const AgendaRequest &, std::optional<U> replay, bool inherited) const;
     [[nodiscard]] std::optional<U> organization_transition(const Block &, Organization &,
-        const AgendaRequest &, std::optional<U> replay = {}, const Campaign *live = nullptr) const;
+        const AgendaRequest &, std::optional<U> replay, bool inherited, const Campaign *live) const;
     [[nodiscard]] bool organization_available(const Block &, EntityId, const organization::Post &,
         U tick, bool busy) const;
     [[nodiscard]] bool has_organization_authority(const Block &, const Organization &,
-        EntityId actor, EntityId unit, organization::Permission, U grant, U tick, EntityId target = {}) const;
+        EntityId actor, EntityId unit, organization::Permission, U grant, U tick, EntityId target = {},
+        bool inherited = false) const;
 
     // Rebuilt solely from proposals and confirmed checkpoints.
     std::map<EntityId, Occupation> occupations{std::less<EntityId>{}};

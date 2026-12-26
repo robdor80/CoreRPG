@@ -551,3 +551,15 @@ foreach(mode IN ITEMS write read)
 endforeach()
 set_tests_properties(Time19Process.write PROPERTIES FIXTURES_SETUP bonded_image)
 set_tests_properties(Time19Process.read PROPERTIES FIXTURES_REQUIRED bonded_image)
+
+foreach(scenario IN ITEMS history revocation)
+    foreach(mode IN ITEMS write read)
+        add_test(NAME Time19AuthorityProcess.${scenario}_${mode}
+            COMMAND corerpg_recovery_process authority-${scenario}-${mode}
+                "${CMAKE_CURRENT_BINARY_DIR}/time19-authority-process")
+    endforeach()
+    set_tests_properties(Time19AuthorityProcess.${scenario}_write
+        PROPERTIES FIXTURES_SETUP bonded_${scenario}_image)
+    set_tests_properties(Time19AuthorityProcess.${scenario}_read
+        PROPERTIES FIXTURES_REQUIRED bonded_${scenario}_image)
+endforeach()

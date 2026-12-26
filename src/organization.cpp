@@ -225,9 +225,12 @@ void detail::describe_organizations(Bytes &out, const Policy &policy) {
 }
 
 bool Root::has_organization_authority(const Block &b, const Organization &state, EntityId actor,
-                                      EntityId where, OrgPermission power, U grant, U tick, EntityId target) const {
+                                      EntityId where, OrgPermission power, U grant, U tick, EntityId target,
+                                      bool inherited) const {
     const auto &rules = *b.policy->organization_rules;
-    if (!actor.is_valid() || !unit(rules, where) || !capable(actor)) return false;
+    // The seal records lifecycle at the cut. For earlier acts the pack
+    // attests historical policy, and authority still follows the I3 prefix.
+    if (!actor.is_valid() || !unit(rules, where) || (!inherited && !capable(actor))) return false;
     const auto mask = static_cast<U>(power);
     if (rules.avoid_supervision && target.is_valid() && actor != target &&
         (power == OrgPermission::command || power == OrgPermission::career)) {
@@ -252,7 +255,7 @@ bool Root::has_organization_authority(const Block &b, const Organization &state,
             !during(a->window, tick) || get(state.closed, grant) || (a->target.is_valid() && a->target != target))
             return false;
         actor = entry->request.actor;
-        if (!capable(actor)) return false;
+        if (!inherited && !capable(actor)) return false;
         grant = a->grant;
     }
     if (grant) return false;
@@ -278,7 +281,7 @@ bool Root::organization_available(const Block &b, EntityId actor, const Post &p,
 }
 
 std::optional<U> Root::organization_transition(const Block &b, Organization &state, const AgendaRequest &request,
-                                                std::optional<U> replay, const Campaign *live) const {
+                                                std::optional<U> replay, bool inherited, const Campaign *live) const {
     const auto &rules = *b.policy->organization_rules;
     const auto &a = std::get<Payload>(request.payload).act();
     const auto tick = request.key.due;
@@ -293,7 +296,7 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         (!replay && (!active(world, actor) || !rules.policy(world, actor, a, tick))))
         return {};
     const auto can = [&](OrgPermission power, EntityId person = {}) {
-        return has_organization_authority(b, state, actor, where, power, a.grant, tick, person);
+        return has_organization_authority(b, organization, actor, where, power, a.grant, tick, person, inherited);
     };
     const auto known = [&](U event, Op op) -> const Act * {
         const auto *prior = timeline.find(event);
@@ -416,7 +419,7 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         return checkpoint->receipt.intervention;
     }
     if (a.operation >= Op::audit_unit)
-        return continuity_transition(b, state, request, replay);
+        return continuity_transition(b, state, request, replay, inherited);
     switch (a.operation) {
     case Op::affiliate:
         if (position || a.value > 2 || !can(OrgPermission::staffing, a.subject)) return {};
@@ -682,8 +685,10 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
                 (a.subject != first && a.subject != second) || (!position->powers && !position->action) ||
                 duty(timeline, get(state.appointments, a.scope)).person != a.subject) return {};
             const auto other = a.subject == first ? second : first;
-            if (!has_organization_authority(b, state, other, where, OrgPermission::command, 0, tick) &&
-                !has_organization_authority(b, state, a.subject, where, OrgPermission::command, 0, tick)) return {};
+            if (!has_organization_authority(b, organization, other, where, OrgPermission::command, 0, tick,
+                                            {}, inherited) &&
+                !has_organization_authority(b, organization, a.subject, where, OrgPermission::command, 0, tick,
+                                            {}, inherited)) return {};
             state.appointments.erase(a.scope);
             state.coverage.erase(a.scope);
         }
@@ -692,6 +697,18 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
     default: return {};
     }
     return 0;
+}
+
+std::optional<U> Root::prepare_organization(const Block &b, Organization &staged, bonds::Ledger &permissions,
+                                            const AgendaRequest &request, std::optional<U> replay,
+                                            bool inherited, const Campaign *live) const {
+    // Authority is resolved against this root's prefix. In particular a
+    // revocation can use the grant it is about to remove from the directory.
+    const auto value = organization_transition(b, staged, request, replay, inherited, live);
+    if (!value || (replay && *value != *replay) ||
+        (seal && !registry(permissions, b, request, inherited, replay.has_value())))
+        return {};
+    return value;
 }
 
 void detail::Root::rebuild_organization(const Block &b) {
@@ -722,8 +739,8 @@ void detail::Root::rebuild_organization(const Block &b) {
         account(seal->migration.activation_id);
     for (const auto id : timeline.event_ids_) {
         const auto &r = *timeline.find(id);
+        const bool inherited = seal && ordinal++ < seal->terminals;
         if (seal) {
-            const bool inherited = ordinal++ < seal->terminals;
             const auto key = r.request.key;
             if (inherited)
                 require(id <= seal->migration.activation_id && !seal->pending.contains(id) &&
@@ -747,15 +764,20 @@ void detail::Root::rebuild_organization(const Block &b) {
                     require(r.receipt.revision_after - r.receipt.revision_before == delta.effects);
                 }
             }
-            if (act_of(&r) && r.receipt.state == TimedState::accepted)
-                require(registry(ledger, b, r.request, inherited, true));
+        }
+        if (act_of(&r) && r.receipt.state == TimedState::accepted) {
+            auto staged = organization;
+            auto permissions = ledger;
+            require(prepare_organization(b, staged, permissions, r.request, r.receipt.intervention,
+                                         inherited).has_value());
+            organization = std::move(staged);
+            ledger = std::move(permissions);
+        }
+        if (seal) {
             if (!inherited || ordinal == seal->terminals)
                 if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
                     throw CampaignArchiveStatus::limit_exceeded;
         }
-        if (!act_of(&r) || r.receipt.state != TimedState::accepted) continue;
-        const auto value = organization_transition(b, organization, r.request, r.receipt.intervention);
-        require(value && *value == r.receipt.intervention);
     }
     if (seal) {
         ledger.expire(timeline.now());
@@ -772,8 +794,8 @@ TimelineStatus Campaign::execute_organization(const AgendaRequest &request, Agen
     if (!root->policy().organization_rules) return TimelineStatus::authorization_required;
     auto staged = root->organization;
     auto l=root->ledger;
-    const auto value = root->organization_transition(root->block(), staged, request, {}, this);
-    if (value && (!root->seal || root->registry(l, root->block(), request, false))) {
+    const auto value = root->prepare_organization(root->block(), staged, l, request, {}, false, this);
+    if (value) {
         if (root->seal) {
             auto& t = root->timeline;
             const auto used = t.charged_bytes_ - root->ledger.bytes;

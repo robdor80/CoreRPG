@@ -784,8 +784,7 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
             l.expire(key.due);
             changed = root.change(l, root.block(), r, false);
         } else {
-            require(root.registry(l, root.block(), r, false));
-            const auto accepted = root.organization_transition(root.block(), org, r, {}, &c);
+            const auto accepted = root.prepare_organization(root.block(), org, l, r, {}, false, &c);
             require(accepted && !*accepted);
         }
         const auto& delta = held ? held->changes : changed;
