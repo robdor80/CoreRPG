@@ -1,0 +1,58 @@
+Internal ctest changing into directory: /workspace/CoreRPG-i7-b/build/dev
+UpdateCTestConfiguration  from :/workspace/CoreRPG-i7-b/build/dev/DartConfiguration.tcl
+Parse Config file:/workspace/CoreRPG-i7-b/build/dev/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/workspace/CoreRPG-i7-b/build/dev/DartConfiguration.tcl
+Parse Config file:/workspace/CoreRPG-i7-b/build/dev/DartConfiguration.tcl
+Test project /workspace/CoreRPG-i7-b/build/dev
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 917
+    Start 917: Time19AuthorityProcess.history_write
+
+917: Test command: /workspace/CoreRPG-i7-b/build/dev/tests/corerpg_recovery_process "authority-history-write" "/workspace/CoreRPG-i7-b/build/dev/tests/time19-authority-process"
+917: Working Directory: /workspace/CoreRPG-i7-b/build/dev/tests
+917: Test timeout computed to be: 1500
+917: H01 inactive-at-cut historical issuer and chain accepted, pending use denied, external historical denial verified
+917: H01 deceased-at-cut historical issuer and chain accepted, pending use denied, external historical denial verified
+917: H01 inactive-after-cut historical issuer and chain accepted, pending use denied, post-cut use before inactivity accepted, forged receipt rejected, external historical denial verified
+1/4 Test #917: Time19AuthorityProcess.history_write ......   Passed    0.05 sec
+test 918
+    Start 918: Time19AuthorityProcess.history_read
+
+918: Test command: /workspace/CoreRPG-i7-b/build/dev/tests/corerpg_recovery_process "authority-history-read" "/workspace/CoreRPG-i7-b/build/dev/tests/time19-authority-process"
+918: Working Directory: /workspace/CoreRPG-i7-b/build/dev/tests
+918: Test timeout computed to be: 1500
+918: H01 inactive-at-cut historical issuer and chain accepted, pending use denied, identical images
+918: H01 deceased-at-cut historical issuer and chain accepted, pending use denied, identical images
+918: H01 inactive-after-cut historical issuer and chain accepted, pending use denied, post-cut use before inactivity accepted, forged receipt rejected, identical images
+2/4 Test #918: Time19AuthorityProcess.history_read .......   Passed    0.03 sec
+test 919
+    Start 919: Time19AuthorityProcess.revocation_write
+
+919: Test command: /workspace/CoreRPG-i7-b/build/dev/tests/corerpg_recovery_process "authority-revocation-write" "/workspace/CoreRPG-i7-b/build/dev/tests/time19-authority-process"
+919: Working Directory: /workspace/CoreRPG-i7-b/build/dev/tests
+919: Test timeout computed to be: 1500
+919: H02 ordinary revoke authorized and unauthorized, dependent use and privacy denied, no reactivation after reconciliation
+3/4 Test #919: Time19AuthorityProcess.revocation_write ...   Passed    0.02 sec
+test 920
+    Start 920: Time19AuthorityProcess.revocation_read
+
+920: Test command: /workspace/CoreRPG-i7-b/build/dev/tests/corerpg_recovery_process "authority-revocation-read" "/workspace/CoreRPG-i7-b/build/dev/tests/time19-authority-process"
+920: Working Directory: /workspace/CoreRPG-i7-b/build/dev/tests
+920: Test timeout computed to be: 1500
+920: H02 ordinary revoke authorized and unauthorized, dependent use and privacy denied, no reactivation after reconciliation, identical images
+4/4 Test #920: Time19AuthorityProcess.revocation_read ....   Passed    0.02 sec
+
+The following tests passed:
+	Time19AuthorityProcess.history_write
+	Time19AuthorityProcess.history_read
+	Time19AuthorityProcess.revocation_write
+	Time19AuthorityProcess.revocation_read
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   0.13 sec
