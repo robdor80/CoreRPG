@@ -76,6 +76,9 @@ class Prefix:
 
 
 class Check:
+    pairs = (PAIR, (4, 5))
+    end_reasons = (2,)
+
     def __init__(self, base, limits):
         self.base, self.limits = base, limits
         self.last, self.tick = base.cut, base.tick
@@ -122,7 +125,7 @@ class Check:
 
     def transition(self, idx, e):
         pair, actor, ref = e.pair, e.actor, e.basis
-        require(pair in (PAIR, (4, 5)), 'canonical holders')
+        require(pair in self.pairs, 'canonical holders')
         require(all(0 < i < idx for i in e.links()), 'reference')
         if e.op in (OFFER, YES, NO, REVOKE, OPEN, END, NOTICE):
             require(actor in pair, 'personal authority')
@@ -178,7 +181,7 @@ class Check:
                 self.notices[key] = idx
                 self.docs.append(('notice', e.reason, None if attest else fact.tick, e.tick))
             else:
-                require(actor == REGISTRAR and e.reason == 3 and fact.op == NOTICE and fact.reason == 2
+                require(actor == REGISTRAR and e.reason == 3 and fact.op == NOTICE and fact.reason in self.end_reasons
                         and e.interval == fact.interval and self.seat == fact.y == e.y
                         and e.y in self.base.ops and not any(r[:3] == ("qualified", e.y, ref) for r in self.docs),
                         'rectification')
@@ -223,7 +226,7 @@ class Check:
             require(ref == self.seat and e.actor in (*PAIR, REGISTRAR) and not e.terms, 'seat authority')
             if e.x:
                 notice = self.receipts.get(e.x)
-                require(notice and notice.op == NOTICE and notice.reason == 2 and notice.y == ref
+                require(notice and notice.op == NOTICE and notice.reason in self.end_reasons and notice.y == ref
                         and ref > self.base.cut and
                         self.seat_interval(ref) == notice.interval,
                         'wrong interval')

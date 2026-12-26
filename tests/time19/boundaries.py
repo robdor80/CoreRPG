@@ -53,7 +53,8 @@ def digest(b):
 
 class Storage:
     """Injected CURRENT under the serialized C08 assumptions, no disk protocol."""
-    def __init__(self, base, current):
+    def __init__(self, base, current, validator=restore):
+        self.validate = validator
         self.base = base
         self.current = self.writer = current
         self.confirmed = digest(current)
@@ -71,7 +72,7 @@ class Storage:
         require(digest(staged) == digest(successor), 'readback')
         if cut == 'verify':
             raise MemoryError
-        check = restore(self.base, staged)
+        check = self.validate(self.base, staged)
         require(check.image() == staged, 'canonical')
         if cut == 'before':
             raise OSError
@@ -90,7 +91,7 @@ class Storage:
         require(identity in (self.confirmed, self.attempt), 'CURRENT unrelated')
         # The original TIME18 source has already been validated by Core.
         if self.current != self.base.source:
-            restore(self.base, self.current)
+            self.validate(self.base, self.current)
         self.confirmed, self.attempt, self.writer = identity, None, self.current
 
 
