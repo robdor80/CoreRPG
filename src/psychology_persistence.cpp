@@ -10,6 +10,7 @@ namespace corerpg::psych {
 using namespace detail;
 using Status = CampaignArchiveStatus;
 namespace i6 = corerpg::detail::i6;
+namespace i7 = corerpg::detail::i7;
 namespace {
 constexpr std::size_t header = 224;
 U get(View data, std::size_t at, unsigned width = 8) {
@@ -208,6 +209,15 @@ void describe_initiative(Bytes &out, const initiative::Catalog &catalog, const P
     append(out, *bytes);
 }
 
+void describe_adaptation(Bytes& out, View manifest, U cut) {
+    if (manifest.empty() || !manifest.front() || manifest.size() > i7::max_manifest)
+        throw Status::profile_incompatible;
+    put(out, 1, 4);
+    put(out, cut, 8);
+    put(out, manifest.size(), 2);
+    out.insert(out.end(), manifest.begin(), manifest.end());
+}
+
 void check_request(const Block &b, const AgendaRequest &r) {
     require(!r.lifecycle || !r.lifecycle->expires_at || r.key.due < *r.lifecycle->expires_at);
     for (auto id : audience(r)) {
@@ -222,7 +232,7 @@ Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLim
                        const typed::AdmissionCatalog *publication, const ContentCatalog *catalog, Bytes *scratch, View *personal) {
     const auto version = get(bytes, 8, 4);
     if (profile.save_budget.storage == ArchiveStorage::autonomy ?
-        (version < 12 || version > 16 + unsigned(bool(initiative_rules))) : version != 7)
+        (version < 12 || version > 16 + unsigned(bool(initiative_rules)) + unsigned(bool(adaptation))) : version != 7)
         return Status::unsupported_version;
     // The continuity codec can decode directly to the new timeline's nodes.
     // The old campaign and the decoded nodes remain separate until publication.
@@ -260,6 +270,12 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     describe_logistics(encoded, p);
     if (initiative_rules)
         describe_initiative(encoded, *initiative_rules, p, world.entity_count());
+    if (adaptation) {
+        require(initiative_rules && adaptation_cut <= timeline.last_agenda_id());
+        describe_adaptation(encoded, *adaptation, adaptation_cut);
+        b->adaptation = adaptation;
+        b->adaptation_cut = adaptation_cut;
+    }
     b->initiative_rules = initiative_rules;
     descriptor->swap(encoded);
     for (const auto &row : timeline.commitments_.held_stock)
@@ -522,7 +538,8 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
         state->psychology.reset();
         source.campaign.typed_ = std::move(state);
         const auto framing = source.campaign.format_version == 4 ? 16U : 8U;
-        return CampaignPersistence::serialize_profiled(source, config.limits, scratch, block.bytes + framing, &t, bool(block.initiative_rules));
+        return CampaignPersistence::serialize_versioned(source, config.limits, scratch, block.bytes + framing,
+            &t, bool(block.initiative_rules), bool(block.adaptation));
     }();
     if (archive.status != Status::success)
         return Bytes(0);
@@ -539,9 +556,9 @@ Bytes Snapshot::serialize_once(Bytes *scratch) && {
     // Continuity saves reuse the output storage for the outer frame. The
     // canonical section is inserted after releasing the capture's flat tables.
     const bool reuse = scratch && block->schema() == 7;
-    auto archive = CampaignPersistence::serialize_profiled(*core, core->timeline.agenda->limits,
+    auto archive = CampaignPersistence::serialize_versioned(*core, core->timeline.agenda->limits,
         reuse ? scratch : nullptr, reuse ? block->bytes + (core->campaign.format_version == 4 ? 16 : 8) : 0,
-        nullptr, bool(block->initiative_rules));
+        nullptr, bool(block->initiative_rules), bool(block->adaptation));
     if (archive.status != Status::success)
         return Bytes(0);
     // The core frame owns the complete campaign and agenda now. In a
@@ -557,7 +574,8 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
     const auto version = get(v8, 8, 4);
     if (version >= 12 && storage != ArchiveStorage::autonomy)
         throw Status::unsupported_version;
-    if ((version == i6::time_version) != bool(initiative_rules) || version > i6::time_version)
+    if ((version >= i6::time_version) != bool(initiative_rules) ||
+        (version == i7::time_version) != bool(adaptation) || version > i7::time_version)
         throw Status::unsupported_version;
     if (version < 12 && storage == ArchiveStorage::autonomy)
         throw Status::profile_incompatible;
@@ -909,6 +927,69 @@ Status Campaign::restore_initiative(View image, const typed::Profile &profile, c
         if (!i6::descriptor(rules)) return Status::profile_incompatible;
         auto candidate = std::make_unique<Root>();
         candidate->initiative_rules = std::make_shared<const initiative::Catalog>(rules);
+        candidate->initiative_window = std::ranges::max(rules.rules, {}, &initiative::Rule::window).window;
+        const auto data = candidate->decode(image, profile, limits, publication, catalog);
+        auto block = candidate->rebuild(policy, lineage, data);
+        attach(*candidate, std::move(block));
+        root.swap(candidate);
+        return Status::success;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+
+Status Campaign::enable_adaptation(View original, const typed::Profile &profile, const Policy &policy,
+    const initiative::Catalog &rules, Lineage lineage, View manifest, Migration &report, PersistenceLimits limits,
+    const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    if (!policy.logistics_rules || profile.save_budget.storage != ArchiveStorage::autonomy)
+        return Status::profile_incompatible;
+    try {
+        if (original.size() < 12 || get(original, 8, 4) != i6::time_version) return Status::unsupported_version;
+        Campaign copy;
+        const auto status = copy.restore_initiative(original, profile, policy, rules, lineage, limits, publication, catalog);
+        if (status != Status::success) return status;
+        auto block = std::make_shared<Block>(copy.root->block());
+        auto descriptor = std::make_shared<Bytes>(*block->descriptor);
+        describe_adaptation(*descriptor, manifest, copy.last_agenda_id());
+        block->bytes += descriptor->size() - block->descriptor->size();
+        if (!block->fits(copy.root->state())) return Status::limit_exceeded;
+        block->descriptor = std::move(descriptor);
+        block->adaptation = std::make_shared<const Bytes>(manifest.begin(), manifest.end());
+        block->adaptation_cut = copy.last_agenda_id();
+        attach(*copy.root, std::move(block));
+        const auto image = copy.serialize_once();
+        if (image.empty()) return Status::limit_exceeded;
+        const Migration comparison{original.size(), image.size(), copy.last_agenda_id(),
+            HistoryPersistence::hash(original), HistoryPersistence::hash(image)};
+        copy.root.reset();
+        const auto result = restore_adaptation(image, profile, policy, rules, lineage, manifest,
+            comparison.activation_id, limits, publication, catalog);
+        if (result == Status::success) report = comparison;
+        return result;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+
+Status Campaign::restore_adaptation(View image, const typed::Profile &profile, const Policy &policy,
+    const initiative::Catalog &rules, Lineage lineage, View manifest, U cut, PersistenceLimits limits,
+    const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    if (!policy.logistics_rules || profile.save_budget.storage != ArchiveStorage::autonomy)
+        return Status::profile_incompatible;
+    try {
+        if (manifest.empty() || !manifest.front() || manifest.size() > i7::max_manifest || !i6::descriptor(rules)) return Status::profile_incompatible;
+        auto candidate = std::make_unique<Root>();
+        candidate->initiative_rules = std::make_shared<const initiative::Catalog>(rules);
+        candidate->adaptation = std::make_shared<const Bytes>(manifest.begin(), manifest.end());
+        candidate->adaptation_cut = cut;
         candidate->initiative_window = std::ranges::max(rules.rules, {}, &initiative::Rule::window).window;
         const auto data = candidate->decode(image, profile, limits, publication, catalog);
         auto block = candidate->rebuild(policy, lineage, data);

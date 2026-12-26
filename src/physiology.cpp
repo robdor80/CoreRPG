@@ -245,11 +245,24 @@ std::optional<body::Capacity> Campaign::project_capacity(EntityId principal, Ent
     const auto* p = detail::authorized(root.get(), principal, owner, use, key, decision);
     if (!p)
         return {};
-    return detail::task_capacity(root->block(), root->world, root->timeline, owner, key, now());
+    return detail::task_capacity(root->block(), root->world, root->timeline, owner, key, now(),
+        decision && root->adaptation ? root.get() : nullptr);
+}
+
+// Only the writer has a position within the tick. Its anchor already
+// includes exactly the changes preceding this key. Public readers continue
+// to require the completed temporal frontier, including other same-tick acts.
+std::optional<std::int64_t> detail::Root::temporal_at_key(TemporalIdentity key, U tick) const noexcept {
+    if (!adaptation || tick != timeline.now()) return {};
+    const auto it = timeline.temporal_slots_.find(key);
+    if (it == timeline.temporal_slots_.end()) return {};
+    const auto& anchor = timeline.state_.anchors[it->second];
+    if (tick < anchor.tick) return {};
+    return corerpg::detail::project(anchor, tick);
 }
 
 std::optional<body::Capacity> detail::task_capacity(const Block &block, const WorldState &world,
-    const Timeline &timeline, EntityId owner, std::string_view key, U tick) {
+    const Timeline &timeline, EntityId owner, std::string_view key, U tick, const Root *writer) {
     const auto *p = block.bodies.find(owner);
     if (!p || !block.policy->body_rules || !world.contains(owner))
         return {};
@@ -269,7 +282,8 @@ std::optional<body::Capacity> detail::task_capacity(const Block &block, const Wo
             total +=
                 I(it->weights[i]) * detail::projected(p->cells[i], b.measures[i], p->tick, tick);
     if (it->temporal_weight) {
-        const auto v = timeline.temporal_value({owner, b.subsystem}, tick);
+        const auto v = writer ? writer->temporal_at_key({owner, b.subsystem}, tick) :
+            timeline.temporal_value({owner, b.subsystem}, tick);
         if (!v || !std::in_range<std::int32_t>(*v))
             return {};
         total += *v * it->temporal_weight;

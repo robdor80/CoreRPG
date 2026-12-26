@@ -1,0 +1,3 @@
+cmake --build --preset dev --parallel 2 --target corerpg_initiative_wire_tests corerpg_initiative_process corerpg_psychology_allocation corerpg_physiology_tests
+ctest --test-dir build/dev -R '^(AdaptationPreflight|Initiative|Physiology.Logistics|Physiology.Organization|Physiology.Production|Physiology.Activity)' --no-tests=error --output-on-failure
+build/dev/tests/corerpg_initiative_wire_tests --gtest_filter='AdaptationPreflight.*'

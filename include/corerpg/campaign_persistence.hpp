@@ -64,6 +64,8 @@ private:
                                                     std::vector<std::uint8_t>* scratch = nullptr,
                                                     std::size_t extra_capacity = 0,
                                                     const Timeline* live_records = nullptr, bool initiative = false);
+    static CampaignArchiveBytes serialize_versioned(const CampaignArchiveSnapshot&, PersistenceLimits,
+        std::vector<std::uint8_t>*, std::size_t, const Timeline*, bool initiative, bool adaptation);
     static DecodedCampaignArchive decode(std::span<const std::uint8_t>, PersistenceLimits,
                                           const typed::Profile*, bool profiled = false,
                                           std::span<const std::uint8_t>* personal = nullptr,

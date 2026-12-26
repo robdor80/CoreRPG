@@ -141,6 +141,8 @@ struct Block {
     }
     std::shared_ptr<const Policy> policy;
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    std::shared_ptr<const Bytes> adaptation;
+    U adaptation_cut{};
     std::shared_ptr<const Bytes> descriptor;
     Lineage lineage;
     U activation{};
@@ -186,6 +188,8 @@ struct Organization {
     Index<EntityId, U> appointments, nominal, coverage, duties, orders;
     Index<ScopeKey, U> affiliates;
     Index<std::tuple<EntityId, EntityId, EntityId>, U> relationships;
+    // Derived visibility candidates only. Never substitutes for live authority.
+    Index<EntityId, Index<U, bool>> registry_documents;
     Index<ScopeKey, organization::Career> careers;
     Index<Certification, U> credentials;
     Index<EntityId, U> absences;
@@ -202,7 +206,7 @@ struct Organization {
 };
 void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
-                                             EntityId, std::string_view, U tick);
+                                             EntityId, std::string_view, U tick, const Root *writer = nullptr);
 struct LogisticsRow {
     logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
         .location = {}, .cargo = std::vector<U>(0)};
@@ -249,8 +253,14 @@ struct Root {
     Organization organization;
     Logistics logistics;
     Initiatives initiatives;
+    struct Recovery {
+        Index<U, U> latest, suspended;
+        Index<EntityId, U> waiting;
+    } recovery;
     U initiative_window{};
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    std::shared_ptr<const Bytes> adaptation;
+    U adaptation_cut{};
     [[nodiscard]] bool player_controlled(EntityId actor) const noexcept {
         return initiative_rules && actor.is_valid() && initiative_rules->player == actor;
     }
@@ -262,7 +272,7 @@ struct Root {
     [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,
         const AgendaRequest &, std::optional<U> replay) const;
     [[nodiscard]] std::optional<U> organization_transition(const Block &, Organization &,
-        const AgendaRequest &, std::optional<U> replay = {}) const;
+        const AgendaRequest &, std::optional<U> replay = {}, const Campaign *live = nullptr) const;
     [[nodiscard]] bool organization_available(const Block &, EntityId, const organization::Post &,
         U tick, bool busy) const;
     [[nodiscard]] bool has_organization_authority(const Block &, const Organization &,
@@ -282,6 +292,7 @@ struct Root {
     const State &state() const noexcept { return *world.typed_state_; }
     const Block &block() const noexcept { return *state().psychology; }
     const Policy &policy() const noexcept { return *block().policy; }
+    std::optional<std::int64_t> temporal_at_key(TemporalIdentity, U tick) const noexcept;
     AgendaPropagationCursor cursor() const noexcept { return timeline.state_.evolution->propagation; }
     const AgendaRecord *current() const noexcept;
     bool blocked() const noexcept;

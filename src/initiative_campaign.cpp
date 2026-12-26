@@ -265,7 +265,8 @@ std::optional<initiative::ProjectView> projected(const Initiatives& index, const
     using State = initiative::ProjectState;
     return std::visit([&](const auto& value) -> std::optional<initiative::ProjectView> {
         using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, i6::Evaluation> || std::is_same_v<T, i6::Open>) return {};
+        if constexpr (std::is_same_v<T, i6::Evaluation> || std::is_same_v<T, i6::Open> ||
+                      std::is_same_v<T, corerpg::detail::i7::Link>) return {};
         else {
             const auto* prior = index.projects.get(value.project);
             if (!prior || prior->state >= State::achieved) return {};
@@ -454,6 +455,10 @@ TimelineStatus Campaign::append_initiative(const AgendaRequest& request) {
 TimelineStatus Campaign::initiative_notice(const AgendaRecord& event, EntityId actor) {
     if (!root->initiative_rules || i6::extension(event.request)) return no_change;
     try {
+        if (root->adaptation && !std::holds_alternative<AgendaDecisionWake>(event.request.payload)) {
+            const auto result = adapt_event(event);
+            if (result != no_change) return result;
+        }
         const auto completion = initiative_completion(event);
         if (completion != no_change) return completion;
         const auto review = initiative_review(event);
@@ -635,6 +640,10 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
 void Root::replay_initiative(Block &block, const AgendaRecord &event) {
     const auto* extension = i6::extension(event.request);
     if (!extension) return;
+    if (const auto* link = i6::get<corerpg::detail::i7::Link>(&event)) {
+        require(adaptation && event.request.key.id > adaptation_cut && recovery.latest.get(link->origin));
+        return;
+    }
     require(initiative_rules != nullptr);
     const auto& catalog = *initiative_rules;
     const auto& request = event.request;
@@ -796,6 +805,7 @@ void Root::rebuild_pending_initiatives(Block &block) {
 }
 
 TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
+    if (i6::get<corerpg::detail::i7::Link>(&event)) return dispatch_adaptation(event);
     const auto& catalog = *root->initiative_rules;
     const auto& act = i6::extension(event.request)->act;
     const auto actor = event.request.actor;
@@ -1256,6 +1266,19 @@ TimelineStatus Campaign::start_initiative_node(const AgendaRecord& event) {
     return status == authorization_required ? close(i6::CloseResult::abandoned) : status;
 }
 
+TimelineStatus Campaign::abandon_initiative(const AgendaRecord& event) {
+    const auto& t = root->timeline;
+    const auto* link = i6::get<corerpg::detail::i7::Link>(&event);
+    const auto work = work_cause(t, *t.find(link->origin));
+    const auto* plan = i6::get<i6::Plan>(work.plan);
+    if (!plan || root->initiatives.controls.get(plan->project)) return no_change;
+    const auto* open = i6::get<i6::Open>(t.find(plan->project));
+    if (now() == UINT64_MAX) return limit_exceeded;
+    return append_initiative(request_for(work.plan->request.actor, now() + 1, t.last_agenda_id() + 1,
+        i6::Close{plan->project, open->cooldown, plan->generation, i6::CloseResult::abandoned},
+        {{plan->project, CauseKind::association}, {event.request.key.id, CauseKind::association}}));
+}
+
 TimelineStatus Campaign::initiative_completion(const AgendaRecord& event) {
     const auto& timeline = root->timeline;
     const auto* step = std::get_if<AgendaCommitmentStep>(&event.request.payload);
@@ -1267,6 +1290,7 @@ TimelineStatus Campaign::initiative_completion(const AgendaRecord& event) {
                  step->operation.operation == CommitmentOperation::expire)) {
         const auto* activity = timeline.find(step->operation.commitment);
         if (!activity) return no_change;
+        if (root->adaptation && root->recovery.suspended.get(step->operation.commitment)) return no_change;
         outgoing = work_cause(timeline, *activity);
         progress = timeline.commitment(step->operation.commitment);
         successful = step->operation.operation == CommitmentOperation::complete &&

@@ -246,6 +246,17 @@ struct Migration {
     std::uint64_t source_size{}, target_size{}, activation_id{};
     ProceduralFingerprint source{}, target{};
 };
+// A private projection of the last decision about the caller's own work.
+enum class RecoveryReason : std::uint8_t { priority = 1, unavailable, capacity, permission, resources,
+                                           evidence, deadline, limit, withdrawal };
+struct RecoveryView {
+    RecoveryReason reason{};
+    std::uint32_t confirmed{};
+    std::uint8_t attempt{}, retries{};
+    bool resuming{}, abandoned{};
+    bool operator==(const RecoveryView&) const = default;
+};
+
 // Trusted single writer. Deliberately offers no mutable aliases to the three
 // live destinations. The host authenticates the principal before any query.
 class Campaign final {
@@ -266,6 +277,10 @@ class Campaign final {
     friend class corerpg::Timeline;
     [[nodiscard]] TimelineStatus execute_organization(const AgendaRequest &, AgendaReceipt &);
     [[nodiscard]] TimelineStatus execute_initiative(const AgendaRequest &, AgendaReceipt &);
+    TimelineStatus adapt_event(const AgendaRecord &);
+    TimelineStatus dispatch_adaptation(const AgendaRecord &);
+    TimelineStatus schedule_adaptation(const AgendaRequest &);
+    TimelineStatus abandon_initiative(const AgendaRecord &);
     [[nodiscard]] TimelineStatus dispatch_initiative(const AgendaRecord &);
     [[nodiscard]] TimelineStatus initiative_notice(const AgendaRecord &, EntityId);
     [[nodiscard]] TimelineStatus append_initiative(const AgendaRequest &);
@@ -336,6 +351,16 @@ class Campaign final {
     [[nodiscard]] CampaignArchiveStatus restore_initiative(std::span<const std::uint8_t>,
         const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
         PersistenceLimits = {}, const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    // TIME18 is opt-in. The trusted migration boundary is campaign-specific,
+    // independent of the pack manifest and checked before installing a save.
+    [[nodiscard]] CampaignArchiveStatus enable_adaptation(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
+        std::span<const std::uint8_t> manifest, Migration &, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
+    [[nodiscard]] CampaignArchiveStatus restore_adaptation(std::span<const std::uint8_t>,
+        const typed::Profile &, const Policy &, const initiative::Catalog &, Lineage,
+        std::span<const std::uint8_t> manifest, std::uint64_t activation_id, PersistenceLimits = {},
+        const typed::AdmissionCatalog * = nullptr, const ContentCatalog * = nullptr);
     // Explicit copy migration. The existing policy must match the previous descriptor (8→9, 9→10 or 10→11).
     [[nodiscard]] CampaignArchiveStatus upgrade(std::span<const std::uint8_t> v8, const typed::Profile &,
                                                 const Policy &, Lineage, Migration &, PersistenceLimits = {},
@@ -382,6 +407,7 @@ class Campaign final {
                                            const organization::Act &, std::uint64_t cause = 0);
     [[nodiscard]] TimelineStatus provision(std::uint64_t id, std::uint64_t due, EntityId actor,
                                           const logistics::Act &);
+    [[nodiscard]] std::optional<RecoveryView> recovery(EntityId principal, std::uint64_t origin) const;
     [[nodiscard]] std::optional<initiative::ProjectView> project(EntityId principal, std::uint64_t id) const;
     // Core entry points for an authenticated player principal. The action and
     // recipient select a declared opportunity, and a response binds exact terms.

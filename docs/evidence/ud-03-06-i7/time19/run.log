@@ -1,0 +1,34 @@
+TIME19 preflight / CoreRPG dev - seed 3505
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+cmake version 3.31.6
+Python 3.12.14
+BUILD_TESTING:BOOL=TRUE
+CMAKE_BUILD_TYPE:STRING=Debug
+CORERPG_BUILD_CONTENT_JSON:BOOL=TRUE
+0fdf16925ef6171acc6f4f65c13d134ffd043df3
+legacy17 6036 24 0 fbbb7fc519975e408f237f5af4fee511c4dba93fef8bd4256ba0100cef5ba52b
+actors 2 1 5 4 7
+empty 6053 24 0 b157ca859692d4fdfd2cd524fb336c0b96ef8440167f9289547e7b42202454cc
+free 6440 24 3 37541bfbee4530e2008b21b1a1cc663c02bb88698320ee11780b5075ad65cc47
+half 6464 25 3 349ad50a6a12d856f53bff286291553360aafd45aa03199b856dd7a6acf46e7e
+live 6488 26 3 62a94315b975e95ef6a468ede102bbb80c70d58e85323cd38d207994d6a47df6
+double 6536 28 3 5c28816324d2fbea0e8b65989a823abc398b08c297bd38c65629ae34a3b534d0
+declared 6617 26 4 1ba67b6a3165f6838f683e0da3cc24ac807a80a7e3bff37a5631fbb4d1409051
+pending 6746 26 5 3e8210cf075265ab7ab650e33e138336ab0b0367a7ed270f87f7e79dc1505d87
+913 6746 26 5 01cadb70fce33da636bc9b36dca4559f920d79b9bddbae9a95d96e462b973ed2
+914 6746 26 5 dfa2c902a328badcc9a4604e2bd9709732ceca1ba3f20fd81f1e09d80703e56d
+915 6746 26 5 df14de8c7c3594b84dd1a96b7db25c100566de0600c2ae4ea337ab8f0bb3b908
+queued 6839 26 6 cdb252bbf5e74e7321e3ad9d0111646450a7752dd135164341a61cedc11455e8
+registered 6875 26 6 19a521917425dd7dd7fbb739bd1d73c059ad59c95c22b69722cc681c9e29e32d
+unlinked 6827 28 6 84ea67353d7a946e2238a95f72d649a4308ccdf4376dcbffcbbecdd920a1d3b8
+PASS copy / terminal prefixes / C08 23 101 808
+Core CRC32C x2, old reader unsupported_version, unchanged writer PASS 101
+PASS independent process / exact suffix / retries / A-B 101 77
+PASS authority / interval / historical pending / 8 arbitration orders and masks
+PASS normalized writer fence / transient edits / lifecycle / positive controls
+PASS marginal budgets 505 D05 dimensions 5, counters and full-quota exits 8
+PASS four views / A-B-A / scope, access, pagination, expiry, revocation, session
+PASS malformed CRC-correct 44 truncations 8788 + 140 sealed, versions and catalog
+PASS injected MemoryError on model returns 268 points accept,budget,decode,descriptor,encode,frame,registry,restore,transition
+PASS independent plan, raw offsets, votes, sizes, counters, holds, golden 101

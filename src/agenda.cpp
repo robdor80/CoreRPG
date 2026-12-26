@@ -34,7 +34,7 @@ bool equal(const AgendaRequest& a, const AgendaRequest& b) noexcept {
         return *org == std::get<organization::Payload>(b.payload);
     if (const auto* initiative = detail::i6::extension(a)) {
         const auto* other = detail::i6::extension(b);
-        return other && initiative->bytes == other->bytes;
+        return other && initiative->act.index() == other->act.index() && initiative->bytes == other->bytes;
     }
     if (detail::i6::extension(b)) return false;
     if (const auto* logistics = std::get_if<logistics::Payload>(&a.payload))
@@ -398,6 +398,8 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
                    act.operation == organization::Operation::evaluate_course ||
                    act.operation == organization::Operation::review_experiment || !r.intervention));
     }
+    if (initiative && std::holds_alternative<detail::i7::Link>(initiative->act))
+        return !prevention && !blocked && neutral && r.state == TimedState::accepted;
     if (prevention) return neutral && r.state == TimedState::cancelled;
     if (expired(record.request)) return neutral && r.state == TimedState::expired;
     if (blocked) return neutral && r.state == TimedState::causal_rejected;

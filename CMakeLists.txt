@@ -32,6 +32,7 @@ target_sources(
     src/initiative_wire.cpp
     src/initiative_plan.cpp
     src/initiative_campaign.cpp
+    src/adaptation_campaign.cpp
         src/organization.cpp
         src/continuity.cpp
         src/autonomy.cpp
