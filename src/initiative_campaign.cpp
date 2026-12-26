@@ -266,6 +266,7 @@ std::optional<initiative::ProjectView> projected(const Initiatives& index, const
     return std::visit([&](const auto& value) -> std::optional<initiative::ProjectView> {
         using T = std::decay_t<decltype(value)>;
         if constexpr (std::is_same_v<T, i6::Evaluation> || std::is_same_v<T, i6::Open> ||
+                      std::is_same_v<T, corerpg::detail::i7::Bond> || std::is_same_v<T, corerpg::detail::i7::Fact> ||
                       std::is_same_v<T, corerpg::detail::i7::Link>) return {};
         else {
             const auto* prior = index.projects.get(value.project);
@@ -449,6 +450,8 @@ void Initiatives::closed(InitiativeKey key, std::uint32_t rule, U cooldown) {
 
 TimelineStatus Campaign::append_initiative(const AgendaRequest& request) {
     if (!root->initiative_rules) return invalid_request;
+    if (!root->capable(request.actor) && !root->timeline.find(request.key.id) &&
+        !std::holds_alternative<i6::Close>(i6::extension(request)->act)) return authorization_required;
     return root->timeline.schedule_internal(root->world, request, true);
 }
 
@@ -514,6 +517,11 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
     const auto& catalog = *root->initiative_rules;
     const auto& act = i6::extension(request)->act;
     const auto actor = request.actor;
+    if (!root->capable(actor) && !std::holds_alternative<i6::Close>(act)) {
+        receipt.state=TimedState::rejected;
+        receipt.rejection=ActionRejection::precondition_failed;
+        return completed;
+    }
     const auto project = project_of(act);
     if (is_control(act)) {
         const auto* current = root->initiatives.projects.get(project);
@@ -561,7 +569,7 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
             receipt.rejection = ActionRejection::precondition_failed;
             return completed;
         }
-        if (!open->goal && revision() == UINT64_MAX) return capacity_failure;
+        if (!open->goal && revision() >= UINT64_MAX-root->ledger.revisions) return capacity_failure;
         index.opened(index_key, rule->id, {request.key.id, open->episode, goal, open->cooldown, true});
         index.projects.put(request.key.id, {request.key.id, goal, open->end, actor,
             EntityId{open->scope}, EntityId{open->object}, initiative::ProjectState::planning});
@@ -583,7 +591,7 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
         auto staged = std::make_shared<Block>(root->block());
         auto index = root->initiatives;
         const auto changed = close_goal(*staged, request, *open, *entry, close->result, false);
-        if (changed && revision() == UINT64_MAX) return capacity_failure;
+        if (changed && revision() >= UINT64_MAX-root->ledger.revisions) return capacity_failure;
         const auto next = projected(index, act);
         if (!next) return invalid_request;
         index.projects.put(next->id, *next);
@@ -639,7 +647,7 @@ TimelineStatus Campaign::execute_initiative(const AgendaRequest& request, Agenda
 
 void Root::replay_initiative(Block &block, const AgendaRecord &event) {
     const auto* extension = i6::extension(event.request);
-    if (!extension) return;
+    if (!extension || i6::get<corerpg::detail::i7::Bond>(&event) || i6::get<corerpg::detail::i7::Fact>(&event)) return;
     if (const auto* link = i6::get<corerpg::detail::i7::Link>(&event)) {
         require(adaptation && event.request.key.id > adaptation_cut && recovery.latest.get(link->origin));
         return;
@@ -805,6 +813,7 @@ void Root::rebuild_pending_initiatives(Block &block) {
 }
 
 TimelineStatus Campaign::dispatch_initiative(const AgendaRecord& event) {
+    if (!root->capable(event.request.actor)) return no_change;
     if (i6::get<corerpg::detail::i7::Link>(&event)) return dispatch_adaptation(event);
     const auto& catalog = *root->initiative_rules;
     const auto& act = i6::extension(event.request)->act;

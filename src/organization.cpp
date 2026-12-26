@@ -1,4 +1,6 @@
 #include "adaptation_internal.hpp"
+#include "initiative_agenda.hpp"
+#include "agenda_internal.hpp"
 #include "organization_internal.hpp"
 
 #include <algorithm>
@@ -225,7 +227,7 @@ void detail::describe_organizations(Bytes &out, const Policy &policy) {
 bool Root::has_organization_authority(const Block &b, const Organization &state, EntityId actor,
                                       EntityId where, OrgPermission power, U grant, U tick, EntityId target) const {
     const auto &rules = *b.policy->organization_rules;
-    if (!actor.is_valid() || !unit(rules, where)) return false;
+    if (!actor.is_valid() || !unit(rules, where) || !capable(actor)) return false;
     const auto mask = static_cast<U>(power);
     if (rules.avoid_supervision && target.is_valid() && actor != target &&
         (power == OrgPermission::command || power == OrgPermission::career)) {
@@ -234,12 +236,23 @@ bool Root::has_organization_authority(const Block &b, const Organization &state,
             if (get(state.relationships, relationship(actor, target, scope->id))) return false;
     }
     for (unsigned depth = 0; grant && depth < max_depth; ++depth) {
+        if (seal) {
+            if (!ledger.owns(actor.value(), grant) || ledger.invalid.get(grant))
+                return false;
+            if (const auto* dependency = ledger.permissions.get(grant)) {
+                const auto* live = ledger.live.get(dependency->key);
+                if (!live || *live != dependency->interval ||
+                    !ledger.capable(dependency->key.low) || !ledger.capable(dependency->key.high))
+                    return false;
+            }
+        }
         const auto *entry = timeline.find(grant);
         const auto *a = accepted(timeline, grant, Op::delegate);
         if (!a || a->subject != actor || !inside(rules, where, a->scope) || !(a->value & mask) ||
             !during(a->window, tick) || get(state.closed, grant) || (a->target.is_valid() && a->target != target))
             return false;
         actor = entry->request.actor;
+        if (!capable(actor)) return false;
         grant = a->grant;
     }
     if (grant) return false;
@@ -700,11 +713,53 @@ void detail::Root::rebuild_organization(const Block &b) {
         if (c.emergency_supervisor.is_valid())
             require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
     }
+    U ordinal{}, charged{}, admitted{}, last_control{};
+    const auto account = [&](U through) {
+        while (admitted < through)
+            charged += corerpg::detail::request_size(timeline.find(++admitted)->request) + 36;
+    };
+    if (seal)
+        account(seal->migration.activation_id);
     for (const auto id : timeline.event_ids_) {
         const auto &r = *timeline.find(id);
+        if (seal) {
+            const bool inherited = ordinal++ < seal->terminals;
+            const auto key = r.request.key;
+            if (inherited)
+                require(id <= seal->migration.activation_id && !seal->pending.contains(id) &&
+                        key.due <= seal->tick && r.receipt.revision_after <= seal->revision);
+            else {
+                require(key.due >= seal->tick && r.receipt.revision_before >= seal->revision);
+                ledger.expire(key.due);
+                account(id);
+                if (r.receipt.state == TimedState::accepted && !capable(r.request.actor)) {
+                    const auto* step = std::get_if<AgendaCommitmentStep>(&r.request.payload);
+                    require((step && step->operation.operation == CommitmentOperation::expire) ||
+                            std::holds_alternative<AgendaTemporalCrossing>(r.request.payload) ||
+                            corerpg::detail::i6::get<corerpg::detail::i6::Close>(&r));
+                }
+                if (corerpg::detail::i6::get<bonds::Bond>(&r) ||
+                    corerpg::detail::i6::get<bonds::Fact>(&r)) {
+                    require(id > last_control && id == admitted &&
+                            r.receipt.state == TimedState::accepted);
+                    last_control = id;
+                    auto delta = change(ledger, b, r.request, true);
+                    require(r.receipt.revision_after - r.receipt.revision_before == delta.effects);
+                }
+            }
+            if (act_of(&r) && r.receipt.state == TimedState::accepted)
+                require(registry(ledger, b, r.request, inherited, true));
+            if (!inherited || ordinal == seal->terminals)
+                if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
+                    throw CampaignArchiveStatus::limit_exceeded;
+        }
         if (!act_of(&r) || r.receipt.state != TimedState::accepted) continue;
         const auto value = organization_transition(b, organization, r.request, r.receipt.intervention);
         require(value && *value == r.receipt.intervention);
+    }
+    if (seal) {
+        ledger.expire(timeline.now());
+        timeline.charged_bytes_ += ledger.bytes;
     }
     for (const auto &[id, r] : timeline.pending_) {
         (void)id;
@@ -716,8 +771,20 @@ void detail::Root::rebuild_organization(const Block &b) {
 TimelineStatus Campaign::execute_organization(const AgendaRequest &request, AgendaReceipt &receipt) {
     if (!root->policy().organization_rules) return TimelineStatus::authorization_required;
     auto staged = root->organization;
+    auto l=root->ledger;
     const auto value = root->organization_transition(root->block(), staged, request, {}, this);
-    if (value) {
+    if (value && (!root->seal || root->registry(l, root->block(), request, false))) {
+        if (root->seal) {
+            auto& t = root->timeline;
+            const auto used = t.charged_bytes_ - root->ledger.bytes;
+            if (!root->fits_bonds(l, used + t.reserved_crossings_, t.last_id_, revision())) {
+                receipt.state = TimedState::rejected;
+                receipt.rejection = ActionRejection::precondition_failed;
+                return TimelineStatus::completed;
+            }
+            t.charged_bytes_ = used + l.bytes;
+            root->ledger = std::move(l);
+        }
         root->organization = std::move(staged);
         receipt.state = TimedState::accepted;
         receipt.intervention = *value;
@@ -752,6 +819,12 @@ TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Ac
         if (context) {
             request.causes.push_back({context, CauseKind::association});
             std::ranges::sort(request.causes, {}, &AgendaCause::id);
+        }
+        if (root->seal && !root->timeline.find(id)) {
+            auto candidate = root->ledger;
+            if (!root->capable(actor) || !rules.policy(root->world, actor, act, due) ||
+                !root->registry(candidate, root->block(), request, false))
+                return authorization_required;
         }
         if (!initiative && root->blocked() && !root->timeline.find(id)) return invalid_request;
         return root->timeline.schedule(root->world, request);
@@ -1028,7 +1101,7 @@ std::optional<Career> Campaign::career(EntityId principal, EntityId person, Enti
 }
 
 std::optional<CommitmentProgress> Campaign::organizational_work(EntityId principal, U order) const {
-    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid()) return {};
+    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid() || !root->capable(principal)) return {};
     const auto &timeline = root->timeline;
     const auto *request = timeline.find(order);
     const auto job = get(root->organization.jobs, order);
@@ -1042,7 +1115,7 @@ std::optional<CommitmentProgress> Campaign::organizational_work(EntityId princip
 }
 
 std::optional<Registration> Campaign::registration(EntityId principal, U id, U grant) const {
-    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid()) return {};
+    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid() || !root->capable(principal)) return {};
     // Resolve the principal's possible audience before probing the global
     // timeline. A revoked delegate must not pay extra for a real document.
     const auto& state = root->organization;
@@ -1053,10 +1126,17 @@ std::optional<Registration> Campaign::registration(EntityId principal, U id, U g
     };
     if (!indexed(principal)) {
         if (grant) {
+            if (root->seal && !root->ledger.owns(principal.value(),grant)) return {};
             const auto* delegation = accepted(root->timeline, grant, Op::delegate);
             if (!delegation || delegation->subject != principal || get(state.closed, grant) ||
-                delegation->target.is_valid() || !(delegation->value & static_cast<U>(OrgPermission::registry)) ||
-                !during(delegation->window, now()) || !indexed(delegation->scope)) return {};
+                delegation->target.is_valid() ||
+                !(delegation->value & static_cast<U>(OrgPermission::registry)) ||
+                !during(delegation->window, now()) ||
+                (root->seal && !root->has_organization_authority(
+                                   root->block(), state, principal, delegation->scope,
+                                   OrgPermission::registry, grant, now())) ||
+                !indexed(delegation->scope))
+                return {};
         } else {
             const auto current = duty(root->timeline, get(state.duties, principal));
             const auto* assignment = act_of(root->timeline.find(current.event));

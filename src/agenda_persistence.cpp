@@ -60,7 +60,9 @@ struct Writer {
         const auto* logistics = std::get_if<logistics::Payload>(&request.payload);
         const auto* initiative = i6::extension(request);
         const bool adaptation = initiative && std::holds_alternative<i7::Link>(initiative->act);
-        put(adaptation ? i7::wire_tag : initiative ? i6::wire_tag : logistics ? 9 : org ? 8 : wake ? 7 : commitment ? 6 : crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
+        put(initiative && std::holds_alternative<i7::Bond>(initiative->act) ? 12 :
+            initiative && std::holds_alternative<i7::Fact>(initiative->act) ? 13 :
+            adaptation ? i7::wire_tag : initiative ? i6::wire_tag : logistics ? 9 : org ? 8 : wake ? 7 : commitment ? 6 : crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
         put(request.causes.size(), 1);
         put(request.lifecycle.has_value(), 1);
         if (typed) {
@@ -206,7 +208,7 @@ struct Reader {
     }
 
     bool request(AgendaRequest& r, bool evolved, bool temporal, bool commitments, bool autonomy, bool organizations,
-                 bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool adaptation) {
+                 bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool adaptation, std::uint64_t remaining_bond) {
         if (bytes.size() < request_header) return false;
         r.key.id = get(); r.key.due = get(); r.actor = EntityId{get()};
         r.key.priority = static_cast<AgendaClass>(get(1));
@@ -290,6 +292,14 @@ struct Reader {
                 }
                 step.set_batch(batch_source(batch));
             }
+        } else if ((tag == 12 || tag == 13) && remaining_bond && initiative_enabled) {
+            if (lifecycle || causes > 3 || (tag == 13 && causes) || bytes.size() < 4) return false;
+            const auto length = get(4);
+            const auto overhead = 36 + 9 * causes;
+            if (length > remaining_bond || length > bytes.size() || overhead > bytes.size()-length ||
+                32 + overhead > remaining_bond-length ||
+                !i7::decode_bond(r,static_cast<unsigned>(tag),bytes.first(length))) return false;
+            bytes = bytes.subspan(length);
         } else if (tag == i7::wire_tag && adaptation && initiative_enabled) {
             if (lifecycle || !causes || causes > 4 || bytes.size() < 4 + i7::body_size ||
                 get(4) != i7::body_size) return false;
@@ -418,6 +428,12 @@ void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapsh
     }
 }
 
+void append_identity(std::vector<std::uint8_t>& bytes,const AgendaRecord& record,bool pending) {
+    Writer writer{bytes};
+    writer.request(record.request);
+    if (!pending) writer.receipt(record.receipt,true);
+}
+
 void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
                         const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
     Writer writer{bytes};
@@ -532,7 +548,8 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
             }
             if (!reader.request(record->request, evolved, temporal, commitments,
                                 storage == ArchiveStorage::autonomy, organizations, production_enabled, logistics_enabled, initiative,
-                                bytes[8] == i7::time_version) ||
+                                bytes[8] >= i7::time_version,
+                                is_terminal && bytes[8] == i7::bond_version ? config.entry_bytes-charged : 0) ||
                 (is_terminal && !reader.receipt(record->receipt, evolved))) return AgendaDecode::invalid;
             const auto charge = request_size(record->request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;

@@ -85,6 +85,7 @@ inline const AgendaRecord* replenishment_for(const Timeline& timeline, const Age
 }
 
 inline AgendaClass priority(const Act& act) noexcept {
+    if (std::holds_alternative<i7::Bond>(act) || std::holds_alternative<i7::Fact>(act)) return AgendaClass::control;
     if (const auto* link = std::get_if<i7::Link>(&act)) return i7::priority(*link);
     if (std::holds_alternative<Evaluation>(act) || std::holds_alternative<Search>(act) ||
         std::holds_alternative<Response>(act)) return AgendaClass::decision;
@@ -103,7 +104,8 @@ inline bool request_valid(const AgendaRequest& request, const Act& act, U last) 
     };
     return std::visit([&](const auto& value) {
         using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, i7::Link>) return i7::valid(value, request);
+        if constexpr (std::is_same_v<T, i7::Bond> || std::is_same_v<T, i7::Fact>) return i7::valid(value,request,last);
+        else if constexpr (std::is_same_v<T, i7::Link>) return i7::valid(value, request);
         else if constexpr (std::is_same_v<T, Evaluation> || std::is_same_v<T, Open>)
             return entity(value.scope) && entity(value.object) && cause(value.episode) &&
                 request.key.due < value.end;

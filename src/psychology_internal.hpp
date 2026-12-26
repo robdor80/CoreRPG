@@ -1,5 +1,6 @@
 #pragma once
 #include "personal_index.hpp"
+#include "bond_internal.hpp"
 #include "procedural_origin_internal.hpp"
 #include "typed_persistence_internal.hpp"
 #include <corerpg/psychology.hpp>
@@ -118,6 +119,7 @@ bool remembers_cause(const Root &, EntityId, const AgendaRequest &, U tick);
 struct Decision;
 inline constexpr U intention_bytes = 56;
 struct Block {
+    bool bonded{};
     bool expanded{};
     U intentions_count{};
     Index<EntityId, autonomy::Intention> intentions;
@@ -250,6 +252,43 @@ struct Initiatives {
 };
 
 struct Root {
+    std::shared_ptr<const bonds::Seal> seal;
+    bonds::Ledger ledger;
+    std::weak_ptr<const bonds::Prepared> preparing;
+    std::optional<bonds::Preparation> pending_choice;
+    static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,
+                                          std::span<const bonds::Mode>,
+                                          std::shared_ptr<const bonds::Authority>, U generation,
+                                          std::shared_ptr<const bonds::Seal>&);
+    static CampaignArchiveStatus restore_bonds(Campaign&, View, const bonds::Config&,
+                                               std::shared_ptr<const bonds::Seal>);
+    static bonds::Result commit(Campaign&, AgendaKey, EntityId,
+                                const std::variant<bonds::Bond, bonds::Fact, organization::Act>&,
+                                AgendaWorkBudget = {}, bonds::Preparation* = nullptr, U notice = 0);
+    static const Root& inspect(const Campaign& c) {
+        return *c.root;
+    }
+    std::optional<bonds::Page> page(EntityId, bonds::Plane, EntityId, U, std::size_t,
+                                    const bonds::Cursor* = nullptr) const;
+    void seed_bonds();
+    void verify_bonds() const;
+    void expire_bonds(U);
+    bool registry(bonds::Ledger&, const Block&, const AgendaRequest&, bool inherited,
+                  bool historical = false) const;
+    bonds::Changes change(bonds::Ledger&, const Block&, const AgendaRequest&, bool replay) const;
+    bool fits_bonds(const bonds::Ledger&, U used, U last, U revision) const;
+    bool capable(EntityId actor) const noexcept {
+        return !seal || ledger.capable(actor.value());
+    }
+    bool protected_type(RelationKind k) const noexcept {
+        return seal && seal->ordinal(k);
+    }
+    bool protected_edit(const typed::CompositeTransaction&) const noexcept;
+    bool protected_admission(const typed::AdmissionRequest&) const noexcept;
+    template <class Result> Result enroll(auto&&);
+    TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&);
+
+    std::optional<AgendaKey> social_boundary() const;
     Organization organization;
     Logistics logistics;
     Initiatives initiatives;

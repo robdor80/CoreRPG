@@ -48,7 +48,8 @@ public:
         const auto digest = HistoryPersistence::hash(bytes);
         if (digest != confirmed_ && attempting_ != digest) return false;
         auto candidate = std::make_unique<Campaign>();
-        if (restore(*candidate, bytes) != CampaignArchiveStatus::success) return false;
+        if (restore(*candidate, bytes) != CampaignArchiveStatus::success ||
+            candidate->serialize_once() != bytes) return false;
         confirmed_ = digest;
         attempting_.reset();
         live_ = std::move(candidate);
@@ -70,7 +71,7 @@ public:
             const auto& stored = storage.staged();
             if (HistoryPersistence::hash(stored) != next) return Result::preparation_failed;
             Campaign check;
-            if (restore(check, stored) != CampaignArchiveStatus::success)
+            if (restore(check, stored) != CampaignArchiveStatus::success || check.serialize_once() != stored)
                 return Result::preparation_failed;
         }
         attempting_ = next;

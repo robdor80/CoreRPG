@@ -275,8 +275,8 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
     const auto read=[&](unsigned width=8) { std::uint64_t v=0; for (unsigned i=0;i<width;++i) v|=static_cast<std::uint64_t>(bytes[pos++])<<(8*i); return v; };
     const auto version=read(4);
     if ((version >= detail::i6::time_version) != initiative ||
-        (personal && (version < 14 || version > detail::i7::time_version))) return {CampaignArchiveStatus::unsupported_version, {}};
-    const auto expanded = profiled && (version >= 12 && version <= detail::i7::time_version) && profile &&
+        (personal && (version < 14 || version > detail::i7::bond_version))) return {CampaignArchiveStatus::unsupported_version, {}};
+    const auto expanded = profiled && (version >= 12 && version <= detail::i7::bond_version) && profile &&
         profile->save_budget.storage == ArchiveStorage::autonomy;
     if ((version >= 4 && version <= 7) || expanded) {
         const auto storage = expanded ? ArchiveStorage::autonomy : ArchiveStorage::historical;

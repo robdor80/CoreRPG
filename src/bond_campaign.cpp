@@ -1,0 +1,1174 @@
+#include "agenda_internal.hpp"
+#include "initiative_agenda.hpp"
+#include "psychology_internal.hpp"
+#include <algorithm>
+#include <set>
+
+namespace corerpg::psych::detail {
+using namespace bonds;
+namespace i6 = corerpg::detail::i6;
+using Status = CampaignArchiveStatus;
+using Op = organization::Operation;
+namespace {
+void quota(bool ok) {
+    if (!ok)
+        throw Status::limit_exceeded;
+}
+template <class K, class V> V lookup(const Index<K, V>& index, K k) {
+    const auto* value = index.get(k);
+    return value ? *value : V{};
+}
+template <class K, class V>
+void collect(const Index<std::pair<K, V>, bool>& index, K key, auto& out) {
+    index.each_from({key, {}}, [&](const auto& pair, bool) {
+        if (pair.first != key)
+            return false;
+        out.insert(pair.second);
+        return true;
+    });
+}
+HistoryHash identity(const Timeline& t, const Seal& seal) {
+    Bytes buf(0);
+    for (U id = 1; id <= seal.migration.activation_id; ++id) {
+        const auto* r = t.find(id);
+        require(r != nullptr);
+        corerpg::detail::append_identity(buf, *r, seal.pending.contains(id));
+    }
+    return HistoryPersistence::hash(buf);
+}
+void increment(Ledger& ledger, U id, Life life) {
+    require(!ledger.lives.get(id));
+    ledger.lives.put(id, life);
+    if (life != Life::deceased)
+        ledger.reserve(108, 1);
+}
+} // namespace
+std::uint16_t Seal::ordinal(RelationKind kind) const noexcept {
+    const auto it = std::ranges::lower_bound(modes, kind, {}, &Mode::kind);
+    return it == modes.end() || it->kind != kind
+               ? 0
+               : static_cast<std::uint16_t>(1 + (it - modes.begin()));
+}
+bool Ledger::capable(U id) const noexcept {
+    const auto* p = lives.get(id);
+    return !p || *p == Life::active;
+}
+void Ledger::drop(U id) {
+    const auto offer = lookup(offers, id);
+    require(offer.actor != 0);
+    proposals.erase({offer.key, id});
+    invitations.erase({offer.key.low, id});
+    invitations.erase({offer.key.high, id});
+    expiry.erase({offer.end, id});
+    offers.erase(id);
+    release(149);
+}
+void Ledger::expire(U tick) {
+    // Traverse the old immutable directory while deleting from the new one.
+    const auto deadlines = expiry;
+    deadlines.each_from({}, [&](auto k, bool) {
+        if (k.first > tick)
+            return false;
+        drop(k.second);
+        return true;
+    });
+}
+void Ledger::insert(Key k, U id) {
+    require(!live.get(k) && lives.get(k.low) && lives.get(k.high) &&
+            *lives.get(k.low) != Life::deceased && *lives.get(k.high) != Life::deceased);
+    live.put(k, id);
+    intervals.put({k.low, k}, true);
+    intervals.put({k.high, k}, true);
+    reserve(id ? 149 : 140, 2);
+}
+void Ledger::expose(U actor, U grant, bool add) {
+    auto entries = lookup(access, actor);
+    if (add)
+        entries.put(grant, true);
+    else
+        entries.erase(grant);
+    access.put(actor, entries);
+}
+void Ledger::close(Key k, U id, Changes& delta) {
+    const auto interval = *live.get(k);
+    std::set<U> grants;
+    collect(dependents, k, grants);
+    for (auto grant : grants) {
+        const auto dependent = lookup(permissions, grant);
+        require(dependent.interval == interval);
+        expose(dependent.grantee, grant, false);
+        if (dependent.end > delta.tick) {
+            invalid.put(grant, true);
+            ++delta.events;
+        }
+        dependents.erase({k, grant});
+    }
+    previous.put(k, id);
+    ends.put({k, interval}, id);
+    live.erase(k);
+    intervals.erase({k.low, k});
+    intervals.erase({k.high, k});
+    release(interval ? 149 : 140, 2);
+    delta.removed.push_back(k);
+    delta.effects += 2;
+}
+void Ledger::vote(const Timeline& t, const Seal& seal, const AgendaRequest& r, const Bond& b,
+                  Changes& delta) {
+    using enum Verb;
+    const auto k = b.key;
+    const auto actor = r.actor.value(), id = r.key.id;
+    require(lives.get(k.low) && lives.get(k.high) && k.mode <= seal.modes.size() && capable(actor));
+    const auto* basis = t.find(b.base);
+    const auto* prior = i6::get<Bond>(basis);
+    const auto* current = live.get(k);
+    if (b.verb != correct && !(b.verb == notice && b.reason == 5))
+        require(k.contains(actor));
+    if (b.verb == offer || b.verb == open)
+        require(capable(k.low) && capable(k.high));
+    switch (b.verb) {
+    case offer:
+        require(!current && lookup(previous, k) == b.base &&
+                seal.modes[k.mode - 1].terms == b.terms);
+        offers.put(id, {k, actor, b.until});
+        proposals.put({k, id}, true);
+        invitations.put({k.low, id}, true);
+        invitations.put({k.high, id}, true);
+        expiry.put({b.until, id}, true);
+        reserve(149);
+        break;
+    case no:
+    case yes: {
+        auto q = lookup(offers, b.base);
+        require(q.key == k);
+        auto& response = actor == k.low ? q.low : q.high;
+        require(!response);
+        if (b.verb == no)
+            drop(b.base);
+        else {
+            response = id;
+            offers.put(b.base, q);
+        }
+        break;
+    }
+    case revoke:
+        require(prior && prior->key == k && basis->request.actor == r.actor &&
+                (prior->verb == offer || prior->verb == yes));
+        drop(prior->verb == offer ? b.base : prior->base);
+        break;
+    case open: {
+        const auto q = lookup(offers, b.base);
+        require(q.key == k && q.actor == actor && q.low == b.x && q.high == b.y && !current);
+        std::set<U> used;
+        collect(proposals, k, used);
+        for (auto other : used)
+            drop(other);
+        insert(k, id);
+        delta.added = k;
+        delta.effects = 2;
+        break;
+    }
+    case end:
+        require(current && *current == b.interval);
+        close(k, id, delta);
+        break;
+    case notice:
+    case correct: {
+        if (b.y) {
+            const auto* seat = seats.get(b.y);
+            require(seat && seat->key == k && seat->scope == b.x &&
+                    (!seat->proven || seat->interval == b.interval));
+        }
+        if (b.verb == correct) {
+            require(b.y <= seal.migration.activation_id && prior && prior->verb == notice &&
+                    (prior->reason == 2 || prior->reason == 5) && prior->key == k &&
+                    prior->interval == b.interval && prior->x == b.x && prior->y == b.y &&
+                    !corrections.get({b.y, b.base}));
+            corrections.put({b.y, b.base}, true);
+            break;
+        }
+        if (b.reason == 4)
+            require(current && !*current);
+        if (b.reason == 1)
+            require(prior && prior->verb == open && prior->key == k);
+        if (b.reason == 2 || b.reason == 5) {
+            require(lookup(ends, std::pair{k, b.interval}) == b.base);
+            require(b.reason == 2 ? prior && prior->verb == end : i6::get<Fact>(basis) != nullptr);
+        }
+        const auto key = std::tuple{k, b.interval, b.base, b.x, b.y};
+        require(!notices.get(key));
+        notices.put(key, true);
+        break;
+    }
+    }
+}
+void Ledger::transition(const AgendaRequest& r, const Vital& f, Changes& delta) {
+    const auto id = r.key.id;
+    require(!sources.get(f.serial) && !lives.get(r.actor.value()));
+    sources.put(f.serial, id);
+    std::set<Key> affected;
+    std::set<U> pending, documents;
+    for (auto subject : f.subjects) {
+        const auto* from = lives.get(subject);
+        require(from && *from != Life::deceased &&
+                (f.cause == 1 || *from == (f.cause == 2 ? Life::active : Life::inactive)));
+        lives.put(subject, Life(f.target()));
+        ++delta.effects;
+        if (f.cause != 1)
+            continue;
+        release(108, 1);
+        collect(intervals, subject, affected);
+        collect(invitations, subject, pending);
+        collect(declarations, subject, documents);
+    }
+    for (auto k : affected)
+        close(k, id, delta);
+    delta.events += affected.size() + pending.size() + documents.size();
+    for (auto proposal : pending) {
+        const auto q = lookup(offers, proposal);
+        delta.events += unsigned(q.low != 0) + unsigned(q.high != 0);
+        drop(proposal);
+    }
+    for (auto claim : documents) {
+        const auto d = lookup(claims, claim);
+        declarations.erase({d.key.low, claim});
+        declarations.erase({d.key.high, claim});
+        claims.erase(claim);
+        if (d.confirmation) {
+            release(129);
+            ++delta.events;
+        }
+    }
+}
+bool Root::fits_bonds(const Ledger& candidate, U used, U last, U revision) const {
+    const auto limit = timeline.state_.agenda->entry_bytes;
+    const auto max = limit / (i6::min_record_bytes + 36);
+    return used <= limit && candidate.bytes <= limit - used && last <= max &&
+           candidate.slots <= max - last && candidate.revisions <= UINT64_MAX - revision;
+}
+void Root::expire_bonds(U tick) {
+    if (!seal)
+        return;
+    auto staged = ledger;
+    staged.expire(tick);
+    timeline.charged_bytes_ -= ledger.bytes - staged.bytes;
+    ledger = std::move(staged);
+}
+Status Root::activate(Campaign& dest, View original, const Config& cfg, std::span<const Mode> modes,
+                      std::shared_ptr<const Authority> authority, U generation,
+                      std::shared_ptr<const Seal>& report) {
+    try {
+        if (!authority || !authority->available(cfg.lineage) || !generation || modes.empty() ||
+            modes.size() > 32 || !cfg.policy.autonomy_rules || !cfg.policy.organization_rules ||
+            (dest.root && dest.root->seal))
+            return Status::profile_incompatible;
+        Campaign c;
+        auto status = c.restore_adaptation(original, cfg.profile, cfg.policy, cfg.initiatives,
+                                           cfg.lineage, cfg.manifest, cfg.adaptation_cut,
+                                           cfg.limits, cfg.publication, cfg.catalog);
+        if (status != Status::success)
+            return status;
+        require(std::ranges::equal(original, c.serialize_once()));
+        auto& root = *c.root;
+        auto s = std::make_shared<Seal>();
+        s->authority = std::move(authority);
+        s->lineage = cfg.lineage;
+        s->generation = generation;
+        s->tick = c.now();
+        s->revision = c.revision();
+        s->entities = root.world.entity_count();
+        s->terminals = root.timeline.event_ids_.size();
+        s->migration = {
+            original.size(), 0, c.last_agenda_id(), HistoryPersistence::hash(original), {}};
+        for (const auto& row : root.timeline.pending_)
+            s->pending.insert(row.first);
+        s->prefix = identity(root.timeline, *s);
+        s->descriptor = HistoryPersistence::hash(*root.block().descriptor);
+        for (auto m : modes) {
+            require(m.kind.is_valid() && m.version && m.action && m.terms &&
+                    (s->modes.empty() || s->modes.back().kind < m.kind) &&
+                    std::ranges::find(s->modes, m.action, &Mode::action) == s->modes.end());
+            const auto& catalog = cfg.policy.autonomy_rules->catalog;
+            const auto row = std::ranges::find(catalog, m.action, &autonomy::Rule::action);
+            require(row != catalog.end() && row->version == m.version);
+            s->modes.push_back(m);
+        }
+        const auto& t = root.timeline;
+        auto available = t.state_.agenda->entry_bytes - t.charged_bytes_ - t.reserved_crossings_;
+        for (const auto& e : root.state().entities) {
+            if (!s->authority->member(e.id, e.type))
+                continue;
+            if (e.lifecycle != Life::deceased) {
+                quota(available >= 108);
+                available -= 108;
+            }
+            s->members.emplace_back(e.id.value(), e.lifecycle);
+        }
+        const auto typed = archive_ceilings(ArchiveStorage::autonomy).typed_bytes;
+        const auto cost = typed::detail::encoded_state_size(root.state()) + root.block().charge() +
+                          58 + 24 * modes.size();
+        quota(cost <= typed);
+        const auto limit = std::min(
+            {(typed - cost) / 18, available / 140, cfg.limits.max_relations / 2, U{UINT32_MAX}});
+        for (const auto& e : root.world.relations()) {
+            const auto ordinal = s->ordinal(e.kind);
+            if (!ordinal)
+                continue;
+            require(e.source != e.target && root.world.has_relation({e.target, e.kind, e.source}));
+            if (e.source < e.target) {
+                quota(s->inherited.size() < limit);
+                s->inherited.push_back({ordinal, e.source.value(), e.target.value()});
+            }
+        }
+        std::ranges::sort(s->inherited);
+        auto& out = s->annex;
+        put(out, 2, 4);
+        put(out, c.last_agenda_id(), 8);
+        put(out, c.now(), 8);
+        out.insert(out.end(), s->migration.source.begin(), s->migration.source.end());
+        put(out, modes.size(), 2);
+        put(out, s->inherited.size(), 4);
+        for (auto m : modes) {
+            put(out, m.kind.value(), 8);
+            put(out, m.version, 4);
+            put(out, m.action, 8);
+            put(out, m.terms, 4);
+        }
+        for (auto k : s->inherited) {
+            put(out, k.mode, 2);
+            put(out, k.low, 8);
+            put(out, k.high, 8);
+        }
+        auto b = std::make_shared<Block>(root.block());
+        auto descriptor = std::make_shared<Bytes>(*b->descriptor);
+        descriptor->insert(descriptor->end(), out.begin(), out.end());
+        b->descriptor = descriptor;
+        b->bytes += out.size();
+        b->bonded = true;
+        quota(b->fits(root.state()));
+        Campaign::attach(root, b);
+        const auto bytes = c.serialize_once();
+        quota(!bytes.empty());
+        s->migration.target_size = bytes.size();
+        s->migration.target = HistoryPersistence::hash(bytes);
+        c.root.reset();
+        status = restore_bonds(dest, bytes, cfg, s);
+        if (status == Status::success)
+            report = std::move(s);
+        return status;
+    } catch (Status status) {
+        return status;
+    } catch (const Invalid&) {
+        return Status::core_rejected;
+    } catch (const std::bad_alloc&) {
+        return Status::allocation_failure;
+    }
+}
+Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
+                           std::shared_ptr<const Seal> trusted) {
+    try {
+        if (!trusted || !trusted->authority || !trusted->authority->available(cfg.lineage) ||
+            trusted->lineage != cfg.lineage || !i6::descriptor(cfg.initiatives) ||
+            (dest.root && dest.root->seal && dest.root->seal->annex != trusted->annex))
+            return Status::profile_incompatible;
+        Campaign copy;
+        copy.root = std::make_unique<Root>();
+        auto& r = *copy.root;
+        r.seal = std::move(trusted);
+        r.initiative_rules = std::make_shared<const initiative::Catalog>(cfg.initiatives);
+        r.adaptation = std::make_shared<const Bytes>(cfg.manifest.begin(), cfg.manifest.end());
+        r.adaptation_cut = cfg.adaptation_cut;
+        r.initiative_window =
+            std::ranges::max(cfg.initiatives.rules, {}, &initiative::Rule::window).window;
+        auto data = r.decode(image, cfg.profile, cfg.limits, cfg.publication, cfg.catalog);
+        auto b = r.rebuild(cfg.policy, cfg.lineage, data);
+        Campaign::attach(r, b);
+        require(std::ranges::equal(copy.serialize_once(), image) &&
+                r.seal->authority->available(cfg.lineage));
+        dest.root.swap(copy.root);
+        return Status::success;
+    } catch (Status status) {
+        return status;
+    } catch (const Invalid&) {
+        return Status::core_rejected;
+    } catch (const std::bad_alloc&) {
+        return Status::allocation_failure;
+    }
+}
+void Root::seed_bonds() {
+    require(timeline.now() >= seal->tick && timeline.last_id_ >= seal->migration.activation_id &&
+            seal->entities <= world.entity_count() &&
+            seal->terminals <= timeline.event_ids_.size() &&
+            identity(timeline, *seal) == seal->prefix);
+    for (const auto& [id, life] : seal->members)
+        increment(ledger, id, life);
+    for (const auto& e : state().entities) {
+        const auto person = seal->authority->member(e.id, e.type);
+        if (e.id.value() <= seal->entities)
+            require(person == bool(ledger.lives.get(e.id.value())));
+        else if (person)
+            increment(ledger, e.id.value(), Life::active);
+    }
+    for (auto k : seal->inherited)
+        ledger.insert(k, 0);
+}
+void Root::verify_bonds() const {
+    U count{};
+    for (const auto& r : world.relations()) {
+        const auto mode = seal->ordinal(r.kind);
+        if (!mode)
+            continue;
+        const auto [low, high] = std::minmax(r.source, r.target);
+        require(ledger.live.get({mode, low.value(), high.value()}));
+        ++count;
+    }
+    ledger.live.each([&](Key, U) {
+        require(count >= 2);
+        count -= 2;
+    });
+    require(!count);
+    ledger.lives.each([&](U id, Life status) {
+        const auto* e = state().entity(EntityId{id});
+        require(e && e->lifecycle == status);
+    });
+    require(!ledger.slots || !timeline.state_.frontier ||
+            timeline.state_.frontier->due < UINT64_MAX ||
+            timeline.state_.frontier->priority == AgendaClass::control);
+    quota(fits_bonds(ledger, timeline.charged_bytes_ - ledger.bytes + timeline.reserved_crossings_,
+                     timeline.last_id_, world.revision()));
+}
+} // namespace corerpg::psych::detail
+
+namespace corerpg::psych::detail {
+bool Root::registry(Ledger& l, const Block& b, const AgendaRequest& r, bool inherited,
+                    bool historical) const {
+    if (!seal->authority->organization_allowed(seal->lineage, r, historical))
+        return false;
+    const auto& a = std::get<organization::Payload>(r.payload).act();
+    const auto mode = seal->ordinal(b.policy->organization_rules->relationship);
+    if (a.operation == Op::delegate)
+        l.expose(a.subject.value(), r.key.id, true);
+    if (!inherited && a.operation == Op::delegate) {
+        auto dep = seal->authority->dependency(r.actor, a);
+        if (a.grant) {
+            if (l.invalid.get(a.grant))
+                return false;
+            if (const auto* parent = l.permissions.get(a.grant)) {
+                if (dep && *dep != parent->key)
+                    return false;
+                dep = parent->key;
+            }
+        }
+        if (dep) {
+            // A queued request cannot acquire a basis opened after admission,
+            // or opt in to an interval on behalf of a legacy queue entry.
+            if (r.key.id <= seal->migration.activation_id)
+                return false;
+            const auto* live = l.live.get(*dep);
+            if (!live || *live >= r.key.id || !l.capable(dep->low) || !l.capable(dep->high))
+                return false;
+            l.permissions.put(r.key.id, {*dep, *live, a.window.end, a.subject.value()});
+            l.dependents.put({*dep, r.key.id}, true);
+        }
+    }
+    if (a.operation == Op::revoke) {
+        const auto* prior = timeline.find(a.basis);
+        const auto* grant =
+            prior ? std::get_if<organization::Payload>(&prior->request.payload) : nullptr;
+        if (!grant || grant->act().operation != Op::delegate)
+            return false;
+        l.expose(grant->act().subject.value(), a.basis, false);
+        if (const auto* permission = l.permissions.get(a.basis))
+            l.dependents.erase({permission->key, a.basis});
+    }
+    if (!mode)
+        return true;
+    const auto actor = r.actor.value(), id = r.key.id, scope = a.scope.value();
+    if (!inherited && !l.capable(actor))
+        return false;
+    if (a.operation != Op::declare_relationship && a.operation != Op::consent &&
+        a.operation != Op::register_relationship && a.operation != Op::end_registration)
+        return true;
+    const Bond* link = nullptr;
+    for (auto edge : r.causes) {
+        if (inherited || edge.kind != CauseKind::association)
+            continue;
+        const auto* record = timeline.find(edge.id);
+        const auto* proof = i6::get<Bond>(record);
+        if (link || !proof || proof->verb != Verb::notice || record->request.key >= r.key ||
+            proof->x != scope)
+            return false;
+        link = proof;
+    }
+    const auto live = [&](const Document& d) {
+        const auto* interval = l.live.get(d.key);
+        return d.proven && interval && *interval == d.interval && l.capable(d.key.low) &&
+               l.capable(d.key.high);
+    };
+    const auto publish = [&](const Document& d) {
+        Item item{EntityId{d.key.low},
+                  EntityId{d.key.high},
+                  d.key.mode,
+                  static_cast<std::uint8_t>(a.operation),
+                  static_cast<std::uint8_t>(a.operation == Op::consent ? a.value : 0),
+                  {},
+                  r.key.due};
+        if (link && link->base)
+            item.effective = timeline.find(link->base)->request.key.due;
+        l.record(Plane::registry, d.scope, item);
+    };
+    if (a.operation == Op::declare_relationship) {
+        const auto peer = a.subject.value();
+        const Key key{mode, std::min(actor, peer), std::max(actor, peer)};
+        const Document d{key, link ? link->interval : 0, 0, scope, !inherited};
+        if (!inherited && (id <= seal->migration.activation_id || !link || link->key != key ||
+                           (link->reason != 1 && link->reason != 4) || !live(d)))
+            return false;
+        publish(d);
+        l.claims.put(id, d);
+        l.declarations.put({actor, id}, true);
+        l.declarations.put({peer, id}, true);
+    } else if (a.operation == Op::end_registration) {
+        const auto* d = l.seats.get(a.basis);
+        if (!d || (link && (!d->proven || link->key != d->key || link->interval != d->interval ||
+                            link->y != a.basis || (link->reason != 2 && link->reason != 5))))
+            return false;
+        publish(*d);
+        l.seats.erase(a.basis);
+        l.release(129);
+    } else {
+        const auto* claim = l.claims.get(a.basis);
+        if (!claim || link || claim->scope != scope)
+            return false;
+        auto d = *claim;
+        publish(d);
+        if (a.operation == Op::consent) {
+            if (a.value == 1) {
+                if (!inherited && (d.confirmation || !live(d)))
+                    return false;
+                if (!d.confirmation)
+                    l.reserve(129);
+                d.confirmation = id;
+            } else {
+                if (!inherited && !d.confirmation)
+                    return false;
+                if (d.confirmation)
+                    l.release(129);
+                d.confirmation = 0;
+            }
+            l.claims.put(a.basis, d);
+        } else {
+            if (!inherited && (!d.confirmation || !live(d)))
+                return false;
+            if (!d.confirmation)
+                l.reserve(129);
+            l.seats.put(id, d);
+            l.claims.erase(a.basis);
+            l.declarations.erase({d.key.low, a.basis});
+            l.declarations.erase({d.key.high, a.basis});
+        }
+    }
+    return true;
+}
+Changes Root::change(Ledger& l, const Block& b, const AgendaRequest& r, bool replay) const {
+    const auto* ext = i6::extension(r);
+    require(ext && r.key.id > seal->migration.activation_id && r.key.due >= seal->tick &&
+            seal->authority->available(b.lineage));
+    Changes result;
+    result.tick = r.key.due;
+    if (const auto* fact = std::get_if<Fact>(&ext->act)) {
+        require(seal->authority->verifies(b.lineage, r.key, r.actor, **fact, replay));
+        l.transition(r, **fact, result);
+    } else {
+        const auto& value = std::get<Bond>(ext->act);
+        require(seal->authority->permits(b.lineage, r.key, r.actor, value, replay));
+        if (value.verb == Verb::correct)
+            require(has_organization_authority(b, organization, r.actor, EntityId{value.x},
+                                               organization::Permission::registry, 0, r.key.due));
+        l.vote(timeline, *seal, r, value, result);
+        Item item{EntityId{value.key.low},
+                  EntityId{value.key.high},
+                  value.key.mode,
+                  static_cast<std::uint8_t>(value.verb),
+                  value.reason,
+                  {},
+                  r.key.due};
+        if (value.verb == Verb::notice || value.verb == Verb::correct) {
+            if (value.base) {
+                auto source = timeline.find(value.base);
+                if (value.verb == Verb::correct)
+                    source = timeline.find(i6::get<Bond>(source)->base);
+                item.effective = source->request.key.due;
+            }
+            l.record(Plane::registry, value.x, item);
+        } else {
+            l.record(Plane::shared, value.key.low, item);
+            l.record(Plane::shared, value.key.high, item);
+        }
+    }
+    return result;
+}
+
+namespace {
+// The projections are built once to reserve the exact work. Check each
+// disappearing reference against the independent, accepted agenda row
+// before publication. Projections are private even between tranches.
+struct Reserved final : Prepared {
+    std::vector<U> events = std::vector<U>(0);
+
+    void plan(const Ledger& before, const Vital& v) {
+        if (v.cause != 1)
+            return;
+        std::set<U> offers, declarations, votes, confirmations, permits;
+        for (auto subject : v.subjects) {
+            collect(before.invitations, subject, offers);
+            collect(before.declarations, subject, declarations);
+        }
+        for (auto key : changes.removed)
+            collect(before.dependents, key, permits);
+        for (auto id : offers) {
+            const auto& row = *before.offers.get(id);
+            if (row.low)
+                votes.insert(row.low);
+            if (row.high)
+                votes.insert(row.high);
+        }
+        for (auto id : declarations) {
+            const auto vote = before.claims.get(id)->confirmation;
+            if (vote)
+                confirmations.insert(vote);
+        }
+        for (const auto& group : {&offers, &votes, &declarations, &confirmations})
+            events.insert(events.end(), group->begin(), group->end());
+        for (auto id : permits)
+            if (before.permissions.get(id)->end > changes.tick)
+                events.push_back(id);
+        require(events.size() + changes.removed.size() == changes.events);
+    }
+    void verify(const Root& root, const Vital& v, U effect, U event,
+                AgendaWorkBudget charged) const {
+        const auto& before = root.ledger;
+        for (U i = effect; i < effect + charged.effects; ++i) {
+            if (i < v.subjects.size()) {
+                const auto person = v.subjects[i];
+                const auto* row = root.state().entity(EntityId{person});
+                require(row && row->lifecycle == *before.lives.get(person) &&
+                        *ledger.lives.get(person) == Life(v.target()));
+            } else {
+                const auto edge = i - v.subjects.size();
+                const auto key = changes.removed.at(edge / 2);
+                require(root.world.has_relation({EntityId{edge % 2 ? key.high : key.low},
+                                                 root.seal->modes[key.mode - 1].kind,
+                                                 EntityId{edge % 2 ? key.low : key.high}}));
+            }
+        }
+        for (U i = event; i < event + charged.events; ++i) {
+            if (i < changes.removed.size()) {
+                const auto key = changes.removed[i];
+                require(!ledger.live.get(key) &&
+                        lookup(ledger.ends, std::pair{key, *before.live.get(key)}) ==
+                            request.key.id);
+                continue;
+            }
+            const auto id = events.at(i - changes.removed.size());
+            const auto* row = root.timeline.find(id);
+            require(row && row->receipt.state == TimedState::accepted &&
+                    row->request.key < request.key);
+            if (const auto* act = i6::get<Bond>(row)) {
+                require(act->verb == Verb::yes || act->verb == Verb::offer);
+                const U proposal = act->verb == Verb::yes ? act->base : id;
+                const auto* q = before.offers.get(proposal);
+                require(q && q->key == act->key && !ledger.offers.get(proposal) &&
+                        (proposal == id || q->low == id || q->high == id));
+            } else {
+                const auto* payload = std::get_if<organization::Payload>(&row->request.payload);
+                require(payload != nullptr);
+                const auto& a = payload->act();
+                if (a.operation == Op::delegate)
+                    require(ledger.invalid.get(id));
+                else {
+                    require(a.operation == Op::consent || a.operation == Op::declare_relationship);
+                    const U claim = a.operation == Op::consent ? a.basis : id;
+                    const auto* d = before.claims.get(claim);
+                    require(d && !ledger.claims.get(claim) &&
+                            (claim == id || d->confirmation == id));
+                }
+            }
+        }
+    }
+};
+} // namespace
+
+bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
+                           const std::variant<Bond, Fact, organization::Act>& input,
+                           AgendaWorkBudget budget, Preparation* progress, U notice) {
+    using enum TimelineStatus;
+    try {
+        require(c.root && c.root->seal && key.priority == AgendaClass::control);
+        auto& root = *c.root;
+        auto& t = root.timeline;
+        const auto& seal = *root.seal;
+        require(seal.authority->available(seal.lineage));
+        Preparation scratch;
+        auto& p = progress ? *progress : scratch;
+        const auto held = root.preparing.lock();
+        if (held && held != p.held)
+            return {authorization_required};
+        const auto* fact = std::get_if<Fact>(&input);
+        const auto* value = std::get_if<Bond>(&input);
+        if (fact) {
+            require(*fact && (*fact)->subjects.size() <= 65536);
+            if (auto* existing = root.ledger.sources.get((*fact)->serial)) {
+                if (key.id && key.id != *existing)
+                    return {key_conflict};
+                key.id = *existing;
+            }
+        }
+        if (!key.id)
+            key.id = t.last_id_ + 1;
+        AgendaRecord record;
+        auto& r = record.request;
+        r.key = key;
+        r.actor = actor;
+        if (fact) {
+            require(!notice && valid(*fact, r, root.world.entity_count()));
+            const auto bytes = corerpg::detail::i7::body(*fact);
+            // The caller must not keep a mutable alias to the stored subjects.
+            r.payload = i6::PayloadAccess::make(std::make_shared<const Vital>(**fact), bytes);
+        } else if (value) {
+            require(!notice);
+            associate(r, *value);
+            const auto bytes = corerpg::detail::i7::body(*value);
+            r.payload = i6::PayloadAccess::make(*value, bytes);
+        } else {
+            const auto& a = std::get<organization::Act>(input);
+            require(a.operation == Op::declare_relationship || a.operation == Op::consent ||
+                    a.operation == Op::register_relationship ||
+                    a.operation == Op::end_registration);
+            r.payload.emplace<organization::Payload>(a);
+            if (notice)
+                r.causes.push_back({notice, CauseKind::association});
+        }
+        if (held && !corerpg::detail::same_request(held->request, r))
+            return {key_conflict};
+        if (const auto* previous = t.find(key.id)) {
+            if (!corerpg::detail::same_request(r, previous->request))
+                return {key_conflict};
+            require(previous->receipt.state == TimedState::accepted);
+            if (fact)
+                require(seal.authority->verifies(seal.lineage, key, actor, **fact, true));
+            if (value)
+                require(seal.authority->permits(seal.lineage, key, actor, *value, true));
+            if (!fact && !value)
+                require(seal.authority->organization_allowed(seal.lineage, r, true));
+            return {no_change, key.id, previous->receipt};
+        }
+        require(key.id == t.last_id_ + 1 && key.due == t.now() && !root.current() &&
+                !t.advancing_ && (!t.state_.frontier || key > *t.state_.frontier) &&
+                (t.queue_.empty() || key < t.queue_.front()) &&
+                corerpg::detail::request_valid(r, root.world.entity_count(), true, true, true, true,
+                                               true, 2, true, true, true));
+        for (auto edge : r.causes) {
+            const auto* cause = t.find(edge.id);
+            require(cause && cause->receipt.state == TimedState::accepted &&
+                    cause->request.key < key);
+        }
+        if (!held && !budget.actions)
+            return {action_limit};
+        auto l = held ? held->ledger : root.ledger;
+        auto org = root.organization;
+        Changes changed;
+        if (held) {
+            require((fact && seal.authority->verifies(seal.lineage, key, actor, **fact, false)) ||
+                    (value && seal.authority->permits(seal.lineage, key, actor, *value, false)));
+        } else if (value || fact) {
+            l.expire(key.due);
+            changed = root.change(l, root.block(), r, false);
+        } else {
+            require(root.registry(l, root.block(), r, false));
+            const auto accepted = root.organization_transition(root.block(), org, r, {}, &c);
+            require(accepted && !*accepted);
+        }
+        const auto& delta = held ? held->changes : changed;
+        const auto charge = corerpg::detail::request_size(r) + 36;
+        const auto used = t.charged_bytes_ - root.ledger.bytes + charge;
+        const auto rev = c.revision();
+        quota(delta.effects <= UINT64_MAX - rev &&
+              root.fits_bonds(l, used + t.reserved_crossings_, key.id, rev + delta.effects));
+        record.receipt = {TimedState::accepted,
+                          rev,
+                          rev + delta.effects,
+                          ActionRejection::none,
+                          typed::StateStatus::ok,
+                          {},
+                          0};
+        const auto fingerprint = record.fingerprint();
+        if (!held || p.session.lock() != root.session || p.last != t.last_id_ ||
+            p.tick != t.now() || p.revision != rev || p.request != fingerprint) {
+            require(!held);
+            p = {};
+            p.session = root.session;
+            p.last = t.last_id_;
+            p.tick = t.now();
+            p.revision = rev;
+            p.request = fingerprint;
+        }
+        // Pin the exact prepared prefix while reserving the logical work.
+        // Destroying the dispatcher token abandons it. Neither the copy nor
+        // the exclusion is durable, so recovery always restarts at CURRENT.
+        if (progress && (fact || value) && !held &&
+            (delta.effects > std::min<U>(64, budget.effects) ||
+             delta.events > std::min<U>(64, budget.events))) {
+            auto reservation = std::make_shared<Reserved>(Reserved{Prepared{r, l, delta}});
+            if (fact)
+                reservation->plan(root.ledger, **fact);
+            p.held = std::move(reservation);
+            root.preparing = p.held;
+        }
+        auto charged = AgendaWorkBudget{0, 0, 0, 0};
+        if (!p.started) {
+            if (!budget.actions)
+                return {action_limit};
+            charged.actions = 1;
+            p.started = true;
+        }
+        charged.effects = std::min<U>({64, budget.effects, delta.effects - p.effects});
+        if (p.effects + charged.effects == delta.effects)
+            charged.events = std::min<U>({64, budget.events, delta.events - p.events});
+        // Only this writer creates the lease above. An incoming lease was
+        // matched by identity and exact request before reaching this point.
+        if (fact && p.held)
+            static_cast<const Reserved&>(*p.held).verify(root, **fact, p.effects, p.events,
+                                                         charged);
+        p.effects += charged.effects;
+        p.events += charged.events;
+        if (p.effects < delta.effects)
+            return {effect_limit, 0, {}, charged};
+        if (p.events < delta.events)
+            return {event_limit, 0, {}, charged};
+
+        std::optional<WorldState> candidate;
+        if (delta.effects) {
+            candidate.emplace(root.world);
+            auto& w = *candidate;
+            auto state = std::make_shared<State>(root.state());
+            if (fact)
+                for (auto subject : (*fact)->subjects) {
+                    auto* entity =
+                        const_cast<typed::detail::EntityRecord*>(state->entity(EntityId{subject}));
+                    require(entity != nullptr);
+                    entity->lifecycle = Life((*fact)->target());
+                }
+            auto& edges = w.relations_;
+            const auto edit = [&](Key k, bool add) {
+                for (auto a : {k.low, k.high}) {
+                    EntityRelation edge{EntityId{a}, seal.modes[k.mode - 1].kind,
+                                        EntityId{a == k.low ? k.high : k.low}};
+                    auto pos = std::ranges::lower_bound(edges, edge);
+                    const bool existing = pos != edges.end() && *pos == edge;
+                    require(add != existing);
+                    if (add)
+                        edges.insert(pos, edge);
+                    else
+                        edges.erase(pos);
+                }
+            };
+            for (auto k : delta.removed)
+                edit(k, false);
+            if (delta.added) {
+                quota(t.state_.agenda->limits.max_relations - edges.size() >= 2);
+                edit(*delta.added, true);
+            }
+            state->save_base_bytes -= 48 * delta.removed.size();
+            if (delta.added)
+                state->save_base_bytes += 48;
+            quota(root.block().fits(*state));
+            w.revision_ += delta.effects;
+            w.typed_state_.publish(state);
+            require(typed::detail::validate_complete(*state, w.entity_count()) ==
+                    typed::StateStatus::ok);
+            const auto status = state->domain_snapshot(typed::ValidationPhase::restore, w);
+            if (status == typed::StateStatus::allocation_failure)
+                return {allocation_failure};
+            require(status == typed::StateStatus::ok);
+        }
+        decltype(t.terminal_) staged{std::less<U>{}};
+        staged.try_emplace(key.id, record);
+        const auto grow = [&](auto& storage, U need) {
+            if (need <= storage.capacity())
+                return;
+            const auto max = t.state_.agenda->entry_bytes / (i6::min_record_bytes + 36);
+            storage.reserve(std::max<U>(need, std::min<U>(max, storage.capacity() * 2 + 1)));
+        };
+        grow(t.heap_positions_, key.id);
+        grow(t.event_ids_, t.required_event_ordinals(t.reserved_crossings_) + 1);
+        require(seal.authority->available(seal.lineage));
+        if (fact)
+            require(seal.authority->verifies(seal.lineage, key, actor, **fact, false));
+        if (value)
+            require(seal.authority->permits(seal.lineage, key, actor, *value, false));
+        if (!fact && !value)
+            require(seal.authority->organization_allowed(seal.lineage, r, false));
+        // No throwing operation below. The private control has no audience.
+        t.terminal_.insert(staged.extract(staged.begin()));
+        t.heap_positions_.push_back(Timeline::no_position);
+        t.event_ids_.push_back(key.id);
+        t.state_.frontier = key;
+        ++t.state_.evolution->propagation.event;
+        t.last_id_ = key.id;
+        t.charged_bytes_ = used + l.bytes;
+        if (candidate)
+            root.world.swap_state(*candidate);
+        root.ledger = std::move(l);
+        root.organization = std::move(org);
+        p = {};
+        return {completed, key.id, record.receipt, charged};
+    } catch (Status) {
+        return {TimelineStatus::limit_exceeded};
+    } catch (const Invalid&) {
+        return {TimelineStatus::invalid_request};
+    } catch (const std::bad_alloc&) {
+        return {TimelineStatus::allocation_failure};
+    }
+}
+} // namespace corerpg::psych::detail
+
+namespace corerpg::psych::detail {
+namespace {
+bool opportunity(const AgendaRecord& e) {
+    if (e.receipt.state != TimedState::accepted)
+        return false;
+    const auto* act = i6::get<Bond>(&e);
+    return i6::get<i6::Proposal>(&e) ||
+           (act && (act->verb == Verb::offer || act->verb == Verb::yes)) ||
+           (transfer(e.request) && !audience(e.request).empty());
+}
+} // namespace
+// A terminal I6 proposal is an opportunity to consider terms. The two
+// decisions about those terms use separate personal projections. A response
+// or role in the activity never counts as a vote. Only look at the adjacent
+// control frontier, which is reconstructible from the executed prefix.
+std::optional<AgendaKey> Root::social_boundary() const {
+    if (!seal || current() || !preparing.expired())
+        return {};
+    const auto& ids = timeline.event_ids_;
+    const auto& frontier = timeline.state_.frontier;
+    std::optional<AgendaKey> earliest;
+    for (auto i = ids.size(); i > seal->terminals; --i) {
+        const auto& e = *timeline.find(ids[i - 1]);
+        const auto due = e.request.key.due;
+        if (due == UINT64_MAX || due + 1 < timeline.now())
+            break;
+        if (!opportunity(e))
+            continue;
+        const AgendaKey key{due + 1, AgendaClass::control, timeline.last_id_ + 1};
+        if (!frontier || key > *frontier)
+            earliest = key;
+    }
+    return earliest;
+}
+TimelineStatus Root::deliberate(Campaign& c, AgendaWorkBudget budget, TimelineResult& out) {
+    using enum TimelineStatus;
+    const auto tick = c.now();
+    const auto& ids = timeline.event_ids_;
+    const auto& ai = *policy().autonomy_rules;
+    const AgendaKey key{tick, AgendaClass::control, timeline.last_id_ + 1};
+    auto start = ids.size();
+    while (start > seal->terminals && timeline.find(ids[start - 1])->request.key.due >= tick - 1)
+        --start;
+    for (auto i = start; i < ids.size(); ++i) {
+        const auto& e = *timeline.find(ids[i]);
+        const auto& r = e.request;
+        if (r.key.due != tick - 1 || !opportunity(e))
+            continue;
+        const auto actor = r.actor.value();
+        const auto propose = [&](U person, U peer, Bond act, bool reconsidering) {
+            const EntityId owner{person}, other{peer};
+            if (player_controlled(owner) || !ledger.capable(person) || !ledger.lives.get(person) ||
+                !ledger.lives.get(peer) || !block().row(owner))
+                return no_change;
+            const auto& m = seal->modes[act.key.mode - 1];
+            const auto proc =
+                std::ranges::find(ai.procedures, m.action, &autonomy::Procedure::action);
+            if (proc == ai.procedures.end() || proc->contact == autonomy::Contact::individual ||
+                !ai.consent)
+                return no_change;
+            if (out.decisions >= budget.decisions || out.processed >= budget.actions)
+                return action_limit;
+            auto view = c.project_decision(owner, proc->action, true);
+            if (view.count != 1)
+                return no_change;
+            auto& option = view.candidates[0];
+            // Project the same rule for each side of the bilateral decision.
+            // A fixed destination from the activity is not a memory of the peer.
+            const auto rule = std::ranges::find(ai.catalog, m.action, &autonomy::Rule::action);
+            if (rule == ai.catalog.end())
+                return no_change;
+            if (rule->remembered_kind && rule->destination != other) {
+                auto personal = *rule;
+                personal.destination = other;
+                const auto signals = memory_signals(*this, owner, personal);
+                for (auto signal : {autonomy::Signal::memory, autonomy::Signal::experience}) {
+                    const auto index = static_cast<std::size_t>(signal);
+                    option.signals[index] = signals[index];
+                }
+            }
+            if (reconsidering) {
+                if (!seal->authority->reconsider(owner, other, option))
+                    return no_change;
+            } else {
+                if (!ledger.capable(peer) || !autonomy::select(view.options(), tick).choice ||
+                    !ai.permit(world, owner, option.key, tick))
+                    return no_change;
+                const auto initiator =
+                    act.verb == Verb::yes ? EntityId{ledger.offers.get(act.base)->actor} : owner;
+                if (!ai.consent(owner, initiator, proc->contact, option)) {
+                    if (act.verb == Verb::yes && initiator != owner)
+                        act.verb = Verb::no;
+                    else if (act.verb == Verb::open || act.verb == Verb::yes)
+                        act = {Verb::revoke, 0, act.key, 0, 0, 0, act.base};
+                    else
+                        return no_change;
+                }
+            }
+            Preparation work;
+            const auto result =
+                commit(c, key, owner, act,
+                       {1, budget.effects - out.effects, budget.events - out.events, 1}, &work);
+            if (result.status == invalid_request)
+                return no_change;
+            if (result.status == effect_limit || result.status == event_limit)
+                pending_choice.emplace(std::move(work));
+            if (result.status == completed || pending_choice) {
+                ++out.processed;
+                ++out.decisions;
+                out.effects += result.charged.effects;
+                out.events += result.charged.events;
+            }
+            return result.status;
+        };
+        if (const auto* invitation = i6::get<i6::Proposal>(&e)) {
+            const auto work = i6::work(timeline, &e);
+            const auto* plan = i6::get<i6::Plan>(work.plan);
+            if (!plan || work.node >= plan->nodes.size() || invitation->end <= tick)
+                continue;
+            const auto& modes = seal->modes;
+            const auto mode =
+                std::ranges::find(modes, plan->nodes[work.node].definition, &Mode::action);
+            if (mode == modes.end())
+                continue;
+            const auto peer = invitation->participant;
+            const Key pair{static_cast<std::uint16_t>(1 + (mode - modes.begin())),
+                           std::min(actor, peer), std::max(actor, peer)};
+            if (ledger.live.get(pair))
+                continue;
+            bool processed = false;
+            for (auto j = i + 1; j < ids.size(); ++j) {
+                const auto* other = i6::get<Bond>(timeline.find(ids[j]));
+                if (other && other->key == pair && other->verb == Verb::offer)
+                    processed = true;
+            }
+            if (processed)
+                continue;
+            const auto status = propose(actor, peer,
+                                        {Verb::offer, 0, pair, mode->terms, invitation->end, 0,
+                                         lookup(ledger.previous, pair)},
+                                        false);
+            if (status != no_change)
+                return status;
+        } else if (const auto* act = i6::get<Bond>(&e)) {
+            const auto id = act->verb == Verb::offer ? r.key.id : act->base;
+            const auto* q = ledger.offers.get(id);
+            if (!q)
+                continue;
+            const auto pair = q->key;
+            const auto peer = q->actor == pair.low ? pair.high : pair.low;
+            const auto voted = [&](U who) { return who == pair.low ? q->low : q->high; };
+            TimelineStatus status = no_change;
+            if (act->verb == Verb::offer && !voted(q->actor))
+                status = propose(q->actor, peer, {Verb::yes, 0, pair, 0, 0, 0, id}, false);
+            else if (voted(q->actor) && !voted(peer))
+                status = propose(peer, q->actor, {Verb::yes, 0, pair, 0, 0, 0, id}, false);
+            else if (q->low && q->high)
+                status = propose(q->actor, peer,
+                                 {Verb::open, 0, pair, 0, 0, 0, id, q->low, q->high}, false);
+            if (status != no_change)
+                return status;
+        } else if (const auto* stimulus = transfer(r)) {
+            for (auto person : audience(r)) {
+                if (!block().receipts.get({r.key.id, person}))
+                    continue;
+                const auto peer = stimulus->source == person ? stimulus->target : stimulus->source;
+                const auto a = person.value(), b = peer.value();
+                for (std::uint16_t mode = 1; mode <= seal->modes.size(); ++mode) {
+                    const Key pair{mode, std::min(a, b), std::max(a, b)};
+                    if (const auto* live = ledger.live.get(pair)) {
+                        const auto status = propose(a, b, {Verb::end, 1, pair, 0, 0, *live}, true);
+                        if (status != no_change)
+                            return status;
+                    }
+                    TimelineStatus status = no_change;
+                    const auto proposals = ledger.proposals;
+                    proposals.each_from({pair, 0}, [&](auto item, bool) {
+                        if (item.first != pair)
+                            return false;
+                        const auto& offer = *ledger.offers.get(item.second);
+                        const auto target = offer.actor == a ? item.second
+                                            : a == pair.low  ? offer.low
+                                                             : offer.high;
+                        if (target)
+                            status = propose(a, b, {Verb::revoke, 0, pair, 0, 0, 0, target}, true);
+                        return status == no_change;
+                    });
+                    if (status != no_change)
+                        return status;
+                }
+            }
+        }
+    }
+    return no_change;
+}
+} // namespace corerpg::psych::detail
+namespace corerpg::psych::detail {
+void Ledger::record(Plane plane, U target, Item item) {
+    auto channel = lookup(channels, std::pair{plane, target});
+    channel.items.put(++channel.count, item);
+    channels.put({plane, target}, channel);
+}
+std::optional<Page> Root::page(EntityId actor, Plane plane, EntityId scope, U grant,
+                               std::size_t limit, const Cursor* cursor) const {
+    // All probes use the reader's own directory or a currently authorized
+    // scope. No global document ID, personal reason or vital proof escapes.
+    if (!seal || !seal->authority->available(seal->lineage) || !actor.is_valid() || !limit ||
+        limit > 32 || !capable(actor))
+        return {};
+    if (plane == Plane::shared) {
+        if (scope != actor || grant)
+            return {};
+    } else if (plane != Plane::registry ||
+               !has_organization_authority(block(), organization, actor, scope,
+                                           organization::Permission::registry, grant,
+                                           timeline.now()))
+        return {};
+    const auto* channel = ledger.channels.get({plane, scope.value()});
+    if (!channel ||
+        (cursor && (cursor->session.lock() != session || cursor->actor != actor ||
+                    cursor->scope != scope || cursor->plane != plane || cursor->grant != grant ||
+                    cursor->count != channel->count || cursor->after >= channel->count)))
+        return {};
+    Page result;
+    U pos = cursor ? cursor->after : 0;
+    while (pos < channel->count && result.count < limit)
+        result.rows[result.count++] = *channel->items.get(++pos);
+    if (pos < channel->count) {
+        auto& next = result.next.emplace();
+        next.actor = actor;
+        next.session = session;
+        next.scope = scope;
+        next.plane = plane;
+        next.grant = grant;
+        next.count = channel->count;
+        next.after = pos;
+    }
+    return result;
+}
+} // namespace corerpg::psych::detail

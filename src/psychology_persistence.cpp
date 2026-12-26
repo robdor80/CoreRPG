@@ -82,7 +82,7 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
     const auto new_size = writing ? n + 8 + block_size + (version == 4 ? 8 : 0)
                                   : n - (typed - core) - (origins ? 0 : 8);
     const auto source_version = get(source, 8, 4);
-    const auto outer_version = writing && time_version == 14 && source_version >= 15 ? source_version
+    const auto outer_version = writing && output->bonded ? i7::bond_version : writing && time_version == 14 && source_version >= 15 ? source_version
         : writing || schema >= 5 ? time_version : 7U;
     if (mutable_frame) {
         auto &frame = *mutable_frame;
@@ -232,7 +232,7 @@ Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLim
                        const typed::AdmissionCatalog *publication, const ContentCatalog *catalog, Bytes *scratch, View *personal) {
     const auto version = get(bytes, 8, 4);
     if (profile.save_budget.storage == ArchiveStorage::autonomy ?
-        (version < 12 || version > 16 + unsigned(bool(initiative_rules)) + unsigned(bool(adaptation))) : version != 7)
+        (version < 12 || version > 16 + unsigned(bool(initiative_rules)) + unsigned(bool(adaptation)) + unsigned(bool(seal))) : version != 7)
         return Status::unsupported_version;
     // The continuity codec can decode directly to the new timeline's nodes.
     // The old campaign and the decoded nodes remain separate until publication.
@@ -275,6 +275,13 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         describe_adaptation(encoded, *adaptation, adaptation_cut);
         b->adaptation = adaptation;
         b->adaptation_cut = adaptation_cut;
+    }
+    if (seal) {
+        require(adaptation && seal->lineage == lineage && seal->authority->available(lineage));
+        require(HistoryPersistence::hash(encoded)==seal->descriptor);
+        append(encoded, seal->annex);
+        b->bonded = true;
+        seed_bonds();
     }
     b->initiative_rules = initiative_rules;
     descriptor->swap(encoded);
@@ -495,6 +502,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     Bytes scratch(0);
     b->append_to(scratch, data);
     rebuild_organization(*b);
+    if (seal) verify_bonds();
     return b;
 }
 Snapshot Campaign::capture() const {
@@ -523,7 +531,7 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (scratch && scratch->capacity()) {
         const auto accounting = usage();
         const auto unused_streams = config.reserved_streams - accounting.streams;
-        const auto committed_agenda = t.charged_bytes_ - t.pending_.size() *
+        const auto committed_agenda = t.charged_bytes_ - root->ledger.bytes - t.pending_.size() *
             corerpg::detail::agenda_receipt_size(t.state_.evolution.has_value());
         const auto image_bytes = accounting.root_charge - accounting.reserved - config.entry_bytes -
             unused_streams * 16 + committed_agenda;
@@ -575,7 +583,8 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
     if (version >= 12 && storage != ArchiveStorage::autonomy)
         throw Status::unsupported_version;
     if ((version >= i6::time_version) != bool(initiative_rules) ||
-        (version == i7::time_version) != bool(adaptation) || version > i7::time_version)
+        (version >= i7::time_version) != bool(adaptation) ||
+        (version == i7::bond_version) != bool(seal) || version > i7::bond_version)
         throw Status::unsupported_version;
     if (version < 12 && storage == ArchiveStorage::autonomy)
         throw Status::profile_incompatible;
@@ -609,6 +618,7 @@ Status Campaign::restore(View v8, const typed::Profile &profile, const Policy &p
         View data = candidate->decode(v8, profile, limits, publication, catalog);
         auto block = candidate->rebuild(p, lineage, data);
         attach(*candidate, std::move(block));
+        if (root && root->seal) return Status::profile_incompatible;
         root.swap(candidate);
         return Status::success;
     } catch (const Invalid &) {
@@ -690,6 +700,7 @@ Status Campaign::create(const CampaignSnapshot &core, const AgendaConfig &config
             if (status != Status::success) return status;
             auto block = candidate->rebuild(policy, lineage, {});
             attach(*candidate, std::move(block));
+            if (root && root->seal) return Status::profile_incompatible;
             root.swap(candidate);
             return Status::success;
         }
@@ -931,6 +942,7 @@ Status Campaign::restore_initiative(View image, const typed::Profile &profile, c
         const auto data = candidate->decode(image, profile, limits, publication, catalog);
         auto block = candidate->rebuild(policy, lineage, data);
         attach(*candidate, std::move(block));
+        if (root && root->seal) return Status::profile_incompatible;
         root.swap(candidate);
         return Status::success;
     } catch (const Invalid &) {
@@ -994,6 +1006,7 @@ Status Campaign::restore_adaptation(View image, const typed::Profile &profile, c
         const auto data = candidate->decode(image, profile, limits, publication, catalog);
         auto block = candidate->rebuild(policy, lineage, data);
         attach(*candidate, std::move(block));
+        if (root && root->seal) return Status::profile_incompatible;
         root.swap(candidate);
         return Status::success;
     } catch (const Invalid &) {
@@ -1006,7 +1019,7 @@ Status Campaign::restore_adaptation(View image, const typed::Profile &profile, c
 }
 
 Status Campaign::fork(Lineage lineage) {
-    if (!root || lineage == Lineage{} || root->block().lineage == lineage)
+    if (!root || root->seal || lineage == Lineage{} || root->block().lineage == lineage)
         return Status::profile_incompatible;
     try {
         auto session = std::make_shared<const int>(0);
