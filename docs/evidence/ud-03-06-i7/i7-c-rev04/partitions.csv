@@ -1,0 +1,9 @@
+run,batch,calls,processed,decisions,effects,events,residual_effect_stops,receive_retries,normalized_actions,attribution
+before,64,146,7296,500,6070,3597,24,24,7272,inferred
+before,1,7272,7272,500,6070,3597,0,0,7272,inferred
+before,7,1043,7272,500,6070,3597,0,0,7272,inferred
+before,irregular,404,7284,500,6070,3597,12,12,7272,inferred
+partitions,64,152,7661,632,6106,3759,23,23,7638,traced
+partitions,1,7638,7638,632,6106,3759,0,0,7638,traced
+partitions,7,1095,7638,632,6106,3759,0,0,7638,traced
+partitions,irregular,422,7649,632,6106,3759,12,11,7638,traced

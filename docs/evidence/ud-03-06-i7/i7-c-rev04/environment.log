@@ -1,0 +1,39 @@
+2026-12-27 21:59:36 UTC
+Linux 6.18.64 x86_64 GNU/Linux
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+c++ (Debian 14.2.0-19) 14.2.0
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+cmake version 3.31.6
+Python 3.12.14
+Architecture:                            x86_64
+CPU(s):                                  3
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+cpu.max 200000 100000
+memory.max 8589934592
+tmpfile filesystem: overlayfs
+BUILD_TESTING:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG
+CORERPG_BUILD_CONTENT_JSON:BOOL=OFF
+CORERPG_BUILD_PSYCHOLOGY_BENCHMARK:BOOL=ON
+GoogleTest b514bdc898e2951020cbdca1304b75f5950d1f59
+10bd5018fddcff0311e31c37b7acac0ea463f750	refs/heads/main
+b74985b9ca25807f0732741addd3ffa345fc80f2	refs/heads/ud-03-06-i7
+Funcional a7c8d5ce59f567ec6aa70f7795a82d943b9b94e5
+Árbol funcional y copia preservada
+e67d052317f1cb14c75b60764ff691a76df15448
+e67d052317f1cb14c75b60764ff691a76df15448
+50c45bdde7d7137d4c570486941a1d27400e2aa85fcbae219871a13b09fb29e4  /workspace/scratch/baseline.a
+c64bbe208b4639c31324e845aedd1a3ef507f748ca324d2a06c4bf640b3a768b  /workspace/scratch/base/tests/corerpg_psychology_benchmark
+c40ec43cc46e2468a2a01547f120ee74abb33ef6a2827c0289ea62ebc3f46050  /workspace/scratch/build/libCoreRPG.a
+ace6f3c9e611a7735e2aec0bac9835f287de28915d326e41a8bd01ac7b0d9866  /workspace/scratch/build/tests/corerpg_psychology_benchmark
+ad13d78cd20fac33bf4d4b650c75773acfacedd9f67ae65a78378c9f53921b5a  /workspace/scratch/partition-diagnostic/diagnostic
+Fecha de los registros originales
+2026-12-27 16:44:34.176687927 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/ctest.log
+2026-12-27 16:29:26.436508652 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/before/10000.csv
+2026-12-27 16:45:27.158385908 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/before-serial/10000.csv
+2026-12-27 16:45:34.050086341 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/probe/1000.csv
+2026-12-27 16:46:23.987913508 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/probe/10000.csv
+2026-12-27 16:47:16.309631774 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/repeat2/10000.csv
+2026-12-27 16:48:07.363406158 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/repeat3/10000.csv
+2026-12-27 16:49:15.416427391 +0000 docs/evidence/ud-03-06-i7/i7-c-rev04/partitions/part.log

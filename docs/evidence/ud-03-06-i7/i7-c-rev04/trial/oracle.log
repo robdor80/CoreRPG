@@ -1,0 +1,28 @@
+PASS C07 peak=261608 KiB (255.476562 MiB) limit=262144 KiB margin=536 KiB phase=p42_bad_restore baseline=2212 KiB
+i7_probe_enable18 0 rss_kib=213548 hwm_kib=243140 delta_kib=240928 ns=12040048205 requested_bytes=592735866
+p42_admit 0 rss_kib=213548 hwm_kib=243140 delta_kib=240928 ns=173987492 requested_bytes=84452432
+i7_probe_enable19 0 rss_kib=261664 hwm_kib=261520 delta_kib=259452 ns=21542488086 requested_bytes=685087998
+i7_probe_durable19 0 rss_kib=261680 hwm_kib=261520 delta_kib=259468 ns=1486681927 requested_bytes=7096984
+i7_probe_restore19 0 rss_kib=261680 hwm_kib=261520 delta_kib=259468 ns=1784948859 requested_bytes=304733454
+i7_probe_capture19 0 rss_kib=261680 hwm_kib=261520 delta_kib=259468 ns=255857994 requested_bytes=20715461
+i7_probe_restore19 1 rss_kib=261680 hwm_kib=261520 delta_kib=259468 ns=2612181796 requested_bytes=304733454
+i7_probe_compare19 0 rss_kib=263592 hwm_kib=263312 delta_kib=261380 ns=1320021439 requested_bytes=38254166
+p42_bad_restore 0 rss_kib=263820 hwm_kib=263452 delta_kib=261608 ns=108965765 requested_bytes=7759
+p42_verify_rollback 0 rss_kib=263820 hwm_kib=263452 delta_kib=261608 ns=799191699 requested_bytes=7096984
+PASS D05 typed: 28593262 B / 67108864 B
+PASS D05 agenda: 14580842 B / 67108864 B
+PASS D05 origins: 5018 B / 33554432 B
+PASS D05 root: 96020068 B / 268435456 B
+PASS C07 archive: 31157182 B / 134217728 B
+Descriptive ordinary advances n=768 p50_ns=181930 p95_ns=1826954 p99_ns=3362622 max_ns=62758920
+Descriptive active advances n=2884 p50_ns=336297 p95_ns=2331129 p99_ns=8887291 max_ns=59978556
+Descriptive aggregate advances n=3652 p50_ns=304081 p95_ns=2176223 p99_ns=7591447 max_ns=62758920
+NOT_RUN contractual percentiles: viability probe without 30+30 pairs
+PASS reopening equivalence: 100 cases, 2 reopenings, 100 historical I6 groups
+Frontier training, production, freight and agenda: (81786, 83739, 24, 100, 268)
+Outcomes: 100 PASS, 0 FAIL, maximum verified wait 37 ticks
+PASS C08 short probe: retained comparison and rejection of truncated image
+PASS 40 directed social admissions
+PASS evidence collection
+PASS focal acceptance
+NOT_RUN G7

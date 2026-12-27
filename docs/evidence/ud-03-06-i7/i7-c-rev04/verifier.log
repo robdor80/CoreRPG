@@ -1,0 +1,24 @@
+test_agenda (__main__.Viability.test_agenda) ... ok
+test_archive (__main__.Viability.test_archive) ... ok
+test_compliant (__main__.Viability.test_compliant) ... ok
+test_duplicate_effect (__main__.Viability.test_duplicate_effect) ... ok
+test_duplicate_new_id (__main__.Viability.test_duplicate_new_id) ... ok
+test_incomplete_case (__main__.Viability.test_incomplete_case) ... ok
+test_incomplete_measurements (__main__.Viability.test_incomplete_measurements) ... ok
+test_memory (__main__.Viability.test_memory) ... ok
+test_missing_checkpoint (__main__.Viability.test_missing_checkpoint) ... ok
+test_missing_consent (__main__.Viability.test_missing_consent) ... ok
+test_missing_opening (__main__.Viability.test_missing_opening) ... ok
+test_missing_refusal (__main__.Viability.test_missing_refusal) ... ok
+test_origins (__main__.Viability.test_origins) ... ok
+test_rejected_opening (__main__.Viability.test_rejected_opening) ... ok
+test_rev03_regression (__main__.Viability.test_rev03_regression) ... ok
+test_rollback (__main__.Viability.test_rollback) ... ok
+test_root (__main__.Viability.test_root) ... ok
+test_simultaneous (__main__.Viability.test_simultaneous) ... ok
+test_typed (__main__.Viability.test_typed) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 5.650s
+
+OK

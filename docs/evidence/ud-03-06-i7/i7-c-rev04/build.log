@@ -1,0 +1,71 @@
+[  1%] Built target gtest
+[  3%] Built target gtest_main
+[ 33%] Built target CoreRPG
+[ 33%] Linking CXX executable corerpg_history_process
+[ 34%] Linking CXX executable corerpg_tests
+[ 35%] Built target corerpg_history_process
+[ 36%] Linking CXX executable corerpg_timeline_allocation_tests
+[ 36%] Built target corerpg_timeline_allocation_tests
+[ 36%] Linking CXX executable corerpg_typed_schema_allocation_tests
+[ 60%] Built target corerpg_tests
+[ 60%] Linking CXX executable corerpg_typed_state_process
+[ 61%] Built target corerpg_typed_schema_allocation_tests
+[ 61%] Linking CXX executable corerpg_procedural_admission_process
+[ 62%] Built target corerpg_typed_state_process
+[ 62%] Linking CXX executable corerpg_procedural_reserves_process
+[ 63%] Built target corerpg_procedural_admission_process
+[ 63%] Linking CXX executable corerpg_procedural_composition_process
+[ 64%] Built target corerpg_procedural_reserves_process
+[ 64%] Linking CXX executable corerpg_procedural_universes_process
+[ 65%] Built target corerpg_procedural_composition_process
+[ 65%] Linking CXX executable corerpg_admission_benchmark
+[ 66%] Built target corerpg_procedural_universes_process
+[ 67%] Linking CXX executable corerpg_composite_process
+[ 68%] Built target corerpg_admission_benchmark
+[ 68%] Linking CXX executable corerpg_world_state_allocation_tests
+[ 68%] Built target corerpg_composite_process
+[ 68%] Linking CXX executable corerpg_persistence_allocation_tests
+[ 69%] Built target corerpg_world_state_allocation_tests
+[ 69%] Linking CXX executable corerpg_entity_structure_allocation_tests
+[ 70%] Built target corerpg_persistence_allocation_tests
+[ 71%] Built target corerpg_entity_structure_allocation_tests
+[ 71%] Linking CXX executable corerpg_action_allocation_tests
+[ 72%] Linking CXX executable corerpg_knowledge_allocation_tests
+[ 72%] Built target corerpg_knowledge_allocation_tests
+[ 73%] Built target corerpg_action_allocation_tests
+[ 74%] Linking CXX executable corerpg_inspector_allocation_tests
+[ 74%] Linking CXX executable corerpg_context_host_example
+[ 75%] Built target corerpg_context_host_example
+[ 76%] Linking CXX executable corerpg_context_allocation_tests
+[ 76%] Built target corerpg_inspector_allocation_tests
+[ 76%] Linking CXX executable corerpg_procedural_allocation_tests
+[ 76%] Built target corerpg_context_allocation_tests
+[ 77%] Linking CXX executable corerpg_agenda_process
+[ 78%] Built target corerpg_procedural_allocation_tests
+[ 79%] Linking CXX executable corerpg_agenda_benchmark
+[ 79%] Built target corerpg_agenda_process
+[ 80%] Linking CXX executable corerpg_commitment_benchmark
+[ 81%] Built target corerpg_agenda_benchmark
+[ 82%] Linking CXX executable corerpg_psychology_tests
+[ 82%] Built target corerpg_commitment_benchmark
+[ 83%] Linking CXX executable corerpg_psychology_process
+[ 83%] Built target corerpg_psychology_tests
+[ 83%] Built target corerpg_psychology_process
+[ 84%] Linking CXX executable corerpg_psychology_allocation
+[ 84%] Linking CXX executable corerpg_memory_tests
+[ 85%] Built target corerpg_psychology_allocation
+[ 86%] Built target corerpg_memory_tests
+[ 86%] Linking CXX executable corerpg_social_tests
+[ 86%] Linking CXX executable corerpg_social_process
+[ 87%] Built target corerpg_social_process
+[ 88%] Linking CXX executable corerpg_physiology_tests
+[ 89%] Built target corerpg_social_tests
+[ 90%] Linking CXX executable corerpg_logistics_receipt_process
+[ 90%] Built target corerpg_logistics_receipt_process
+[ 93%] Built target corerpg_physiology_tests
+[ 94%] Linking CXX executable corerpg_initiative_wire_tests
+[ 94%] Linking CXX executable corerpg_initiative_process
+[ 95%] Built target corerpg_initiative_process
+[ 96%] Linking CXX executable corerpg_recovery_process
+[100%] Built target corerpg_initiative_wire_tests
+[100%] Built target corerpg_recovery_process

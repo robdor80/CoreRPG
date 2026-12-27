@@ -1,0 +1,6 @@
+[  3%] Building CXX object CMakeFiles/CoreRPG.dir/src/bond_campaign.cpp.o
+[  3%] Linking CXX static library libCoreRPG.a
+[ 96%] Built target CoreRPG
+[ 96%] Building CXX object CMakeFiles/corerpg_psychology_benchmark.dir/benchmarks/psychology/benchmark.cpp.o
+[100%] Linking CXX executable tests/corerpg_psychology_benchmark
+[100%] Built target corerpg_psychology_benchmark
