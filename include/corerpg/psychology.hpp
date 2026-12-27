@@ -233,7 +233,8 @@ struct Root;
 } // namespace detail
 class Snapshot {
     friend class Campaign;
-    std::shared_ptr<const CampaignArchiveSnapshot> core;
+    struct Core;
+    std::shared_ptr<const Core> core;
     std::shared_ptr<const detail::Block> block;
 
   public:

@@ -28,7 +28,18 @@ void collect(const Index<std::pair<K, V>, bool>& index, K key, auto& out) {
     });
 }
 HistoryHash identity(const Timeline& t, const Seal& seal) {
+    // Bound the contiguous prefix buffer by the actual canonical records.
+    // Count only after looking up each id, never reserve from an unchecked seal.
+    U size{};
+    for (U id = 1; id <= seal.migration.activation_id; ++id) {
+        const auto* r = t.find(id);
+        require(r != nullptr);
+        size += corerpg::detail::request_size(r->request);
+        if (!seal.pending.contains(id))
+            size += corerpg::detail::agenda_receipt_size(true);
+    }
     Bytes buf(0);
+    buf.reserve(size);
     for (U id = 1; id <= seal.migration.activation_id; ++id) {
         const auto* r = t.find(id);
         require(r != nullptr);
@@ -345,7 +356,7 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         b->bytes += out.size();
         b->bonded = true;
         quota(b->fits(root.state()));
-        Campaign::attach(root, b);
+        Campaign::attach(root, std::move(b));
         const auto bytes = c.serialize_once();
         quota(!bytes.empty());
         s->migration.target_size = bytes.size();
@@ -380,10 +391,10 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
         r.initiative_window =
             std::ranges::max(cfg.initiatives.rules, {}, &initiative::Rule::window).window;
         auto data = r.decode(image, cfg.profile, cfg.limits, cfg.publication, cfg.catalog);
-        auto b = r.rebuild(cfg.policy, cfg.lineage, data);
-        Campaign::attach(r, b);
-        require(std::ranges::equal(copy.serialize_once(), image) &&
-                r.seal->authority->available(cfg.lineage));
+        auto b = r.rebuild(cfg.policy, cfg.lineage, data, dest.root ? &dest.root->block() : nullptr);
+        r.verify_bond_image(*b, image);
+        Campaign::attach(r, std::move(b));
+        require(r.seal->authority->available(cfg.lineage));
         dest.root.swap(copy.root);
         return Status::success;
     } catch (Status status) {

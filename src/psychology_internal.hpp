@@ -272,6 +272,7 @@ struct Root {
                                     const bonds::Cursor* = nullptr) const;
     void seed_bonds();
     void verify_bonds() const;
+    void verify_bond_image(const Block &, View) const;
     void expire_bonds(U);
     bool registry(bonds::Ledger&, const Block&, const AgendaRequest&, bool inherited,
                   bool historical = false) const;
@@ -354,6 +355,7 @@ struct Root {
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);
+    std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View, const Block *prior);
 };
 Bytes describe(const Policy &, const typed::Profile &);
 const AgendaTransfer *transfer(const AgendaRequest &) noexcept;

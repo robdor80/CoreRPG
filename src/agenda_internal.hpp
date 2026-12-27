@@ -70,6 +70,8 @@ void append_agenda_header(std::vector<std::uint8_t>&, const TimelineSnapshot&, s
 void append_identity(std::vector<std::uint8_t>&, const AgendaRecord&, bool);
 void append_agenda_tail(std::vector<std::uint8_t>&, const TimelineSnapshot&,
                         const AgendaRecordMap* pending, const AgendaRecordMap* terminal);
+bool matches_agenda_tail(std::span<const std::uint8_t>, const TimelineSnapshot&,
+                         const AgendaRecordMap* pending, const AgendaRecordMap* terminal);
 enum class AgendaDecode { ok, size, version, limit, invalid };
 AgendaDecode read_agenda(std::span<const std::uint8_t>, TimelineSnapshot&, std::span<const std::uint8_t>& core, bool evolved, bool temporal, bool commitments,
                          ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations = 0, bool production = false, bool logistics = false,

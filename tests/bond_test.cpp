@@ -57,6 +57,37 @@ void open(Campaign& c, U end = 0) {
     ASSERT_EQ(issue(c, 2, Bond{Verb::open, 0, ab, 0, 0, 0, offer.id, a.id, d.id}).status,
               completed);
 }
+TEST(Time19, RetainedFrameSurvivesRollbackReplacementAndWriterDestruction) {
+    Fixture f;
+    Snapshot retained;
+    Bytes first;
+    {
+        Campaign c;
+        ASSERT_NO_FATAL_FAILURE(seed_history(f, c));
+        first = c.serialize_once();
+        retained = c.capture();
+        auto copy = retained;
+        ASSERT_EQ(issue(c, 1, Bond{Verb::offer, 0, ab, 1, 6}).status, completed);
+        const auto second = c.serialize_once();
+        ASSERT_NE(first, second);
+        const auto newer = c.capture();
+        auto damaged = first;
+        damaged.back() ^= 1;
+        EXPECT_NE(f.restore(c, damaged), ok);
+        EXPECT_EQ(c.serialize_once(), second);
+        ASSERT_EQ(f.restore(c, first), ok);
+        ASSERT_EQ(f.restore(c, first), ok);
+        Bytes scratch(second);
+        EXPECT_EQ(std::move(copy).serialize_once(&scratch), first);
+        EXPECT_EQ(newer.serialize(), second);
+        EXPECT_EQ(c.serialize_once(), first);
+    }
+    EXPECT_EQ(retained.serialize(), first);
+    Campaign reopened;
+    ASSERT_EQ(f.restore(reopened, retained.serialize()), ok);
+    EXPECT_EQ(reopened.serialize_once(), first);
+}
+
 TEST(Time19, ConcurrentResponsesAndDirectFences) {
     Fixture f;
     Campaign c;

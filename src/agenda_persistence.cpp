@@ -434,9 +434,8 @@ void append_identity(std::vector<std::uint8_t>& bytes,const AgendaRecord& record
     if (!pending) writer.receipt(record.receipt,true);
 }
 
-void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
-                        const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
-    Writer writer{bytes};
+static void write_agenda_tail(auto& writer, const TimelineSnapshot& s,
+                              const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
     const bool evolved = s.evolution.has_value();
     for (const auto& anchor : s.anchors) writer.anchor(anchor);
     const auto write_records = [&](const auto& records, bool completed) {
@@ -452,7 +451,28 @@ void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot
         write_records(s.pending, false);
         write_records(s.terminal, true);
     }
+}
+
+void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
+                        const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+    Writer writer{bytes};
+    write_agenda_tail(writer, s, pending, terminal);
     writer.put(save_checksum(bytes), 4);
+}
+
+bool matches_agenda_tail(std::span<const std::uint8_t> expected, const TimelineSnapshot& s,
+                         const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+    struct Comparison {
+        std::span<const std::uint8_t> input;
+        bool equal = true;
+        void push_back(std::uint8_t byte) noexcept {
+            if (input.empty() || input.front() != byte) equal = false;
+            else input = input.subspan(1);
+        }
+    } comparison{expected};
+    Writer writer{comparison};
+    write_agenda_tail(writer, s, pending, terminal);
+    return comparison.equal && comparison.input.empty();
 }
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,

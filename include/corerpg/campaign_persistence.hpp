@@ -66,6 +66,9 @@ private:
                                                     const Timeline* live_records = nullptr, bool initiative = false);
     static CampaignArchiveBytes serialize_versioned(const CampaignArchiveSnapshot&, PersistenceLimits,
         std::vector<std::uint8_t>*, std::size_t, const Timeline*, bool initiative, bool adaptation);
+    static CampaignArchiveBytes encode_frame(const CampaignArchiveSnapshot&, PersistenceLimits,
+        std::vector<std::uint8_t>*, std::size_t, const Timeline*, bool initiative, bool adaptation,
+        std::span<const std::uint8_t> expected);
     static DecodedCampaignArchive decode(std::span<const std::uint8_t>, PersistenceLimits,
                                           const typed::Profile*, bool profiled = false,
                                           std::span<const std::uint8_t>* personal = nullptr,
