@@ -563,3 +563,8 @@ foreach(scenario IN ITEMS history revocation)
     set_tests_properties(Time19AuthorityProcess.${scenario}_read
         PROPERTIES FIXTURES_REQUIRED bonded_${scenario}_image)
 endforeach()
+
+find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME P42.Viability COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/p42_viability_test.py" -v)
+endif()

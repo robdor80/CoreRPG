@@ -16,6 +16,11 @@ constexpr std::array<std::uint8_t, 4> manifest{'P', '4', '2', 'B'};
 constexpr U evidence_kind = 4;
 constexpr std::uint32_t method = 34, alternate = 35, duty = 37, meeting = 22;
 
+// Two conflicts per group, with one autonomous initiative per participant.
+// Use the observation's room as the I6 scope for both directions.
+constexpr std::array rooms{meeting_room, EntityId{94}, EntityId{95}};
+EntityId room(U group) { return rooms.at(group / (initiatives::max_open_scope / 4)); }
+
 EntityId resident_in(U group, U scenario) { return resident(1000 * group + 901 + 3 * scenario); }
 EntityId peer_in(U group, U scenario) { return EntityId{resident_in(group, scenario).value() + 101}; }
 EntityId post(U group, U scenario) { return EntityId{resident_in(group, scenario).value() - 3}; }
@@ -25,6 +30,8 @@ void seed(WorldState& world, std::vector<typed::EntityEnrollment>& people,
     for (auto entity : permits)
         people.push_back({entity, person, typed::Lifecycle::active, properties});
     for (U group = 0; group < population / 1000; ++group) {
+        if (group && room(group) != room(group - 1))
+            people.push_back({room(group), person, typed::Lifecycle::active, properties});
         for (U scenario = 0; scenario < 10; ++scenario) {
             const auto actor = resident_in(group, scenario);
             const auto peer = peer_in(group, scenario);
@@ -45,8 +52,8 @@ void seed(WorldState& world, std::vector<typed::EntityEnrollment>& people,
             if (scenario >= 8) {
                 (void)world.learn_fact(actor, FactKey{peer});
                 (void)world.learn_fact(peer, FactKey{actor});
-                (void)world.learn_fact(actor, FactKey{meeting_room});
-                (void)world.learn_fact(peer, FactKey{meeting_room});
+                (void)world.learn_fact(actor, FactKey{room(group)});
+                (void)world.learn_fact(peer, FactKey{room(group)});
                 (void)world.learn_fact(actor, FactKey{initiative_scope(2)});
                 (void)world.learn_fact(peer, FactKey{initiative_scope(2)});
             }
@@ -118,7 +125,7 @@ void configure(Policy& policy, initiatives::Catalog& initiatives) {
     initiatives.manifest.insert(initiatives.manifest.end(), manifest.begin(), manifest.end());
     initiatives.rules.push_back({11, 1, method, 1, study_permit, {}, initiatives::Trigger::memory,
         evidence_kind, 15, 20, 35, 8});
-    initiatives.rules.push_back({12, 1, meeting, 1, meeting_room, {}, initiatives::Trigger::memory,
+    initiatives.rules.push_back({12, 1, meeting, 1, {}, {}, initiatives::Trigger::memory,
         evidence_kind, 16, 20, 35, 8});
     using Domain = initiatives::Domain;
     initiatives.tasks.insert(initiatives.tasks.end(), {
@@ -206,9 +213,9 @@ std::vector<Scenario> populate(Campaign& campaign, U population) {
                         {}, 0, 0, static_cast<U>(org::Absence::unexpected), {training_tick + 2, end}});
                 }
             } else {
-                entry.first = stimulus(actor, actor, entry.peer, training_tick + 4, 1, meeting_room, true);
+                entry.first = stimulus(actor, actor, entry.peer, training_tick + 4, 1, room(group), true);
                 entry.signal = stimulus(entry.peer, entry.peer, actor, training_tick + 4,
-                    scenario == 8 ? 1 : 2, {}, true);
+                    scenario == 8 ? 1 : 2, room(group), true);
             }
         }
     }
@@ -223,6 +230,7 @@ void trace(const Campaign& campaign, const std::vector<Scenario>& cases, U first
         const auto partner = campaign.activity(entry.peer, entry.peer);
         const auto coverage = entry.scenario >= 5 && entry.scenario < 8 ?
             campaign.coverage(donor, entry.seat) : std::optional<org::Coverage>{};
+        unsigned admissions = 0;
         U suspended{}, resumed{}, abandoned{}, review{}, checkpoint{}, project{}, offer{}, accept{}, decline{}, opened{};
         for (auto id = first; id <= campaign.last_agenda_id(); ++id) {
             const auto* record = root.timeline.find(id);
@@ -238,7 +246,15 @@ void trace(const Campaign& campaign, const std::vector<Scenario>& cases, U first
                 step && step->operation.provenance >= 230 && step->operation.provenance <= 240 &&
                 step->operation.operation == CommitmentOperation::checkpoint && state == TimedState::accepted)
                 checkpoint = id;
-            if (const auto* opening = i6::get<i6::Open>(record); opening && opening->rule == 12) project = id;
+            if (const auto* opening = i6::get<i6::Open>(record); opening && opening->rule == 12) {
+                check(state == TimedState::accepted && opening->scope == room(entry.group).value());
+                ++admissions;
+                project = id;
+                if (stage == "frontier")
+                    std::cerr << "P42_OPEN " << entry.group << ' ' << entry.scenario << ' ' << id << ' '
+                              << record->request.actor.value() << ' ' << opening->object << ' ' << opening->scope
+                              << ' ' << opening->episode << ' ' << opening->end << ' ' << unsigned(state) << '\n';
+            }
             if (const auto* bond = i6::get<bonds::Bond>(record); bond && state == TimedState::accepted) {
                 if (bond->verb == bonds::Verb::offer) offer = id;
                 if (bond->verb == bonds::Verb::yes) accept = id;
@@ -269,6 +285,7 @@ void trace(const Campaign& campaign, const std::vector<Scenario>& cases, U first
         };
         check(!campaign.activity(donor, entry.actor));
         check(!campaign.recall(entry.peer, entry.actor));
+        if (entry.scenario >= 8) check(admissions == 2);
         const auto initial = root.timeline.find(entry.first);
         const auto stimulus = root.timeline.find(entry.signal);
         check(initial && stimulus);
@@ -293,6 +310,70 @@ void trace(const Campaign& campaign, const std::vector<Scenario>& cases, U first
     std::cerr << "P42_SUPPLY " << stage << ' ' << sample << ' '
               << std::get<typed::UnsignedValue>(std::get<typed::ScalarValue>(*balance.value)).amount.value()
               << '\n';
+}
+
+void compare_archive(std::FILE* file, const Bytes& encoded, U size) {
+    check(encoded.size() == size && !std::fseek(file, 0, SEEK_SET));
+    std::array<std::uint8_t, 16384> chunk;
+    auto remaining = std::span{encoded};
+    while (!remaining.empty()) {
+        const auto count = std::min(chunk.size(), remaining.size());
+        check(std::fread(chunk.data(), 1, count, file) == count);
+        check(std::ranges::equal(std::span{chunk}.first(count), remaining.first(count)));
+        remaining = remaining.subspan(count);
+    }
+    check(std::fgetc(file) == EOF && std::feof(file) && !std::ferror(file));
+}
+
+// Diagnostic only. Keep the extra images and traces out of the C07 process.
+bool partitions(const Bytes& image, const bonds::Config& settings,
+                const std::shared_ptr<const bonds::Seal>& seal,
+                const std::vector<Scenario>& cases, U first) {
+    constexpr std::array<std::size_t, 6> irregular{3, 17, 1, 64, 7, 29};
+    Bytes reference, at_offer;
+    bool valid = true;
+    for (unsigned batch : {64, 1, 7, 0}) {
+        Campaign state;
+        check(BondRoot::restore_bonds(state, image, settings, seal) == ok);
+        check(state.serialize_once() == image);
+        std::size_t step = 0;
+        for (U offset : {8, 10, 11, 12, 16, 22, 38, 55, 120}) {
+            for (;;) {
+                const auto limit = batch ? batch : irregular[step % irregular.size()];
+                const auto result = state.advance(training_tick + offset, {limit, 64, 64, limit});
+                ++step;
+                std::cerr << "STEP " << batch << ' ' << limit << ' ' << state.now() << ' '
+                          << state.last_agenda_id() << ' ' << result.processed << ' ' << result.decisions
+                          << ' ' << result.effects << ' ' << result.events << ' ' << unsigned(result.status)
+                          << ' ' << result.more << '\n';
+                check(result.processed <= limit && result.decisions <= limit &&
+                      result.events <= 64 && result.effects <= 64);
+                if (!result.more) {
+                    check(result.status == completed);
+                    break;
+                }
+                check((result.status == action_limit || result.status == effect_limit ||
+                       result.status == event_limit) && (result.processed || result.effects || result.events));
+            }
+            if (offset == 11) {
+                auto pending = state.serialize_once();
+                if (batch == 64) at_offer = pending;
+                valid &= pending == at_offer;
+                print_digest("offer", pending);
+                if (batch != 64) {
+                    check(BondRoot::restore_bonds(state, pending, settings, seal) == ok);
+                    check(state.serialize_once() == pending);
+                }
+            }
+        }
+        auto final = state.serialize_once();
+        if (batch == 64) reference = final;
+        valid &= final == reference;
+        print_digest("terminal", final);
+        std::cerr << "PARTITION " << batch << ' ' << step << ' ' << (final == reference) << '\n';
+        trace(state, cases, first, "drain", 120);
+    }
+    return valid;
 }
 
 } // namespace p42

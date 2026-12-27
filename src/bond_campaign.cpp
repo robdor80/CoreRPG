@@ -27,7 +27,7 @@ void collect(const Index<std::pair<K, V>, bool>& index, K key, auto& out) {
         return true;
     });
 }
-HistoryHash identity(const Timeline& t, const Seal& seal) {
+HistoryHash identity(const Timeline& t, const Seal& seal, Bytes& buf) {
     // Bound the contiguous prefix buffer by the actual canonical records.
     // Count only after looking up each id, never reserve from an unchecked seal.
     U size{};
@@ -38,7 +38,7 @@ HistoryHash identity(const Timeline& t, const Seal& seal) {
         if (!seal.pending.contains(id))
             size += corerpg::detail::agenda_receipt_size(true);
     }
-    Bytes buf(0);
+    buf.clear();
     buf.reserve(size);
     for (U id = 1; id <= seal.migration.activation_id; ++id) {
         const auto* r = t.find(id);
@@ -46,6 +46,10 @@ HistoryHash identity(const Timeline& t, const Seal& seal) {
         corerpg::detail::append_identity(buf, *r, seal.pending.contains(id));
     }
     return HistoryPersistence::hash(buf);
+}
+HistoryHash identity(const Timeline& t, const Seal& seal) {
+    Bytes buf(0);
+    return identity(t, seal, buf);
 }
 void increment(Ledger& ledger, U id, Life life) {
     require(!ledger.lives.get(id));
@@ -278,7 +282,15 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
                                            cfg.limits, cfg.publication, cfg.catalog);
         if (status != Status::success)
             return status;
-        require(std::ranges::equal(original, c.serialize_once()));
+        // These three encodings have disjoint lifetimes. Keep the validated
+        // source untouched and recycle the comparison buffer for the prefix
+        // and migration. Inherited pairs can still require a larger frame.
+        Bytes scratch(0);
+        const auto annex_header = 58 + 24 * modes.size();
+        if (original.size() <= archive_ceilings(ArchiveStorage::autonomy).root_bytes - annex_header)
+            scratch.reserve(original.size() + annex_header);
+        scratch = c.serialize_once(&scratch);
+        require(std::ranges::equal(original, scratch));
         auto& root = *c.root;
         auto s = std::make_shared<Seal>();
         s->authority = std::move(authority);
@@ -292,7 +304,7 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
             original.size(), 0, c.last_agenda_id(), HistoryPersistence::hash(original), {}};
         for (const auto& row : root.timeline.pending_)
             s->pending.insert(row.first);
-        s->prefix = identity(root.timeline, *s);
+        s->prefix = identity(root.timeline, *s, scratch);
         s->descriptor = HistoryPersistence::hash(*root.block().descriptor);
         for (auto m : modes) {
             require(m.kind.is_valid() && m.version && m.action && m.terms &&
@@ -316,7 +328,7 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         }
         const auto typed = archive_ceilings(ArchiveStorage::autonomy).typed_bytes;
         const auto cost = typed::detail::encoded_state_size(root.state()) + root.block().charge() +
-                          58 + 24 * modes.size();
+                          annex_header;
         quota(cost <= typed);
         const auto limit = std::min(
             {(typed - cost) / 18, available / 140, cfg.limits.max_relations / 2, U{UINT32_MAX}});
@@ -357,7 +369,7 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         b->bonded = true;
         quota(b->fits(root.state()));
         Campaign::attach(root, std::move(b));
-        const auto bytes = c.serialize_once();
+        const auto bytes = c.serialize_once(&scratch);
         quota(!bytes.empty());
         s->migration.target_size = bytes.size();
         s->migration.target = HistoryPersistence::hash(bytes);

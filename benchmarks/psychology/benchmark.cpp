@@ -513,7 +513,8 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool expanded = argc == 3 && std::string_view(argv[2]) == "p42-viability";
+    const bool partitions = argc == 3 && std::string_view(argv[2]) == "p42-partitions";
+    const bool expanded = partitions || (argc == 3 && std::string_view(argv[2]) == "p42-viability");
     const bool storage_probe = expanded || (argc == 3 && std::string_view(argv[2]) == "i7-storage-probe");
     const bool initiative = storage_probe || (argc == 3 && std::string_view(argv[2]) == "i6-active");
     const bool logistical = initiative || (argc == 3 && std::string_view(argv[2]) == "i5-active");
@@ -1097,6 +1098,12 @@ int main(int argc, char **argv) {
         measure("i1_image", 0, n, [&] { image = write_image(c); archive = image.size(); });
         print_digest("intentions", image);
         Bytes(0).swap(image);
+        const auto recycle = [&](Bytes& source) {
+            if (expanded) {
+                source.clear();
+                image.swap(source);
+            }
+        };
 
         if (organizations) {
             auto &rules = p.organization_rules.emplace();
@@ -1156,8 +1163,12 @@ int main(int argc, char **argv) {
             }
             if (expanded) p42::posts(rules, n);
             measure("i3_bind", 0, n, [&] {
-                const auto historical = c.capture().serialize_once();
+                // Keep one caller-owned source buffer through the successive migrations.
+                // Allow growth from the measured I1 image to the active agenda.
+                if (expanded) image.reserve(archive + archive / 4);
+                auto historical = c.capture().serialize_once(expanded ? &image : nullptr);
                 check(c.enable_organizations(historical, profile, p, branch, report, cfg.limits, &trusted) == ok);
+                recycle(historical);
             });
         }
         if (productive) {
@@ -1220,9 +1231,10 @@ int main(int argc, char **argv) {
                 return true;
             };
             measure("i4_bind", 0, n, [&] {
-                const auto historic = c.serialize_once();
+                auto historic = c.serialize_once(expanded ? &image : nullptr);
                 check(c.enable_production(historic, profile, p, branch, report, cfg.limits,
                     &trusted, nullptr, &prior) == ok);
+                recycle(historic);
             });
         }
         if (logistical) {
@@ -1239,15 +1251,17 @@ int main(int argc, char **argv) {
                 },
                 [](const WorldState &, EntityId actor, const freight::Leg &, U, U) noexcept { return actor == donor; }};
             measure("i5_bind", 0, n, [&] {
-                const auto historic = c.serialize_once();
+                auto historic = c.serialize_once(expanded ? &image : nullptr);
                 check(c.enable_logistics(historic, profile, p, branch, report, cfg.limits, &trusted) == ok);
+                recycle(historic);
             });
         }
         if (initiative) {
             measure("i6_bind", 0, n, [&] {
-                const auto historic = c.serialize_once();
+                auto historic = c.serialize_once(expanded ? &image : nullptr);
                 check(c.enable_initiative(historic, profile, p, initiative_catalog, branch, report, cfg.limits,
                     &trusted) == ok);
+                recycle(historic);
             });
         }
         const auto initial_receipts = c.usage().receipts;
@@ -1528,10 +1542,11 @@ int main(int argc, char **argv) {
                 const auto enable18 = [&] {
                     cut = c.last_agenda_id();
                     measure("i7_probe_enable18", 0, n, [&] {
-                        const auto source = c.serialize_once(&image);
+                        auto source = c.serialize_once(&image);
                         const auto status = c.enable_adaptation(source, profile, p, initiative_catalog,
                             branch, manifest, report, cfg.limits, &trusted);
                         std::cerr << "I7_PROBE TIME18 " << static_cast<int>(status) << ' ' << cut << '\n';
+                        recycle(source);
                         check(status == ok);
                     });
                 };
@@ -1691,9 +1706,10 @@ int main(int argc, char **argv) {
                     const auto authority = std::make_shared<StorageProbeAuthority>(n, expanded);
                     std::shared_ptr<const bonds::Seal> seal;
                     measure("i7_probe_enable19", 0, n, [&] {
-                        const auto source = c.serialize_once(&image);
+                        auto source = c.serialize_once(&image);
                         const auto status = BondRoot::activate(c, source, settings, modes, authority, 1, seal);
                         std::cerr << "I7_PROBE TIME19 " << static_cast<int>(status) << '\n';
+                        recycle(source);
                         check(status == ok);
                     });
                     check(seal && seal->members.size() == n);
@@ -1726,10 +1742,16 @@ int main(int argc, char **argv) {
                         image.clear();
                     }
                     measure("i7_probe_compare19", 0, n, [&] {
+                        if (expanded) {
+                            // Compare both complete encodings against the same immutable
+                            // archive. Keep the live root and retained snapshot throughout.
+                            image = Snapshot(snapshot).serialize_once(&image);
+                            p42::compare_archive(file.get(), image, archive);
+                        }
                         image = c.serialize_once(&image);
-                        if (expanded) check(image == snapshot.serialize());
-                        check(HistoryPersistence::hash(image) == digest &&
-                              (expanded || HistoryPersistence::hash(snapshot.serialize()) == digest));
+                        if (expanded) p42::compare_archive(file.get(), image, archive);
+                        else check(HistoryPersistence::hash(snapshot.serialize()) == digest);
+                        check(HistoryPersistence::hash(image) == digest);
                         print_digest("i7_probe_restored", image);
                     });
                     check(c.now() == training_tick + 6 && c.usage().pending == held.pending &&
@@ -1747,6 +1769,8 @@ int main(int argc, char **argv) {
                             image = c.serialize_once(&image);
                             check(HistoryPersistence::hash(image) == digest);
                         });
+                        if (partitions)
+                            return p42::partitions(image, settings, seal, cases, case_start) ? 0 : 1;
                         Bytes{}.swap(image);
                         for (U offset : {8, 10, 12, 16, 22, 38, 55, 120}) {
                             run_to(training_tick + offset);
