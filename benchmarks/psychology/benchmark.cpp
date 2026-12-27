@@ -1,5 +1,6 @@
 #include "../../src/psychology_internal.hpp"
 #include "../../src/initiative_agenda.hpp"
+#include "../../src/knowledge_internal.hpp"
 #include "../../tests/fixtures/autonomy_fixture.hpp"
 #include "../../tests/fixtures/memory_fixture.hpp"
 #include "../../tests/fixtures/physiology/pack.hpp"
@@ -75,17 +76,25 @@ EntityId initiative_peer(U group) { return resident(100 * group + 51); }
 namespace bonds = corerpg::psych::detail::bonds;
 using BondRoot = corerpg::psych::detail::Root;
 
+#include "p42_scenarios.hpp"
+
 class StorageProbeAuthority final : public bonds::Authority {
 public:
-    explicit StorageProbeAuthority(U population) : last_resident(resident(population)) {}
+    explicit StorageProbeAuthority(U population, bool expanded = false)
+        : last_resident(resident(population)), expanded(expanded) {}
 
     bool available(Lineage lineage) const noexcept override { return lineage == branch; }
     bool member(EntityId actor, typed::TypeId) const noexcept override {
         return actor >= resident(1) && actor <= last_resident &&
             (actor.value() - 1) % 101 == 0;
     }
-    bool permits(Lineage, AgendaKey, EntityId, const bonds::Bond&, bool) const noexcept override {
-        return false;
+    bool permits(Lineage lineage, AgendaKey, EntityId actor, const bonds::Bond& act, bool) const noexcept override {
+        if (!expanded || !available(lineage) || act.key.mode != 1 ||
+            (actor.value() != act.key.low && actor.value() != act.key.high) ||
+            act.verb == bonds::Verb::notice || act.verb == bonds::Verb::correct) return false;
+        const auto ordinal = (act.key.low - 1) / 101;
+        const auto scenario = (ordinal - 1) % 1000;
+        return (scenario == 924 || scenario == 927) && act.key.high == act.key.low + 101;
     }
     bool organization_allowed(Lineage lineage, const AgendaRequest& request, bool) const noexcept override {
         return available(lineage) && std::holds_alternative<org::Payload>(request.payload);
@@ -96,6 +105,7 @@ public:
 
 private:
     EntityId last_resident;
+    bool expanded;
 };
 
 initiatives::Catalog initiative_bank_catalog() {
@@ -156,7 +166,7 @@ void initiative_bank_procedures(Policy &p) {
 }
 
 Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective,
-           bool productive, bool logistical, bool initiative) {
+           bool productive, bool logistical, bool initiative, bool expanded) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -248,6 +258,7 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bo
                 }
             }
         }
+        if (expanded) p42::seed(w, people, props, n);
         std::ranges::sort(people, {}, &typed::EntityEnrollment::entity);
     }
     for (U i = 0; i < 32; ++i)
@@ -331,6 +342,13 @@ template <U N> void social_policy(Policy &p) {
         o.role = Role::support;
         if (o.kind == 2)
             o.claim.predicate = 2;
+        if (o.kind == p42::evidence_kind) {
+            const auto& effect = *transfer(r);
+            o.claim.predicate = 4;
+            o.participant = effect.target == in.recipient ? effect.source : effect.target;
+            o.source = effect.source;
+            o.interpretation = effect.magnitude == 3 ? 100 : effect.magnitude == 2 ? -100 : 50;
+        }
         if (o.kind == 3) {
             const auto round = (r.key.id - N - 2852) / ((N + 31) / 32) + 1;
             const auto i = (in.recipient.value() - 1) / 101;
@@ -356,6 +374,7 @@ template <U N> void social_policy(Policy &p) {
     r.definitions = {{"test.pack:learn", 1, Access::personal}, {"test.pack:trade", 1, Access::personal}};
     r.reserve = [](const AgendaRequest &req, EntityId) noexcept {
         const auto k = transfer(req)->action_kind;
+        if (k == p42::evidence_kind) return Plan{1, 0, false};
         return Plan{k == 2 ? 0U : 1U, 0,
                     k == 1 || (N != 30000 && k == 3 && req.key.id <= N + 2851 + (N + 31) / 32)};
     };
@@ -494,7 +513,8 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool storage_probe = argc == 3 && std::string_view(argv[2]) == "i7-storage-probe";
+    const bool expanded = argc == 3 && std::string_view(argv[2]) == "p42-viability";
+    const bool storage_probe = expanded || (argc == 3 && std::string_view(argv[2]) == "i7-storage-probe");
     const bool initiative = storage_probe || (argc == 3 && std::string_view(argv[2]) == "i6-active");
     const bool logistical = initiative || (argc == 3 && std::string_view(argv[2]) == "i5-active");
     const bool productive = logistical || (argc == 3 && std::string_view(argv[2]) == "i4-active");
@@ -508,14 +528,14 @@ int main(int argc, char **argv) {
     if (argc != 2 && !episodic)
         return 1;
     auto n = std::stoull(argv[1]);
-    if ((deep && n != 10000) || (pressure30 && n != 30000))
+    if ((expanded && n != 1000 && n != 10000) || (deep && n != 10000) || (pressure30 && n != 30000))
         return 1;
     const auto initial = metrics::memory();
     auto s = schema(true);
     if (productive) s = product::accounts(s, 100000, logistical);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative);
+    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative, expanded);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -555,6 +575,7 @@ int main(int argc, char **argv) {
         p.memory_rules->manifest = {'B'};
         p.descriptor.rules_manifest.push_back('B');
         p.descriptor.kinds.push_back(3);
+        if (expanded) p.descriptor.kinds.push_back(p42::evidence_kind);
         p.select = [](const AgendaRequest &r, EntityId id) noexcept -> std::optional<Selection> {
             if (transfer(r)->action_kind == 3)
                 return Selection{{1}, false, true, 0};
@@ -1016,6 +1037,8 @@ int main(int argc, char **argv) {
     });
     check(archive > 0);
     if (autonomous) {
+        auto initiative_catalog = initiative ? initiative_bank_catalog() : initiatives::Catalog{};
+        if (expanded) p42::configure(p, initiative_catalog);
         check(n == 1000 || n == 10000 || n == 30000);
         const auto first = tick + 1;
         const auto &cfg = autonomy_config;
@@ -1131,6 +1154,7 @@ int main(int argc, char **argv) {
                 }
                 rules.posts.insert(rules.posts.begin(), additional.begin(), additional.end());
             }
+            if (expanded) p42::posts(rules, n);
             measure("i3_bind", 0, n, [&] {
                 const auto historical = c.capture().serialize_once();
                 check(c.enable_organizations(historical, profile, p, branch, report, cfg.limits, &trusted) == ok);
@@ -1173,6 +1197,13 @@ int main(int argc, char **argv) {
             suffix.stages.erase(suffix.stages.begin());
             recipes.insert(recipes.end(), {craft, suffix});
             if (initiative) initiative_bank_procedures(p);
+            if (expanded) {
+                std::ranges::sort(p.autonomy_rules->catalog, {}, &product::ai::Rule::action);
+                std::ranges::sort(recipes, {}, &product::ai::Procedure::action);
+                std::ranges::find(p.autonomy_rules->catalog, p42::meeting, &product::ai::Rule::action)
+                    ->remembered_kind = p42::evidence_kind;
+                p.autonomy_rules->consent = p42::consent;
+            }
             p.memory_rules->partition = [](const AgendaRequest &request, EntityId) noexcept {
                 return transfer(request) ? memory::Access::personal : memory::Access{};
             };
@@ -1212,7 +1243,6 @@ int main(int argc, char **argv) {
                 check(c.enable_logistics(historic, profile, p, branch, report, cfg.limits, &trusted) == ok);
             });
         }
-        const auto initiative_catalog = initiative ? initiative_bank_catalog() : initiatives::Catalog{};
         if (initiative) {
             measure("i6_bind", 0, n, [&] {
                 const auto historic = c.serialize_once();
@@ -1492,6 +1522,26 @@ int main(int argc, char **argv) {
                         check(c.schedule(stimulus) == completed);
                     }
                 }
+                constexpr std::array<std::uint8_t, 4> historic_manifest{'P', '4', '2', 'S'};
+                const auto manifest = expanded ? p42::manifest : historic_manifest;
+                U cut{};
+                const auto enable18 = [&] {
+                    cut = c.last_agenda_id();
+                    measure("i7_probe_enable18", 0, n, [&] {
+                        const auto source = c.serialize_once(&image);
+                        const auto status = c.enable_adaptation(source, profile, p, initiative_catalog,
+                            branch, manifest, report, cfg.limits, &trusted);
+                        std::cerr << "I7_PROBE TIME18 " << static_cast<int>(status) << ' ' << cut << '\n';
+                        check(status == ok);
+                    });
+                };
+                std::vector<p42::Scenario> cases;
+                U case_start{};
+                if (expanded) {
+                    enable18();
+                    case_start = c.last_agenda_id() + 1;
+                    measure("p42_admit", 0, n / 100, [&] { cases = p42::populate(c, n); });
+                }
                 std::vector<U> initiative_projects(initiative ? initiative_bank_groups(n) : 0);
                 initiative_window = initiative;
                 if (initiative) {
@@ -1632,23 +1682,13 @@ int main(int argc, char **argv) {
                               << c.usage().pending << '\n';
                 };
                 if (storage_probe) {
-                    // Measure the I7 storage component at the same live I6 frontier.
-                    // This probe omits the P42 workload and the contractual series.
-                    constexpr std::array<std::uint8_t, 4> manifest{'P', '4', '2', 'S'};
-                    constexpr std::array modes{bonds::Mode{RelationKind{51}, 1, 24, 1}};
-                    const auto cut = c.last_agenda_id();
                     const auto held = c.usage();
                     audit_active(0, "before");
-                    measure("i7_probe_enable18", 0, n, [&] {
-                        const auto source = c.serialize_once(&image);
-                        const auto status = c.enable_adaptation(source, profile, p, initiative_catalog,
-                            branch, manifest, report, cfg.limits, &trusted);
-                        std::cerr << "I7_PROBE TIME18 " << static_cast<int>(status) << ' ' << cut << '\n';
-                        check(status == ok);
-                    });
+                    if (!expanded) enable18();
+                    const std::array modes{bonds::Mode{RelationKind{51}, 1, expanded ? p42::meeting : 24, 1}};
                     const bonds::Config settings{profile, p, initiative_catalog, branch, manifest,
                         cut, cfg.limits, &trusted};
-                    const auto authority = std::make_shared<StorageProbeAuthority>(n);
+                    const auto authority = std::make_shared<StorageProbeAuthority>(n, expanded);
                     std::shared_ptr<const bonds::Seal> seal;
                     measure("i7_probe_enable19", 0, n, [&] {
                         const auto source = c.serialize_once(&image);
@@ -1657,6 +1697,7 @@ int main(int argc, char **argv) {
                         check(status == ok);
                     });
                     check(seal && seal->members.size() == n);
+                    if (expanded) p42::trace(c, cases, case_start, "frontier", -1);
                     const auto close = [](std::FILE* file) { std::fclose(file); };
                     std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
                     check(static_cast<bool>(file));
@@ -1672,6 +1713,7 @@ int main(int argc, char **argv) {
                     for (int sample = 0; sample < 2; ++sample) {
                         if (sample == 1)
                             measure("i7_probe_capture19", 0, n, [&] { snapshot = c.capture(); });
+                        if (expanded) p42::trace(c, cases, case_start, "before", sample);
                         measure("i7_probe_restore19", sample, 1, [&] {
                             check(!std::fseek(file.get(), 0, SEEK_SET));
                             image.resize(archive);
@@ -1680,17 +1722,37 @@ int main(int argc, char **argv) {
                             std::cerr << "I7_PROBE RESTORE19 " << sample << ' ' << static_cast<int>(status) << '\n';
                             check(status == ok);
                         });
+                        if (expanded) p42::trace(c, cases, case_start, "after", sample);
                         image.clear();
                     }
                     measure("i7_probe_compare19", 0, n, [&] {
                         image = c.serialize_once(&image);
+                        if (expanded) check(image == snapshot.serialize());
                         check(HistoryPersistence::hash(image) == digest &&
-                              HistoryPersistence::hash(snapshot.serialize()) == digest);
+                              (expanded || HistoryPersistence::hash(snapshot.serialize()) == digest));
                         print_digest("i7_probe_restored", image);
                     });
                     check(c.now() == training_tick + 6 && c.usage().pending == held.pending &&
                           c.usage().episodes == held.episodes);
                     audit_active(0, "after");
+                    if (expanded) {
+                        snapshot = Snapshot{};
+                        measure("p42_bad_restore", 0, 1, [&] {
+                            const auto truncated = std::span{image}.first(image.size() - 1);
+                            const auto status = BondRoot::restore_bonds(c, truncated, settings, seal);
+                            std::cerr << "P42_C08 truncated " << static_cast<int>(status) << '\n';
+                            check(status != ok);
+                        });
+                        measure("p42_verify_rollback", 0, 1, [&] {
+                            image = c.serialize_once(&image);
+                            check(HistoryPersistence::hash(image) == digest);
+                        });
+                        Bytes{}.swap(image);
+                        for (U offset : {8, 10, 12, 16, 22, 38, 55, 120}) {
+                            run_to(training_tick + offset);
+                            p42::trace(c, cases, case_start, "drain", static_cast<int>(offset));
+                        }
+                    }
                     return 0;
                 }
                 persistence_samples("i3b_durable", "i3b_restore", audit_active);
