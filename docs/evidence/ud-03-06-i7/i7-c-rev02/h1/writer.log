@@ -1,0 +1,60 @@
+multi-1 activation 0 restore 0
+multi-1 sliced 1 8 13 0
+voluntary-0 activation 0 restore 0
+other-1 activation 0 restore 0
+other-1 sliced 1 1 0 0
+historical-1 activation 0 restore 0
+historical-1 sliced 1 3 1 0
+registered-1 activation 0 restore 0
+registered-1 sliced 1 3 1 0
+inactive-0 activation 0 restore 0
+inactive-0 sliced 1 1 0 0
+historical-2 activation 0 restore 0
+historical-2 sliced 1 3 1 0
+admin-2 activation 0 restore 0
+admin-2 sliced 1 3 1 0
+unlinked-0 activation 0 restore 0
+reversible-0 activation 0 restore 0
+historical-0 activation 0 restore 0
+unlinked-1 activation 0 restore 0
+unlinked-1 sliced 1 1 0 0
+other-0 activation 0 restore 0
+pending-1 activation 0 restore 0
+pending-1 sliced 1 3 3 0
+all-1 activation 0 restore 0
+all-1 sliced 1 10 16 0
+legacy-0 activation 0 restore 0
+multi-0 activation 0 restore 0
+voluntary-1 activation 0 restore 0
+voluntary-1 sliced 1 1 0 0
+registered-0 activation 0 restore 0
+registered-2 activation 0 restore 0
+registered-2 sliced 1 3 1 0
+pending-0 activation 0 restore 0
+registered-3 activation 0 restore 0
+registered-3 sliced 1 3 1 0
+historical-3 activation 0 restore 0
+historical-3 sliced 1 3 1 0
+all-0 activation 0 restore 0
+admin-1 activation 0 restore 0
+admin-1 sliced 1 3 1 0
+reversible-2 activation 0 restore 0
+reversible-2 sliced 1 1 0 0
+reversible-2 sliced 1 1 0 0
+reversible-1 activation 0 restore 0
+reversible-1 sliced 1 1 0 0
+reversible-3 activation 0 restore 0
+reversible-3 sliced 1 1 0 0
+reversible-3 sliced 1 1 0 0
+reversible-3 sliced 1 3 3 0
+admin-0 activation 0 restore 0
+single-1 activation 0 restore 0
+single-1 sliced 1 5 9 0
+inactive-1 activation 0 restore 0
+inactive-1 sliced 1 1 0 0
+inactive-1 sliced 1 3 3 0
+legacy-1 activation 0 restore 0
+legacy-1 sliced 1 3 1 0
+single-0 activation 0 restore 0
+minus one 5
+PASS half, offline, queued, 1346 +/-1, truncations 9845, CRC-valid mutations 8

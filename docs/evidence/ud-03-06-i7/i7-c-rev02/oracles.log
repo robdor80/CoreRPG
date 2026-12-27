@@ -1,0 +1,93 @@
+before 7319 logical rows and complete log match REV-01
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=267980 sampled_incremental_kib=207996 limit_kib=262144 elapsed_ns=2176075555 requested_bytes=630432222
+i7_probe_enable19 0 incremental_peak_kib=345164 sampled_incremental_kib=345252 limit_kib=262144 elapsed_ns=4672602810 requested_bytes=783896277
+i7_probe_durable19 0 incremental_peak_kib=345164 sampled_incremental_kib=345268 limit_kib=262144 elapsed_ns=489841577 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=345164 sampled_incremental_kib=345268 limit_kib=262144 elapsed_ns=1800251630 requested_bytes=358999359
+i7_probe_capture19 0 incremental_peak_kib=345164 sampled_incremental_kib=345268 limit_kib=262144 elapsed_ns=35741069 requested_bytes=34350128
+i7_probe_restore19 1 incremental_peak_kib=345164 sampled_incremental_kib=345268 limit_kib=262144 elapsed_ns=1152172032 requested_bytes=358999359
+i7_probe_compare19 0 incremental_peak_kib=345164 sampled_incremental_kib=345268 limit_kib=262144 elapsed_ns=983888231 requested_bytes=54982054
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS FAIL: 345268 KiB; limit 262144 KiB
+before2 7319 logical rows and complete log match REV-01
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=268048 sampled_incremental_kib=208180 limit_kib=262144 elapsed_ns=7396326525 requested_bytes=630432222
+i7_probe_enable19 0 incremental_peak_kib=345220 sampled_incremental_kib=345436 limit_kib=262144 elapsed_ns=9187981805 requested_bytes=783896277
+i7_probe_durable19 0 incremental_peak_kib=345220 sampled_incremental_kib=345452 limit_kib=262144 elapsed_ns=594060370 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=345220 sampled_incremental_kib=345452 limit_kib=262144 elapsed_ns=3919015821 requested_bytes=358999359
+i7_probe_capture19 0 incremental_peak_kib=345220 sampled_incremental_kib=345452 limit_kib=262144 elapsed_ns=116354809 requested_bytes=34350128
+i7_probe_restore19 1 incremental_peak_kib=345220 sampled_incremental_kib=345452 limit_kib=262144 elapsed_ns=3994526118 requested_bytes=358999359
+i7_probe_compare19 0 incremental_peak_kib=345220 sampled_incremental_kib=345452 limit_kib=262144 elapsed_ns=3228721491 requested_bytes=54982054
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS FAIL: 345452 KiB; limit 262144 KiB
+before3 7319 logical rows and complete log match REV-01
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=267908 sampled_incremental_kib=207964 limit_kib=262144 elapsed_ns=2312942120 requested_bytes=630432222
+i7_probe_enable19 0 incremental_peak_kib=345004 sampled_incremental_kib=345220 limit_kib=262144 elapsed_ns=3368139318 requested_bytes=783896277
+i7_probe_durable19 0 incremental_peak_kib=345004 sampled_incremental_kib=345236 limit_kib=262144 elapsed_ns=498780494 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=345004 sampled_incremental_kib=345236 limit_kib=262144 elapsed_ns=1148345556 requested_bytes=358999359
+i7_probe_capture19 0 incremental_peak_kib=345004 sampled_incremental_kib=345236 limit_kib=262144 elapsed_ns=33221638 requested_bytes=34350128
+i7_probe_restore19 1 incremental_peak_kib=345004 sampled_incremental_kib=345236 limit_kib=262144 elapsed_ns=1048627432 requested_bytes=358999359
+i7_probe_compare19 0 incremental_peak_kib=345004 sampled_incremental_kib=345236 limit_kib=262144 elapsed_ns=999369067 requested_bytes=54982054
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS FAIL: 345236 KiB; limit 262144 KiB
+after1 7319 logical rows and complete log match REV-01
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=254696 sampled_incremental_kib=194744 limit_kib=262144 elapsed_ns=4024490824 requested_bytes=629427102
+i7_probe_enable19 0 incremental_peak_kib=255080 sampled_incremental_kib=184160 limit_kib=262144 elapsed_ns=9902219306 requested_bytes=707300915
+i7_probe_durable19 0 incremental_peak_kib=255080 sampled_incremental_kib=214124 limit_kib=262144 elapsed_ns=1101024051 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=255080 sampled_incremental_kib=225196 limit_kib=262144 elapsed_ns=3700292551 requested_bytes=300974790
+i7_probe_capture19 0 incremental_peak_kib=255080 sampled_incremental_kib=227092 limit_kib=262144 elapsed_ns=437615635 requested_bytes=20213101
+i7_probe_restore19 1 incremental_peak_kib=255080 sampled_incremental_kib=238160 limit_kib=262144 elapsed_ns=4079896169 requested_bytes=300974790
+i7_probe_compare19 0 incremental_peak_kib=257004 sampled_incremental_kib=257168 limit_kib=262144 elapsed_ns=2947930591 requested_bytes=37733121
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS PASS: 257168 KiB; limit 262144 KiB
+after2 7319 logical rows and complete log match REV-01
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=254576 sampled_incremental_kib=194600 limit_kib=262144 elapsed_ns=2313281925 requested_bytes=629427102
+i7_probe_enable19 0 incremental_peak_kib=254964 sampled_incremental_kib=184016 limit_kib=262144 elapsed_ns=3151974058 requested_bytes=707300915
+i7_probe_durable19 0 incremental_peak_kib=254964 sampled_incremental_kib=213980 limit_kib=262144 elapsed_ns=332625660 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=254964 sampled_incremental_kib=225052 limit_kib=262144 elapsed_ns=1086943498 requested_bytes=300974790
+i7_probe_capture19 0 incremental_peak_kib=254964 sampled_incremental_kib=226948 limit_kib=262144 elapsed_ns=132996265 requested_bytes=20213101
+i7_probe_restore19 1 incremental_peak_kib=254964 sampled_incremental_kib=238016 limit_kib=262144 elapsed_ns=1192894033 requested_bytes=300974790
+i7_probe_compare19 0 incremental_peak_kib=256796 sampled_incremental_kib=257024 limit_kib=262144 elapsed_ns=962763989 requested_bytes=37733121
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS PASS: 257024 KiB; limit 262144 KiB
+after3 7319 logical rows and complete log match REV-01
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=254524 sampled_incremental_kib=194568 limit_kib=262144 elapsed_ns=2248972683 requested_bytes=629427102
+i7_probe_enable19 0 incremental_peak_kib=254912 sampled_incremental_kib=183984 limit_kib=262144 elapsed_ns=3259556798 requested_bytes=707300915
+i7_probe_durable19 0 incremental_peak_kib=254912 sampled_incremental_kib=213948 limit_kib=262144 elapsed_ns=357393234 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=254912 sampled_incremental_kib=225020 limit_kib=262144 elapsed_ns=1126266166 requested_bytes=300974790
+i7_probe_capture19 0 incremental_peak_kib=254912 sampled_incremental_kib=226916 limit_kib=262144 elapsed_ns=162342000 requested_bytes=20213101
+i7_probe_restore19 1 incremental_peak_kib=254912 sampled_incremental_kib=237984 limit_kib=262144 elapsed_ns=1358492921 requested_bytes=300974790
+i7_probe_compare19 0 incremental_peak_kib=256840 sampled_incremental_kib=256992 limit_kib=262144 elapsed_ns=1078057493 requested_bytes=37733121
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS PASS: 256992 KiB; limit 262144 KiB
+KiB {'before': 345268, 'before2': 345452, 'before3': 345236, 'after1': 257168, 'after2': 257024, 'after3': 256992}
+REV-01 vs worst after, saving MiB, %, margin MiB 86.2109375 25.555221046293507 4.859375
+before3 vs worst after, saving MiB, %, margin MiB 86.00390625 25.509506540453486 4.859375

@@ -1,0 +1,52 @@
+Sun Dec 27 10:08:31 UTC 2026
+Linux 6.18.64 x86_64
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+c++ (Debian 14.2.0-19) 14.2.0
+Copyright (C) 2024 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+cmake version 3.31.6
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+Python 3.12.14
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+Architecture:                            x86_64
+CPU(s):                                  3
+Model name:                              AMD EPYC 9V74 80-Core Processor
+Thread(s) per core:                      1
+Core(s) per socket:                      3
+Socket(s):                               1
+L1d cache:                               64 KiB (2 instances)
+L1i cache:                               64 KiB (2 instances)
+L2 cache:                                2 MiB (2 instances)
+L3 cache:                                32 MiB (1 instance)
+pid 5364's current affinity list: 0-2
+200000 100000
+8589934592
+4096
+/ overlay
+BUILD_TESTING:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG
+CORERPG_BUILD_CONTENT_JSON:BOOL=OFF
+CORERPG_BUILD_PSYCHOLOGY_BENCHMARK:BOOL=ON
+b514bdc898e2951020cbdca1304b75f5950d1f59
+cc5ccdbd264b6e840d5e3d2a980e52f1bf5d5fa3 121b1aaf5cf206a865a6d482932c51387544d73a Acotar la memoria de activación, captura y verificación canónica TIME19
+bfa9dd55e8ee9d140e21874e58a3245978556d9c 73633aaa0ff6e8b28c0e663e2953a9acb1accd4e Publicar evidencia I7-C y el bloqueo C07 de G7
+d3bed0aae020aaf215e37fdfb3598db79a097bd9 10bd5018fddcff0311e31c37b7acac0ea463f750 cc5ccdbd264b6e840d5e3d2a980e52f1bf5d5fa3 121b1aaf5cf206a865a6d482932c51387544d73a
+a7b661ce2788d7e94743b981a3d656b3b794725f9c888babd478f2050dbbfb4a  /workspace/scratch/legacy/tests/corerpg_psychology_benchmark
+061cf5f5f8f0e06e16a56d63e3ca92c98142cbed2914b4c355e82e001a3ddd4b  /workspace/scratch/build/tests/corerpg_psychology_benchmark
+40ebcebbf0ef103ebfa6fe85bad75275c386f8e18c8cf06b01ccc6c4824cfba9  /workspace/scratch/base_diag/diag
+a733892316fa35343128c40b9202d01b74b47241c1c67063f3a5eb387f61c94e  /workspace/scratch/after_diag/diag
+69edbc8495848c0447dc67ca3c5ff76d353e13195001a1bfe0d301d4835ec407  /workspace/scratch/old.a
+50c45bdde7d7137d4c570486941a1d27400e2aa85fcbae219871a13b09fb29e4  /workspace/scratch/build/libCoreRPG.a

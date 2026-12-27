@@ -1,0 +1,15 @@
+scenario prefixes deferred final_ids final_bytes
+0 50 8 26 12216
+1 29 4 16 9814
+2 70 4 36 14462
+3 106 6 57 19264
+4 70 3 39 15516
+5 64 3 33 13151
+6 8 0 4 6808
+7 99 15 52 17421
+8 145 18 73 21944
+9 28 4 15 9666
+10 50 9 25 12248
+PASS CRC32C, IDs, retained receipts, references, votes, intervals, credits and ACK 793
+PASS H1 writer, charges and work
+PASS allocation cuts 4258 publication cases 6344

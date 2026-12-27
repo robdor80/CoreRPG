@@ -1,0 +1,53 @@
+https://github.com/robdor80/CoreRPG/actions/runs/52092090409/job/161073011359 Core-only Release / Linux GCC success
+2026-12-27T10:09:32.0227556Z 100% tests passed out of 800
+2026-12-27T10:09:32.0228022Z Total Test time (real) =   5.70 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092090409/job/161073011604 Core-only Release / Windows MSVC success
+2026-12-27T10:12:18.9822048Z 100% tests passed out of 800
+2026-12-27T10:12:18.9824631Z Total Test time (real) =  11.94 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092090409/job/161073011623 Linux / GCC success
+2026-12-27T10:12:34.2484079Z 100% tests passed out of 921
+2026-12-27T10:12:34.2484410Z Total Test time (real) =  17.07 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092090409/job/161073011634 Linux GCC / ASan + UBSan success
+2026-12-27T10:16:57.1933917Z 100% tests passed out of 800
+2026-12-27T10:16:57.1934257Z Total Test time (real) = 234.65 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092090409/job/161073011657 Windows / MSVC success
+2026-12-27T10:10:43.6725391Z 599/921 Test #599: ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt .................................................................***Skipped   0.01 sec
+2026-12-27T10:11:12.8606519Z 100% tests passed out of 921
+2026-12-27T10:11:12.8606957Z Total Test time (real) =  46.86 sec
+2026-12-27T10:11:12.8607261Z The following tests did not run:
+2026-12-27T10:11:12.8608225Z 	599 - ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt (Skipped)
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092090409/job/161073011682 Linux GCC / ContentJson external pack ASan + UBSan success
+2026-12-27T10:14:29.0102901Z 100% tests passed out of 921
+2026-12-27T10:14:29.0103197Z Total Test time (real) = 218.42 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092093896/job/161073022451 Linux GCC / ContentJson external pack ASan + UBSan success
+2026-12-27T10:15:55.3899431Z 100% tests passed out of 921
+2026-12-27T10:15:55.3899856Z Total Test time (real) = 252.21 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092093896/job/161073022637 Linux GCC / ASan + UBSan success
+2026-12-27T10:17:54.3149049Z 100% tests passed out of 800
+2026-12-27T10:17:54.3149525Z Total Test time (real) = 298.01 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092093896/job/161073022667 Windows / MSVC success
+2026-12-27T10:15:18.2417542Z 599/921 Test #599: ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt .................................................................***Skipped   0.01 sec
+2026-12-27T10:16:09.3139259Z 100% tests passed out of 921
+2026-12-27T10:16:09.3140083Z Total Test time (real) =  77.49 sec
+2026-12-27T10:16:09.3140525Z The following tests did not run:
+2026-12-27T10:16:09.3143221Z 	599 - ContentPackLoaderFilesystemTest.ReportsUnreadableManifestWhenPlatformEnforcesIt (Skipped)
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092093896/job/161073022694 Core-only Release / Windows MSVC success
+2026-12-27T10:14:16.9326288Z 100% tests passed out of 800
+2026-12-27T10:14:16.9326713Z Total Test time (real) =  15.54 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092093896/job/161073022721 Linux / GCC success
+2026-12-27T10:12:19.7294907Z 100% tests passed out of 921
+2026-12-27T10:12:19.7295291Z Total Test time (real) =  24.04 sec
+
+https://github.com/robdor80/CoreRPG/actions/runs/52092093896/job/161073022740 Core-only Release / Linux GCC success
+2026-12-27T10:08:09.9935186Z 100% tests passed out of 800
+2026-12-27T10:08:09.9935536Z Total Test time (real) =   4.07 sec

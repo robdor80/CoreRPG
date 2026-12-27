@@ -1,0 +1,583 @@
+[  1%] Built target gtest
+[  3%] Built target gtest_main
+[ 33%] Built target CoreRPG
+[ 34%] Building CXX object tests/CMakeFiles/corerpg_history_process.dir/history_process.cpp.o
+[ 35%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/agenda_i2_test.cpp.o
+[ 35%] Linking CXX executable corerpg_history_process
+[ 35%] Built target corerpg_history_process
+[ 35%] Building CXX object tests/CMakeFiles/corerpg_timeline_allocation_tests.dir/timeline_allocation_test.cpp.o
+[ 35%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/agenda_i3_test.cpp.o
+[ 36%] Linking CXX executable corerpg_timeline_allocation_tests
+[ 36%] Built target corerpg_timeline_allocation_tests
+[ 37%] Building CXX object tests/CMakeFiles/corerpg_typed_schema_allocation_tests.dir/typed_schema_allocation_test.cpp.o
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedStateAllocation_ActivationAndEffectStagingRemainAtomicAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/typed_schema_allocation_test.cpp:141:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+  141 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+In file included from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-printers.h:122,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-matchers.h:49,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-death-test-internal.h:47,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-death-test.h:43,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:64,
+                 from /workspace/CoreRPG/tests/typed_schema_allocation_test.cpp:5:
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedStateAllocation_ActivationAndEffectStagingRemainAtomicAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedStateAllocation_RestoreLeavesAllThreeDestinationsUnchangedAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/typed_schema_allocation_test.cpp:141:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+  141 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedStateAllocation_RestoreLeavesAllThreeDestinationsUnchangedAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedSchemaAllocation_EveryFailedBuildLeavesExistingRegistryUsableAndReturnsNoRegistry_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/typed_schema_allocation_test.cpp:141:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+  141 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedSchemaAllocation_EveryFailedBuildLeavesExistingRegistryUsableAndReturnsNoRegistry_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedSchemaAllocation_PreflightAndRegistryReadsDoNotAllocate_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/typed_schema_allocation_test.cpp:141:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+  141 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::TypedSchemaAllocation_PreflightAndRegistryReadsDoNotAllocate_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+[ 38%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/agenda_i4_test.cpp.o
+[ 38%] Linking CXX executable corerpg_typed_schema_allocation_tests
+[ 38%] Built target corerpg_typed_schema_allocation_tests
+[ 39%] Building CXX object tests/CMakeFiles/corerpg_typed_state_process.dir/typed_state_process.cpp.o
+[ 39%] Linking CXX executable corerpg_typed_state_process
+[ 39%] Built target corerpg_typed_state_process
+[ 39%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/agenda_test.cpp.o
+[ 40%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/composite_effects_test.cpp.o
+In file included from /usr/include/c++/14/vector:72,
+                 from /workspace/CoreRPG/include/corerpg/world_state.hpp:13,
+                 from /workspace/CoreRPG/include/corerpg/persistence.hpp:4,
+                 from /workspace/CoreRPG/include/corerpg/campaign_persistence.hpp:2,
+                 from /workspace/CoreRPG/tests/fixtures/agenda_fixture.hpp:3,
+                 from /workspace/CoreRPG/tests/fixtures/agenda_typed_fixture.hpp:3,
+                 from /workspace/CoreRPG/tests/composite_effects_test.cpp:1:
+In member function 'constexpr std::vector<_Tp, _Alloc>::reference std::vector<_Tp, _Alloc>::emplace_back(_Args&& ...) [with _Args = {corerpg::typed::DependencyRule}; _Tp = corerpg::typed::DependencyRule; _Alloc = std::allocator<corerpg::typed::DependencyRule>]',
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::push_back(value_type&&) [with _Tp = corerpg::typed::DependencyRule; _Alloc = std::allocator<corerpg::typed::DependencyRule>]' at /usr/include/c++/14/bits/stl_vector.h:1301:21,
+    inlined from 'virtual void {anonymous}::CompositeEffects_ProjectionValidatesContractAndKeepsProfileIdentity_Test::TestBody()' at /workspace/CoreRPG/tests/composite_effects_test.cpp:567:51:
+/usr/include/c++/14/bits/vector.tcc:114:27: warning: '*(std::vector<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >*)((char*)&invalid + offsetof(corerpg::typed::Profile, corerpg::typed::Profile::dependency_projection.std::optional<corerpg::typed::DependencyProjection>::<unnamed>.std::_Optional_base<corerpg::typed::DependencyProjection, false, false>::_M_payload.std::_Optional_payload<corerpg::typed::DependencyProjection, false, false, false>::<unnamed>.std::_Optional_payload<corerpg::typed::DependencyProjection, true, false, false>::<unnamed>.std::_Optional_payload_base<corerpg::typed::DependencyProjection>::_M_payload) + 8).std::vector<corerpg::typed::DependencyRule>::std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_M_impl.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl::std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl_data.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl_data::_M_finish' may be used uninitialized [-Wmaybe-uninitialized]
+  114 |         if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+      |             ~~~~~~~~~~~~~~^~~~~~~~~
+/workspace/CoreRPG/tests/composite_effects_test.cpp: In member function 'virtual void {anonymous}::CompositeEffects_ProjectionValidatesContractAndKeepsProfileIdentity_Test::TestBody()':
+/workspace/CoreRPG/tests/composite_effects_test.cpp:558:10: note: 'invalid' declared here
+  558 |     auto invalid = original.config;
+      |          ^~~~~~~
+In member function 'constexpr std::vector<_Tp, _Alloc>::reference std::vector<_Tp, _Alloc>::emplace_back(_Args&& ...) [with _Args = {corerpg::typed::DependencyRule}; _Tp = corerpg::typed::DependencyRule; _Alloc = std::allocator<corerpg::typed::DependencyRule>]',
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::push_back(value_type&&) [with _Tp = corerpg::typed::DependencyRule; _Alloc = std::allocator<corerpg::typed::DependencyRule>]' at /usr/include/c++/14/bits/stl_vector.h:1301:21,
+    inlined from 'virtual void {anonymous}::CompositeEffects_ProjectionValidatesContractAndKeepsProfileIdentity_Test::TestBody()' at /workspace/CoreRPG/tests/composite_effects_test.cpp:567:51:
+/usr/include/c++/14/bits/vector.tcc:114:54: warning: '*(std::vector<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >*)((char*)&invalid + offsetof(corerpg::typed::Profile, corerpg::typed::Profile::dependency_projection.std::optional<corerpg::typed::DependencyProjection>::<unnamed>.std::_Optional_base<corerpg::typed::DependencyProjection, false, false>::_M_payload.std::_Optional_payload<corerpg::typed::DependencyProjection, false, false, false>::<unnamed>.std::_Optional_payload<corerpg::typed::DependencyProjection, true, false, false>::<unnamed>.std::_Optional_payload_base<corerpg::typed::DependencyProjection>::_M_payload) + 8).std::vector<corerpg::typed::DependencyRule>::std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_M_impl.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl::std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl_data.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl_data::_M_end_of_storage' may be used uninitialized [-Wmaybe-uninitialized]
+  114 |         if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+      |                                        ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/workspace/CoreRPG/tests/composite_effects_test.cpp: In member function 'virtual void {anonymous}::CompositeEffects_ProjectionValidatesContractAndKeepsProfileIdentity_Test::TestBody()':
+/workspace/CoreRPG/tests/composite_effects_test.cpp:558:10: note: 'invalid' declared here
+  558 |     auto invalid = original.config;
+      |          ^~~~~~~
+In file included from /usr/include/c++/14/vector:66:
+In member function 'constexpr void std::vector<_Tp, _Alloc>::pop_back() [with _Tp = corerpg::typed::DependencyRule; _Alloc = std::allocator<corerpg::typed::DependencyRule>]',
+    inlined from 'virtual void {anonymous}::CompositeEffects_ProjectionValidatesContractAndKeepsProfileIdentity_Test::TestBody()' at /workspace/CoreRPG/tests/composite_effects_test.cpp:571:50:
+/usr/include/c++/14/bits/stl_vector.h:1327:25: warning: '*(std::vector<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >*)((char*)&changed + offsetof(corerpg::typed::Profile, corerpg::typed::Profile::dependency_projection.std::optional<corerpg::typed::DependencyProjection>::<unnamed>.std::_Optional_base<corerpg::typed::DependencyProjection, false, false>::_M_payload.std::_Optional_payload<corerpg::typed::DependencyProjection, false, false, false>::<unnamed>.std::_Optional_payload<corerpg::typed::DependencyProjection, true, false, false>::<unnamed>.std::_Optional_payload_base<corerpg::typed::DependencyProjection>::_M_payload) + 8).std::vector<corerpg::typed::DependencyRule>::std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_M_impl.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl::std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl_data.std::_Vector_base<corerpg::typed::DependencyRule, std::allocator<corerpg::typed::DependencyRule> >::_Vector_impl_data::_M_finish' may be used uninitialized [-Wmaybe-uninitialized]
+ 1327 |         --this->_M_impl._M_finish;
+      |           ~~~~~~~~~~~~~~^~~~~~~~~
+/workspace/CoreRPG/tests/composite_effects_test.cpp: In member function 'virtual void {anonymous}::CompositeEffects_ProjectionValidatesContractAndKeepsProfileIdentity_Test::TestBody()':
+/workspace/CoreRPG/tests/composite_effects_test.cpp:570:10: note: 'changed' declared here
+  570 |     auto changed = original.config;
+      |          ^~~~~~~
+[ 41%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/history_test.cpp.o
+[ 41%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/procedural_admission_test.cpp.o
+[ 42%] Building CXX object tests/CMakeFiles/corerpg_procedural_admission_process.dir/procedural_admission_process.cpp.o
+[ 42%] Linking CXX executable corerpg_procedural_admission_process
+[ 42%] Built target corerpg_procedural_admission_process
+[ 43%] Building CXX object tests/CMakeFiles/corerpg_procedural_reserves_process.dir/procedural_reserves_process.cpp.o
+[ 43%] Linking CXX executable corerpg_procedural_reserves_process
+[ 43%] Built target corerpg_procedural_reserves_process
+[ 43%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/procedural_composition_test.cpp.o
+[ 44%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/procedural_preview_test.cpp.o
+[ 45%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/procedural_reserves_test.cpp.o
+[ 46%] Building CXX object tests/CMakeFiles/corerpg_procedural_composition_process.dir/procedural_composition_process.cpp.o
+[ 47%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/procedural_test.cpp.o
+[ 47%] Linking CXX executable corerpg_procedural_composition_process
+[ 47%] Built target corerpg_procedural_composition_process
+[ 48%] Building CXX object tests/CMakeFiles/corerpg_procedural_universes_process.dir/procedural_universes_process.cpp.o
+[ 49%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/timeline_test.cpp.o
+In file included from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:71,
+                 from /workspace/CoreRPG/tests/timeline_test.cpp:2:
+/workspace/CoreRPG/tests/timeline_test.cpp: In member function 'virtual void {anonymous}::TimelineTest_KnowledgeAndFutureRngSurviveNewSession_Test::TestBody()':
+/workspace/CoreRPG/tests/timeline_test.cpp:94:31: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   94 |     ASSERT_EQ(world.learn_fact(ship,{other}),KnowledgeChange::applied);
+      |               ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+/workspace/CoreRPG/tests/timeline_test.cpp:94:31: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 49%] Linking CXX executable corerpg_procedural_universes_process
+[ 49%] Built target corerpg_procedural_universes_process
+[ 50%] Building CXX object tests/CMakeFiles/corerpg_admission_benchmark.dir/__/benchmarks/procedural-admission/benchmark.cpp.o
+[ 50%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/typed_save_budget_test.cpp.o
+[ 51%] Building CXX object tests/CMakeFiles/corerpg_tests.dir/typed_state_test.cpp.o
+In file included from /workspace/CoreRPG/include/corerpg/context_builder.hpp:3,
+                 from /workspace/CoreRPG/tests/typed_state_test.cpp:4:
+/workspace/CoreRPG/include/corerpg/visibility.hpp: In member function 'bool corerpg::ObserverView::knows(corerpg::EntityId) const':
+/workspace/CoreRPG/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   66 |     [[nodiscard]] bool knows(EntityId entity) const noexcept { return find({entity}) != nullptr; }
+      |                                                                       ~~~~^~~~~~~~~~
+/workspace/CoreRPG/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+In file included from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:71,
+                 from /workspace/CoreRPG/tests/typed_state_test.cpp:9:
+/workspace/CoreRPG/tests/typed_state_test.cpp: In constructor '{anonymous}::Campaign::Campaign()':
+/workspace/CoreRPG/tests/typed_state_test.cpp:30:35: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   30 |         EXPECT_EQ(world.learn_fact(unregistered, {actor}), KnowledgeChange::applied);
+      |                   ~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/workspace/CoreRPG/tests/typed_state_test.cpp:30:35: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+/workspace/CoreRPG/tests/typed_state_test.cpp: In member function 'virtual void {anonymous}::TypedState_LegacyMutationEntrypointsCannotBypassProfile_Test::TestBody()':
+/workspace/CoreRPG/tests/typed_state_test.cpp:200:33: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+  200 |     EXPECT_EQ(c.world.learn_fact(actor, {second}), KnowledgeChange::profile_requires_transaction);
+      |               ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/workspace/CoreRPG/tests/typed_state_test.cpp:200:33: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+/workspace/CoreRPG/tests/typed_state_test.cpp:201:34: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+  201 |     EXPECT_EQ(c.world.revoke_fact(unregistered, {actor}), KnowledgeChange::profile_requires_transaction);
+      |               ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/workspace/CoreRPG/tests/typed_state_test.cpp:201:34: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 51%] Linking CXX executable corerpg_admission_benchmark
+[ 51%] Built target corerpg_admission_benchmark
+[ 51%] Building CXX object tests/CMakeFiles/corerpg_composite_process.dir/composite_process.cpp.o
+[ 52%] Linking CXX executable corerpg_composite_process
+[ 52%] Built target corerpg_composite_process
+[ 52%] Linking CXX executable corerpg_world_state_allocation_tests
+[ 53%] Built target corerpg_world_state_allocation_tests
+[ 54%] Building CXX object tests/CMakeFiles/corerpg_persistence_allocation_tests.dir/persistence_allocation_test.cpp.o
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::CompositeAllocation_EveryStagingFailurePreservesWorldAndTheNextId_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+In file included from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-printers.h:122,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-matchers.h:49,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-death-test-internal.h:47,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-death-test.h:43,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:64,
+                 from /workspace/CoreRPG/tests/persistence_allocation_test.cpp:5:
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::CompositeAllocation_EveryStagingFailurePreservesWorldAndTheNextId_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::CompositeAllocation_EveryRestoreFailurePreservesThePublishedCampaign_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::CompositeAllocation_EveryRestoreFailurePreservesThePublishedCampaign_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+/workspace/CoreRPG/tests/typed_state_test.cpp: In member function 'virtual void {anonymous}::TypedPersistence_MalformedTransactionsAndSavesNeverReplaceDestination_Test::TestBody()':
+/workspace/CoreRPG/tests/typed_state_test.cpp:375:25: warning: array subscript -9 is outside array bounds of 'unsigned char []' [-Warray-bounds=]
+  375 |     bad[bad.size() - 9] = 2; // bool encoding, before the two CRCs
+In file included from /usr/include/x86_64-linux-gnu/c++/14/bits/c++allocator.h:33,
+                 from /usr/include/c++/14/bits/allocator.h:46,
+                 from /usr/include/c++/14/bits/stl_tree.h:64,
+                 from /usr/include/c++/14/map:62,
+                 from /workspace/CoreRPG/include/corerpg/random_streams.hpp:7,
+                 from /workspace/CoreRPG/include/corerpg/persistence.hpp:3,
+                 from /workspace/CoreRPG/include/corerpg/campaign_persistence.hpp:2,
+                 from /workspace/CoreRPG/tests/fixtures/typed_campaign_fixture.hpp:3,
+                 from /workspace/CoreRPG/tests/typed_state_test.cpp:1:
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = unsigned char]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_Up> >::allocate(allocator_type&, size_type) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_create_storage(std::size_t) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:398:44,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::_Vector_base(std::size_t, const allocator_type&) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:334:26,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(const std::vector<_Tp, _Alloc>&) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:603:61,
+    inlined from 'virtual void {anonymous}::TypedPersistence_MalformedTransactionsAndSavesNeverReplaceDestination_Test::TestBody()' at /workspace/CoreRPG/tests/typed_state_test.cpp:366:16:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: at offset -9 into object of size [1, 9223372036854775807] allocated by 'operator new'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: at offset -9 into object of size [1, 9223372036854775807] allocated by 'operator new'
+/workspace/CoreRPG/tests/typed_state_test.cpp: In member function 'virtual void {anonymous}::TypedPersistence_MalformedTransactionsAndSavesNeverReplaceDestination_Test::TestBody()':
+/workspace/CoreRPG/tests/typed_state_test.cpp:375:25: warning: array subscript -8 is outside array bounds of 'unsigned char []' [-Warray-bounds=]
+  375 |     bad[bad.size() - 9] = 2; // bool encoding, before the two CRCs
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = unsigned char]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_Up> >::allocate(allocator_type&, size_type) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_create_storage(std::size_t) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:398:44,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::_Vector_base(std::size_t, const allocator_type&) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:334:26,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(const std::vector<_Tp, _Alloc>&) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:603:61,
+    inlined from 'virtual void {anonymous}::TypedPersistence_MalformedTransactionsAndSavesNeverReplaceDestination_Test::TestBody()' at /workspace/CoreRPG/tests/typed_state_test.cpp:366:16:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: at offset -8 into object of size [1, 9223372036854775807] allocated by 'operator new'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: at offset -8 into object of size [1, 9223372036854775807] allocated by 'operator new'
+[ 55%] Linking CXX executable corerpg_tests
+[ 70%] Built target corerpg_tests
+[ 70%] Linking CXX executable corerpg_entity_structure_allocation_tests
+[ 71%] Built target corerpg_entity_structure_allocation_tests
+[ 71%] Linking CXX executable corerpg_action_allocation_tests
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_ExternalMetadataAndLoadPreserveDestinationsAtEveryAllocationFailure_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_ExternalMetadataAndLoadPreserveDestinationsAtEveryAllocationFailure_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_CapturePreservesSourceAtEveryAllocationFailure_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_CapturePreservesSourceAtEveryAllocationFailure_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_SerializePreservesInputsAtEveryAllocationFailure_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_SerializePreservesInputsAtEveryAllocationFailure_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_DeserializePublishesNothingAtEveryAllocationFailure_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_DeserializePublishesNothingAtEveryAllocationFailure_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_RestorePreservesBothDestinationsAtEveryAllocationFailure_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_RestorePreservesBothDestinationsAtEveryAllocationFailure_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_LoadPreservesBothDestinationsAtEveryAllocationFailure_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/persistence_allocation_test.cpp:54:14: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   54 |     std::free(allocation);
+      |     ~~~~~~~~~^~~~~~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::PersistenceAllocationTest_LoadPreservesBothDestinationsAtEveryAllocationFailure_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+[ 72%] Built target corerpg_action_allocation_tests
+[ 73%] Linking CXX executable corerpg_knowledge_allocation_tests
+[ 73%] Linking CXX executable corerpg_persistence_allocation_tests
+[ 73%] Built target corerpg_knowledge_allocation_tests
+[ 74%] Linking CXX executable corerpg_inspector_allocation_tests
+[ 74%] Built target corerpg_persistence_allocation_tests
+[ 74%] Linking CXX executable corerpg_context_host_example
+[ 75%] Built target corerpg_context_host_example
+[ 75%] Built target corerpg_inspector_allocation_tests
+[ 76%] Linking CXX executable corerpg_context_allocation_tests
+[ 77%] Building CXX object tests/CMakeFiles/corerpg_procedural_allocation_tests.dir/procedural_allocation_test.cpp.o
+[ 77%] Built target corerpg_context_allocation_tests
+[ 77%] Building CXX object tests/CMakeFiles/corerpg_agenda_process.dir/agenda_process.cpp.o
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_CapabilityIdCopyAssignmentPreservesIdentityAndManifestInput_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+In file included from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-printers.h:122,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-matchers.h:49,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-death-test-internal.h:47,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest-death-test.h:43,
+                 from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/gtest.h:64,
+                 from /workspace/CoreRPG/tests/procedural_allocation_test.cpp:5:
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_CapabilityIdCopyAssignmentPreservesIdentityAndManifestInput_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_RecipeIdCopyAssignmentPreservesIdentity_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_RecipeIdCopyAssignmentPreservesIdentity_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_RecipeRefCopyAssignmentPreservesAllFieldsAndManifestInput_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_RecipeRefCopyAssignmentPreservesAllFieldsAndManifestInput_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_KeyCopyAssignmentPreservesTupleAndSeed_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_KeyCopyAssignmentPreservesTupleAndSeed_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_ValidatedManifestOwnershipTransfersWithoutAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_ValidatedManifestOwnershipTransfersWithoutAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_CapabilityBuildReturnsNoPartialResultAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_CapabilityBuildReturnsNoPartialResultAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_RecipeBuildReturnsNoPartialResultAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_RecipeBuildReturnsNoPartialResultAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_SeedDerivationAndOversizedIdentityUseNoAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAllocation_SeedDerivationAndOversizedIdentityUseNoAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAdmissionAllocation_BootstrapPreservesAllDestinationsAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAdmissionAllocation_BootstrapPreservesAllDestinationsAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAdmissionAllocation_RestorePreservesAllDestinationsAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAdmissionAllocation_RestorePreservesAllDestinationsAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAdmissionAllocation_MixedAdmissionPreservesPublishedStateAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralAdmissionAllocation_MixedAdmissionPreservesPublishedStateAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralReservesAllocation_DeclarationAndMaterializationAreTransactionalAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralReservesAllocation_DeclarationAndMaterializationAreTransactionalAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralReservesAllocation_RestorePreservesAllDestinationsAtEveryAllocation_Test]' at /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h: In member function 'testing::Test* testing::internal::TestFactoryImpl<TestClass>::CreateTest() [with TestClass = {anonymous}::ProceduralReservesAllocation_RestorePreservesAllDestinationsAtEveryAllocation_Test]':
+/workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/include/gtest/internal/gtest-internal.h:456:40: note: returned from 'void* operator new(std::size_t)'
+  456 |   Test* CreateTest() override { return new TestClass; }
+      |                                        ^~~~~~~~~~~~~
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'void std::__new_allocator<_Tp>::deallocate(_Tp*, size_type) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/new_allocator.h:172:26,
+    inlined from 'constexpr void std::allocator< <template-parameter-1-1> >::deallocate(_Tp*, std::size_t) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/allocator.h:208:35,
+    inlined from 'static constexpr void std::allocator_traits<std::allocator<_CharT> >::deallocate(allocator_type&, pointer, size_type) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/alloc_traits.h:550:23,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_deallocate(pointer, std::size_t) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:389:19,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::~_Vector_base() [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:368:15,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(size_type, const value_type&, const allocator_type&) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:572:43,
+    inlined from 'virtual void {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test::TestBody()' at /workspace/CoreRPG/tests/procedural_allocation_test.cpp:241:69:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+In file included from /usr/include/x86_64-linux-gnu/c++/14/bits/c++allocator.h:33,
+                 from /usr/include/c++/14/bits/allocator.h:46,
+                 from /usr/include/c++/14/string:43,
+                 from /workspace/CoreRPG/include/corerpg/pack_id.hpp:5,
+                 from /workspace/CoreRPG/include/corerpg/definition_id.hpp:3,
+                 from /workspace/CoreRPG/include/corerpg/procedural.hpp:3,
+                 from /workspace/CoreRPG/tests/procedural_allocation_test.cpp:1:
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = corerpg::CapabilityDescriptor]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_CharT> >::allocate(allocator_type&, size_type) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_create_storage(std::size_t) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:398:44,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::_Vector_base(std::size_t, const allocator_type&) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:334:26,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(size_type, const value_type&, const allocator_type&) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:571:47,
+    inlined from 'virtual void {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test::TestBody()' at /workspace/CoreRPG/tests/procedural_allocation_test.cpp:241:69:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: returned from 'void* operator new(std::size_t)'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'void std::__new_allocator<_Tp>::deallocate(_Tp*, size_type) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >]' at /usr/include/c++/14/bits/new_allocator.h:172:26,
+    inlined from 'constexpr void std::allocator< <template-parameter-1-1> >::deallocate(_Tp*, std::size_t) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >]' at /usr/include/c++/14/bits/allocator.h:208:35,
+    inlined from 'static constexpr void std::allocator_traits<std::allocator<_CharT> >::deallocate(allocator_type&, pointer, size_type) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >]' at /usr/include/c++/14/bits/alloc_traits.h:550:23,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_deallocate(pointer, std::size_t) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:389:19,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::~_Vector_base() [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:368:15,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(size_type, const value_type&, const allocator_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:572:43,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::_M_fill_assign(std::size_t, const value_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/vector.tcc:278:11,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::_M_fill_assign(std::size_t, const value_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/vector.tcc:270:5,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::assign(size_type, const value_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:809:23,
+    inlined from 'virtual void {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test::TestBody()' at /workspace/CoreRPG/tests/procedural_allocation_test.cpp:250:31:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_CharT> >::allocate(allocator_type&, size_type) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_create_storage(std::size_t) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:398:44,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::_Vector_base(std::size_t, const allocator_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:334:26,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(size_type, const value_type&, const allocator_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:571:47,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::_M_fill_assign(std::size_t, const value_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/vector.tcc:278:11,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::_M_fill_assign(std::size_t, const value_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/vector.tcc:270:5,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::assign(size_type, const value_type&) [with _Tp = corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> >; _Alloc = std::allocator<corerpg::ProceduralDependency<corerpg::ProceduralId<corerpg::ProceduralIdKind::capability> > >]' at /usr/include/c++/14/bits/stl_vector.h:809:23,
+    inlined from 'virtual void {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test::TestBody()' at /workspace/CoreRPG/tests/procedural_allocation_test.cpp:250:31:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: returned from 'void* operator new(std::size_t)'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'void std::__new_allocator<_Tp>::deallocate(_Tp*, size_type) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/new_allocator.h:172:26,
+    inlined from 'constexpr void std::allocator< <template-parameter-1-1> >::deallocate(_Tp*, std::size_t) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/allocator.h:208:35,
+    inlined from 'static constexpr void std::allocator_traits<std::allocator<_CharT> >::deallocate(allocator_type&, pointer, size_type) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/alloc_traits.h:550:23,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_deallocate(pointer, std::size_t) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:389:19,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::~_Vector_base() [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:368:15,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::~vector() [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:738:7,
+    inlined from 'virtual void {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test::TestBody()' at /workspace/CoreRPG/tests/procedural_allocation_test.cpp:266:1:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = corerpg::CapabilityDescriptor]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_CharT> >::allocate(allocator_type&, size_type) [with _Tp = corerpg::CapabilityDescriptor]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_create_storage(std::size_t) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:398:44,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::_Vector_base(std::size_t, const allocator_type&) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:334:26,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(size_type, const value_type&, const allocator_type&) [with _Tp = corerpg::CapabilityDescriptor; _Alloc = std::allocator<corerpg::CapabilityDescriptor>]' at /usr/include/c++/14/bits/stl_vector.h:571:47,
+    inlined from 'virtual void {anonymous}::ProceduralAllocation_LimitsAndInvalidCatalogAreRejectedBeforeAllocating_Test::TestBody()' at /workspace/CoreRPG/tests/procedural_allocation_test.cpp:241:69:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: returned from 'void* operator new(std::size_t)'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+In function 'void operator delete(void*, std::size_t)',
+    inlined from 'void std::__new_allocator<_Tp>::deallocate(_Tp*, size_type) [with _Tp = corerpg::ContentDefinitionInput]' at /usr/include/c++/14/bits/new_allocator.h:172:26,
+    inlined from 'constexpr void std::allocator< <template-parameter-1-1> >::deallocate(_Tp*, std::size_t) [with _Tp = corerpg::ContentDefinitionInput]' at /usr/include/c++/14/bits/allocator.h:208:35,
+    inlined from 'static constexpr void std::allocator_traits<std::allocator<_CharT> >::deallocate(allocator_type&, pointer, size_type) [with _Tp = corerpg::ContentDefinitionInput]' at /usr/include/c++/14/bits/alloc_traits.h:550:23,
+    inlined from 'constexpr void std::_Vector_base<_Tp, _Alloc>::_M_deallocate(pointer, std::size_t) [with _Tp = corerpg::ContentDefinitionInput; _Alloc = std::allocator<corerpg::ContentDefinitionInput>]' at /usr/include/c++/14/bits/stl_vector.h:389:19,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::~_Vector_base() [with _Tp = corerpg::ContentDefinitionInput; _Alloc = std::allocator<corerpg::ContentDefinitionInput>]' at /usr/include/c++/14/bits/stl_vector.h:368:15,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(std::initializer_list<_Tp>, const allocator_type&) [with _Tp = corerpg::ContentDefinitionInput; _Alloc = std::allocator<corerpg::ContentDefinitionInput>]' at /usr/include/c++/14/bits/stl_vector.h:684:7,
+    inlined from 'corerpg::CatalogBuildResult admission_fixture::make_catalog()' at /workspace/CoreRPG/tests/fixtures/procedural_admission_fixture.hpp:58:102:
+/workspace/CoreRPG/tests/procedural_allocation_test.cpp:47:69: warning: 'void free(void*)' called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]
+   47 | void operator delete(void* memory, std::size_t) noexcept { std::free(memory); }
+      |                                                            ~~~~~~~~~^~~~~~~~
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = corerpg::ContentDefinitionInput]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = corerpg::ContentDefinitionInput]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_CharT> >::allocate(allocator_type&, size_type) [with _Tp = corerpg::ContentDefinitionInput]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = corerpg::ContentDefinitionInput; _Alloc = std::allocator<corerpg::ContentDefinitionInput>]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::_M_range_initialize(_ForwardIterator, _ForwardIterator, std::forward_iterator_tag) [with _ForwardIterator = const corerpg::ContentDefinitionInput*; _Tp = corerpg::ContentDefinitionInput; _Alloc = std::allocator<corerpg::ContentDefinitionInput>]' at /usr/include/c++/14/bits/stl_vector.h:1694:25,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::vector(std::initializer_list<_Tp>, const allocator_type&) [with _Tp = corerpg::ContentDefinitionInput; _Alloc = std::allocator<corerpg::ContentDefinitionInput>]' at /usr/include/c++/14/bits/stl_vector.h:682:21,
+    inlined from 'corerpg::CatalogBuildResult admission_fixture::make_catalog()' at /workspace/CoreRPG/tests/fixtures/procedural_admission_fixture.hpp:58:102:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: returned from 'void* operator new(std::size_t)'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+[ 78%] Linking CXX executable corerpg_agenda_process
+[ 78%] Built target corerpg_agenda_process
+[ 79%] Building CXX object tests/CMakeFiles/corerpg_agenda_benchmark.dir/__/benchmarks/dynamic-universe/agenda_i1.cpp.o
+[ 79%] Linking CXX executable corerpg_procedural_allocation_tests
+[ 79%] Built target corerpg_procedural_allocation_tests
+[ 79%] Building CXX object tests/CMakeFiles/corerpg_commitment_benchmark.dir/__/benchmarks/dynamic-universe/agenda_i4.cpp.o
+[ 80%] Linking CXX executable corerpg_agenda_benchmark
+[ 80%] Built target corerpg_agenda_benchmark
+[ 80%] Building CXX object tests/CMakeFiles/corerpg_psychology_tests.dir/psychology_test.cpp.o
+[ 81%] Linking CXX executable corerpg_commitment_benchmark
+[ 81%] Built target corerpg_commitment_benchmark
+[ 81%] Building CXX object tests/CMakeFiles/corerpg_psychology_process.dir/psychology_process.cpp.o
+[ 82%] Linking CXX executable corerpg_psychology_process
+[ 82%] Built target corerpg_psychology_process
+[ 83%] Building CXX object tests/CMakeFiles/corerpg_psychology_allocation.dir/psychology_allocation.cpp.o
+[ 84%] Linking CXX executable corerpg_psychology_tests
+[ 84%] Built target corerpg_psychology_tests
+[ 85%] Building CXX object tests/CMakeFiles/corerpg_memory_tests.dir/memory_test.cpp.o
+[ 86%] Linking CXX executable corerpg_psychology_allocation
+[ 86%] Built target corerpg_psychology_allocation
+[ 87%] Building CXX object tests/CMakeFiles/corerpg_social_tests.dir/social_test.cpp.o
+[ 87%] Linking CXX executable corerpg_memory_tests
+[ 87%] Built target corerpg_memory_tests
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_social_process.dir/social_process.cpp.o
+[ 88%] Linking CXX executable corerpg_social_tests
+[ 88%] Built target corerpg_social_tests
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/activity_test.cpp.o
+[ 88%] Linking CXX executable corerpg_social_process
+[ 88%] Built target corerpg_social_process
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_logistics_receipt_process.dir/logistics_receipt_process.cpp.o
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/continuity_test.cpp.o
+[ 89%] Linking CXX executable corerpg_logistics_receipt_process
+[ 89%] Built target corerpg_logistics_receipt_process
+[ 90%] Building CXX object tests/CMakeFiles/corerpg_initiative_wire_tests.dir/adaptation_test.cpp.o
+[ 90%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/logistics_test.cpp.o
+[ 90%] Building CXX object tests/CMakeFiles/corerpg_initiative_wire_tests.dir/bond_test.cpp.o
+[ 91%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/organization_test.cpp.o
+[ 92%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/physiology_test.cpp.o
+[ 92%] Building CXX object tests/CMakeFiles/corerpg_initiative_wire_tests.dir/initiative_persistence_test.cpp.o
+In lambda function,
+    inlined from 'virtual void {anonymous}::AutonomyStorage_RejectsOversizeFramingAndFutureFormatsBeforePublication_Test::TestBody()' at /workspace/CoreRPG/tests/physiology_test.cpp:173:10:
+/workspace/CoreRPG/tests/physiology_test.cpp:149:31: warning: writing 4 bytes into a region of size 0 [-Wstringop-overflow=]
+  149 |             image[offset + i] = static_cast<std::uint8_t>(value >> (i * 8));
+In member function 'virtual void {anonymous}::AutonomyStorage_RejectsOversizeFramingAndFutureFormatsBeforePublication_Test::TestBody()':
+cc1plus: note: destination object is likely at address zero
+[ 93%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/production_test.cpp.o
+[ 94%] Building CXX object tests/CMakeFiles/corerpg_initiative_wire_tests.dir/recovery_test.cpp.o
+[ 95%] Linking CXX executable corerpg_physiology_tests
+[ 95%] Built target corerpg_physiology_tests
+[ 96%] Building CXX object tests/CMakeFiles/corerpg_initiative_process.dir/initiative_process.cpp.o
+[ 96%] Linking CXX executable corerpg_initiative_process
+[ 96%] Built target corerpg_initiative_process
+[ 96%] Building CXX object tests/CMakeFiles/corerpg_recovery_process.dir/recovery_process.cpp.o
+[ 97%] Linking CXX executable corerpg_initiative_wire_tests
+[ 98%] Built target corerpg_initiative_wire_tests
+[100%] Linking CXX executable corerpg_recovery_process
+[100%] Built target corerpg_recovery_process
