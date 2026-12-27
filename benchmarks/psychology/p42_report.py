@@ -143,6 +143,30 @@ def storage(directory):
     return peak <= limit
 
 
+def diagnostic(directory):
+    log = (directory / "30000.log").read_text(encoding="ascii")
+    slate = rows(directory / "30000.csv")
+    status = (directory / "30000.exit").read_text(encoding="ascii").strip()
+    peak = max(max(int(row["rss_kib"]), int(row["peak_kib"])) - int(row["initial_kib"]) for row in slate)
+    archive = max(int(row["archive"]) for row in slate)
+    print(f"R5 diagnostic exit={status} incremental_rss_kib={peak} archive_bytes={archive}")
+    surveys = [tuple(map(int, line.split()[2:])) for line in log.splitlines() if line.startswith("R5 course ")]
+    print(f"R5 courses={len(surveys)} without_volunteers={sum(survey[2] == 0 for survey in surveys)}")
+    for label, phases in (
+        ("advance64", ("i1_advance64", "i2_advance64")),
+        ("ordinary save", ("i1_durable",)),
+        ("ordinary restore", ("i1_restore",)),
+        ("active save", ("i3b_durable",)),
+        ("active restore", ("i3b_restore",)),
+    ):
+        times = [int(row["ns"]) for row in slate
+                 if int(row["sample"]) >= 0 and row["phase"] in phases]
+        if len(times) >= 30:
+            print_series(f"R5 {label}", times)
+        else:
+            print(f"R5 {label} n={len(times)} quantiles=NOT_RUN")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -150,7 +174,10 @@ def main():
     args = parser.parse_args()
     reference(args.directory / "r0")
     control(args.directory / "r2", args.historical_r2)
-    if not storage(args.directory / "storage"):
+    passed = storage(args.directory / "storage")
+    if (args.directory / "r5/30000.exit").is_file():
+        diagnostic(args.directory / "r5")
+    if not passed:
         raise SystemExit(2)
 
 

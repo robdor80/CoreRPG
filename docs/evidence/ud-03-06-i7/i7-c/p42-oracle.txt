@@ -1,0 +1,29 @@
+R0 2: 16 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 8: 64 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 32: 256 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R2 advance64 n=40 p50_ns=326332 p95_ns=402407 p99_ns=488716 max_ns=488716
+R2 persist n=30 p50_ns=172861648 p95_ns=181248982 p99_ns=187287522 max_ns=187287522
+R2 reload n=30 p50_ns=373771974 p95_ns=419063803 p99_ns=420219070 max_ns=420219070
+R2 rebuild n=30 p50_ns=237892050 p95_ns=255380076 p99_ns=264883493 max_ns=264883493
+R2 3631 identical logical rows and 2 identical hashes, incremental_rss_kib=200576 archive_bytes=21776997, PASS
+Storage probe: 100 individual I6 records and concurrent load preserved
+i7_probe_enable18 0 incremental_peak_kib=268204 sampled_incremental_kib=208176 limit_kib=262144 elapsed_ns=2112399953 requested_bytes=630432222
+i7_probe_enable19 0 incremental_peak_kib=345252 sampled_incremental_kib=345432 limit_kib=262144 elapsed_ns=3224832458 requested_bytes=783896277
+i7_probe_durable19 0 incremental_peak_kib=345252 sampled_incremental_kib=345448 limit_kib=262144 elapsed_ns=312840208 requested_bytes=37733121
+i7_probe_restore19 0 incremental_peak_kib=345252 sampled_incremental_kib=345448 limit_kib=262144 elapsed_ns=1098964534 requested_bytes=358999359
+i7_probe_capture19 0 incremental_peak_kib=345252 sampled_incremental_kib=345448 limit_kib=262144 elapsed_ns=32749008 requested_bytes=34350128
+i7_probe_restore19 1 incremental_peak_kib=345252 sampled_incremental_kib=345448 limit_kib=262144 elapsed_ns=1046240296 requested_bytes=358999359
+i7_probe_compare19 0 incremental_peak_kib=345252 sampled_incremental_kib=345448 limit_kib=262144 elapsed_ns=968901493 requested_bytes=54982054
+Storage probe typed=28587117 limit=67108864
+Storage probe agenda=13795986 limit=67108864
+Storage probe origins=5018 limit=33554432
+Storage probe root=95999703 limit=268435456
+Storage probe archive_bytes=30797577
+Storage probe C07 RSS FAIL: 345448 KiB; limit 262144 KiB
+R5 diagnostic exit=134 incremental_rss_kib=423608 archive_bytes=51045762
+R5 courses=29 without_volunteers=29
+R5 advance64 n=7830 p50_ns=111107 p95_ns=256737 p99_ns=375466 max_ns=7889225
+R5 ordinary save n=30 p50_ns=587129575 p95_ns=610423544 p99_ns=901180521 max_ns=901180521
+R5 ordinary restore n=30 p50_ns=1391021703 p95_ns=1504245184 p99_ns=1561276458 max_ns=1561276458
+R5 active save n=30 p50_ns=650610027 p95_ns=730529832 p99_ns=759441385 max_ns=759441385
+R5 active restore n=30 p50_ns=1628412603 p95_ns=1703189842 p99_ns=1721215418 max_ns=1721215418
