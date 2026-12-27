@@ -1,5 +1,6 @@
 #include "../../src/psychology_internal.hpp"
 #include "../../src/initiative_agenda.hpp"
+#include "../../tests/fixtures/autonomy_fixture.hpp"
 #include "../../tests/fixtures/memory_fixture.hpp"
 #include "../../tests/fixtures/physiology/pack.hpp"
 #include "../../tests/fixtures/production_fixture.hpp"
@@ -70,6 +71,32 @@ U initiative_bank_groups(U n) { return std::min<U>(n / 100, 100); }
 EntityId initiative_scope(U group) { return EntityId{70 + group % 10}; }
 EntityId initiative_owner(U group) { return resident(100 * group + 50); }
 EntityId initiative_peer(U group) { return resident(100 * group + 51); }
+
+namespace bonds = corerpg::psych::detail::bonds;
+using BondRoot = corerpg::psych::detail::Root;
+
+class StorageProbeAuthority final : public bonds::Authority {
+public:
+    explicit StorageProbeAuthority(U population) : last_resident(resident(population)) {}
+
+    bool available(Lineage lineage) const noexcept override { return lineage == branch; }
+    bool member(EntityId actor, typed::TypeId) const noexcept override {
+        return actor >= resident(1) && actor <= last_resident &&
+            (actor.value() - 1) % 101 == 0;
+    }
+    bool permits(Lineage, AgendaKey, EntityId, const bonds::Bond&, bool) const noexcept override {
+        return false;
+    }
+    bool organization_allowed(Lineage lineage, const AgendaRequest& request, bool) const noexcept override {
+        return available(lineage) && std::holds_alternative<org::Payload>(request.payload);
+    }
+    bool verifies(Lineage, AgendaKey, EntityId, const bonds::Vital&, bool) const noexcept override {
+        return false;
+    }
+
+private:
+    EntityId last_resident;
+};
 
 initiatives::Catalog initiative_bank_catalog() {
     initiatives::Catalog rules{1, {'I', '6', 'R', '3', 1}};
@@ -346,11 +373,129 @@ template <U N> void social_policy(Policy &p) {
     };
     r.recognizes = [](const WorldState &, EntityId, EntityId, Use, Access) noexcept { return true; };
 }
+
+int p42_reference(U n) {
+    namespace ai = corerpg::psych::autonomy;
+    if (n != 2 && n != 8 && n != 32)
+        return 1;
+    auto p = autonomy_fixture::policy();
+    p.authorize = [](const WorldState& world, const AgendaRequest& request, const AgendaRecord* prior) noexcept {
+        if (const auto* step = std::get_if<AgendaCommitmentStep>(&request.payload))
+            return step->operation.principal == 12 && step->operation.authority == 7;
+        return personal_fixture::authorize(world, request, prior);
+    };
+    auto& rules = *p.autonomy_rules;
+    rules.version = 3;
+    rules.manifest = {'P', '4', '2', 'R'};
+    ai::Rule operate;
+    operate.action = operate.version = 1;
+    operate.begin = 3;
+    operate.end = 7;
+    operate.interest = 1;
+    operate.weights[static_cast<std::size_t>(ai::Signal::interest)] = 1;
+    ai::Rule alternative;
+    alternative.action = 2;
+    alternative.version = 1;
+    alternative.begin = 3;
+    alternative.end = 9;
+    rules.catalog = {operate, alternative};
+    rules.procedures = {{1, 12, 7, 15, ai::Contact::individual, 1, {}, {}, donor, {}, 1,
+        {{2, 2, donor, 1, "stock", "stock"}}}};
+
+    WorldState world;
+    Timeline timeline;
+    RandomStreams rng{3505};
+    const std::array props{typed::InitialProperty{stock, amount(100)}};
+    std::vector<typed::EntityEnrollment> people;
+    people.push_back({world.create_entity(), person, typed::Lifecycle::active, props});
+    for (U i = 0; i < n; ++i) {
+        const auto actor = world.create_entity();
+        people.push_back({actor, person, typed::Lifecycle::active, props});
+        check(world.learn_fact(actor, FactKey{donor}) == KnowledgeChange::applied);
+    }
+    const auto typed_profile = autonomy_fixture::profile();
+    const auto config = autonomy_fixture::config();
+    const auto limits = config.limits;
+    check(typed::TypedState::activate(world, timeline, typed_profile, people) == typed::StateStatus::ok);
+    Campaign c;
+    check(c.create(Persistence::capture(world, rng), config, typed_profile, p, branch) == ok);
+    for (U i = 1; i <= n; ++i) {
+        auto stimulus = gift(i, 1, 1, EntityId{i + 1}, false);
+        check(c.schedule(stimulus) == completed);
+    }
+    AgendaRequest capacity;
+    capacity.key = {2, AgendaClass::autonomous, n + 1};
+    capacity.actor = donor;
+    auto& operation = capacity.payload.emplace<AgendaCommitmentStep>().operation;
+    operation.operation = CommitmentOperation::register_resource;
+    operation.resource = donor;
+    operation.quantity = 1;
+    operation.principal = 12;
+    operation.authority = 7;
+    operation.provenance = 90;
+    check(c.schedule(capacity) == completed);
+    for (U i = 1; i <= n; ++i)
+        check(c.wake(EntityId{i + 1}, n + 1 + i, 3, DecisionTrigger::opportunity) == completed);
+
+    const auto quantity = [](const Campaign& state, EntityId actor) {
+        const auto raw = typed::TypedState::property(BondRoot::inspect(state).world, actor, stock);
+        return std::get<typed::UnsignedValue>(std::get<typed::ScalarValue>(*raw.value)).amount.value();
+    };
+    const auto drain_to = [n](Campaign& state, U tick, U batch) {
+        std::cerr << "R0 advance " << tick << ' ' << batch << '\n';
+        for (U calls = 0; calls < 64 * n; ++calls) {
+            const auto result = state.advance(tick, {batch, 64, 64, batch});
+            if (!result.more) {
+                check(result.status == completed);
+                return;
+            }
+            check(result.processed > 0);
+        }
+        throw std::runtime_error("R0 did not reach the requested frontier");
+    };
+    Campaign reopened;
+    std::cout << "n,tick,actor,choice,state,checkpoint,reserved,available,source_stock,actor_stock,episodes\n";
+    for (U tick = 2; tick <= 9; ++tick) {
+        drain_to(c, tick, 64);
+        const auto image = c.serialize_once();
+        check(reopened.restore(image, typed_profile, p, branch, limits) == ok);
+        check(reopened.serialize_once() == image);
+        if (tick < 9) {
+            drain_to(reopened, tick + 1, 7);
+            Campaign direct;
+            check(direct.restore(image, typed_profile, p, branch, limits) == ok);
+            drain_to(direct, tick + 1, 64);
+            check(direct.serialize_once() == reopened.serialize_once());
+        }
+        const auto availability = c.availability(donor);
+        check(availability.has_value());
+        const U before_stock = quantity(c, donor);
+        for (U i = 1; i <= n; ++i) {
+            const EntityId actor{i + 1};
+            const auto view = c.intention(actor, actor);
+            const auto work = c.activity(actor, actor);
+            const auto episodes = c.recall(actor, actor);
+            check(episodes.has_value() && !c.intention(donor, actor) && !c.activity(donor, actor));
+            std::cout << n << ',' << tick << ',' << actor.value() << ',' << (view ? view->key.action : 0)
+                      << ',' << (work ? 1 + static_cast<unsigned>(work->state) : 0)
+                      << ',' << (work ? work->checkpoint : 0) << ',' << availability->reserved
+                      << ',' << availability->available() << ',' << before_stock << ',' << quantity(c, actor)
+                      << ',' << episodes->items.size() << '\n';
+        }
+        check(c.serialize_once() == image);
+        print_digest("R0", image);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 3 && std::string_view(argv[2]) == "i7-reference")
+        return p42_reference(std::stoull(argv[1]));
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool initiative = argc == 3 && std::string_view(argv[2]) == "i6-active";
+    const bool storage_probe = argc == 3 && std::string_view(argv[2]) == "i7-storage-probe";
+    const bool initiative = storage_probe || (argc == 3 && std::string_view(argv[2]) == "i6-active");
     const bool logistical = initiative || (argc == 3 && std::string_view(argv[2]) == "i5-active");
     const bool productive = logistical || (argc == 3 && std::string_view(argv[2]) == "i4-active");
     const bool corrective = productive || (argc == 3 && std::string_view(argv[2]) == "i3b-active");
@@ -1221,7 +1366,8 @@ int main(int argc, char **argv) {
             if (j >= 0) audit(j, "after");
         }
         };
-        persistence_samples("i1_durable", "i1_restore", [](int, const char*) {});
+        if (!storage_probe)
+            persistence_samples("i1_durable", "i1_restore", [](int, const char*) {});
         if (!activities) Bytes(0).swap(image);
         if (activities) {
             run_to(std::max(first + 20, tick + 4));
@@ -1485,6 +1631,68 @@ int main(int argc, char **argv) {
                               << training->procedure << ' ' << feed->reserved << ' ' << moving << ' '
                               << c.usage().pending << '\n';
                 };
+                if (storage_probe) {
+                    // Measure the I7 storage component at the same live I6 frontier.
+                    // This probe omits the P42 workload and the contractual series.
+                    constexpr std::array<std::uint8_t, 4> manifest{'P', '4', '2', 'S'};
+                    constexpr std::array modes{bonds::Mode{RelationKind{51}, 1, 24, 1}};
+                    const auto cut = c.last_agenda_id();
+                    const auto held = c.usage();
+                    audit_active(0, "before");
+                    measure("i7_probe_enable18", 0, n, [&] {
+                        const auto source = c.serialize_once(&image);
+                        const auto status = c.enable_adaptation(source, profile, p, initiative_catalog,
+                            branch, manifest, report, cfg.limits, &trusted);
+                        std::cerr << "I7_PROBE TIME18 " << static_cast<int>(status) << ' ' << cut << '\n';
+                        check(status == ok);
+                    });
+                    const bonds::Config settings{profile, p, initiative_catalog, branch, manifest,
+                        cut, cfg.limits, &trusted};
+                    const auto authority = std::make_shared<StorageProbeAuthority>(n);
+                    std::shared_ptr<const bonds::Seal> seal;
+                    measure("i7_probe_enable19", 0, n, [&] {
+                        const auto source = c.serialize_once(&image);
+                        const auto status = BondRoot::activate(c, source, settings, modes, authority, 1, seal);
+                        std::cerr << "I7_PROBE TIME19 " << static_cast<int>(status) << '\n';
+                        check(status == ok);
+                    });
+                    check(seal && seal->members.size() == n);
+                    const auto close = [](std::FILE* file) { std::fclose(file); };
+                    std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
+                    check(static_cast<bool>(file));
+                    measure("i7_probe_durable19", 0, 1, [&] {
+                        image = c.serialize_once(&image);
+                        archive = image.size();
+                        check(archive && std::fwrite(image.data(), 1, archive, file.get()) == archive);
+                        check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
+                    });
+                    const auto digest = HistoryPersistence::hash(image);
+                    Snapshot snapshot;
+                    image.clear();
+                    for (int sample = 0; sample < 2; ++sample) {
+                        if (sample == 1)
+                            measure("i7_probe_capture19", 0, n, [&] { snapshot = c.capture(); });
+                        measure("i7_probe_restore19", sample, 1, [&] {
+                            check(!std::fseek(file.get(), 0, SEEK_SET));
+                            image.resize(archive);
+                            check(std::fread(image.data(), 1, archive, file.get()) == archive);
+                            const auto status = BondRoot::restore_bonds(c, image, settings, seal);
+                            std::cerr << "I7_PROBE RESTORE19 " << sample << ' ' << static_cast<int>(status) << '\n';
+                            check(status == ok);
+                        });
+                        image.clear();
+                    }
+                    measure("i7_probe_compare19", 0, n, [&] {
+                        image = c.serialize_once(&image);
+                        check(HistoryPersistence::hash(image) == digest &&
+                              HistoryPersistence::hash(snapshot.serialize()) == digest);
+                        print_digest("i7_probe_restored", image);
+                    });
+                    check(c.now() == training_tick + 6 && c.usage().pending == held.pending &&
+                          c.usage().episodes == held.episodes);
+                    audit_active(0, "after");
+                    return 0;
+                }
                 persistence_samples("i3b_durable", "i3b_restore", audit_active);
                 if (initiative) {
                     run_to(training_tick + 12);
