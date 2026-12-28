@@ -1,5 +1,5 @@
 # UD-03.07 · I1.P01.1 — Inventario técnico de estados vitales
-Estado: inventario focal entregado; no implementación ni certificación. Base funcional afc9d7c727723ed6d67a330c80747de0bbc6042b; corte documental b0aca3c7bb136154794298658a2366ae78c293cc. Orden Control Maestro [8167927819](https://github.com/robdor80/CoreRPG/pull/85#issuecomment-8167927819), G0 ratificado, PGAD v1.0. Subdivisión operativa autorizada por propietario: solo P01.1. D02/D03/D08 y TIME19 H1/H02 vinculantes.
+Estado: inventario de fuentes de primer nivel completado; no implementación ni certificación. Base funcional afc9d7c727723ed6d67a330c80747de0bbc6042b; corte documental b0aca3c7bb136154794298658a2366ae78c293cc. Orden Control Maestro [8167927819](https://github.com/robdor80/CoreRPG/pull/85#issuecomment-8167927819), G0 ratificado, PGAD v1.0. Subdivisión operativa autorizada por propietario: solo P01.1. D02/D03/D08 y TIME19 H1/H02 vinculantes.
 
 ## Inventario de escritores y controles
 Rutas relativas al corte indicado; números de línea orientativos del mismo corte.
@@ -29,4 +29,19 @@ tests/typed_state_test.cpp:163–174 (terminal explícito, rechazo de reactivaci
 5. Contrastar pruebas positivas/negativas, ausencia/retorno, muerte desde activo/inactivo, reintento, capacidad y rutas heredadas; no declarar cobertura por lectura.
 
 ## Límites de evidencia
-Árbol completo no truncado consultado; inventario de 83 archivos src de primer nivel. Lectura focal de rutas anteriores, no barrido exhaustivo de todo el árbol ni análisis de llamadas completo: intento de barrido global excedió límite de herramientas. No se acredita cobertura de todos los escritores, ni se afirma defecto explotable. Completar esa comprobación antes de cerrar contrato técnico/cercado. Sin compilación, ejecución, Codex, MSI, cambio de código, wire, límites, HOST, ABI, pins, fusión o auditoría integral. P01.2 no iniciado. Recomendación: continuar análisis documental en Instant; decidir Medio/Alto solo ante dificultad concreta de implementación.
+Árbol completo no truncado consultado. Barrido léxico de los 83 archivos src de primer nivel completado en ocho bloques de diez y uno de tres; un fallo transitorio del bloque 3 se recuperó. Se buscaron TransitionLifecycle, asignaciones lifecycle, Lifecycle::/Life::, verifies y llamadas explícitas typed::TypedState::apply. Las rutas de escritura directa y altas se contrastaron además mediante lectura focal de cuerpos. No equivale a análisis estático exhaustivo de alias, llamadas indirectas, headers públicos, adaptadores externos o cobertura funcional; estos contrastes pertenecen al contrato/cercado posteriores. No se afirma defecto explotable. Sin compilación, ejecución, Codex, MSI, cambio de código, wire, límites, HOST, ABI, pins, fusión o auditoría integral. P01.2 no iniciado. Recomendación: continuar análisis documental en Instant; decidir Medio/Alto solo ante dificultad concreta de implementación.
+
+## Complemento de barrido P01.1 — nueve bloques
+| Bloque | Archivos (orden alfabético src) | Hallazgos adicionales |
+|---|---|---|
+| 1 | action.cpp–autonomy.cpp (10) | agenda.cpp:229,272 llamadas composite; 61,253 controles activos. |
+| 2 | autonomy_campaign.cpp–content_catalog.cpp (10) | bond_campaign.cpp:602,781,804,928 verifica autoridad; 881 escritura directa; 432 reconstrucción alta. |
+| 3 | content_catalog_loader.cpp–context_builder.cpp (10) | Sin coincidencias del patrón; reintento completado. |
+| 4 | continuity.cpp–inspector.cpp (10) | initiative_campaign.cpp:562,616 elegibilidad activa. |
+| 5 | knowledge.cpp–personal_index.hpp (10) | logistics.cpp:897 llamada composite, 34,113 controles; organization.cpp:41. |
+| 6 | physiology.cpp–psychology_persistence.cpp (10) | procedural_origin.cpp:454 lectura de estado; psychology.cpp:371 control activo; psychology_campaign.cpp:785,787 llamadas composite. |
+| 7 | random.cpp–temporal.cpp (10) | Sin coincidencias del patrón. |
+| 8 | timeline.cpp–visibility.cpp (10) | typed_state.cpp:201 escritura directa; 195,315 terminal; 900 actor activo. |
+| 9 | world_state.cpp–world_validation_internal.hpp (3) | Sin coincidencias del patrón. |
+
+Resultado: 83/83 archivos del alcance léxico consultados. Las llamadas internas de agenda/logística requieren comprobar construcción de efectos y cercado en P01.2/P01.3, no se califican como bypass demostrado. Las altas por inicialización y restauración ya inventariadas no se deducen exclusivamente del patrón. P01.1 cerrado en alcance de inventario, sin certificación funcional ni autorización de P01.2. Todos los oráculos nuevos NOT_RUN.
