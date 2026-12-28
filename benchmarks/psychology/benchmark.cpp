@@ -166,7 +166,7 @@ void initiative_bank_procedures(Policy &p) {
 }
 
 Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bool organizations, bool corrective,
-           bool productive, bool logistical, bool initiative, bool expanded) {
+           bool productive, bool logistical, bool initiative, bool expanded, bool congested) {
     WorldState w;
     RandomStreams rng{3505};
     Timeline t;
@@ -258,7 +258,7 @@ Bytes base(U n, const typed::Profile &profile, admission_fixture::Fixture &f, bo
                 }
             }
         }
-        if (expanded) p42::seed(w, people, props, n);
+        if (expanded) p42::seed(w, people, props, n, congested);
         std::ranges::sort(people, {}, &typed::EntityEnrollment::entity);
     }
     for (U i = 0; i < 32; ++i)
@@ -513,8 +513,11 @@ int main(int argc, char **argv) {
     const bool deep = argc == 3 && std::string_view(argv[2]) == "memory-deep";
     const bool pressure30 = argc == 3 && std::string_view(argv[2]) == "body-full";
     const bool preflight = argc == 3 && std::string_view(argv[2]) == "i1-storage";
-    const bool partitions = argc == 3 && std::string_view(argv[2]) == "p42-partitions";
-    const bool expanded = partitions || (argc == 3 && std::string_view(argv[2]) == "p42-viability");
+    const bool observe = argc == 3 && std::string_view(argv[2]) == "p42-r4";
+    const bool congested = argc == 3 && std::string_view(argv[2]) == "p42-r4-saturation";
+    const bool partitions = observe || (argc == 3 && std::string_view(argv[2]) == "p42-partitions");
+    const bool contractual = argc == 3 && std::string_view(argv[2]) == "p42-contract";
+    const bool expanded = contractual || partitions || congested || (argc == 3 && std::string_view(argv[2]) == "p42-viability");
     const bool storage_probe = expanded || (argc == 3 && std::string_view(argv[2]) == "i7-storage-probe");
     const bool initiative = storage_probe || (argc == 3 && std::string_view(argv[2]) == "i6-active");
     const bool logistical = initiative || (argc == 3 && std::string_view(argv[2]) == "i5-active");
@@ -529,14 +532,14 @@ int main(int argc, char **argv) {
     if (argc != 2 && !episodic)
         return 1;
     auto n = std::stoull(argv[1]);
-    if ((expanded && n != 1000 && n != 10000) || (deep && n != 10000) || (pressure30 && n != 30000))
+    if ((congested && n != 10000) || (expanded && n != 1000 && n != 10000) || (deep && n != 10000) || (pressure30 && n != 30000))
         return 1;
     const auto initial = metrics::memory();
     auto s = schema(true);
     if (productive) s = product::accounts(s, 100000, logistical);
     admission_fixture::Fixture f;
     auto trusted = f.trusted();
-    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative, expanded);
+    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative, expanded, congested);
     auto p = policy();
     // At depth scale alternate sparse and rich owners. Ten origins, six
     // current values and eight scores in the richer enrollment.
@@ -737,6 +740,9 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     std::cout << ",private_kib,initial_private_kib";
 #endif
+#ifndef _WIN32
+    if (contractual) std::cout << ",private_kib";
+#endif
     std::cout << '\n';
     U archive = v7.size();
     auto measure = [&](const char *phase, int sample, U units, auto fn, const TimelineResult *advance = nullptr) {
@@ -751,7 +757,7 @@ int main(int argc, char **argv) {
         auto u = c.usage();
         const auto held_bytes = metrics::retained();
         const auto memory = metrics::memory();
-        if (advance && !advance->processed) phase = "i6_boundary";
+        if (!contractual && advance && !advance->processed) phase = "i6_boundary";
         std::cout << n << ',' << phase << ',' << sample << ',' << units << ',' << elapsed << ',' << proc
                   << ',' << count << ',' << total << ',' << held_bytes << ',' << memory.rss << ',' << memory.peak << ','
                   << initial.rss << ',' << u.owners << ',' << u.receipts << ',' << u.reserved_owners << ','
@@ -770,6 +776,27 @@ int main(int argc, char **argv) {
         if (initiative) std::cout << ',' << (advance ? advance->processed : 0);
 #ifdef _WIN32
         std::cout << ',' << memory.private_kib << ',' << initial.private_kib;
+#else
+        if (contractual) {
+            // Account for private clean, dirty and huge pages outside the timed interval.
+            std::uint64_t private_kib = 0;
+            unsigned fields = 0;
+            if (auto* stats = std::fopen("/proc/self/smaps_rollup", "r")) {
+                char line[256];
+                while (std::fgets(line, sizeof(line), stats)) {
+                    unsigned long long kb = 0;
+                    if (std::sscanf(line, "Private_Clean: %llu", &kb) == 1 ||
+                        std::sscanf(line, "Private_Dirty: %llu", &kb) == 1 ||
+                        std::sscanf(line, "Private_Hugetlb: %llu", &kb) == 1) {
+                        private_kib += kb;
+                        ++fields;
+                    }
+                }
+                std::fclose(stats);
+            }
+            std::cout << ',';
+            if (fields == 3) std::cout << private_kib;
+        }
 #endif
         std::cout << '\n';
     };
@@ -1059,6 +1086,13 @@ int main(int argc, char **argv) {
         print_digest("source", image);
         Bytes(0).swap(image);
 
+        auto audit_advance = [&](const char* series, int sample, U horizon, const TimelineResult& result) {
+            if (contractual)
+                std::cerr << "G7_ADV " << series << ' ' << sample << ' ' << horizon << ' ' << c.now() << ' '
+                          << result.processed << ' ' << result.decisions << ' ' << result.effects << ' '
+                          << result.events << ' ' << unsigned(result.status) << ' ' << result.more << ' '
+                          << c.usage().pending << '\n';
+        };
         std::array<U, 4> selected{};
         U decisions = 0, effects = 0, events = 0;
         int batch = 0;
@@ -1072,7 +1106,9 @@ int main(int argc, char **argv) {
             U count = 0;
             for (;;) {
                 TimelineResult result;
-                measure("i1_advance64", batch++, 64, [&] { result = c.advance(tick); });
+                measure("i1_advance64", batch, 64, [&] { result = c.advance(tick); },
+                    contractual ? &result : nullptr);
+                audit_advance("ordinary", batch++, tick, result);
                 events += result.events;
                 effects += result.effects;
                 count += result.decisions;
@@ -1270,8 +1306,9 @@ int main(int argc, char **argv) {
         auto run_to = [&](U horizon) {
             for (;;) {
                 TimelineResult result;
-                measure(initiative_window ? "i6_advance64" : "i2_advance64", batch++, 64,
-                    [&] { result = c.advance(horizon); }, initiative_window ? &result : nullptr);
+                measure(initiative_window ? "i6_advance64" : "i2_advance64", batch, 64,
+                    [&] { result = c.advance(horizon); }, contractual || initiative_window ? &result : nullptr);
+                audit_advance("active", batch++, horizon, result);
                 events += result.events;
                 effects += result.effects;
                 decisions += result.decisions;
@@ -1555,7 +1592,7 @@ int main(int argc, char **argv) {
                 if (expanded) {
                     enable18();
                     case_start = c.last_agenda_id() + 1;
-                    measure("p42_admit", 0, n / 100, [&] { cases = p42::populate(c, n); });
+                    measure("p42_admit", 0, n / 100, [&] { cases = p42::populate(c, n, congested); });
                 }
                 std::vector<U> initiative_projects(initiative ? initiative_bank_groups(n) : 0);
                 initiative_window = initiative;
@@ -1696,15 +1733,73 @@ int main(int argc, char **argv) {
                               << training->procedure << ' ' << feed->reserved << ' ' << moving << ' '
                               << c.usage().pending << '\n';
                 };
+                std::shared_ptr<const bonds::Seal> seal;
+                const auto bond_settings = [&] {
+                    return bonds::Config{profile, p, initiative_catalog, branch, manifest, cut, cfg.limits, &trusted};
+                };
+                const auto bond_pairs = [&](const char* series, bool active) {
+                    const auto settings = bond_settings();
+                    const auto close = [](std::FILE* file) { std::fclose(file); };
+                    for (int sample = -1; sample < 30; ++sample) {
+                        if (active && sample >= 0) {
+                            audit_active(sample, "before");
+                            p42::trace(c, cases, case_start, "before", sample);
+                        }
+                        std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
+                        check(static_cast<bool>(file));
+                        measure(active ? "g7_active_save" : "g7_ordinary_save", sample, 1, [&] {
+                            image = c.serialize_once(&image);
+                            archive = image.size();
+                            check(archive && std::fwrite(image.data(), 1, archive, file.get()) == archive);
+                            check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
+                        });
+                        if (sample == 0) print_digest(active ? "g7_active" : "g7_ordinary", image);
+                        Snapshot snapshot;
+                        if (active && sample == 1)
+                            measure("g7_retained_capture", sample, n, [&] { snapshot = c.capture(); });
+                        image.clear();
+                        measure(active ? "g7_active_restore" : "g7_ordinary_restore", sample, 1, [&] {
+                            check(!std::fseek(file.get(), 0, SEEK_SET));
+                            image.resize(archive);
+                            check(std::fread(image.data(), 1, archive, file.get()) == archive);
+                            check(BondRoot::restore_bonds(c, image, settings, seal) == ok);
+                        });
+                        measure("g7_exact_comparison", sample, n, [&] {
+                            if (active && sample == 1) {
+                                image = Snapshot(snapshot).serialize_once(&image);
+                                p42::compare_archive(file.get(), image, archive);
+                            }
+                            image = c.serialize_once(&image);
+                            p42::compare_archive(file.get(), image, archive);
+                        });
+                        if (active && sample >= 0) {
+                            audit_active(sample, "after");
+                            p42::trace(c, cases, case_start, "after", sample);
+                        }
+                        std::cerr << "G7_PAIR " << series << ' ' << sample << ' ' << c.now() << ' ' << archive
+                                  << ' ' << c.usage().pending << " exact\n";
+                        if (active && sample == 1) {
+                            snapshot = Snapshot{};
+                            measure("p42_bad_restore", 0, 1, [&] {
+                                const auto truncated = std::span{image}.first(image.size() - 1);
+                                const auto status = BondRoot::restore_bonds(c, truncated, settings, seal);
+                                std::cerr << "P42_C08 truncated " << static_cast<int>(status) << '\n';
+                                check(status != ok);
+                            });
+                            measure("p42_verify_rollback", 0, 1, [&] {
+                                image = c.serialize_once(&image);
+                                p42::compare_archive(file.get(), image, archive);
+                            });
+                        }
+                    }
+                };
                 if (storage_probe) {
                     const auto held = c.usage();
-                    audit_active(0, "before");
+                    if (!contractual) audit_active(0, "before");
                     if (!expanded) enable18();
                     const std::array modes{bonds::Mode{RelationKind{51}, 1, expanded ? p42::meeting : 24, 1}};
-                    const bonds::Config settings{profile, p, initiative_catalog, branch, manifest,
-                        cut, cfg.limits, &trusted};
+                    const auto settings = bond_settings();
                     const auto authority = std::make_shared<StorageProbeAuthority>(n, expanded);
-                    std::shared_ptr<const bonds::Seal> seal;
                     measure("i7_probe_enable19", 0, n, [&] {
                         auto source = c.serialize_once(&image);
                         const auto status = BondRoot::activate(c, source, settings, modes, authority, 1, seal);
@@ -1713,78 +1808,102 @@ int main(int argc, char **argv) {
                         check(status == ok);
                     });
                     check(seal && seal->members.size() == n);
-                    if (expanded) p42::trace(c, cases, case_start, "frontier", -1);
-                    const auto close = [](std::FILE* file) { std::fclose(file); };
-                    std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
-                    check(static_cast<bool>(file));
-                    measure("i7_probe_durable19", 0, 1, [&] {
-                        image = c.serialize_once(&image);
-                        archive = image.size();
-                        check(archive && std::fwrite(image.data(), 1, archive, file.get()) == archive);
-                        check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
-                    });
-                    const auto digest = HistoryPersistence::hash(image);
-                    Snapshot snapshot;
-                    image.clear();
-                    for (int sample = 0; sample < 2; ++sample) {
-                        if (sample == 1)
-                            measure("i7_probe_capture19", 0, n, [&] { snapshot = c.capture(); });
-                        if (expanded) p42::trace(c, cases, case_start, "before", sample);
-                        measure("i7_probe_restore19", sample, 1, [&] {
-                            check(!std::fseek(file.get(), 0, SEEK_SET));
-                            image.resize(archive);
-                            check(std::fread(image.data(), 1, archive, file.get()) == archive);
-                            const auto status = BondRoot::restore_bonds(c, image, settings, seal);
-                            std::cerr << "I7_PROBE RESTORE19 " << sample << ' ' << static_cast<int>(status) << '\n';
-                            check(status == ok);
-                        });
-                        if (expanded) p42::trace(c, cases, case_start, "after", sample);
-                        image.clear();
+                    if (congested) {
+                        p42::verify_saturation(c, case_start);
+                        return 0;
                     }
-                    measure("i7_probe_compare19", 0, n, [&] {
-                        if (expanded) {
-                            // Compare both complete encodings against the same immutable
-                            // archive. Keep the live root and retained snapshot throughout.
-                            image = Snapshot(snapshot).serialize_once(&image);
-                            p42::compare_archive(file.get(), image, archive);
-                        }
-                        image = c.serialize_once(&image);
-                        if (expanded) p42::compare_archive(file.get(), image, archive);
-                        else check(HistoryPersistence::hash(snapshot.serialize()) == digest);
-                        check(HistoryPersistence::hash(image) == digest);
-                        print_digest("i7_probe_restored", image);
-                    });
-                    check(c.now() == training_tick + 6 && c.usage().pending == held.pending &&
-                          c.usage().episodes == held.episodes);
-                    audit_active(0, "after");
-                    if (expanded) {
-                        snapshot = Snapshot{};
-                        measure("p42_bad_restore", 0, 1, [&] {
-                            const auto truncated = std::span{image}.first(image.size() - 1);
-                            const auto status = BondRoot::restore_bonds(c, truncated, settings, seal);
-                            std::cerr << "P42_C08 truncated " << static_cast<int>(status) << '\n';
-                            check(status != ok);
-                        });
-                        measure("p42_verify_rollback", 0, 1, [&] {
-                            image = c.serialize_once(&image);
-                            check(HistoryPersistence::hash(image) == digest);
-                        });
-                        if (partitions)
-                            return p42::partitions(image, settings, seal, cases, case_start) ? 0 : 1;
+                    if (expanded) p42::trace(c, cases, case_start, "frontier", -1);
+                    if (contractual) {
+                        bond_pairs("active", true);
+                        check(c.now() == training_tick + 6 && c.usage().pending == held.pending &&
+                              c.usage().episodes == held.episodes);
                         Bytes{}.swap(image);
-                        for (U offset : {8, 10, 12, 16, 22, 38, 55, 120}) {
+                    } else {
+                        const auto close = [](std::FILE* file) { std::fclose(file); };
+                        std::unique_ptr<std::FILE, decltype(close)> file(metrics::persistence_file(), close);
+                        check(static_cast<bool>(file));
+                        measure("i7_probe_durable19", 0, 1, [&] {
+                            image = c.serialize_once(&image);
+                            archive = image.size();
+                            check(archive && std::fwrite(image.data(), 1, archive, file.get()) == archive);
+                            check(!std::fflush(file.get()) && metrics::durable_flush(file.get()));
+                        });
+                        const auto digest = HistoryPersistence::hash(image);
+                        Snapshot snapshot;
+                        image.clear();
+                        for (int sample = 0; sample < 2; ++sample) {
+                            if (sample == 1)
+                                measure("i7_probe_capture19", 0, n, [&] { snapshot = c.capture(); });
+                            if (expanded) p42::trace(c, cases, case_start, "before", sample);
+                            measure("i7_probe_restore19", sample, 1, [&] {
+                                check(!std::fseek(file.get(), 0, SEEK_SET));
+                                image.resize(archive);
+                                check(std::fread(image.data(), 1, archive, file.get()) == archive);
+                                const auto status = BondRoot::restore_bonds(c, image, settings, seal);
+                                std::cerr << "I7_PROBE RESTORE19 " << sample << ' ' << static_cast<int>(status) << '\n';
+                                check(status == ok);
+                            });
+                            if (expanded) p42::trace(c, cases, case_start, "after", sample);
+                            image.clear();
+                        }
+                        measure("i7_probe_compare19", 0, n, [&] {
+                            if (expanded) {
+                                // Compare both complete encodings against the same immutable
+                                // archive. Keep the live root and retained snapshot throughout.
+                                image = Snapshot(snapshot).serialize_once(&image);
+                                p42::compare_archive(file.get(), image, archive);
+                            }
+                            image = c.serialize_once(&image);
+                            if (expanded) p42::compare_archive(file.get(), image, archive);
+                            else check(HistoryPersistence::hash(snapshot.serialize()) == digest);
+                            check(HistoryPersistence::hash(image) == digest);
+                            print_digest("i7_probe_restored", image);
+                        });
+                        check(c.now() == training_tick + 6 && c.usage().pending == held.pending &&
+                              c.usage().episodes == held.episodes);
+                        audit_active(0, "after");
+                        if (expanded) {
+                            snapshot = Snapshot{};
+                            measure("p42_bad_restore", 0, 1, [&] {
+                                const auto truncated = std::span{image}.first(image.size() - 1);
+                                const auto status = BondRoot::restore_bonds(c, truncated, settings, seal);
+                                std::cerr << "P42_C08 truncated " << static_cast<int>(status) << '\n';
+                                check(status != ok);
+                            });
+                            measure("p42_verify_rollback", 0, 1, [&] {
+                                image = c.serialize_once(&image);
+                                check(HistoryPersistence::hash(image) == digest);
+                            });
+                            if (partitions)
+                                return p42::partitions(image, settings, seal, cases, case_start, observe) ? 0 : 1;
+                            Bytes{}.swap(image);
+                            for (U offset : {8, 10, 12, 16, 22, 38, 55, 120}) {
+                                run_to(training_tick + offset);
+                                p42::trace(c, cases, case_start, "drain", static_cast<int>(offset));
+                            }
+                        }
+                        return 0;
+                    }
+                }
+                if (!contractual) persistence_samples("i3b_durable", "i3b_restore", audit_active);
+                constexpr std::array<U, 8> p42_cuts{8, 10, 12, 16, 22, 38, 55, 120};
+                std::size_t next_cut = 0;
+                const auto continue_to = [&](U at) {
+                    if (contractual) {
+                        while (next_cut < p42_cuts.size() && training_tick + p42_cuts[next_cut] <= at) {
+                            const auto offset = p42_cuts[next_cut++];
                             run_to(training_tick + offset);
                             p42::trace(c, cases, case_start, "drain", static_cast<int>(offset));
+                            if (training_tick + offset == at) return;
                         }
                     }
-                    return 0;
-                }
-                persistence_samples("i3b_durable", "i3b_restore", audit_active);
+                    run_to(at);
+                };
                 if (initiative) {
-                    run_to(training_tick + 12);
-                    run_to(training_tick + 21);
+                    continue_to(training_tick + 12);
+                    continue_to(training_tick + 21);
                 }
-                run_to(training_tick + 28);
+                continue_to(training_tick + 28);
                 for (U i = 0; i < logistics_groups.size(); ++i) {
                     auto &group = logistics_groups[i];
                     const auto status = c.logistics_progress(donor, group.shipment);
@@ -1833,7 +1952,7 @@ int main(int argc, char **argv) {
                         const auto stock = c.stock(donor, stock_ids[i]);
                         check(stock && stock->reserved == 0 && stock->remaining == balance[i]);
                     }
-                    run_to(training_tick + 29);
+                    continue_to(training_tick + 29);
                     check(c.experiment_result(donor, reviews[0]) == production::Outcome::favorable);
                     check(c.experiment_result(donor, reviews[1]) == production::Outcome::unfavorable);
                     std::cerr << "I4 demand 7 completed 6 deferred 1 trials 2 balance 476 482 10 6\n";
@@ -1842,20 +1961,20 @@ int main(int argc, char **argv) {
                         for (const auto person : crew)
                             check(c.wake(person, c.last_agenda_id() + 1, at, DecisionTrigger::opportunity,
                                 cause, method) == completed);
-                        run_to(at);
+                        continue_to(at);
                         check(c.undertake(c.last_agenda_id() + 1, crew.front(), crew) == completed);
                     };
                     work(training_tick + 30, 13);
-                    run_to(training_tick + 33);
+                    continue_to(training_tick + 33);
                     const auto prefix = c.activity(crew.front(), crew.front());
                     check(prefix && prefix->cursor == 1 && c.stock(donor, feed_stock)->remaining == 472);
                     report_material(prefix->checkpoint, *c.material_receipt(donor, prefix->checkpoint));
                     check(c.withdraw(c.last_agenda_id() + 1, crew.front()) == completed);
-                    run_to(training_tick + 34);
+                    continue_to(training_tick + 34);
                     check(c.activity(crew.front(), crew.front())->state == CommitmentState::cancelled &&
                         c.stock(donor, energy_stock)->reserved == 0);
                     work(training_tick + 37, 14, prefix->checkpoint);
-                    run_to(training_tick + 43);
+                    continue_to(training_tick + 43);
                     const auto closed = c.activity(crew.front(), crew.front());
                     check(closed && closed->state == CommitmentState::completed &&
                         c.stock(donor, feed_stock)->remaining == 472 &&
@@ -1904,7 +2023,7 @@ int main(int argc, char **argv) {
                           << " extraordinary 1 baseline decisions " << baseline_decisions << '\n';
                 if (initiative) {
                     for (U boundary : {55, 70, 85, 100, 120})
-                        run_to(training_tick + boundary);
+                        continue_to(training_tick + boundary);
                     for (U group = 0; group < initiative_projects.size(); ++group) {
                         const auto owner = initiative_owner(group);
                         const auto project = c.project(owner, initiative_projects[group]);
@@ -1926,6 +2045,10 @@ int main(int argc, char **argv) {
                                   << static_cast<unsigned>(project->completed) << '\n';
                     }
                     check(c.stock(donor, initiative_input)->remaining == 2 * initiative_bank_groups(n) + 10 - 6 * (initiative_bank_groups(n) / 10));
+                }
+                if (contractual) {
+                    check(next_cut == p42_cuts.size() && !c.usage().pending);
+                    bond_pairs("ordinary", false);
                 }
             }
             measure("i2_final", 0, n, [&] {

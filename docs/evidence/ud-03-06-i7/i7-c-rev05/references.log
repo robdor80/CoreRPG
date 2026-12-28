@@ -1,0 +1,10 @@
+R0 2: 16 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 8: 64 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 32: 256 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 SHA-256 manifest, published rows and fingerprints PASS
+R2 advance64 n=40 p50_ns=481654 p95_ns=2572573 p99_ns=4299678 max_ns=4299678
+R2 persist n=30 p50_ns=236344258 p95_ns=306033303 p99_ns=315311974 max_ns=315311974
+R2 reload n=30 p50_ns=499609187 p95_ns=604400282 p99_ns=610199100 max_ns=610199100
+R2 rebuild n=30 p50_ns=321371665 p95_ns=396068208 p99_ns=545787045 max_ns=545787045
+R2 3631 identical logical rows and 2 identical hashes, incremental_rss_kib=222084 archive_bytes=21776997, PASS
+R5 original CSV and incident preserved at i7-c/r5

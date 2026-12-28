@@ -19,7 +19,7 @@ MIB = 1024**2
 FRONTIER = 1_000_006
 
 
-def scenarios(log, population, individual_csv):
+def scenarios(log, population, individual_csv, reopenings=2):
     cases = defaultdict(dict)
     events = defaultdict(list)
     admissions = defaultdict(list)
@@ -59,7 +59,9 @@ def scenarios(log, population, individual_csv):
             concurrent[side] = tuple(map(int, state))
 
     keys = {(group, scenario) for group in range(population // 1000) for scenario in range(len(CASES))}
-    cuts = {("frontier", -1), ("before", 0), ("after", 0), ("before", 1), ("after", 1)}
+    cuts = {("frontier", -1)} | {
+        (side, sample) for side in ("before", "after") for sample in range(reopenings)
+    }
     drains = {("drain", i) for i in (8, 10, 12, 16, 22, 38, 55, 120)}
     assert set(cases) == set(supply) == cuts | drains, "missing cut"
     for cut, snapshot in cases.items():
@@ -77,7 +79,7 @@ def scenarios(log, population, individual_csv):
     for cut in drains:
         for key, row in cases[cut].items():
             assert row[1:6] == active[key][1:6] and row[14] == active[key][14], (cut, key)
-    for sample in range(2):
+    for sample in range(reopenings):
         assert cases["before", sample] == cases["after", sample] == active, sample
     assert i6["before"] == i6["after"] and set(i6["before"]) == set(range(population // 100))
     assert concurrent["before"] == concurrent["after"]
@@ -94,7 +96,7 @@ def scenarios(log, population, individual_csv):
         for (stage, sample), snapshot in cases.items():
             for (group, case), row in sorted(snapshot.items()):
                 writer.writerow((stage, sample, row[0], group, case, CASES[case], *row[1:]))
-    print(f"PASS reopening equivalence: {len(active)} cases, 2 reopenings, {len(i6['before'])} historical I6 groups")
+    print(f"PASS reopening equivalence: {len(active)} cases, {reopenings} reopenings, {len(i6['before'])} historical I6 groups")
     print(f"Frontier training, production, freight and agenda: {concurrent['before']}")
     drained = cases["drain", 120]
     assert [line for line in log.splitlines() if line.startswith("P42_C08")] == ["P42_C08 truncated 4"]

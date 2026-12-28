@@ -19,19 +19,21 @@ constexpr std::uint32_t method = 34, alternate = 35, duty = 37, meeting = 22;
 // Two conflicts per group, with one autonomous initiative per participant.
 // Use the observation's room as the I6 scope for both directions.
 constexpr std::array rooms{meeting_room, EntityId{94}, EntityId{95}};
-EntityId room(U group) { return rooms.at(group / (initiatives::max_open_scope / 4)); }
+EntityId room(U group, bool congested = false) {
+    return congested ? meeting_room : rooms.at(group / (initiatives::max_open_scope / 4));
+}
 
 EntityId resident_in(U group, U scenario) { return resident(1000 * group + 901 + 3 * scenario); }
 EntityId peer_in(U group, U scenario) { return EntityId{resident_in(group, scenario).value() + 101}; }
 EntityId post(U group, U scenario) { return EntityId{resident_in(group, scenario).value() - 3}; }
 
 void seed(WorldState& world, std::vector<typed::EntityEnrollment>& people,
-          std::span<const typed::InitialProperty> properties, U population) {
+          std::span<const typed::InitialProperty> properties, U population, bool congested) {
     for (auto entity : permits)
         people.push_back({entity, person, typed::Lifecycle::active, properties});
     for (U group = 0; group < population / 1000; ++group) {
-        if (group && room(group) != room(group - 1))
-            people.push_back({room(group), person, typed::Lifecycle::active, properties});
+        if (group && room(group, congested) != room(group - 1, congested))
+            people.push_back({room(group, congested), person, typed::Lifecycle::active, properties});
         for (U scenario = 0; scenario < 10; ++scenario) {
             const auto actor = resident_in(group, scenario);
             const auto peer = peer_in(group, scenario);
@@ -52,8 +54,8 @@ void seed(WorldState& world, std::vector<typed::EntityEnrollment>& people,
             if (scenario >= 8) {
                 (void)world.learn_fact(actor, FactKey{peer});
                 (void)world.learn_fact(peer, FactKey{actor});
-                (void)world.learn_fact(actor, FactKey{room(group)});
-                (void)world.learn_fact(peer, FactKey{room(group)});
+                (void)world.learn_fact(actor, FactKey{room(group, congested)});
+                (void)world.learn_fact(peer, FactKey{room(group, congested)});
                 (void)world.learn_fact(actor, FactKey{initiative_scope(2)});
                 (void)world.learn_fact(peer, FactKey{initiative_scope(2)});
             }
@@ -142,7 +144,7 @@ struct Scenario {
     EntityId actor, peer, seat;
 };
 
-std::vector<Scenario> populate(Campaign& campaign, U population) {
+std::vector<Scenario> populate(Campaign& campaign, U population, bool congested) {
     std::vector<Scenario> cases;
     cases.reserve(population / 100);
     const auto next = [&] { return campaign.last_agenda_id() + 1; };
@@ -213,13 +215,36 @@ std::vector<Scenario> populate(Campaign& campaign, U population) {
                         {}, 0, 0, static_cast<U>(org::Absence::unexpected), {training_tick + 2, end}});
                 }
             } else {
-                entry.first = stimulus(actor, actor, entry.peer, training_tick + 4, 1, room(group), true);
+                entry.first = stimulus(actor, actor, entry.peer, training_tick + 4, 1, room(group, congested), true);
                 entry.signal = stimulus(entry.peer, entry.peer, actor, training_tick + 4,
-                    scenario == 8 ? 1 : 2, room(group), true);
+                    scenario == 8 ? 1 : 2, room(group, congested), true);
             }
         }
     }
     return cases;
+}
+
+void verify_saturation(const Campaign& campaign, U first) {
+    const auto& timeline = BondRoot::inspect(campaign).timeline;
+    U accepted{}, rejected{};
+    for (U id = first; id <= campaign.last_agenda_id(); ++id) {
+        const auto* record = timeline.find(id);
+        const auto* opening = i6::get<i6::Open>(record);
+        if (!opening || opening->rule != 12) continue;
+        check(opening->scope == meeting_room.value());
+        const auto expected = accepted < initiatives::max_open_scope ? TimedState::accepted : TimedState::rejected;
+        std::cerr << "R4_SCOPE " << id << ' ' << record->request.actor.value() << ' ' << opening->scope
+                  << ' ' << opening->episode << ' ' << unsigned(record->receipt.state) << '\n';
+        check(record->receipt.state == expected);
+        if (expected == TimedState::accepted) {
+            check(campaign.project(record->request.actor, id).has_value());
+            ++accepted;
+        } else {
+            check(!campaign.project(record->request.actor, id));
+            ++rejected;
+        }
+    }
+    check(accepted == 16 && rejected == 24);
 }
 
 void trace(const Campaign& campaign, const std::vector<Scenario>& cases, U first,
@@ -328,11 +353,15 @@ void compare_archive(std::FILE* file, const Bytes& encoded, U size) {
 // Diagnostic only. Keep the extra images and traces out of the C07 process.
 bool partitions(const Bytes& image, const bonds::Config& settings,
                 const std::shared_ptr<const bonds::Seal>& seal,
-                const std::vector<Scenario>& cases, U first) {
+                const std::vector<Scenario>& cases, U first, bool observe) {
     constexpr std::array<std::size_t, 6> irregular{3, 17, 1, 64, 7, 29};
     Bytes reference, at_offer;
     bool valid = true;
-    for (unsigned batch : {64, 1, 7, 0}) {
+    for (unsigned variant : {0, 1, 2, 3, 4}) {
+        if (!observe && variant == 4) break;
+        const auto batch = std::array<unsigned, 5>{64, 1, 7, 0, 64}[variant];
+        const bool queries = observe && variant != 0;
+        U observations = 0, deliveries = 0, budget_stops = 0;
         Campaign state;
         check(BondRoot::restore_bonds(state, image, settings, seal) == ok);
         check(state.serialize_once() == image);
@@ -340,7 +369,25 @@ bool partitions(const Bytes& image, const bonds::Config& settings,
         for (U offset : {8, 10, 11, 12, 16, 22, 38, 55, 120}) {
             for (;;) {
                 const auto limit = batch ? batch : irregular[step % irregular.size()];
+                if (queries) {
+                    const auto& sample = cases[step % cases.size()];
+                    const auto watcher = step % 2 ? sample.actor : donor;
+                    if (watcher == donor) check(!state.activity(watcher, sample.actor));
+                    else (void)state.activity(watcher, sample.actor);
+                    (void)state.recall(watcher, watcher);
+                    (void)state.coverage(watcher, sample.seat);
+                    ++observations;
+                }
                 const auto result = state.advance(training_tick + offset, {limit, 64, 64, limit});
+                if (observe) {
+                    if (const auto pending = state.pending()) {
+                        ++deliveries;
+                        std::cerr << "R4_RECEIPT " << variant << ' ' << step << ' '
+                                  << pending->terminal.request.key.id << ' ' << pending->cursor.recipient
+                                  << ' ' << pending->recipient.value() << '\n';
+                    }
+                    budget_stops += result.more;
+                }
                 ++step;
                 std::cerr << "STEP " << batch << ' ' << limit << ' ' << state.now() << ' '
                           << state.last_agenda_id() << ' ' << result.processed << ' ' << result.decisions
@@ -357,21 +404,27 @@ bool partitions(const Bytes& image, const bonds::Config& settings,
             }
             if (offset == 11) {
                 auto pending = state.serialize_once();
-                if (batch == 64) at_offer = pending;
+                if (variant == 0) at_offer = pending;
                 valid &= pending == at_offer;
                 print_digest("offer", pending);
-                if (batch != 64) {
+                if (variant != 0) {
                     check(BondRoot::restore_bonds(state, pending, settings, seal) == ok);
                     check(state.serialize_once() == pending);
                 }
             }
         }
         auto final = state.serialize_once();
-        if (batch == 64) reference = final;
+        if (variant == 0) reference = final;
         valid &= final == reference;
         print_digest("terminal", final);
         std::cerr << "PARTITION " << batch << ' ' << step << ' ' << (final == reference) << '\n';
         trace(state, cases, first, "drain", 120);
+        if (observe) {
+            check(!state.pending());
+            std::cerr << "R4_VARIANT " << variant << ' ' << batch << ' ' << observations << ' ' << deliveries
+                      << ' ' << budget_stops << ' ' << (final == reference) << '\n';
+            if (variant == 4) check(observations && budget_stops);
+        }
     }
     return valid;
 }
