@@ -36,7 +36,7 @@ Presupuestos candidatos independientes: acciones, decisiones, expansiones, candi
 | R2 | Control .05 | Regresión cognitiva/social y coste base |
 | R3 | 10k residentes, olas 10/25/50/100% | C07 contractual y carga mixta real; no solo pares de agenda |
 | R4 | Contención y simultaneidad | Fan-out, muerte, migración, reservas, páginas y recuperación |
-| R5 | 30k residentes | Diagnóstico histórico NOT_RUN; no sustituye UDA10 |
+| R5 | 30k residentes | Diagnóstico no bloqueante, histórico NOT_RUN; nueva ejecución solo con autorización, informe separado; no sustituye UDA10 |
 | E100 | 100k residentes | Estrés normativo UDA10, carga y límites declarados |
 | EL1M | 1M latentes | Estrés separado, cohortes, balances, materialización acotada |
 | ET100 | 100k terminales | Retención, dedup, referencias y coste histórico |
@@ -57,7 +57,7 @@ Instrumentación: bytes por entidad/cohorte/arista/episodio/terminal, pico incre
 | SC09 | Índice reconstruido tras restore | Mismos candidatos/orden autorizado, sin fuga |
 | SC10 | Página sin elegibles y búsqueda dispersa | Continuación acotada, no falso negativo global |
 | SC11 | 1k/10k olas activas | C07 y regresión acumulativa |
-| SC12 | 30k diagnóstico | Resultado y límites reportados, no certificación indebida |
+| SC12 | 30k diagnóstico R5 (no obligatorio) | Si no se autoriza o ejecuta, NOT_RUN con motivo y referencia al expediente histórico; si se ejecuta, resultado y límites reales por separado. No PASS por omisión ni sustitución de E100/EL1M/ET100. |
 | SC13 | 100k residentes y 1M latentes separados | UDA10, sin objeto por latente ni coste N² |
 | SC14 | 100k terminales y replay | Retención y dedup seguros |
 | SC15 | Captura/raíces coexistentes y presión | Cargo real medido, no pérdida semántica |
