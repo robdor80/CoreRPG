@@ -1,0 +1,66 @@
+C07 RSS increment 259532 KiB at i7_probe_enable19/0
+PASS C07 RSS increment
+C07 archive 31722572 bytes at g7_ordinary_save/-1
+PASS C07 archive
+D05 typed 28593262 bytes at i2_admit20/9981
+PASS D05 typed
+D05 agenda 14647094 bytes at i6_advance64/3668
+PASS D05 agenda
+D05 origins 5018 bytes at empty/0
+PASS D05 origins
+D05 technical root 96020068 bytes at i2_admit20/9981
+PASS D05 technical root
+PASS C07 advance ordinary
+PASS C07 advance active
+PASS C07 advance aggregate
+PASS C07 save ordinary
+PASS C07 restore ordinary
+PASS C07 save active
+PASS C07 restore active
+PASS C07 save aggregate
+PASS C07 restore aggregate
+PASS advance accounting and accumulated historical loads
+PASS C08 durable pair and canonical image coverage
+docs/evidence/ud-03-06-i7/i7-c-rev05/contract/10000.log checkpoints 8 reservations consumed 14 balances {50: 472, 51: 479, 52: 12, 53: 7}
+PASS I4 accumulated production oracle
+docs/evidence/ud-03-06-i7/i7-c-rev05/contract/10000.log: 100 active and completed groups, 600 unique causal IDs, balances PASS
+PASS I5 accumulated logistics oracle
+10000 pair=0 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=1 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=2 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=3 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=4 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=5 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=6 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=7 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=8 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=9 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=10 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=11 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=12 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=13 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=14 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=15 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=16 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=17 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=18 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=19 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=20 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=21 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=22 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=23 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=24 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=25 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=26 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=27 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=28 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 pair=29 groups=100 search=10 awaiting=20 commitments=70 reservations=40 trials=30 training=81786/83739 production_reserved=24 shipments=100 queue=268
+10000 groups=100 professional=40 social=30 science=30 i6_samples=303 p95_ns=1277841 p99_ns=2407309 typed=28593262 agenda=14647094 origins=5018 root=96020068
+PASS I6 accumulated initiative oracle
+PASS reopening equivalence: 100 cases, 30 reopenings, 100 historical I6 groups
+Frontier training, production, freight and agenda: (81786, 83739, 24, 100, 268)
+Outcomes: 100 PASS, 0 FAIL, maximum verified wait 37 ticks
+PASS C08 short probe: retained comparison and rejection of truncated image
+Collected 40 directed social opening receipts
+PASS 10/100 individual P42 outcomes
+PASS benchmark exit status
