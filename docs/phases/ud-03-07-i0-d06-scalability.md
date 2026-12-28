@@ -39,8 +39,8 @@ Presupuestos candidatos independientes: acciones, decisiones, expansiones, candi
 | R5 | 30k residentes | Diagnóstico no bloqueante, histórico NOT_RUN; nueva ejecución solo con autorización, informe separado; no sustituye UDA10 |
 | E100 | 100k residentes | Estrés normativo UDA10, carga y límites declarados |
 | EL1M | 1M latentes | Estrés separado, cohortes, balances, materialización acotada |
-| ET100 | 100k terminales | Retención, dedup, referencias y coste histórico |
-No exigir todos los máximos simultáneos ni afirmar C07 a 100k con umbral de 10k. D08 ratifica perfiles, horizonte, criterios de estrés y tratamiento de fallos antes de ejecutar; no convertir UDA10 en opcional. Medir crecimiento por escala, horizonte y fracción activa; separar coste lógico de UE/VRAM. R1/R3 conservan series ordinaria/activa/agregada y remates, 30 pares ordinarios y 30 activos por escala contractual, warmup descartado, rango superior x[ceil(p*n)], máximos y p50/p95/p99. Registrar entorno, compilador, seed, SHA, comandos, CSV/logs y huellas; caché SO declarada. G5 Cloud/G6 MSI final, no campañas físicas redundantes salvo riesgo justificado. No extrapolar Cloud x64 a MSI/ARM64.
+| ET100 | 100k terminales, escalones previos 1k/10k terminales C07 | Retención, dedup, referencias y coste histórico; completar cada fixture obligatorio |
+No exigir todos los máximos simultáneos ni afirmar C07 a 100k con umbral de 10k. D08 exige contrato previo ratificado de perfiles, cardinalidades, presión, horizonte, techos de recursos, finalización e invariantes y casos de rechazo de cada estrés; no convertir UDA10 en opcional. Alcanzar un límite sin completar fixture obligatorio no acredita PASS. Medir crecimiento por escala, horizonte y fracción activa; separar coste lógico de UE/VRAM. R1/R3 conservan series ordinaria/activa/agregada y remates, 30 pares ordinarios y 30 activos por escala contractual, warmup excluido solo de percentiles; conservar resultados crudos y máximos de recursos también durante calentamiento, rango superior x[ceil(p*n)], máximos y p50/p95/p99. Registrar entorno, compilador, seed, SHA, comandos, CSV/logs y huellas; caché SO declarada. G5 Cloud/G6 MSI final, no campañas físicas redundantes salvo riesgo justificado. No extrapolar Cloud x64 a MSI/ARM64.
 Instrumentación: bytes por entidad/cohorte/arista/episodio/terminal, pico incremental y absoluto, memoria privada y solicitada, raíces retenidas, buffers, tamaño de archivo/generación, tiempos de guardado durable/restore/reconstrucción, avance 64, throughput, catch-up día/año, cola y retraso, candidatos, decisiones, efectos, créditos, ACK, reservas, coste por evento/actor activo. Medir carga vacía, ordinaria, activa, agregada y contención por separado. Comparar baseline .06 con extensión activada/desactivada en entorno comparable; no confundir menor trabajo con optimización si se perdió funcionalidad.
 
 ## 7. Oráculos candidatos — NOT_RUN
@@ -59,7 +59,7 @@ Instrumentación: bytes por entidad/cohorte/arista/episodio/terminal, pico incre
 | SC11 | 1k/10k olas activas | C07 y regresión acumulativa |
 | SC12 | 30k diagnóstico R5 (no obligatorio) | Si no se autoriza o ejecuta, NOT_RUN con motivo y referencia al expediente histórico; si se ejecuta, resultado y límites reales por separado. No PASS por omisión ni sustitución de E100/EL1M/ET100. |
 | SC13 | 100k residentes y 1M latentes separados | UDA10, sin objeto por latente ni coste N² |
-| SC14 | 100k terminales y replay | Retención y dedup seguros |
+| SC14 | 1k/10k terminales C07 y 100k terminales ET100, replay y restore | Completar fixtures, retención y dedup seguros, referencias resolubles y recursos dentro del contrato previo. |
 | SC15 | Captura/raíces coexistentes y presión | Cargo real medido, no pérdida semántica |
 | SC16 | Fallo de transición/restore | Estado anterior o generación confirmada, sin doble efecto |
 | SC17 | Campaña prolongada y actividad autónoma | Continuidad, crecimiento y catch-up medidos |
