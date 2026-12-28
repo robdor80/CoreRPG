@@ -1,5 +1,6 @@
 #pragma once
 #include "personal_index.hpp"
+#include "bond_internal.hpp"
 #include "procedural_origin_internal.hpp"
 #include "typed_persistence_internal.hpp"
 #include <corerpg/psychology.hpp>
@@ -118,6 +119,7 @@ bool remembers_cause(const Root &, EntityId, const AgendaRequest &, U tick);
 struct Decision;
 inline constexpr U intention_bytes = 56;
 struct Block {
+    bool bonded{};
     bool expanded{};
     U intentions_count{};
     Index<EntityId, autonomy::Intention> intentions;
@@ -141,6 +143,8 @@ struct Block {
     }
     std::shared_ptr<const Policy> policy;
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    std::shared_ptr<const Bytes> adaptation;
+    U adaptation_cut{};
     std::shared_ptr<const Bytes> descriptor;
     Lineage lineage;
     U activation{};
@@ -186,6 +190,8 @@ struct Organization {
     Index<EntityId, U> appointments, nominal, coverage, duties, orders;
     Index<ScopeKey, U> affiliates;
     Index<std::tuple<EntityId, EntityId, EntityId>, U> relationships;
+    // Derived visibility candidates only. Never substitutes for live authority.
+    Index<EntityId, Index<U, bool>> registry_documents;
     Index<ScopeKey, organization::Career> careers;
     Index<Certification, U> credentials;
     Index<EntityId, U> absences;
@@ -202,7 +208,7 @@ struct Organization {
 };
 void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
-                                             EntityId, std::string_view, U tick);
+                                             EntityId, std::string_view, U tick, const Root *writer = nullptr);
 struct LogisticsRow {
     logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
         .location = {}, .cargo = std::vector<U>(0)};
@@ -246,11 +252,55 @@ struct Initiatives {
 };
 
 struct Root {
+    std::shared_ptr<const bonds::Seal> seal;
+    bonds::Ledger ledger;
+    std::weak_ptr<const bonds::Prepared> preparing;
+    std::optional<bonds::Preparation> pending_choice;
+    static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,
+                                          std::span<const bonds::Mode>,
+                                          std::shared_ptr<const bonds::Authority>, U generation,
+                                          std::shared_ptr<const bonds::Seal>&);
+    static CampaignArchiveStatus restore_bonds(Campaign&, View, const bonds::Config&,
+                                               std::shared_ptr<const bonds::Seal>);
+    static bonds::Result commit(Campaign&, AgendaKey, EntityId,
+                                const std::variant<bonds::Bond, bonds::Fact, organization::Act>&,
+                                AgendaWorkBudget = {}, bonds::Preparation* = nullptr, U notice = 0);
+    static const Root& inspect(const Campaign& c) {
+        return *c.root;
+    }
+    std::optional<bonds::Page> page(EntityId, bonds::Plane, EntityId, U, std::size_t,
+                                    const bonds::Cursor* = nullptr) const;
+    void seed_bonds();
+    void verify_bonds() const;
+    void verify_bond_image(const Block &, View) const;
+    void expire_bonds(U);
+    bool registry(bonds::Ledger&, const Block&, const AgendaRequest&, bool inherited,
+                  bool historical = false) const;
+    bonds::Changes change(bonds::Ledger&, const Block&, const AgendaRequest&, bool replay) const;
+    bool fits_bonds(const bonds::Ledger&, U used, U last, U revision) const;
+    bool capable(EntityId actor) const noexcept {
+        return !seal || ledger.capable(actor.value());
+    }
+    bool protected_type(RelationKind k) const noexcept {
+        return seal && seal->ordinal(k);
+    }
+    bool protected_edit(const typed::CompositeTransaction&) const noexcept;
+    bool protected_admission(const typed::AdmissionRequest&) const noexcept;
+    template <class Result> Result enroll(auto&&);
+    TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&);
+
+    std::optional<AgendaKey> social_boundary() const;
     Organization organization;
     Logistics logistics;
     Initiatives initiatives;
+    struct Recovery {
+        Index<U, U> latest, suspended;
+        Index<EntityId, U> waiting;
+    } recovery;
     U initiative_window{};
     std::shared_ptr<const initiative::Catalog> initiative_rules;
+    std::shared_ptr<const Bytes> adaptation;
+    U adaptation_cut{};
     [[nodiscard]] bool player_controlled(EntityId actor) const noexcept {
         return initiative_rules && actor.is_valid() && initiative_rules->player == actor;
     }
@@ -259,14 +309,18 @@ struct Root {
     void rebuild_pending_initiatives(Block &);
     [[nodiscard]] TimelineStatus logistics_transition(const Block &, const AgendaRequest &, AgendaReceipt &, bool replay);
     void rebuild_organization(const Block &);
+    [[nodiscard]] std::optional<U> prepare_organization(const Block &, Organization &, bonds::Ledger &,
+        const AgendaRequest &, std::optional<U> replay = {}, bool inherited = false,
+        const Campaign *live = nullptr) const;
     [[nodiscard]] std::optional<U> continuity_transition(const Block &, Organization &,
-        const AgendaRequest &, std::optional<U> replay) const;
+        const AgendaRequest &, std::optional<U> replay, bool inherited) const;
     [[nodiscard]] std::optional<U> organization_transition(const Block &, Organization &,
-        const AgendaRequest &, std::optional<U> replay = {}) const;
+        const AgendaRequest &, std::optional<U> replay, bool inherited, const Campaign *live) const;
     [[nodiscard]] bool organization_available(const Block &, EntityId, const organization::Post &,
         U tick, bool busy) const;
     [[nodiscard]] bool has_organization_authority(const Block &, const Organization &,
-        EntityId actor, EntityId unit, organization::Permission, U grant, U tick, EntityId target = {}) const;
+        EntityId actor, EntityId unit, organization::Permission, U grant, U tick, EntityId target = {},
+        bool inherited = false) const;
 
     // Rebuilt solely from proposals and confirmed checkpoints.
     std::map<EntityId, Occupation> occupations{std::less<EntityId>{}};
@@ -282,6 +336,7 @@ struct Root {
     const State &state() const noexcept { return *world.typed_state_; }
     const Block &block() const noexcept { return *state().psychology; }
     const Policy &policy() const noexcept { return *block().policy; }
+    std::optional<std::int64_t> temporal_at_key(TemporalIdentity, U tick) const noexcept;
     AgendaPropagationCursor cursor() const noexcept { return timeline.state_.evolution->propagation; }
     const AgendaRecord *current() const noexcept;
     bool blocked() const noexcept;
@@ -300,6 +355,7 @@ struct Root {
     View decode(View, const typed::Profile &, PersistenceLimits, const typed::AdmissionCatalog *,
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);
+    std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View, const Block *prior);
 };
 Bytes describe(const Policy &, const typed::Profile &);
 const AgendaTransfer *transfer(const AgendaRequest &) noexcept;

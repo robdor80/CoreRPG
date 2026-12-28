@@ -1,0 +1,11 @@
+group,case,scenario,actor,peer,prefix,suspensions,resumes,terminal_receipt,terminal_tick,max_wait_ticks,status,detail
+0,0,work interruption,91002,91103,15267,1,1,15742,1000022,5,PASS,
+0,1,care interruption,91305,91406,15276,1,1,15749,1000022,5,PASS,
+0,2,leisure interruption,91608,91709,15285,1,1,15756,1000022,5,PASS,
+0,3,evidence replan,91911,92012,15294,1,1,15565,1000013,1,PASS,
+0,4,supply replan,92214,92315,15303,1,1,15808,1000024,7,PASS,
+0,5,return to duty,92517,92618,15319,2,2,15868,1000024,1,PASS,
+0,6,permanent replacement,92820,92921,15329,1,1,15545,1000020,1,PASS,
+0,7,uncovered duty,93123,93224,15339,1,0,15990,1000039,37,PASS,
+0,8,social agreement,93426,93527,0,0,0,15856,1000012,1,PASS,
+0,9,social refusal,93729,93830,0,0,0,15858,1000012,1,PASS,

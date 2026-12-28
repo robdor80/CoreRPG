@@ -10,6 +10,7 @@ namespace corerpg::psych {
 using namespace detail;
 using Status = CampaignArchiveStatus;
 namespace i6 = corerpg::detail::i6;
+namespace i7 = corerpg::detail::i7;
 namespace {
 constexpr std::size_t header = 224;
 U get(View data, std::size_t at, unsigned width = 8) {
@@ -34,7 +35,7 @@ void check(View data) {
 // codecs remain authoritative. Emit the inner frame in the destination
 // vector so publication needs only one large destination allocation.
 Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *scratch = nullptr,
-                Bytes *mutable_frame = nullptr) {
+                Bytes *mutable_frame = nullptr, View expected = {}) {
     const bool writing = output != nullptr;
     const auto block_size = output ? output->bytes : 0;
     const auto schema = output ? output->schema() : get(source, 8, 4) - 7;
@@ -81,7 +82,7 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
     const auto new_size = writing ? n + 8 + block_size + (version == 4 ? 8 : 0)
                                   : n - (typed - core) - (origins ? 0 : 8);
     const auto source_version = get(source, 8, 4);
-    const auto outer_version = writing && time_version == 14 && source_version >= 15 ? source_version
+    const auto outer_version = writing && output->bonded ? i7::bond_version : writing && time_version == 14 && source_version >= 15 ? source_version
         : writing || schema >= 5 ? time_version : 7U;
     if (mutable_frame) {
         auto &frame = *mutable_frame;
@@ -91,14 +92,30 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
         frame.insert(frame.begin() + typed_start, 8, 0);
         patch(frame, typed_start, core, 8);
         const auto block_start = typed_start + 8 + core;
-        const auto tail = frame.size();
-        output->append_to(frame);
-        std::rotate(frame.begin() + block_start, frame.begin() + tail, frame.end());
         patch(frame, 8, outer_version, 4);
         patch(frame, 24, new_size, 8);
         patch(frame, header + 8, save_version, 4);
         patch(frame, header + 96, core + 8 + block_size, 8);
         const auto save_crc = header + new_size - 4;
+        if (!expected.empty()) {
+            // Compare the same patched frame without allocating space for the personal
+            // section. Both CRCs cover the exact bytes compared here, including that
+            // section. The inner and outer checksum slots are the only skipped ranges.
+            require(expected.size() >= frame.size() + block_size);
+            const View encoded{frame};
+            const auto inner = save_crc - block_size;
+            require(std::ranges::equal(encoded.first(block_start), expected.first(block_start)) &&
+                    std::ranges::equal(encoded.subspan(block_start, inner - block_start),
+                                       expected.subspan(block_start + block_size, inner - block_start)));
+            Bytes chunk(0);
+            output->append_to(chunk, expected.subspan(block_start, block_size));
+            check(expected.subspan(header, new_size));
+            check(expected);
+            return Bytes(0);
+        }
+        const auto tail = frame.size();
+        output->append_to(frame);
+        std::rotate(frame.begin() + block_start, frame.begin() + tail, frame.end());
         patch(frame, save_crc, corerpg::detail::save_checksum(View{frame}.subspan(header, new_size - 4)), 4);
         patch(frame, frame.size() - 4, corerpg::detail::save_checksum(View{frame}.first(frame.size() - 4)), 4);
         return std::move(frame);
@@ -208,6 +225,15 @@ void describe_initiative(Bytes &out, const initiative::Catalog &catalog, const P
     append(out, *bytes);
 }
 
+void describe_adaptation(Bytes& out, View manifest, U cut) {
+    if (manifest.empty() || !manifest.front() || manifest.size() > i7::max_manifest)
+        throw Status::profile_incompatible;
+    put(out, 1, 4);
+    put(out, cut, 8);
+    put(out, manifest.size(), 2);
+    out.insert(out.end(), manifest.begin(), manifest.end());
+}
+
 void check_request(const Block &b, const AgendaRequest &r) {
     require(!r.lifecycle || !r.lifecycle->expires_at || r.key.due < *r.lifecycle->expires_at);
     for (auto id : audience(r)) {
@@ -222,7 +248,7 @@ Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLim
                        const typed::AdmissionCatalog *publication, const ContentCatalog *catalog, Bytes *scratch, View *personal) {
     const auto version = get(bytes, 8, 4);
     if (profile.save_budget.storage == ArchiveStorage::autonomy ?
-        (version < 12 || version > 16 + unsigned(bool(initiative_rules))) : version != 7)
+        (version < 12 || version > 16 + unsigned(bool(initiative_rules)) + unsigned(bool(adaptation)) + unsigned(bool(seal))) : version != 7)
         return Status::unsupported_version;
     // The continuity codec can decode directly to the new timeline's nodes.
     // The old campaign and the decoded nodes remain separate until publication.
@@ -243,6 +269,10 @@ CampaignArchiveBytes Root::encode_core(const CampaignArchiveSnapshot &snapshot, 
 }
 
 std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data) {
+    return rebuild(p, lineage, data, nullptr);
+}
+std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data,
+                                           const Block *prior) {
     const bool expanded = state().profile.save_budget.storage == ArchiveStorage::autonomy;
     if ((expanded && !p.body_rules) || (p.organization_rules ? (p.organization_rules->continuity.empty() ? 1 : 2) : 0) !=
         timeline.state_.organizations ||
@@ -260,6 +290,19 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     describe_logistics(encoded, p);
     if (initiative_rules)
         describe_initiative(encoded, *initiative_rules, p, world.entity_count());
+    if (adaptation) {
+        require(initiative_rules && adaptation_cut <= timeline.last_agenda_id());
+        describe_adaptation(encoded, *adaptation, adaptation_cut);
+        b->adaptation = adaptation;
+        b->adaptation_cut = adaptation_cut;
+    }
+    if (seal) {
+        require(adaptation && seal->lineage == lineage && seal->authority->available(lineage));
+        require(HistoryPersistence::hash(encoded)==seal->descriptor);
+        append(encoded, seal->annex);
+        b->bonded = true;
+        seed_bonds();
+    }
     b->initiative_rules = initiative_rules;
     descriptor->swap(encoded);
     for (const auto &row : timeline.commitments_.held_stock)
@@ -446,11 +489,28 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         }
     }
     require(b->bodies.owners == bodies && b->pairs == total && b->owners == owners && b->bytes == data.size());
-    // Every required pair has matched a unique receipt and the verified
-    // cardinalities agree. Build the immutable tree once, without path copies.
-    b->receipts.assign_sorted(total, [&](U i) {
+    // Replay is complete. The journals are no longer mutable. Share only exact
+    // matches, keeping the new policy, reservations and derived counters.
+    if (prior && prior->lineage == lineage) {
+        if (b->memories.same(prior->memories))
+            b->memories.journals = prior->memories.journals;
+        if (b->bodies.same(prior->bodies))
+            b->bodies.rows = prior->bodies.rows;
+    }
+    const auto at = [&](U i) {
         return std::pair{pair_at(i), Receipt{get(tail, i * 25 + 16), static_cast<Outcome>(tail[i * 25 + 24])}};
-    });
+    };
+    U index = 0;
+    bool identical = prior && prior->lineage == lineage && total && prior->pairs == total;
+    if (identical)
+        prior->receipts.each([&](Pair k, Receipt r) {
+            identical = identical && index < total && at(index) == std::pair{k, r};
+            ++index;
+        });
+    if (identical && index == total)
+        b->receipts = prior->receipts;
+    else
+        b->receipts.assign_sorted(total, at);
     for (const auto &[id, record] : timeline.pending_) {
         if (std::holds_alternative<AgendaDecisionWake>(record.request.payload))
             require(expanded && p.autonomy_rules.has_value());
@@ -479,19 +539,57 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
     Bytes scratch(0);
     b->append_to(scratch, data);
     rebuild_organization(*b);
+    if (seal) verify_bonds();
     return b;
 }
+void Root::verify_bond_image(const Block &b, View image) const {
+    // The unpublished core has not been attached to b yet. Its typed state can
+    // be borrowed as-is for the normal synchronous serializer.
+    require(!state().psychology && b.bonded && b.schema() == 7 && !timeline.advancing_);
+    const auto limits = timeline.state_.agenda->limits;
+    require(image.size() <= limits.max_bytes);
+    CampaignArchiveSnapshot source{Persistence::capture(world, rng), timeline.state_};
+    const auto framing = source.campaign.format_version == 4 ? 16U : 8U;
+    auto archive = CampaignPersistence::encode_frame(source, limits, nullptr, b.bytes + framing,
+        &timeline, bool(b.initiative_rules), bool(b.adaptation), image);
+    require(archive.status == Status::success);
+    View data;
+    transcode(archive.bytes, data, &b, nullptr, &archive.bytes, image);
+}
+
+struct Snapshot::Core {
+    std::optional<CampaignArchiveSnapshot> snapshot;
+    Bytes frame = Bytes(0);
+};
+
 Snapshot Campaign::capture() const {
     if (!root)
         throw std::logic_error("Campaign is closed");
     Snapshot result;
-    auto core = std::make_shared<CampaignArchiveSnapshot>(
-        CampaignPersistence::capture(root->world, root->rng, root->timeline));
+    auto core = std::make_shared<Snapshot::Core>();
+    // Freeze the validated structural frame and agenda while the writer is idle.
+    // The immutable personal tree is still shared with the writer.
+    if (root->block().bonded) {
+        const auto &t = root->timeline;
+        if (t.advancing_) throw std::logic_error("campaign snapshot during agenda execution");
+        CampaignArchiveSnapshot source{Persistence::capture(root->world, root->rng), t.state_};
+        auto state = std::make_shared<State>(root->state());
+        result.block = std::move(state->psychology);
+        source.campaign.typed_ = std::move(state);
+        auto archive = CampaignPersistence::serialize_versioned(source, t.state_.agenda->limits,
+            nullptr, 0, &t, bool(result.block->initiative_rules), bool(result.block->adaptation));
+        if (archive.status != Status::success)
+            return {};
+        core->frame.swap(archive.bytes);
+        result.core = std::move(core);
+        return result;
+    }
+    core->snapshot.emplace(CampaignPersistence::capture(root->world, root->rng, root->timeline));
     // Detach the legacy flat numeric tables once at capture. Later edits
     // retain the indexed, uniquely owned transfer path even with a live save.
     auto state = std::make_shared<State>(root->state());
     result.block = std::move(state->psychology);
-    core->campaign.typed_ = std::move(state);
+    core->snapshot->campaign.typed_ = std::move(state);
     result.core = std::move(core);
     return result;
 }
@@ -507,7 +605,7 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (scratch && scratch->capacity()) {
         const auto accounting = usage();
         const auto unused_streams = config.reserved_streams - accounting.streams;
-        const auto committed_agenda = t.charged_bytes_ - t.pending_.size() *
+        const auto committed_agenda = t.charged_bytes_ - root->ledger.bytes - t.pending_.size() *
             corerpg::detail::agenda_receipt_size(t.state_.evolution.has_value());
         const auto image_bytes = accounting.root_charge - accounting.reserved - config.entry_bytes -
             unused_streams * 16 + committed_agenda;
@@ -522,7 +620,8 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
         state->psychology.reset();
         source.campaign.typed_ = std::move(state);
         const auto framing = source.campaign.format_version == 4 ? 16U : 8U;
-        return CampaignPersistence::serialize_profiled(source, config.limits, scratch, block.bytes + framing, &t, bool(block.initiative_rules));
+        return CampaignPersistence::serialize_versioned(source, config.limits, scratch, block.bytes + framing,
+            &t, bool(block.initiative_rules), bool(block.adaptation));
     }();
     if (archive.status != Status::success)
         return Bytes(0);
@@ -536,12 +635,18 @@ Bytes Snapshot::serialize() const {
 Bytes Snapshot::serialize_once(Bytes *scratch) && {
     if (!core || !block)
         return Bytes(0);
-    // Continuity saves reuse the output storage for the outer frame. The
-    // canonical section is inserted after releasing the capture's flat tables.
+    // The frozen frame is immutable even if a copy of the snapshot survives.
+    if (!core->snapshot) {
+        View data;
+        auto image = transcode(core->frame, data, block.get(), scratch);
+        core.reset();
+        return image;
+    }
+    const auto &snapshot = *core->snapshot;
     const bool reuse = scratch && block->schema() == 7;
-    auto archive = CampaignPersistence::serialize_profiled(*core, core->timeline.agenda->limits,
-        reuse ? scratch : nullptr, reuse ? block->bytes + (core->campaign.format_version == 4 ? 16 : 8) : 0,
-        nullptr, bool(block->initiative_rules));
+    auto archive = CampaignPersistence::serialize_versioned(snapshot, snapshot.timeline.agenda->limits,
+        reuse ? scratch : nullptr, reuse ? block->bytes + (snapshot.campaign.format_version == 4 ? 16 : 8) : 0,
+        nullptr, bool(block->initiative_rules), bool(block->adaptation));
     if (archive.status != Status::success)
         return Bytes(0);
     // The core frame owns the complete campaign and agenda now. In a
@@ -557,7 +662,9 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
     const auto version = get(v8, 8, 4);
     if (version >= 12 && storage != ArchiveStorage::autonomy)
         throw Status::unsupported_version;
-    if ((version == i6::time_version) != bool(initiative_rules) || version > i6::time_version)
+    if ((version >= i6::time_version) != bool(initiative_rules) ||
+        (version >= i7::time_version) != bool(adaptation) ||
+        (version == i7::bond_version) != bool(seal) || version > i7::bond_version)
         throw Status::unsupported_version;
     if (version < 12 && storage == ArchiveStorage::autonomy)
         throw Status::profile_incompatible;
@@ -591,6 +698,7 @@ Status Campaign::restore(View v8, const typed::Profile &profile, const Policy &p
         View data = candidate->decode(v8, profile, limits, publication, catalog);
         auto block = candidate->rebuild(p, lineage, data);
         attach(*candidate, std::move(block));
+        if (root && root->seal) return Status::profile_incompatible;
         root.swap(candidate);
         return Status::success;
     } catch (const Invalid &) {
@@ -672,6 +780,7 @@ Status Campaign::create(const CampaignSnapshot &core, const AgendaConfig &config
             if (status != Status::success) return status;
             auto block = candidate->rebuild(policy, lineage, {});
             attach(*candidate, std::move(block));
+            if (root && root->seal) return Status::profile_incompatible;
             root.swap(candidate);
             return Status::success;
         }
@@ -704,7 +813,7 @@ Status Campaign::expand_storage(View original, const AgendaConfig &config, const
         const auto restored = source.restore(original, historical, policy, lineage, limits, publication, catalog);
         if (restored != Status::success) return restored;
         auto snapshot = source.capture();
-        auto core = *snapshot.core;
+        auto core = *snapshot.core->snapshot;
         core.timeline.agenda = config;
         auto encoded = Root::encode_core(core, profile.save_budget.limits);
         if (encoded.status != Status::success) return encoded.status;
@@ -772,7 +881,7 @@ Status Campaign::enable_organizations(View original, const typed::Profile &profi
         if (!block->fits(copy.root->state())) return Status::limit_exceeded;
         copy.root->timeline.state_.organizations = extension ? 2 : 1;
         attach(*copy.root, std::move(block));
-        const auto image = copy.capture().serialize();
+        const auto image = copy.serialize_once();
         const Migration comparison{original.size(), image.size(), copy.last_agenda_id(),
             HistoryPersistence::hash(original), HistoryPersistence::hash(image)};
         copy.root.reset();
@@ -911,8 +1020,73 @@ Status Campaign::restore_initiative(View image, const typed::Profile &profile, c
         candidate->initiative_rules = std::make_shared<const initiative::Catalog>(rules);
         candidate->initiative_window = std::ranges::max(rules.rules, {}, &initiative::Rule::window).window;
         const auto data = candidate->decode(image, profile, limits, publication, catalog);
-        auto block = candidate->rebuild(policy, lineage, data);
+        auto block = candidate->rebuild(policy, lineage, data, root ? &root->block() : nullptr);
         attach(*candidate, std::move(block));
+        if (root && root->seal) return Status::profile_incompatible;
+        root.swap(candidate);
+        return Status::success;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+
+Status Campaign::enable_adaptation(View original, const typed::Profile &profile, const Policy &policy,
+    const initiative::Catalog &rules, Lineage lineage, View manifest, Migration &report, PersistenceLimits limits,
+    const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    if (!policy.logistics_rules || profile.save_budget.storage != ArchiveStorage::autonomy)
+        return Status::profile_incompatible;
+    try {
+        if (original.size() < 12 || get(original, 8, 4) != i6::time_version) return Status::unsupported_version;
+        Campaign copy;
+        const auto status = copy.restore_initiative(original, profile, policy, rules, lineage, limits, publication, catalog);
+        if (status != Status::success) return status;
+        auto block = std::make_shared<Block>(copy.root->block());
+        auto descriptor = std::make_shared<Bytes>(*block->descriptor);
+        describe_adaptation(*descriptor, manifest, copy.last_agenda_id());
+        block->bytes += descriptor->size() - block->descriptor->size();
+        if (!block->fits(copy.root->state())) return Status::limit_exceeded;
+        block->descriptor = std::move(descriptor);
+        block->adaptation = std::make_shared<const Bytes>(manifest.begin(), manifest.end());
+        block->adaptation_cut = copy.last_agenda_id();
+        attach(*copy.root, std::move(block));
+        const auto image = copy.serialize_once();
+        if (image.empty()) return Status::limit_exceeded;
+        const Migration comparison{original.size(), image.size(), copy.last_agenda_id(),
+            HistoryPersistence::hash(original), HistoryPersistence::hash(image)};
+        copy.root.reset();
+        const auto result = restore_adaptation(image, profile, policy, rules, lineage, manifest,
+            comparison.activation_id, limits, publication, catalog);
+        if (result == Status::success) report = comparison;
+        return result;
+    } catch (const Invalid &) {
+        return Status::core_rejected;
+    } catch (Status status) {
+        return status;
+    } catch (const std::bad_alloc &) {
+        return Status::allocation_failure;
+    }
+}
+
+Status Campaign::restore_adaptation(View image, const typed::Profile &profile, const Policy &policy,
+    const initiative::Catalog &rules, Lineage lineage, View manifest, U cut, PersistenceLimits limits,
+    const typed::AdmissionCatalog *publication, const ContentCatalog *catalog) {
+    if (!policy.logistics_rules || profile.save_budget.storage != ArchiveStorage::autonomy)
+        return Status::profile_incompatible;
+    try {
+        if (manifest.empty() || !manifest.front() || manifest.size() > i7::max_manifest || !i6::descriptor(rules)) return Status::profile_incompatible;
+        auto candidate = std::make_unique<Root>();
+        candidate->initiative_rules = std::make_shared<const initiative::Catalog>(rules);
+        candidate->adaptation = std::make_shared<const Bytes>(manifest.begin(), manifest.end());
+        candidate->adaptation_cut = cut;
+        candidate->initiative_window = std::ranges::max(rules.rules, {}, &initiative::Rule::window).window;
+        const auto data = candidate->decode(image, profile, limits, publication, catalog);
+        auto block = candidate->rebuild(policy, lineage, data, root ? &root->block() : nullptr);
+        attach(*candidate, std::move(block));
+        if (root && root->seal) return Status::profile_incompatible;
         root.swap(candidate);
         return Status::success;
     } catch (const Invalid &) {
@@ -925,7 +1099,7 @@ Status Campaign::restore_initiative(View image, const typed::Profile &profile, c
 }
 
 Status Campaign::fork(Lineage lineage) {
-    if (!root || lineage == Lineage{} || root->block().lineage == lineage)
+    if (!root || root->seal || lineage == Lineage{} || root->block().lineage == lineage)
         return Status::profile_incompatible;
     try {
         auto session = std::make_shared<const int>(0);

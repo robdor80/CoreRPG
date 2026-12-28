@@ -1,0 +1,46 @@
+UTC 2026-12-28T10:38:31Z
+c8224c8e61c9a71619cd64035e2885800995809e
+10bd5018fddcff0311e31c37b7acac0ea463f750
+90db9fffa15b8bddbfc80f7d01717f03cda972b954b8efae87c0f5fed6523842  /workspace/g7-work/build/tests/corerpg_psychology_benchmark
+c40ec43cc46e2468a2a01547f120ee74abb33ef6a2827c0289ea62ebc3f46050  /workspace/g7-work/build/libCoreRPG.a
+Linux 6.18.64 x86_64 GNU/Linux
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+c++ (Debian 14.2.0-19) 14.2.0
+Copyright (C) 2024 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+cmake version 3.31.6
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+Python 3.12.14
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+Architecture:                            x86_64
+CPU(s):                                  3
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+Thread(s) per core:                      1
+Core(s) per socket:                      3
+Socket(s):                               1
+3
+cpu.max 200000 100000
+cpuset.cpus.effective 0-2
+memory.max 8589934592
+Filesystem     Type    1K-blocks   Used Available Use% Mounted on
+overlay        overlay   8220124 163916   7620396   3% /
+overlay        overlay   8220124 163916   7620396   3% /
+BUILD_TESTING:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/c++
+CORERPG_BUILD_CONTENT_JSON:BOOL=OFF
+CORERPG_BUILD_PSYCHOLOGY_BENCHMARK:BOOL=ON
+CMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG
+GoogleTest b514bdc898e2951020cbdca1304b75f5950d1f59

@@ -1,0 +1,6 @@
+PASS R4 starts from same canonical frontier as R1: 38ff38babf12afc9d081c8e550686a11dbe7695b535627fa194651ed3c31f2c5 (8560568 B)
+PASS offer canonical equivalence: 9388605521c49286a490452013273ffcd06d33f8120e10eea1fce8ee4141ed24 (8578529 B)
+PASS terminal canonical equivalence: a9862f90a32dc354e68bb3dbc2f4dfbe448bcbd9afd64b264c625fffbfa3022b (8618120 B)
+PASS 1155 bounded steps including continuations and remates
+PASS equal terminal P42 outcomes, observer-free and observer-interleaved paths
+PASS max_open_scope: admitted 16, rejected 24 in scope 91

@@ -9,7 +9,7 @@ from activity_report import upper
 MIB = 1024**2
 
 
-def audit(csv_path, log_path):
+def audit(csv_path, log_path, *, g7=False):
     with csv_path.open(encoding="ascii") as source:
         rows = list(csv.DictReader(source))
     n = int(rows[0]["n"])
@@ -66,11 +66,11 @@ def audit(csv_path, log_path):
     assert set(pairs) == set(concurrent) == expected_samples
     assert {
         int(row["sample"]) for row in rows
-        if row["phase"] == "i3b_durable" and int(row["sample"]) >= 0
+        if row["phase"] == ("g7_active_save" if g7 else "i3b_durable") and int(row["sample"]) >= 0
     } == set(range(30))
     assert {
         int(row["sample"]) for row in rows
-        if row["phase"] == "i3b_restore" and int(row["sample"]) >= 0
+        if row["phase"] == ("g7_active_restore" if g7 else "i3b_restore") and int(row["sample"]) >= 0
     } == set(range(30))
     for sample in range(30):
         before, after = (sample, "before"), (sample, "after")
@@ -103,7 +103,8 @@ def audit(csv_path, log_path):
     active_advance = []
     for row in rows:
         if row["phase"] == "i6_advance64" and int(row["sample"]) >= 0:
-            assert int(row["units"]) == 64 and 0 < int(row["processed"]) <= 64
+            assert int(row["units"]) == 64
+            assert (0 if g7 else 1) <= int(row["processed"]) <= 64
             active_advance.append(int(row["ns"]))
     peak = {
         "typed": max(

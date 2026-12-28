@@ -1,0 +1,55 @@
+--- a/src/campaign_persistence.cpp
++++ b/src/campaign_persistence.cpp
+@@ -234,2 +234 @@
+-        // SAVE4 needs an origins length and core length. SAVE5 already has the former.
+-        bytes.reserve(expected.empty() ? size + extra_capacity : prefix + 16);
++        bytes.reserve((expected.empty() ? size : prefix) + extra_capacity);
+@@ -245 +244 @@
+-            if (expected.size() != size + extra_capacity ||
++            if (expected.size() < tail + 4 ||
+--- a/src/memory.cpp
++++ b/src/memory.cpp
+@@ -182 +182 @@
+-        next->reserve(std::min<std::size_t>(depth, next->size() + std::max<std::size_t>(2, next->size() / 4)));
++        next->reserve(std::min<std::size_t>(depth, next->size() + next->size() / 4));
+--- a/src/psychology_persistence.cpp
++++ b/src/psychology_persistence.cpp
+@@ -492,2 +492,4 @@
+-    // Replay is complete. The journals are no longer mutable. Share only exact
+-    // matches, keeping the new policy, reservations and derived counters.
++    // Every required pair has matched a unique receipt and the verified
++    // cardinalities agree. Build the immutable tree once, without path copies.
++    // Replay is complete. Only immutable indexes with identical contents may
++    // be shared. Keep the new policy, reservations and derived counters.
+@@ -503,3 +505,2 @@
+-    U index = 0;
+-    bool identical = prior && prior->lineage == lineage && total && prior->pairs == total;
+-    if (identical)
++    U matched = 0;
++    if (prior && prior->lineage == lineage && prior->pairs == total)
+@@ -507,2 +508,2 @@
+-            identical = identical && index < total && at(index) == std::pair{k, r};
+-            ++index;
++            if (matched < total && at(matched) == std::pair{k, r})
++                ++matched;
+@@ -510 +511 @@
+-    if (identical && index == total)
++    if (total && matched == total)
+@@ -553 +554 @@
+-    auto archive = CampaignPersistence::encode_frame(source, limits, nullptr, b.bytes + framing,
++    auto archive = CampaignPersistence::encode_frame(source, limits, nullptr, framing,
+@@ -570,2 +571,2 @@
+-    // Freeze the validated structural frame and agenda while the writer is idle.
+-    // The immutable personal tree is still shared with the writer.
++    // Freeze the validated structural frame and agenda, not a second flat
++    // timeline. The immutable personal tree is still shared with the writer.
+@@ -638 +639,2 @@
+-    // The frozen frame is immutable even if a copy of the snapshot survives.
++    // Continuity saves reuse the output storage for the outer frame. The
++    // canonical section is inserted after releasing the capture's flat tables.
+@@ -1023 +1025 @@
+-        auto block = candidate->rebuild(policy, lineage, data, root ? &root->block() : nullptr);
++        auto block = candidate->rebuild(policy, lineage, data);
+@@ -1087 +1089 @@
+-        auto block = candidate->rebuild(policy, lineage, data, root ? &root->block() : nullptr);
++        auto block = candidate->rebuild(policy, lineage, data);

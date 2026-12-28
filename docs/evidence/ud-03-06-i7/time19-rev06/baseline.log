@@ -1,0 +1,7 @@
+CoreRPG fd82277d2d977705cf0249e8175d256015715ce8
+"build/rev06-baseline/images" migration with historical I3 authority
+H02 ordinary revoke authorized and unauthorized, dependent use and privacy denied, no reactivation after reconciliation
+"build/rev06-baseline/images" I3 restore revoked
+H01 writer exit=2
+H02 writer exit=0
+H02 reader exit=2

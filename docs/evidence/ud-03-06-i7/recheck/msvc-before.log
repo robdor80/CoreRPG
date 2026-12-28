@@ -1,0 +1,28 @@
+https://github.com/robdor80/CoreRPG/actions/runs/50910187023/job/157152598316
+PR #84, HEAD 48028062fc2b1d024cb78a417f8b87ca0a0dbc1d
+2026-12-21T22:21:53.6385787Z 893/893 Test #893: AdaptationAllocation.FenceAndReassignment .......................................................................................................***Failed    2.32 sec
+2026-12-21T22:21:53.6386617Z terminate in I7 interruption at allocation 250
+2026-12-21T22:21:53.6387062Z   operator new at D:\a\CoreRPG\CoreRPG\tests\psychology_allocation.cpp:50
+2026-12-21T22:21:53.6387978Z   std::_Default_allocate_traits::_Allocate at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xmemory:137
+2026-12-21T22:21:53.6389083Z   std::_Allocate<16,std::_Default_allocate_traits> at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xmemory:258
+2026-12-21T22:21:53.6390188Z   std::allocator<std::_Container_proxy>::allocate at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xmemory:995
+2026-12-21T22:21:53.6391397Z   std::_Container_base12::_Alloc_proxy<std::allocator<std::_Container_proxy> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\xmemory:1232
+2026-12-21T22:21:53.6393481Z   std::vector<corerpg::production::Movement,std::allocator<corerpg::production::Movement> >::vector<corerpg::production::Movement,std::allocator<corerpg::production::Movement> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-21T22:21:53.6395060Z   corerpg::psych::`anonymous namespace'::compile at D:\a\CoreRPG\CoreRPG\src\activity.cpp:223
+2026-12-21T22:21:53.6395725Z   corerpg::psych::Campaign::admit_session at D:\a\CoreRPG\CoreRPG\src\activity.cpp:593
+2026-12-21T22:21:53.6396647Z   corerpg::psych::Campaign::dispatch_adaptation at D:\a\CoreRPG\CoreRPG\src\adaptation_campaign.cpp:583
+2026-12-21T22:21:53.6397328Z   corerpg::psych::Campaign::dispatch_initiative at D:\a\CoreRPG\CoreRPG\src\initiative_campaign.cpp:808
+2026-12-21T22:21:53.6397955Z   corerpg::psych::Campaign::advance at D:\a\CoreRPG\CoreRPG\src\psychology_campaign.cpp:364
+2026-12-21T22:21:53.6398466Z   main at D:\a\CoreRPG\CoreRPG\tests\psychology_allocation.cpp:115
+2026-12-21T22:21:53.6399049Z   invoke_main at F:\1\s\src\vctools\crt\vcstartup\src\startup\exe_common.inl:79
+2026-12-21T22:21:53.6399568Z   __scrt_common_main_seh at F:\1\s\src\vctools\crt\vcstartup\src\startup\exe_common.inl:288
+2026-12-21T22:21:53.6400103Z   __scrt_common_main at F:\1\s\src\vctools\crt\vcstartup\src\startup\exe_common.inl:331
+2026-12-21T22:21:53.6400618Z   mainCRTStartup at F:\1\s\src\vctools\crt\vcstartup\src\startup\exe_main.cpp:17
+2026-12-21T22:21:53.6401023Z   BaseThreadInitThunk (00007FF96311DD37)
+2026-12-21T22:21:53.6401302Z   RtlUserThreadStart (00007FF964B1F2DC)
+2026-12-21T22:21:53.6401486Z
+2026-12-21T22:21:53.6422922Z
+2026-12-21T22:21:53.6423143Z 99% tests passed, 1 tests failed out of 893
+2026-12-21T22:21:53.6423361Z
+2026-12-21T22:21:53.6423463Z Total Test time (real) =  53.85 sec
+2026-12-21T22:21:53.6423632Z

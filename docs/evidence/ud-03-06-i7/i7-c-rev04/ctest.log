@@ -1,0 +1,1608 @@
+Internal ctest changing into directory: /workspace/scratch/build
+Test project /workspace/scratch/build
+        Start 713: HistoryProcess.write_0
+        Start 715: HistoryProcess.write_1
+  1/801 Test #715: HistoryProcess.write_1 ..................................................................................   Passed    0.02 sec
+        Start 717: HistoryProcess.write_2
+  2/801 Test #713: HistoryProcess.write_0 ..................................................................................   Passed    0.02 sec
+        Start 719: HistoryProcess.write_3
+  3/801 Test #719: HistoryProcess.write_3 ..................................................................................   Passed    0.01 sec
+        Start 721: HistoryProcess.write_4
+  4/801 Test #717: HistoryProcess.write_2 ..................................................................................   Passed    0.01 sec
+        Start 723: HistoryProcess.write_5
+  5/801 Test #721: HistoryProcess.write_4 ..................................................................................   Passed    0.01 sec
+        Start 725: HistoryProcess.write_6
+  6/801 Test #723: HistoryProcess.write_5 ..................................................................................   Passed    0.03 sec
+        Start 727: TypedStateProcess.write
+  7/801 Test #727: TypedStateProcess.write .................................................................................   Passed    0.00 sec
+        Start 729: ProceduralAdmissionProcess.write
+  8/801 Test #729: ProceduralAdmissionProcess.write ........................................................................   Passed    0.00 sec
+        Start 731: ProceduralReservesProcess.write
+  9/801 Test #731: ProceduralReservesProcess.write .........................................................................   Passed    0.01 sec
+        Start 733: ProceduralCompositionProcess.write
+ 10/801 Test #725: HistoryProcess.write_6 ..................................................................................   Passed    0.04 sec
+        Start 735: ProceduralUniverses.station.write
+ 11/801 Test #733: ProceduralCompositionProcess.write ......................................................................   Passed    0.01 sec
+        Start 737: ProceduralUniverses.village.write
+ 12/801 Test #735: ProceduralUniverses.station.write .......................................................................   Passed    0.03 sec
+        Start 739: ProceduralUniverses.industry.write
+ 13/801 Test #737: ProceduralUniverses.village.write .......................................................................   Passed    0.03 sec
+        Start 741: CompositeProcess.energy.write
+ 14/801 Test #741: CompositeProcess.energy.write ...........................................................................   Passed    0.00 sec
+        Start 743: CompositeProcess.repair.write
+ 15/801 Test #743: CompositeProcess.repair.write ...........................................................................   Passed    0.00 sec
+        Start 746: AgendaProcess.legacy.write
+ 16/801 Test #746: AgendaProcess.legacy.write ..............................................................................   Passed    0.00 sec
+        Start 748: AgendaProcess.typed.write
+ 17/801 Test #748: AgendaProcess.typed.write ...............................................................................   Passed    0.00 sec
+        Start 750: AgendaProcess.legacy-i2.write
+ 18/801 Test #750: AgendaProcess.legacy-i2.write ...........................................................................   Passed    0.00 sec
+        Start 752: AgendaProcess.typed-i2.write
+ 19/801 Test #739: ProceduralUniverses.industry.write ......................................................................   Passed    0.02 sec
+        Start 754: AgendaProcess.legacy-i3.write
+ 20/801 Test #752: AgendaProcess.typed-i2.write ............................................................................   Passed    0.00 sec
+        Start 756: AgendaProcess.typed-i3.write
+ 21/801 Test #754: AgendaProcess.legacy-i3.write ...........................................................................   Passed    0.00 sec
+        Start 758: AgendaProcess.legacy-i4.write
+ 22/801 Test #756: AgendaProcess.typed-i3.write ............................................................................   Passed    0.00 sec
+        Start 760: Psychology.P06.Process_write
+ 23/801 Test #758: AgendaProcess.legacy-i4.write ...........................................................................   Passed    0.00 sec
+        Start 763: Memory.P12.Process_write
+ 24/801 Test #760: Psychology.P06.Process_write ............................................................................   Passed    0.00 sec
+        Start 766: Memory.P10.Proposition_process_write
+ 25/801 Test #763: Memory.P12.Process_write ................................................................................   Passed    0.00 sec
+        Start 768: Social.P17.Counterfactual_write
+ 26/801 Test #766: Memory.P10.Proposition_process_write ....................................................................   Passed    0.01 sec
+ 27/801 Test #768: Social.P17.Counterfactual_write .........................................................................   Passed    0.01 sec
+        Start 771: LogisticsReceiptProcess.write
+        Start 774: Physiology.P23.Counterfactual_write
+ 28/801 Test #771: LogisticsReceiptProcess.write ...........................................................................   Passed    0.00 sec
+        Start 777: Autonomy.Counterfactual_write
+ 29/801 Test #774: Physiology.P23.Counterfactual_write .....................................................................   Passed    0.00 sec
+        Start 780: Activity.Process_write
+ 30/801 Test #777: Autonomy.Counterfactual_write ...........................................................................   Passed    0.00 sec
+        Start 783: Organization.Process_write
+ 31/801 Test #780: Activity.Process_write ..................................................................................   Passed    0.00 sec
+        Start 786: OrganizationContinuity.Process_write
+ 32/801 Test #783: Organization.Process_write ..............................................................................   Passed    0.00 sec
+        Start 788: InitiativeProcess.write
+ 33/801 Test #786: OrganizationContinuity.Process_write ....................................................................   Passed    0.00 sec
+        Start 792: RecoveryProcess.write
+ 34/801 Test #788: InitiativeProcess.write .................................................................................   Passed    0.02 sec
+        Start 795: Time19Process.write
+ 35/801 Test #792: RecoveryProcess.write ...................................................................................   Passed    0.15 sec
+        Start 797: Time19AuthorityProcess.history_write
+ 36/801 Test #797: Time19AuthorityProcess.history_write ....................................................................   Passed    0.01 sec
+        Start 799: Time19AuthorityProcess.revocation_write
+ 37/801 Test #799: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.01 sec
+        Start   1: TimelineTest.OffscreenOrderAndIdempotency
+ 38/801 Test   #1: TimelineTest.OffscreenOrderAndIdempotency ...............................................................   Passed    0.00 sec
+        Start   2: TimelineTest.BoundedResumeDoesNotAdvancePastUnprocessedActions
+ 39/801 Test   #2: TimelineTest.BoundedResumeDoesNotAdvancePastUnprocessedActions ..........................................   Passed    0.00 sec
+        Start   3: TimelineTest.RejectedParentBlocksChildWithoutRollOrRetry
+ 40/801 Test   #3: TimelineTest.RejectedParentBlocksChildWithoutRollOrRetry ................................................   Passed    0.00 sec
+        Start   4: TimelineTest.InvalidSchedulesAndBackwardsTimePreserveState
+ 41/801 Test   #4: TimelineTest.InvalidSchedulesAndBackwardsTimePreserveState ..............................................   Passed    0.00 sec
+        Start   5: TimelineTest.AllOperationTypesPersistAndExecute
+ 42/801 Test   #5: TimelineTest.AllOperationTypesPersistAndExecute .........................................................   Passed    0.00 sec
+        Start   6: TimelineTest.KnowledgeAndFutureRngSurviveNewSession
+ 43/801 Test   #6: TimelineTest.KnowledgeAndFutureRngSurviveNewSession .....................................................   Passed    0.00 sec
+        Start   7: TimelineTest.EveryTruncationCorruptionAndFutureVersionFailSafely
+ 44/801 Test   #7: TimelineTest.EveryTruncationCorruptionAndFutureVersionFailSafely ........................................   Passed    0.01 sec
+        Start   8: TimelineTest.SemanticCandidatesCannotDestroyValidCampaign
+ 45/801 Test   #8: TimelineTest.SemanticCandidatesCannotDestroyValidCampaign ...............................................   Passed    0.00 sec
+        Start   9: TimelineTest.MaximumTickDoesNotOverflowAndRecordBudgetIsEnforced
+ 46/801 Test   #9: TimelineTest.MaximumTickDoesNotOverflowAndRecordBudgetIsEnforced ........................................   Passed    0.00 sec
+        Start  10: TimelineTest.LegacyPersistenceStillRejectsTimelineArchiveAndKeepsWireFormat
+ 47/801 Test  #10: TimelineTest.LegacyPersistenceStillRejectsTimelineArchiveAndKeepsWireFormat .............................   Passed    0.00 sec
+        Start  11: TimelineWire.IndependentLittleEndianGoldenArchive
+ 48/801 Test  #11: TimelineWire.IndependentLittleEndianGoldenArchive .......................................................   Passed    0.00 sec
+        Start  12: AgendaI1.P01HeapMatchesIndependentSortedOracle
+ 49/801 Test  #12: AgendaI1.P01HeapMatchesIndependentSortedOracle ..........................................................   Passed    0.01 sec
+        Start  13: AgendaI1.P02OrderedMultipleCausesAndExactRetry
+ 50/801 Test  #13: AgendaI1.P02OrderedMultipleCausesAndExactRetry ..........................................................   Passed    0.01 sec
+        Start  14: AgendaI1.P03Ledger4096
+ 51/801 Test  #14: AgendaI1.P03Ledger4096 ..................................................................................   Passed    0.02 sec
+        Start  15: AgendaI1.P03Ledger4097
+ 52/801 Test  #15: AgendaI1.P03Ledger4097 ..................................................................................   Passed    0.02 sec
+        Start  16: AgendaI1.P03Ledger10000
+ 53/801 Test  #16: AgendaI1.P03Ledger10000 .................................................................................   Passed    0.04 sec
+        Start  17: AgendaI1.P04PartitionsContinuationAndMonotonicFrontier
+ 54/801 Test  #17: AgendaI1.P04PartitionsContinuationAndMonotonicFrontier ..................................................   Passed    0.00 sec
+        Start  18: AgendaI1.P05TypedCompositeRevalidatesAuthorityReadsetAndRevision
+ 55/801 Test  #18: AgendaI1.P05TypedCompositeRevalidatesAuthorityReadsetAndRevision ........................................   Passed    0.00 sec
+        Start  19: AgendaI1.P05ReentrantAgendaMutationAndSnapshotAreDenied
+ 56/801 Test  #19: AgendaI1.P05ReentrantAgendaMutationAndSnapshotAreDenied .................................................   Passed    0.00 sec
+        Start  20: AgendaI1.P05ExactReservationAndRuntimeGrowth
+ 57/801 Test  #20: AgendaI1.P05ExactReservationAndRuntimeGrowth ............................................................   Passed    0.00 sec
+        Start  21: AgendaI1.TypedTransferFitsExactAgendaAndRngReservations
+ 58/801 Test  #21: AgendaI1.TypedTransferFitsExactAgendaAndRngReservations .................................................   Passed    0.01 sec
+        Start  22: AgendaI1.P05V5ReservationPreventsAdmissionAndPreservesPopulation
+ 59/801 Test  #22: AgendaI1.P05V5ReservationPreventsAdmissionAndPreservesPopulation ........................................   Passed    0.00 sec
+        Start  23: AgendaI1.P05PendingAndCauseCountBounds
+ 60/801 Test  #23: AgendaI1.P05PendingAndCauseCountBounds ..................................................................   Passed    0.00 sec
+        Start  24: AgendaI1.P06IndependentGoldenCorruptionAndHistory
+ 61/801 Test  #24: AgendaI1.P06IndependentGoldenCorruptionAndHistory .......................................................   Passed    0.01 sec
+        Start  25: AgendaI1.P06PendingReceiptCannotBeRestoredAsTerminal
+ 62/801 Test  #25: AgendaI1.P06PendingReceiptCannotBeRestoredAsTerminal ....................................................   Passed    0.01 sec
+        Start  26: AgendaI1.P06ChecksReceiptFrontierAndCauseAcrossPartitions
+ 63/801 Test  #26: AgendaI1.P06ChecksReceiptFrontierAndCauseAcrossPartitions ...............................................   Passed    0.00 sec
+        Start  27: AgendaI1.P06MigrationPreservesHistoricalBytesAndDoesNotReplay
+ 64/801 Test  #27: AgendaI1.P06MigrationPreservesHistoricalBytesAndDoesNotReplay ...........................................   Passed    0.00 sec
+        Start  28: AgendaI1Stress.P03Ledger100000
+ 65/801 Test #795: Time19Process.write .....................................................................................   Passed    0.36 sec
+        Start  29: AgendaI2.SameTickPreemptionAndIndependentLegacyOrder
+ 66/801 Test  #29: AgendaI2.SameTickPreemptionAndIndependentLegacyOrder ....................................................   Passed    0.00 sec
+        Start  30: AgendaI2.ExpirationAuthorityRetryAndConsolidatedCause
+ 67/801 Test  #30: AgendaI2.ExpirationAuthorityRetryAndConsolidatedCause ...................................................   Passed    0.00 sec
+        Start  31: AgendaI2.InterruptBeforeAndAfterCommitAndResumeFromCheckpoint
+ 68/801 Test  #31: AgendaI2.InterruptBeforeAndAfterCommitAndResumeFromCheckpoint ...........................................   Passed    0.00 sec
+        Start  32: AgendaI2.RestoreFanoutAndInvalidateSessionWithoutLeakingPrivateCauses
+ 69/801 Test  #32: AgendaI2.RestoreFanoutAndInvalidateSessionWithoutLeakingPrivateCauses ...................................   Passed    0.00 sec
+        Start  33: AgendaI2.DifferentBudgetsAndMidHorizonRestoreHaveIdenticalTraceAndRoot
+ 70/801 Test  #33: AgendaI2.DifferentBudgetsAndMidHorizonRestoreHaveIdenticalTraceAndRoot ..................................   Passed    0.01 sec
+        Start  34: AgendaI2.ExplicitMigrationPreservesHistoricalPrefixAndChecksNewWire
+ 71/801 Test  #34: AgendaI2.ExplicitMigrationPreservesHistoricalPrefixAndChecksNewWire .....................................   Passed    0.00 sec
+        Start  35: AgendaI2.IndependentGoldenAndMalformedLifecycle
+ 72/801 Test  #35: AgendaI2.IndependentGoldenAndMalformedLifecycle .........................................................   Passed    0.00 sec
+        Start  36: AgendaI2.ReceiptSpaceIsReservedBeforeAdmissionAndMigration
+ 73/801 Test  #36: AgendaI2.ReceiptSpaceIsReservedBeforeAdmissionAndMigration ..............................................   Passed    0.00 sec
+        Start  37: AgendaI2.AncientTerminalAndRetrySurviveBeyondHistoricalRecordLimit
+ 74/801 Test  #37: AgendaI2.AncientTerminalAndRetrySurviveBeyondHistoricalRecordLimit ......................................   Passed    0.02 sec
+        Start  38: AgendaI2.CopyOfPendingTimelinePublishesItsOwnPrefix
+ 75/801 Test  #38: AgendaI2.CopyOfPendingTimelinePublishesItsOwnPrefix .....................................................   Passed    0.00 sec
+        Start  39: AgendaI3.RateChangeRetimesMandatoryCrossingAndQueriesArePure
+ 76/801 Test  #39: AgendaI3.RateChangeRetimesMandatoryCrossingAndQueriesArePure ............................................   Passed    0.00 sec
+        Start  40: AgendaI3.ThresholdTiesStayOrderedAcrossRestoreAndRevocation
+ 77/801 Test  #40: AgendaI3.ThresholdTiesStayOrderedAcrossRestoreAndRevocation .............................................   Passed    0.00 sec
+        Start  41: AgendaI3.SharedDependenciesRespectReplacementAndDisabledProfiles
+ 78/801 Test  #41: AgendaI3.SharedDependenciesRespectReplacementAndDisabledProfiles ........................................   Passed    0.00 sec
+        Start  42: AgendaI3.IndependentDifferentialAcrossHorizonsPartitionsAndRestore
+ 79/801 Test  #42: AgendaI3.IndependentDifferentialAcrossHorizonsPartitionsAndRestore ......................................   Passed    0.03 sec
+        Start  43: AgendaI3.FullIntegerRangeAndClockLimit
+ 80/801 Test  #43: AgendaI3.FullIntegerRangeAndClockLimit ..................................................................   Passed    0.00 sec
+        Start  44: AgendaI3.TypedEffectsAndTemporalCrossingsShareTheSameAgenda
+ 81/801 Test  #44: AgendaI3.TypedEffectsAndTemporalCrossingsShareTheSameAgenda .............................................   Passed    0.00 sec
+        Start  45: AgendaI3.IndependentGoldenRejectsCorruptAnchorsAndRestoresAtomically
+ 82/801 Test  #45: AgendaI3.IndependentGoldenRejectsCorruptAnchorsAndRestoresAtomically ....................................   Passed    0.00 sec
+        Start  46: AgendaI3.CrossingSpaceIsReservedBeforeEnrollmentAndCannotBeTakenByOtherWork
+ 83/801 Test  #46: AgendaI3.CrossingSpaceIsReservedBeforeEnrollmentAndCannotBeTakenByOtherWork .............................   Passed    0.00 sec
+        Start  47: AgendaI3.TenThousandSimultaneousCrossingsKeepOrderAndResolveOldCause
+ 84/801 Test  #47: AgendaI3.TenThousandSimultaneousCrossingsKeepOrderAndResolveOldCause ....................................   Passed    0.10 sec
+        Start  48: AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration
+ 85/801 Test  #48: AgendaI3.HistoricalCrossingCannotFollowTheChangeThatClosedItsGeneration .................................   Passed    0.01 sec
+        Start  49: AgendaI3.HistoricalCrossingsRetainTheirOwnChangeAndSubscriptionEpoch
+ 86/801 Test  #49: AgendaI3.HistoricalCrossingsRetainTheirOwnChangeAndSubscriptionEpoch ....................................   Passed    0.00 sec
+        Start  50: AgendaI4.TypedWorkInterruptionAndHandoffPreserveConsumedPieceAndContributions
+ 87/801 Test  #50: AgendaI4.TypedWorkInterruptionAndHandoffPreserveConsumedPieceAndContributions ...........................   Passed    0.00 sec
+        Start  51: AgendaI4.RetryOfRejectedTypedEffectKeepsTheStageAndReservation
+ 88/801 Test  #51: AgendaI4.RetryOfRejectedTypedEffectKeepsTheStageAndReservation ..........................................   Passed    0.00 sec
+        Start  52: AgendaI4.PracticeCoverageAndResourceCompetition
+ 89/801 Test  #52: AgendaI4.PracticeCoverageAndResourceCompetition .........................................................   Passed    0.01 sec
+        Start  53: AgendaI4.AbandonmentAndCompensationHaveSeparateReceipts
+ 90/801 Test  #53: AgendaI4.AbandonmentAndCompensationHaveSeparateReceipts .................................................   Passed    0.00 sec
+        Start  54: AgendaI4.MixedLegacyTickAndRecoveryRestoreTheSamePrefix
+ 91/801 Test  #54: AgendaI4.MixedLegacyTickAndRecoveryRestoreTheSamePrefix .................................................   Passed    0.01 sec
+        Start  55: AgendaI4.EmptyMigrationAndForgedAcceptedTransitions
+ 92/801 Test  #55: AgendaI4.EmptyMigrationAndForgedAcceptedTransitions .....................................................   Passed    0.00 sec
+        Start  56: AgendaI4.IndependentGoldenKeepsProposalAndDeadline
+ 93/801 Test  #56: AgendaI4.IndependentGoldenKeepsProposalAndDeadline ......................................................   Passed    0.00 sec
+        Start  57: TypedSchema.TrekSchemaHasCanonicalOrderAndStableFingerprint
+ 94/801 Test  #57: TypedSchema.TrekSchemaHasCanonicalOrderAndStableFingerprint .............................................   Passed    0.00 sec
+        Start  58: TypedSchema.FingerprintCommitsToVersionAndDescriptorSemantics
+ 95/801 Test  #58: TypedSchema.FingerprintCommitsToVersionAndDescriptorSemantics ...........................................   Passed    0.00 sec
+        Start  59: TypedSchema.RegistryOwnsDeclarationsAndSharedCopiesKeepViewsAlive
+ 96/801 Test  #59: TypedSchema.RegistryOwnsDeclarationsAndSharedCopiesKeepViewsAlive .......................................   Passed    0.00 sec
+        Start  60: TypedSchema.RejectsMalformedKeysAndDescriptors
+ 97/801 Test  #60: TypedSchema.RejectsMalformedKeysAndDescriptors ..........................................................   Passed    0.00 sec
+        Start  61: TypedSchema.RejectsDuplicateIdentifiersInEveryScope
+ 98/801 Test  #61: TypedSchema.RejectsDuplicateIdentifiersInEveryScope .....................................................   Passed    0.00 sec
+        Start  62: TypedSchema.RejectsBadRangesScalesUnitsLinksAndCardinalities
+ 99/801 Test  #62: TypedSchema.RejectsBadRangesScalesUnitsLinksAndCardinalities ............................................   Passed    0.01 sec
+        Start  63: TypedSchema.ConservationRequiresCompatibleRequiredMutableNumericProperties
+100/801 Test  #63: TypedSchema.ConservationRequiresCompatibleRequiredMutableNumericProperties ..............................   Passed    0.01 sec
+        Start  64: TypedSchema.EnforcesAggregateResourceLimits
+101/801 Test  #64: TypedSchema.EnforcesAggregateResourceLimits .............................................................   Passed    0.00 sec
+        Start  65: TypedValue.DistinguishesAbsenceFromFalseZeroAndEmpty
+102/801 Test  #65: TypedValue.DistinguishesAbsenceFromFalseZeroAndEmpty ....................................................   Passed    0.00 sec
+        Start  66: TypedValue.NumericExtremesUseRawIntegerComparisonsWithoutConversion
+103/801 Test  #66: TypedValue.NumericExtremesUseRawIntegerComparisonsWithoutConversion .....................................   Passed    0.00 sec
+        Start  67: TypedValue.NimroelChecksReserveClosedEnumAndSingleReference
+104/801 Test  #67: TypedValue.NimroelChecksReserveClosedEnumAndSingleReference .............................................   Passed    0.00 sec
+        Start  68: TypedValue.CollectionsAreHomogeneousOrderedAndBounded
+105/801 Test  #68: TypedValue.CollectionsAreHomogeneousOrderedAndBounded ...................................................   Passed    0.00 sec
+        Start  69: TypedState.ActivationValidatesEnrollmentAndOwnsTemporaryValues
+106/801 Test  #69: TypedState.ActivationValidatesEnrollmentAndOwnsTemporaryValues ..........................................   Passed    0.00 sec
+        Start  70: TypedState.LateCoreAndDomainFailuresLeaveWholeCampaignBytesUnchanged
+107/801 Test  #70: TypedState.LateCoreAndDomainFailuresLeaveWholeCampaignBytesUnchanged ....................................   Passed    0.00 sec
+        Start  71: TypedState.CheckedDeltasConserveExactTotalsAndRejectCrossEntityTransfer
+108/801 Test  #71: TypedState.CheckedDeltasConserveExactTotalsAndRejectCrossEntityTransfer .................................   Passed    0.00 sec
+        Start  72: TypedState.LifecycleIsExplicitTerminalAndIndependentOfLegacyKnowledge
+109/801 Test  #72: TypedState.LifecycleIsExplicitTerminalAndIndependentOfLegacyKnowledge ...................................   Passed    0.00 sec
+        Start  73: TypedState.LegacyMutationEntrypointsCannotBypassProfile
+110/801 Test  #73: TypedState.LegacyMutationEntrypointsCannotBypassProfile .................................................   Passed    0.00 sec
+        Start  74: TypedState.ImmutableStateCopiesMoveAndSwapPreserveTypedValues
+111/801 Test  #74: TypedState.ImmutableStateCopiesMoveAndSwapPreserveTypedValues ...........................................   Passed    0.00 sec
+        Start  75: TypedState.BootstrapDomainScopeIsLocalWhileApplyScopesAffectedEntities
+112/801 Test  #75: TypedState.BootstrapDomainScopeIsLocalWhileApplyScopesAffectedEntities ..................................   Passed    0.00 sec
+        Start  76: TypedState.ToolRepairUsesAnIndependentDomainPolicy
+113/801 Test  #76: TypedState.ToolRepairUsesAnIndependentDomainPolicy ......................................................   Passed    0.00 sec
+        Start  77: TypedPersistence.IndependentGoldenAndExactSchemaMatch
+114/801 Test  #77: TypedPersistence.IndependentGoldenAndExactSchemaMatch ...................................................   Passed    0.01 sec
+        Start  78: TypedPersistence.MalformedTransactionsAndSavesNeverReplaceDestination
+115/801 Test  #78: TypedPersistence.MalformedTransactionsAndSavesNeverReplaceDestination ...................................   Passed    0.00 sec
+        Start  79: TypedHistory.RejectionPreservesRootAndLegacyRestoreCannotLaunderProjection
+116/801 Test  #79: TypedHistory.RejectionPreservesRootAndLegacyRestoreCannotLaunderProjection ..............................   Passed    0.01 sec
+        Start  80: TypedHistory.UncertainPublicationBlocksActivationAcrossWorldReplacements
+117/801 Test  #80: TypedHistory.UncertainPublicationBlocksActivationAcrossWorldReplacements ................................   Passed    0.04 sec
+        Start  81: TypedHistory.AConfirmedPrepublicationFailureDoesNotMarkAnUnpublishedWorld
+118/801 Test  #81: TypedHistory.AConfirmedPrepublicationFailureDoesNotMarkAnUnpublishedWorld ...............................   Passed    0.01 sec
+        Start  82: TypedHistory.VersionGuardsRejectRehashedCheckpointAndSegment
+119/801 Test  #82: TypedHistory.VersionGuardsRejectRehashedCheckpointAndSegment ............................................   Passed    0.02 sec
+        Start  83: CompositeEffects.TwoDomainsCreateLinkedEntitiesAndRestoreAndContinue
+120/801 Test  #83: CompositeEffects.TwoDomainsCreateLinkedEntitiesAndRestoreAndContinue ....................................   Passed    0.01 sec
+        Start  84: CompositeEffects.LateFailuresPreserveEveryPersistedByteAndSuppressIds
+121/801 Test  #84: CompositeEffects.LateFailuresPreserveEveryPersistedByteAndSuppressIds ...................................   Passed    0.00 sec
+        Start  85: CompositeEffects.ExplicitAccessAndLifecycleAreEnforced
+122/801 Test  #85: CompositeEffects.ExplicitAccessAndLifecycleAreEnforced ..................................................   Passed    0.00 sec
+        Start  86: CompositeEffects.RestoreUsesBoundedJointInvariantBeforeWorldRandomAndClockPublication
+123/801 Test  #86: CompositeEffects.RestoreUsesBoundedJointInvariantBeforeWorldRandomAndClockPublication ...................   Passed    0.00 sec
+        Start  87: CompositeEffects.ReverseDependencyRequiresScopeAndProtectsTheSnapshotInvariant
+124/801 Test  #87: CompositeEffects.ReverseDependencyRequiresScopeAndProtectsTheSnapshotInvariant ..........................   Passed    0.00 sec
+        Start  88: CompositeEffects.NumericBatchesKeepSnapshotsAndReadTheirOwnWritesAtTheExactBudget
+125/801 Test  #88: CompositeEffects.NumericBatchesKeepSnapshotsAndReadTheirOwnWritesAtTheExactBudget .......................   Passed    0.00 sec
+        Start  89: CompositeEffects.SnapshotWalkPreservesSparseAnchorReadsDynamicScopeAndFailureOrder
+126/801 Test  #89: CompositeEffects.SnapshotWalkPreservesSparseAnchorReadsDynamicScopeAndFailureOrder ......................   Passed    0.00 sec
+        Start  90: CompositeEffects.ActivationChecksPreExistingParticipantsTogether
+127/801 Test  #90: CompositeEffects.ActivationChecksPreExistingParticipantsTogether ........................................   Passed    0.01 sec
+        Start  91: CompositeEffects.RevisionExhaustionAfterCreationRetainsPreviousArchive
+128/801 Test  #91: CompositeEffects.RevisionExhaustionAfterCreationRetainsPreviousArchive ..................................   Passed    0.00 sec
+        Start  92: CompositeEffects.ReverseIndexMatchesFullWalkAcrossVariableEdgesAndRestoration
+129/801 Test  #92: CompositeEffects.ReverseIndexMatchesFullWalkAcrossVariableEdgesAndRestoration ...........................   Passed    0.00 sec
+        Start  93: CompositeEffects.EqualRevisionsInSeparateWorldsKeepDifferentReverseEdges
+130/801 Test  #93: CompositeEffects.EqualRevisionsInSeparateWorldsKeepDifferentReverseEdges ................................   Passed    0.01 sec
+        Start  94: CompositeEffects.ProjectionValidatesContractAndKeepsProfileIdentity
+131/801 Test  #94: CompositeEffects.ProjectionValidatesContractAndKeepsProfileIdentity .....................................   Passed    0.00 sec
+        Start  95: TypedSaveBudget.ActivationChecksExactCampaignBytesAndIsAtomic
+132/801 Test  #95: TypedSaveBudget.ActivationChecksExactCampaignBytesAndIsAtomic ...........................................   Passed    0.00 sec
+        Start  96: TypedSaveBudget.AllEffectPathsRejectAboveAndAcceptAtOrBelowBudget
+133/801 Test  #96: TypedSaveBudget.AllEffectPathsRejectAboveAndAcceptAtOrBelowBudget .......................................   Passed    0.00 sec
+        Start  97: TypedSaveBudget.RestoreRebindsBudgetAndAccountsForExistingRngStreams
+134/801 Test  #97: TypedSaveBudget.RestoreRebindsBudgetAndAccountsForExistingRngStreams ....................................   Passed    0.00 sec
+        Start  98: TypedSaveBudget.CountLimitsAndInvalidReservationsRejectWithoutPublication
+135/801 Test  #98: TypedSaveBudget.CountLimitsAndInvalidReservationsRejectWithoutPublication ...............................   Passed    0.00 sec
+        Start  99: TypedSaveBudget.EditedDetachedSnapshotRecomputesAccountingAndRebindsOnlyDestination
+136/801 Test  #99: TypedSaveBudget.EditedDetachedSnapshotRecomputesAccountingAndRebindsOnlyDestination .....................   Passed    0.00 sec
+        Start 100: HistoryHash.KnownAnswers
+137/801 Test #100: HistoryHash.KnownAnswers ................................................................................   Passed    0.01 sec
+        Start 101: HistoryBoundary.UninitializedArchiveCannotPublishReadOrRetire
+138/801 Test #101: HistoryBoundary.UninitializedArchiveCannotPublishReadOrRetire ...........................................   Passed    0.00 sec
+        Start 102: HistoryTest.OriginalFactsAndCrossReferencesSurviveWithoutReactivation
+139/801 Test #102: HistoryTest.OriginalFactsAndCrossReferencesSurviveWithoutReactivation ...................................   Passed    0.02 sec
+        Start 103: HistoryTest.EveryPrePublicationFaultPreservesRootAndAllMemory
+140/801 Test #103: HistoryTest.EveryPrePublicationFaultPreservesRootAndAllMemory ...........................................   Passed    0.01 sec
+        Start 104: HistoryTest.LossAfterPointerPublicationRecoversWholeNewGeneration
+141/801 Test #104: HistoryTest.LossAfterPointerPublicationRecoversWholeNewGeneration .......................................   Passed    0.01 sec
+        Start 105: HistoryTest.ReintroducedPayloadOrIdentityRollbackCannotPublish
+142/801 Test #105: HistoryTest.ReintroducedPayloadOrIdentityRollbackCannotPublish ..........................................   Passed    0.01 sec
+        Start 106: HistoryTest.MissingTruncatedAndCorruptSegmentsAreErrorsNeverEmptyHistory
+143/801 Test  #28: AgendaI1Stress.P03Ledger100000 ..........................................................................   Passed    0.61 sec
+        Start 107: HistoryTest.InjectedReadFailurePreservesDestinations
+144/801 Test #106: HistoryTest.MissingTruncatedAndCorruptSegmentsAreErrorsNeverEmptyHistory ................................   Passed    0.02 sec
+        Start 108: HistoryTest.MigrationPreservesLegacyBytesAndRefusesExistingDestination
+145/801 Test #108: HistoryTest.MigrationPreservesLegacyBytesAndRefusesExistingDestination ..................................   Passed    0.01 sec
+        Start 109: HistoryTest.InvalidSelectionAndLiveContainmentPinArchive
+146/801 Test #107: HistoryTest.InjectedReadFailurePreservesDestinations ....................................................   Passed    0.02 sec
+        Start 110: HistoryTest.RulePredicatesCountExactlyAndAreVerifiedOnRecovery
+147/801 Test #109: HistoryTest.InvalidSelectionAndLiveContainmentPinArchive ................................................   Passed    0.02 sec
+        Start 111: HistoryTest.StaleWriterCannotReplaceCommittedGeneration
+148/801 Test #110: HistoryTest.RulePredicatesCountExactlyAndAreVerifiedOnRecovery ..........................................   Passed    0.02 sec
+        Start 112: HistoryTest.PageAndRecordLimitsAreEnforced
+149/801 Test #111: HistoryTest.StaleWriterCannotReplaceCommittedGeneration .................................................   Passed    0.02 sec
+        Start 113: HistoryTest.UnknownManifestVersionWithValidHashFailsWithoutChangingLiveState
+150/801 Test #112: HistoryTest.PageAndRecordLimitsAreEnforced ..............................................................   Passed    0.02 sec
+        Start 114: HistoryTest.ForgedDescriptorChainIsRejectedEvenWithValidManifestHash
+151/801 Test #113: HistoryTest.UnknownManifestVersionWithValidHashFailsWithoutChangingLiveState ............................   Passed    0.01 sec
+        Start 115: HistoryTest.ForgedCountIsRejectedByOriginalFactRecomputation
+152/801 Test #114: HistoryTest.ForgedDescriptorChainIsRejectedEvenWithValidManifestHash ....................................   Passed    0.02 sec
+        Start 116: HistoryTest.ArchivedContainerAndPendingActionsCannotBecomeLive
+153/801 Test #115: HistoryTest.ForgedCountIsRejectedByOriginalFactRecomputation ............................................   Passed    0.02 sec
+        Start 117: HistoryTest.ConsumerProjectionValidationPrecedesAnyPublication
+154/801 Test #116: HistoryTest.ArchivedContainerAndPendingActionsCannotBecomeLive ..........................................   Passed    0.01 sec
+        Start 118: ActionTest.PlacementAndRemovalPublishExactlyOneTypedConsequence
+155/801 Test #118: ActionTest.PlacementAndRemovalPublishExactlyOneTypedConsequence .........................................   Passed    0.01 sec
+        Start 119: ActionTest.RepeatedStructuralOperationsAreNoOpsWithoutConsequences
+156/801 Test #117: HistoryTest.ConsumerProjectionValidationPrecedesAnyPublication ..........................................   Passed    0.01 sec
+        Start 120: ActionTest.ActorIsLogicalOriginAndMayDifferFromOperationSubject
+157/801 Test #119: ActionTest.RepeatedStructuralOperationsAreNoOpsWithoutConsequences ......................................   Passed    0.00 sec
+        Start 121: ActionTest.InvalidContainmentReferencesSelfAndCyclesAreRejectedAtomically
+158/801 Test #120: ActionTest.ActorIsLogicalOriginAndMayDifferFromOperationSubject .........................................   Passed    0.00 sec
+        Start 122: ActionTest.RelationChangesUseExactTriplesWithoutSocialSemantics
+159/801 Test #121: ActionTest.InvalidContainmentReferencesSelfAndCyclesAreRejectedAtomically ...............................   Passed    0.00 sec
+        Start 123: ActionTest.RelationsRejectMissingEndpointsAndZeroKind
+160/801 Test #122: ActionTest.RelationChangesUseExactTriplesWithoutSocialSemantics .........................................   Passed    0.00 sec
+        Start 124: ActionTest.StaleRevisionIsCheckedBeforePreconditionsOrRng
+161/801 Test #123: ActionTest.RelationsRejectMissingEndpointsAndZeroKind ...................................................   Passed    0.00 sec
+        Start 125: ActionTest.PreconditionsAreOrderedAndEvaluatedAgainstCurrentReality
+162/801 Test #124: ActionTest.StaleRevisionIsCheckedBeforePreconditionsOrRng ...............................................   Passed    0.01 sec
+163/801 Test #125: ActionTest.PreconditionsAreOrderedAndEvaluatedAgainstCurrentReality .....................................   Passed    0.00 sec
+        Start 126: ActionTest.MalformedAndMissingPreconditionsRemainDiagnosableWithoutEffects
+        Start 127: ActionTest.PreconditionBudgetIsCheckedBeforeExaminingInputFacts
+164/801 Test #126: ActionTest.MalformedAndMissingPreconditionsRemainDiagnosableWithoutEffects ..............................   Passed    0.00 sec
+        Start 128: ActionTest.StreamRollMatchesLegacyPrimitiveAndNeverMutatesWorld
+165/801 Test #127: ActionTest.PreconditionBudgetIsCheckedBeforeExaminingInputFacts .........................................   Passed    0.00 sec
+        Start 129: ActionTest.InvalidAndSingletonRollsDoNotOpenOrAdvanceStreams
+166/801 Test #128: ActionTest.StreamRollMatchesLegacyPrimitiveAndNeverMutatesWorld .........................................   Passed    0.00 sec
+        Start 130: ActionTest.RevisionExhaustionRejectsMutationsButAllowsNoOpsAndRolls
+167/801 Test #129: ActionTest.InvalidAndSingletonRollsDoNotOpenOrAdvanceStreams ............................................   Passed    0.01 sec
+        Start 131: ActionPersistenceTest.InternalConsequencesNeverRefreshMemoriesOrGrantHiddenFacts
+168/801 Test #130: ActionTest.RevisionExhaustionRejectsMutationsButAllowsNoOpsAndRolls .....................................   Passed    0.01 sec
+        Start 132: ActionPersistenceTest.SavingAndRestoringConservesConsequencesIndependentMemoriesAndRng
+169/801 Test #131: ActionPersistenceTest.InternalConsequencesNeverRefreshMemoriesOrGrantHiddenFacts ........................   Passed    0.00 sec
+        Start 133: ActionPersistenceTest.RejectedAndNoOpRequestsLeaveCanonicalSaveBytesUnchanged
+170/801 Test #133: ActionPersistenceTest.RejectedAndNoOpRequestsLeaveCanonicalSaveBytesUnchanged ...........................   Passed    0.00 sec
+        Start 134: ActionLegacyPersistenceTest.V1AndV2ContinueThroughSameExecutorWithoutInventingSimulationState
+171/801 Test #132: ActionPersistenceTest.SavingAndRestoringConservesConsequencesIndependentMemoriesAndRng ..................   Passed    0.01 sec
+        Start 135: ActionDeterminismTest.FixedTraceMatchesIndependentRngAndCanonicalSaveAcrossPlatforms
+172/801 Test #134: ActionLegacyPersistenceTest.V1AndV2ContinueThroughSameExecutorWithoutInventingSimulationState ...........   Passed    0.00 sec
+        Start 136: ContentCompatibilityTest.CurrentPolicySupportsInitialContract
+173/801 Test #135: ActionDeterminismTest.FixedTraceMatchesIndependentRngAndCanonicalSaveAcrossPlatforms ....................   Passed    0.00 sec
+        Start 137: ContentCompatibilityTest.MatchingContractAndEqualMinimumCoreAreCompatible
+174/801 Test #136: ContentCompatibilityTest.CurrentPolicySupportsInitialContract ...........................................   Passed    0.01 sec
+        Start 138: ContentCompatibilityTest.MinimumCoreBelowCurrentCoreIsCompatible
+175/801 Test #137: ContentCompatibilityTest.MatchingContractAndEqualMinimumCoreAreCompatible ...............................   Passed    0.01 sec
+        Start 139: ContentCompatibilityTest.MinimumCoreAboveCurrentCorePreservesRequirement
+176/801 Test #138: ContentCompatibilityTest.MinimumCoreBelowCurrentCoreIsCompatible ........................................   Passed    0.00 sec
+        Start 140: ContentCompatibilityTest.OlderContentContractIsRejected
+177/801 Test #139: ContentCompatibilityTest.MinimumCoreAboveCurrentCorePreservesRequirement ................................   Passed    0.00 sec
+        Start 141: ContentCompatibilityTest.NewerContentContractIsRejected
+178/801 Test #140: ContentCompatibilityTest.OlderContentContractIsRejected .................................................   Passed    0.00 sec
+        Start 142: ContentCompatibilityTest.ContractDiagnosticPreservesStructuredVersions
+179/801 Test #141: ContentCompatibilityTest.NewerContentContractIsRejected .................................................   Passed    0.00 sec
+        Start 143: ContentCompatibilityTest.IndependentFailuresProduceBothDiagnostics
+180/801 Test #142: ContentCompatibilityTest.ContractDiagnosticPreservesStructuredVersions ..................................   Passed    0.00 sec
+        Start 144: ContentCompatibilityTest.PackVersionDoesNotAffectCompatibility
+181/801 Test #143: ContentCompatibilityTest.IndependentFailuresProduceBothDiagnostics ......................................   Passed    0.00 sec
+        Start 145: ContentCompatibilityTest.InformativeMetadataDoesNotAffectCompatibility
+182/801 Test #144: ContentCompatibilityTest.PackVersionDoesNotAffectCompatibility ..........................................   Passed    0.01 sec
+        Start 146: ContentCompatibilityTest.DiagnosticsAreCanonicalAcrossPackPermutations
+183/801 Test #145: ContentCompatibilityTest.InformativeMetadataDoesNotAffectCompatibility ..................................   Passed    0.01 sec
+        Start 147: ContentCompatibilityTest.DuplicatePackPhasePrecedesCompatibility
+184/801 Test #146: ContentCompatibilityTest.DiagnosticsAreCanonicalAcrossPackPermutations ..................................   Passed    0.00 sec
+        Start 148: ContentCompatibilityTest.OwnershipPhasePrecedesCompatibility
+185/801 Test #147: ContentCompatibilityTest.DuplicatePackPhasePrecedesCompatibility ........................................   Passed    0.00 sec
+        Start 149: ContentCompatibilityTest.CompatibilityFailureStopsLaterValidation
+186/801 Test #148: ContentCompatibilityTest.OwnershipPhasePrecedesCompatibility ............................................   Passed    0.00 sec
+        Start 150: ContentCompatibilityTest.FailedBuildDoesNotModifyExistingCatalog
+187/801 Test #149: ContentCompatibilityTest.CompatibilityFailureStopsLaterValidation .......................................   Passed    0.01 sec
+        Start 151: ResourceKindTest.AcceptsCanonicalKinds
+188/801 Test #150: ContentCompatibilityTest.FailedBuildDoesNotModifyExistingCatalog ........................................   Passed    0.01 sec
+        Start 152: ResourceKindTest.RejectsValuesOutsideItsGrammar
+189/801 Test #151: ResourceKindTest.AcceptsCanonicalKinds ..................................................................   Passed    0.00 sec
+        Start 153: ResourceKindTest.EqualityAndOrderingUseCanonicalBytes
+190/801 Test #152: ResourceKindTest.RejectsValuesOutsideItsGrammar .........................................................   Passed    0.00 sec
+        Start 154: ResourceDefinitionTest.OwnsIndependentIdentityAndKindValues
+191/801 Test #153: ResourceKindTest.EqualityAndOrderingUseCanonicalBytes ...................................................   Passed    0.00 sec
+        Start 155: DefinitionReferenceTest.OwnsTargetAndExpectedKind
+192/801 Test #154: ResourceDefinitionTest.OwnsIndependentIdentityAndKindValues .............................................   Passed    0.00 sec
+        Start 156: ContentDefinitionInputTest.OwnsDefinitionAndReferences
+193/801 Test #155: DefinitionReferenceTest.OwnsTargetAndExpectedKind .......................................................   Passed    0.00 sec
+        Start 157: ContentCatalogTest.EmptyCatalogIsAValidExclusiveSuccess
+194/801 Test #156: ContentDefinitionInputTest.OwnsDefinitionAndReferences ..................................................   Passed    0.00 sec
+        Start 158: ContentCatalogTest.DefinitionWithoutReferencesSucceeds
+195/801 Test #157: ContentCatalogTest.EmptyCatalogIsAValidExclusiveSuccess .................................................   Passed    0.00 sec
+        Start 159: ContentCatalogTest.MultipleDefinitionsAreExposedInCanonicalIdentityOrder
+196/801 Test #158: ContentCatalogTest.DefinitionWithoutReferencesSucceeds ..................................................   Passed    0.00 sec
+        Start 160: ContentCatalogTest.LookupOfAnAbsentIdentityReturnsNull
+197/801 Test #159: ContentCatalogTest.MultipleDefinitionsAreExposedInCanonicalIdentityOrder ................................   Passed    0.00 sec
+        Start 161: ContentCatalogTest.RejectsDuplicateIdentityWithTheSameKind
+198/801 Test #160: ContentCatalogTest.LookupOfAnAbsentIdentityReturnsNull ..................................................   Passed    0.00 sec
+        Start 162: ContentCatalogTest.RejectsDuplicateIdentityEvenWhenKindsDiffer
+199/801 Test #161: ContentCatalogTest.RejectsDuplicateIdentityWithTheSameKind ..............................................   Passed    0.00 sec
+        Start 163: ContentCatalogTest.ReportsEveryDuplicateIdentityInCanonicalOrder
+200/801 Test #162: ContentCatalogTest.RejectsDuplicateIdentityEvenWhenKindsDiffer ..........................................   Passed    0.00 sec
+        Start 164: ContentCatalogTest.DuplicatePhaseDoesNotAttemptReferenceResolution
+201/801 Test #163: ContentCatalogTest.ReportsEveryDuplicateIdentityInCanonicalOrder ........................................   Passed    0.01 sec
+        Start 165: ContentCatalogTest.SameLocalPathCanExistUnderDifferentPacks
+202/801 Test #164: ContentCatalogTest.DuplicatePhaseDoesNotAttemptReferenceResolution ......................................   Passed    0.01 sec
+        Start 166: ContentCatalogTest.InputOrderDoesNotAffectCatalogOrderOrLookup
+203/801 Test #165: ContentCatalogTest.SameLocalPathCanExistUnderDifferentPacks .............................................   Passed    0.00 sec
+        Start 167: ContentCatalogTest.ExistingReferenceWithExpectedKindSucceeds
+204/801 Test #166: ContentCatalogTest.InputOrderDoesNotAffectCatalogOrderOrLookup ..........................................   Passed    0.00 sec
+        Start 168: ContentCatalogTest.MissingTargetProducesStructuredExclusiveFailure
+205/801 Test #167: ContentCatalogTest.ExistingReferenceWithExpectedKindSucceeds ............................................   Passed    0.00 sec
+        Start 169: ContentCatalogTest.KindMismatchPreservesSourceTargetExpectedAndActual
+206/801 Test #168: ContentCatalogTest.MissingTargetProducesStructuredExclusiveFailure ......................................   Passed    0.00 sec
+        Start 170: ContentCatalogTest.MultipleReferenceErrorsUseCanonicalOrder
+207/801 Test #169: ContentCatalogTest.KindMismatchPreservesSourceTargetExpectedAndActual ...................................   Passed    0.00 sec
+        Start 171: ContentCatalogTest.PermutingInputsDoesNotChangeDiagnostics
+208/801 Test #170: ContentCatalogTest.MultipleReferenceErrorsUseCanonicalOrder .............................................   Passed    0.00 sec
+        Start 172: ContentCatalogTest.PermutingReferencesDoesNotChangeDiagnostics
+209/801 Test #171: ContentCatalogTest.PermutingInputsDoesNotChangeDiagnostics ..............................................   Passed    0.00 sec
+        Start 173: ContentCatalogTest.RepeatedIdenticalReferencesProduceOneDiagnostic
+210/801 Test #172: ContentCatalogTest.PermutingReferencesDoesNotChangeDiagnostics ..........................................   Passed    0.00 sec
+        Start 174: ContentCatalogTest.CrossPackReferenceResolvesWithDirectDependency
+211/801 Test #173: ContentCatalogTest.RepeatedIdenticalReferencesProduceOneDiagnostic ......................................   Passed    0.00 sec
+        Start 175: ContentCatalogTest.MutualReferenceCycleIsValid
+212/801 Test #174: ContentCatalogTest.CrossPackReferenceResolvesWithDirectDependency .......................................   Passed    0.00 sec
+        Start 176: ContentCatalogTest.SelfReferenceIsValid
+213/801 Test #175: ContentCatalogTest.MutualReferenceCycleIsValid ..........................................................   Passed    0.00 sec
+        Start 177: ContentCatalogTest.FailedCandidateDoesNotModifyExistingCatalog
+214/801 Test #176: ContentCatalogTest.SelfReferenceIsValid .................................................................   Passed    0.00 sec
+        Start 178: ContentCatalogTest.CreatingFromAnLvalueDoesNotModifyInputs
+215/801 Test #177: ContentCatalogTest.FailedCandidateDoesNotModifyExistingCatalog ..........................................   Passed    0.00 sec
+        Start 179: ContentPackValidationTest.OnePackWithoutDependenciesIsValid
+216/801 Test #178: ContentCatalogTest.CreatingFromAnLvalueDoesNotModifyInputs ..............................................   Passed    0.00 sec
+        Start 180: ContentPackValidationTest.IndependentPacksAreValid
+217/801 Test #179: ContentPackValidationTest.OnePackWithoutDependenciesIsValid .............................................   Passed    0.00 sec
+        Start 181: ContentPackValidationTest.DuplicatePackIdIsRejected
+218/801 Test #180: ContentPackValidationTest.IndependentPacksAreValid ......................................................   Passed    0.00 sec
+        Start 182: ContentPackValidationTest.DuplicatePackIdWithDifferentVersionsIsRejected
+219/801 Test #181: ContentPackValidationTest.DuplicatePackIdIsRejected .....................................................   Passed    0.01 sec
+        Start 183: ContentPackValidationTest.DefinitionMustBelongToItsManifestPack
+220/801 Test #182: ContentPackValidationTest.DuplicatePackIdWithDifferentVersionsIsRejected ................................   Passed    0.00 sec
+        Start 184: ContentPackValidationTest.PresentCompatibleDependencyIsValid
+221/801 Test #183: ContentPackValidationTest.DefinitionMustBelongToItsManifestPack .........................................   Passed    0.01 sec
+        Start 185: ContentPackValidationTest.MissingDependencyIsRejected
+222/801 Test #184: ContentPackValidationTest.PresentCompatibleDependencyIsValid ............................................   Passed    0.01 sec
+        Start 186: ContentPackValidationTest.VersionBelowMinimumIsRejectedWithStructuredData
+223/801 Test #185: ContentPackValidationTest.MissingDependencyIsRejected ...................................................   Passed    0.00 sec
+        Start 187: ContentPackValidationTest.VersionEqualToMinimumIsValid
+224/801 Test #186: ContentPackValidationTest.VersionBelowMinimumIsRejectedWithStructuredData ...............................   Passed    0.00 sec
+        Start 188: ContentPackValidationTest.VersionEqualToExclusiveMaximumIsRejected
+225/801 Test #187: ContentPackValidationTest.VersionEqualToMinimumIsValid ..................................................   Passed    0.00 sec
+        Start 189: ContentPackValidationTest.VersionInsideBoundedRequirementIsValid
+226/801 Test #188: ContentPackValidationTest.VersionEqualToExclusiveMaximumIsRejected ......................................   Passed    0.00 sec
+        Start 190: ContentPackValidationTest.DuplicateDependencyIsRejectedWithoutMergingRanges
+227/801 Test #189: ContentPackValidationTest.VersionInsideBoundedRequirementIsValid ........................................   Passed    0.00 sec
+        Start 191: ContentPackValidationTest.SelfDependencyIsRejected
+228/801 Test #190: ContentPackValidationTest.DuplicateDependencyIsRejectedWithoutMergingRanges .............................   Passed    0.00 sec
+        Start 192: ContentPackValidationTest.TwoPackDependencyCycleIsRejected
+229/801 Test #191: ContentPackValidationTest.SelfDependencyIsRejected ......................................................   Passed    0.00 sec
+        Start 193: ContentPackValidationTest.ThreePackDependencyCycleIsRejected
+230/801 Test #192: ContentPackValidationTest.TwoPackDependencyCycleIsRejected ..............................................   Passed    0.00 sec
+        Start 194: ContentPackValidationTest.AcyclicDependencyGraphIsValid
+231/801 Test #193: ContentPackValidationTest.ThreePackDependencyCycleIsRejected ............................................   Passed    0.00 sec
+        Start 195: ContentPackValidationTest.SamePackReferenceNeedsNoDependency
+232/801 Test #194: ContentPackValidationTest.AcyclicDependencyGraphIsValid .................................................   Passed    0.00 sec
+        Start 196: ContentPackValidationTest.CrossPackReferenceWithoutDependencyIsRejected
+233/801 Test #195: ContentPackValidationTest.SamePackReferenceNeedsNoDependency ............................................   Passed    0.00 sec
+        Start 197: ContentPackValidationTest.TransitiveDependencyDoesNotAuthorizeReference
+234/801 Test #196: ContentPackValidationTest.CrossPackReferenceWithoutDependencyIsRejected .................................   Passed    0.00 sec
+        Start 198: ContentPackValidationTest.ExplicitDirectDependencyAuthorizesReference
+235/801 Test #197: ContentPackValidationTest.TransitiveDependencyDoesNotAuthorizeReference .................................   Passed    0.00 sec
+        Start 199: ContentPackValidationTest.PackOrderDoesNotAffectResult
+236/801 Test #198: ContentPackValidationTest.ExplicitDirectDependencyAuthorizesReference ...................................   Passed    0.00 sec
+        Start 200: ContentPackValidationTest.DependencyOrderHasNoPriorityOrLoadOrderMeaning
+237/801 Test #199: ContentPackValidationTest.PackOrderDoesNotAffectResult ..................................................   Passed    0.01 sec
+        Start 201: ContentPackValidationTest.DependencyDiagnosticsAreCanonicalAcrossPermutations
+238/801 Test #200: ContentPackValidationTest.DependencyOrderHasNoPriorityOrLoadOrderMeaning ................................   Passed    0.01 sec
+        Start 202: SemanticVersionTest.AcceptsStableThreeComponentVersions
+239/801 Test #201: ContentPackValidationTest.DependencyDiagnosticsAreCanonicalAcrossPermutations ...........................   Passed    0.00 sec
+        Start 203: SemanticVersionTest.RejectsInvalidVersions
+240/801 Test #202: SemanticVersionTest.AcceptsStableThreeComponentVersions .................................................   Passed    0.00 sec
+        Start 204: SemanticVersionTest.ExposesComponentsAndCanonicalRepresentation
+241/801 Test #203: SemanticVersionTest.RejectsInvalidVersions ..............................................................   Passed    0.01 sec
+        Start 205: SemanticVersionTest.SupportsEqualityAndSemanticOrdering
+242/801 Test #204: SemanticVersionTest.ExposesComponentsAndCanonicalRepresentation .........................................   Passed    0.01 sec
+        Start 206: SemanticVersionTest.AcceptsComponentMaximumAndRejectsOverflow
+243/801 Test #205: SemanticVersionTest.SupportsEqualityAndSemanticOrdering .................................................   Passed    0.01 sec
+        Start 207: VersionRequirementTest.IncludesMinimumAndRejectsLowerVersions
+244/801 Test #206: SemanticVersionTest.AcceptsComponentMaximumAndRejectsOverflow ...........................................   Passed    0.00 sec
+        Start 208: VersionRequirementTest.EnforcesExclusiveMaximum
+245/801 Test #207: VersionRequirementTest.IncludesMinimumAndRejectsLowerVersions ...........................................   Passed    0.01 sec
+        Start 209: VersionRequirementTest.PreservesStructuredBounds
+246/801 Test #208: VersionRequirementTest.EnforcesExclusiveMaximum .........................................................   Passed    0.00 sec
+        Start 210: VersionRequirementTest.RejectsEmptyOrReversedRanges
+247/801 Test #209: VersionRequirementTest.PreservesStructuredBounds ........................................................   Passed    0.00 sec
+        Start 211: PackDependencyTest.OwnsPackIdAndRequirement
+248/801 Test #210: VersionRequirementTest.RejectsEmptyOrReversedRanges .....................................................   Passed    0.00 sec
+        Start 212: ContentManifestTest.OwnsNormativeFieldsIndependently
+249/801 Test #211: PackDependencyTest.OwnsPackIdAndRequirement .............................................................   Passed    0.00 sec
+        Start 213: ContentManifestTest.OwnsInformativeMetadata
+250/801 Test #212: ContentManifestTest.OwnsNormativeFieldsIndependently ....................................................   Passed    0.00 sec
+        Start 214: ContentManifestTest.MetadataAndPackVersionDoNotChangePackIdentity
+251/801 Test #213: ContentManifestTest.OwnsInformativeMetadata .............................................................   Passed    0.00 sec
+        Start 215: PackIdTest.AcceptsValidCanonicalIds
+252/801 Test #214: ContentManifestTest.MetadataAndPackVersionDoNotChangePackIdentity .......................................   Passed    0.00 sec
+        Start 216: PackIdTest.RejectsInvalidIds
+253/801 Test #215: PackIdTest.AcceptsValidCanonicalIds .....................................................................   Passed    0.00 sec
+        Start 217: PackIdTest.SupportsValueEqualityAndInequality
+254/801 Test #216: PackIdTest.RejectsInvalidIds ............................................................................   Passed    0.00 sec
+        Start 218: PackIdTest.OrdersByCanonicalBytes
+255/801 Test #217: PackIdTest.SupportsValueEqualityAndInequality ...........................................................   Passed    0.01 sec
+        Start 219: DefinitionIdTest.AcceptsValidCanonicalIdsAndExposesComponents
+256/801 Test #218: PackIdTest.OrdersByCanonicalBytes .......................................................................   Passed    0.01 sec
+        Start 220: DefinitionIdTest.RejectsMissingSeparatorAndInvalidPackIds
+257/801 Test #219: DefinitionIdTest.AcceptsValidCanonicalIdsAndExposesComponents ...........................................   Passed    0.00 sec
+        Start 221: DefinitionIdTest.RejectsInvalidLocalPaths
+258/801 Test #220: DefinitionIdTest.RejectsMissingSeparatorAndInvalidPackIds ...............................................   Passed    0.00 sec
+        Start 222: DefinitionIdTest.SupportsValueEqualityAndInequality
+259/801 Test #221: DefinitionIdTest.RejectsInvalidLocalPaths ...............................................................   Passed    0.00 sec
+        Start 223: DefinitionIdTest.OrdersByCanonicalBytes
+260/801 Test #222: DefinitionIdTest.SupportsValueEqualityAndInequality .....................................................   Passed    0.00 sec
+        Start 224: ProceduralIdentity.AppliesOnlyTheApprovedI1GrammarsAndLengths
+261/801 Test #223: DefinitionIdTest.OrdersByCanonicalBytes .................................................................   Passed    0.00 sec
+        Start 225: ProceduralIdentity.OrdersKeysByTheTupleAndKeepsRecipeIdentitySeparate
+262/801 Test #224: ProceduralIdentity.AppliesOnlyTheApprovedI1GrammarsAndLengths ...........................................   Passed    0.01 sec
+        Start 226: ProceduralSeed.Sha256MatchesStandardAndIndependentPaddingVectors
+263/801 Test #225: ProceduralIdentity.OrdersKeysByTheTupleAndKeepsRecipeIdentitySeparate ...................................   Passed    0.01 sec
+        Start 227: ProceduralSeed.MatchesApprovedBytesDigestsSeedsAndSplitMix64
+264/801 Test #227: ProceduralSeed.MatchesApprovedBytesDigestsSeedsAndSplitMix64 ............................................   Passed    0.00 sec
+        Start 228: ProceduralSeed.AcceptsMaximumFieldsAndUnambiguouslyFramesAdjacentFields
+265/801 Test #228: ProceduralSeed.AcceptsMaximumFieldsAndUnambiguouslyFramesAdjacentFields .................................   Passed    0.00 sec
+        Start 229: ProceduralCapabilities.MatchesExternalGoldenAndRetainsDisabledPolicy
+266/801 Test #226: ProceduralSeed.Sha256MatchesStandardAndIndependentPaddingVectors ........................................   Passed    0.02 sec
+        Start 230: ProceduralCapabilities.SeparatesCanonicalAndTopologicalOrderAcrossThreePacks
+267/801 Test #229: ProceduralCapabilities.MatchesExternalGoldenAndRetainsDisabledPolicy ....................................   Passed    0.01 sec
+        Start 231: ProceduralCapabilities.RejectsInvalidConfigurationEvenForDisabledDescriptors
+268/801 Test #230: ProceduralCapabilities.SeparatesCanonicalAndTopologicalOrderAcrossThreePacks ............................   Passed    0.01 sec
+        Start 232: ProceduralCapabilities.EnforcesAllCardinalityBoundsBeforeCopying
+269/801 Test #231: ProceduralCapabilities.RejectsInvalidConfigurationEvenForDisabledDescriptors ............................   Passed    0.01 sec
+        Start 233: ProceduralRecipes.TraversesReadyRecipesByIdAndPinsOneCatalogPublication
+270/801 Test #233: ProceduralRecipes.TraversesReadyRecipesByIdAndPinsOneCatalogPublication .................................   Passed    0.00 sec
+        Start 234: ProceduralRecipes.RejectsInvalidDependenciesAndMixedPublications
+271/801 Test #234: ProceduralRecipes.RejectsInvalidDependenciesAndMixedPublications ........................................   Passed    0.00 sec
+        Start 235: ProceduralRecipes.EnforcesAllCardinalityBoundsBeforeCopying
+272/801 Test #232: ProceduralCapabilities.EnforcesAllCardinalityBoundsBeforeCopying ........................................   Passed    0.02 sec
+        Start 236: ProceduralRecipes.HandlesMaximumDependencyChainWithoutRecursion
+273/801 Test #236: ProceduralRecipes.HandlesMaximumDependencyChainWithoutRecursion .........................................   Passed    0.01 sec
+        Start 237: ProceduralAdmission.MatchesIndependentOriginStateSaveAndEnvelopeGolden
+274/801 Test #237: ProceduralAdmission.MatchesIndependentOriginStateSaveAndEnvelopeGolden ..................................   Passed    0.01 sec
+        Start 238: ProceduralAdmission.AddsReverseDependenciesBeforeTheNextPropertyTransaction
+275/801 Test #238: ProceduralAdmission.AddsReverseDependenciesBeforeTheNextPropertyTransaction .............................   Passed    0.00 sec
+        Start 239: ProceduralAdmission.PreservesOriginsAcrossMovesDeathAndRestoreAndRejectsStale
+276/801 Test #239: ProceduralAdmission.PreservesOriginsAcrossMovesDeathAndRestoreAndRejectsStale ...........................   Passed    0.00 sec
+        Start 240: ProceduralAdmission.CanonicalizesPermutationsAndRollsBackConflictsAndCallbackFailures
+277/801 Test #235: ProceduralRecipes.EnforcesAllCardinalityBoundsBeforeCopying .............................................   Passed    0.04 sec
+        Start 241: ProceduralAdmission.KeepsOriginKeyAndEntityOrderAcrossInterleavedAdmissions
+278/801 Test #240: ProceduralAdmission.CanonicalizesPermutationsAndRollsBackConflictsAndCallbackFailures ...................   Passed    0.01 sec
+        Start 242: ProceduralAdmission.ExistingEnrollmentCannotMaskMissingRequiredPropertyOnAppend
+279/801 Test #241: ProceduralAdmission.KeepsOriginKeyAndEntityOrderAcrossInterleavedAdmissions .............................   Passed    0.00 sec
+        Start 243: ProceduralAdmission.RejectsInvalidReferencesScopesCyclesAndDuplicateKeys
+280/801 Test #242: ProceduralAdmission.ExistingEnrollmentCannotMaskMissingRequiredPropertyOnAppend .........................   Passed    0.00 sec
+        Start 244: ProceduralAdmission.EnforcesExactBudgetIncludingEnvelopeAndReservedStreams
+281/801 Test #243: ProceduralAdmission.RejectsInvalidReferencesScopesCyclesAndDuplicateKeys ................................   Passed    0.00 sec
+        Start 245: ProceduralAdmission.RestoreRecountsBudgetForTypedAndStructuralMutations
+282/801 Test #244: ProceduralAdmission.EnforcesExactBudgetIncludingEnvelopeAndReservedStreams ..............................   Passed    0.00 sec
+        Start 246: ProceduralAdmission.NumericEditsAndNewOriginsFitTheExactSizeAfterRestore
+283/801 Test #245: ProceduralAdmission.RestoreRecountsBudgetForTypedAndStructuralMutations .................................   Passed    0.00 sec
+        Start 247: ProceduralAdmission.RejectsMixedVersionsCorruptionAndSnapshotForgery
+284/801 Test #246: ProceduralAdmission.NumericEditsAndNewOriginsFitTheExactSizeAfterRestore ................................   Passed    0.00 sec
+        Start 248: ProceduralAdmission.ExplicitLegacyActivationUsesV5WithoutInventingOrigins
+285/801 Test #247: ProceduralAdmission.RejectsMixedVersionsCorruptionAndSnapshotForgery ....................................   Passed    0.00 sec
+        Start 249: ProceduralAdmission.InvertedVisitsKeepLogicalOriginsAndReferences
+286/801 Test #248: ProceduralAdmission.ExplicitLegacyActivationUsesV5WithoutInventingOrigins ...............................   Passed    0.00 sec
+        Start 250: ProceduralAdmission.ResolvesEnrolledLegacyReferencesAndChecksCrossPackPolicy
+287/801 Test #249: ProceduralAdmission.InvertedVisitsKeepLogicalOriginsAndReferences .......................................   Passed    0.00 sec
+        Start 251: ProceduralAdmission.HistoryAndMismatchedTrustedProfilesFailClosed
+288/801 Test #250: ProceduralAdmission.ResolvesEnrolledLegacyReferencesAndChecksCrossPackPolicy ............................   Passed    0.00 sec
+        Start 252: ProceduralAdmission.NoOpAtMaximumRevisionAndNewEffectExhaustion
+289/801 Test #251: ProceduralAdmission.HistoryAndMismatchedTrustedProfilesFailClosed .......................................   Passed    0.00 sec
+        Start 253: ProceduralAdmission.ExhaustionOnLastEffectRollsBackCreationBindingAndOrigin
+290/801 Test #252: ProceduralAdmission.NoOpAtMaximumRevisionAndNewEffectExhaustion .........................................   Passed    0.00 sec
+        Start 254: ProceduralReserves.IndependentGoldenCanonicalOrderAndConservation
+291/801 Test #253: ProceduralAdmission.ExhaustionOnLastEffectRollsBackCreationBindingAndOrigin .............................   Passed    0.00 sec
+        Start 255: ProceduralReserves.ZeroMaximumExactLastMixedRetryAndConflict
+292/801 Test #254: ProceduralReserves.IndependentGoldenCanonicalOrderAndConservation .......................................   Passed    0.00 sec
+        Start 256: ProceduralReserves.LaterNewGroupCannotPrecedeItsMemberNumerically
+293/801 Test #255: ProceduralReserves.ZeroMaximumExactLastMixedRetryAndConflict ............................................   Passed    0.00 sec
+        Start 257: ProceduralReserves.RejectsConsumptionFromNewInactiveOrDeceasedGroups
+294/801 Test #256: ProceduralReserves.LaterNewGroupCannotPrecedeItsMemberNumerically .......................................   Passed    0.00 sec
+        Start 258: ProceduralReserves.CanDeclareAndReplayInactiveOrDeceasedGroupWithoutConsumption
+295/801 Test #257: ProceduralReserves.RejectsConsumptionFromNewInactiveOrDeceasedGroups ....................................   Passed    0.00 sec
+        Start 259: ProceduralReserves.LegacyGroupNeedsWriteScopeAndPreservesLegacyMembership
+296/801 Test #258: ProceduralReserves.CanDeclareAndReplayInactiveOrDeceasedGroupWithoutConsumption .........................   Passed    0.00 sec
+        Start 260: ProceduralReserves.MoveDeathRestoreKeepIdentityAndRejectNewConsumption
+297/801 Test #259: ProceduralReserves.LegacyGroupNeedsWriteScopeAndPreservesLegacyMembership ...............................   Passed    0.00 sec
+        Start 261: ProceduralReserves.ViewsRestrictBothEndsAndDomainCanRejectAfterMaterialization
+298/801 Test #260: ProceduralReserves.MoveDeathRestoreKeepIdentityAndRejectNewConsumption ..................................   Passed    0.00 sec
+        Start 262: ProceduralReserves.BudgetCountsDeclarationMembersRngAndExactFraming
+299/801 Test #261: ProceduralReserves.ViewsRestrictBothEndsAndDomainCanRejectAfterMaterialization ..........................   Passed    0.00 sec
+        Start 263: ProceduralReserves.RejectsForgedSnapshotsAndWireEvenWithValidConservationAndCrc
+300/801 Test #262: ProceduralReserves.BudgetCountsDeclarationMembersRngAndExactFraming .....................................   Passed    0.00 sec
+        Start 264: ProceduralReserves.EmptyV2AndV1WithUnrecordedPopulationAreNoncanonical
+301/801 Test #263: ProceduralReserves.RejectsForgedSnapshotsAndWireEvenWithValidConservationAndCrc .........................   Passed    0.00 sec
+        Start 265: ProceduralReserves.CrossPackConsumptionRequiresPolicyAtAdmissionAndRestore
+302/801 Test #264: ProceduralReserves.EmptyV2AndV1WithUnrecordedPopulationAreNoncanonical ..................................   Passed    0.00 sec
+        Start 266: ProceduralReserves.CapacityAtMaxEffectsAndLateOverflowAreAtomic
+303/801 Test #265: ProceduralReserves.CrossPackConsumptionRequiresPolicyAtAdmissionAndRestore ..............................   Passed    0.00 sec
+        Start 267: ProceduralComposition.MatchingUsesCapacityEligibilityAndIndependentFlowOracle
+304/801 Test #266: ProceduralReserves.CapacityAtMaxEffectsAndLateOverflowAreAtomic .........................................   Passed    0.01 sec
+        Start 268: ProceduralComposition.ValidatesEveryPrefixAndMatchesAcrossIndependentVisitOrders
+305/801 Test #267: ProceduralComposition.MatchingUsesCapacityEligibilityAndIndependentFlowOracle ...........................   Passed    0.00 sec
+        Start 269: ProceduralComposition.InvalidPlansAreRejectedBeforeAnyEmission
+306/801 Test #269: ProceduralComposition.InvalidPlansAreRejectedBeforeAnyEmission ..........................................   Passed    0.00 sec
+        Start 270: ProceduralComposition.LateDenialAndForgedCapacityLeaveAResumablePrefix
+307/801 Test #268: ProceduralComposition.ValidatesEveryPrefixAndMatchesAcrossIndependentVisitOrders ........................   Passed    0.02 sec
+        Start 271: ProceduralPreview.InvertedVisitsPreserveEachCandidateAndNeverTouchTheLiveCampaign
+308/801 Test #270: ProceduralComposition.LateDenialAndForgedCapacityLeaveAResumablePrefix ..................................   Passed    0.01 sec
+        Start 272: EntityStructureContractTest.RelationKindsAreStrongStableFullWidthLabels
+309/801 Test #271: ProceduralPreview.InvertedVisitsPreserveEachCandidateAndNeverTouchTheLiveCampaign .......................   Passed    0.00 sec
+        Start 273: EntityStructureContractTest.RelationOrderingAndPopulationHaveNoHumanFields
+310/801 Test #272: EntityStructureContractTest.RelationKindsAreStrongStableFullWidthLabels .................................   Passed    0.00 sec
+        Start 274: EntityAssociationTest.DefinitionsAreValidatedImmutableAndDoNotChangeIdentity
+311/801 Test #273: EntityStructureContractTest.RelationOrderingAndPopulationHaveNoHumanFields ..............................   Passed    0.00 sec
+        Start 275: EntityAssociationTest.RelationsHaveCanonicalOrderIndependentOfInsertion
+312/801 Test #274: EntityAssociationTest.DefinitionsAreValidatedImmutableAndDoNotChangeIdentity ............................   Passed    0.00 sec
+        Start 276: EntityAssociationTest.InvalidEdgesDuplicatesAndRemovalsPreserveOtherState
+313/801 Test #275: EntityAssociationTest.RelationsHaveCanonicalOrderIndependentOfInsertion .................................   Passed    0.00 sec
+        Start 277: EntityAssociationTest.CopiesAndAssignmentsHaveIndependentAssociations
+314/801 Test #276: EntityAssociationTest.InvalidEdgesDuplicatesAndRemovalsPreserveOtherState ...............................   Passed    0.00 sec
+        Start 278: EntityAssociationTest.SnapshotNeverSilentlyDiscardsNewAuthoritativeFields
+315/801 Test #277: EntityAssociationTest.CopiesAndAssignmentsHaveIndependentAssociations ...................................   Passed    0.00 sec
+        Start 279: EntityAssociationTest.NonAllocatingDefinitionValidationMatchesExistingGrammar
+316/801 Test #278: EntityAssociationTest.SnapshotNeverSilentlyDiscardsNewAuthoritativeFields ...............................   Passed    0.00 sec
+        Start 280: EntityAssociationTest.DistinctTypesBetweenSameEntitiesDoNotImplyReverseMembership
+317/801 Test #279: EntityAssociationTest.NonAllocatingDefinitionValidationMatchesExistingGrammar ...........................   Passed    0.00 sec
+        Start 281: ExternalContentRestoreTest.SameDefinitionsDoNotAuthorizeChangedPublication
+318/801 Test #280: EntityAssociationTest.DistinctTypesBetweenSameEntitiesDoNotImplyReverseMembership .......................   Passed    0.00 sec
+        Start 282: ExternalContentRestoreTest.MatchingMetadataUsesRealAtomicPersistenceAndLimits
+319/801 Test #281: ExternalContentRestoreTest.SameDefinitionsDoNotAuthorizeChangedPublication ..............................   Passed    0.00 sec
+        Start 283: InspectorDiagnosticTest.ValidEmptyLiveAndCandidateAndExplicitResourceLimits
+320/801 Test #282: ExternalContentRestoreTest.MatchingMetadataUsesRealAtomicPersistenceAndLimits ...........................   Passed    0.00 sec
+        Start 284: InspectorDiagnosticTest.FirstFailureIsSharedWithPersistenceAndNeverRepairsCandidate
+321/801 Test #283: InspectorDiagnosticTest.ValidEmptyLiveAndCandidateAndExplicitResourceLimits .............................   Passed    0.00 sec
+        Start 285: InspectorDiagnosticTest.LiveAdapterRejectsNullBindingAndMalformedTablesWithoutUnsafeLookup
+322/801 Test #284: InspectorDiagnosticTest.FirstFailureIsSharedWithPersistenceAndNeverRepairsCandidate .....................   Passed    0.00 sec
+        Start 286: InspectorDiagnosticTest.DeepContainmentAndHugeImplicitIdRangeUseOnlySparseScratch
+323/801 Test #285: InspectorDiagnosticTest.LiveAdapterRejectsNullBindingAndMalformedTablesWithoutUnsafeLookup ..............   Passed    0.00 sec
+        Start 287: InspectorIntegrationTest.PrivilegedInspectionCannotRefreshMemoriesOrRevealSecretsToObserverView
+324/801 Test #286: InspectorDiagnosticTest.DeepContainmentAndHugeImplicitIdRangeUseOnlySparseScratch .......................   Passed    0.00 sec
+        Start 288: InspectorIntegrationTest.InspectionBetweenActionsPreservesResultsOrderRngAndSnapshotsV1V2V3
+325/801 Test #287: InspectorIntegrationTest.PrivilegedInspectionCannotRefreshMemoriesOrRevealSecretsToObserverView .........   Passed    0.00 sec
+        Start 289: InspectorIntegrationTest.OnlyDefinitiveSimulationPrefixIsInspectedAndWorldReplacementRestartsPaging
+326/801 Test #289: InspectorIntegrationTest.OnlyDefinitiveSimulationPrefixIsInspectedAndWorldReplacementRestartsPaging .....   Passed    0.00 sec
+        Start 290: InspectorTest.EmptyAndMissingEntities
+327/801 Test #288: InspectorIntegrationTest.InspectionBetweenActionsPreservesResultsOrderRngAndSnapshotsV1V2V3 .............   Passed    0.01 sec
+        Start 291: InspectorTest.EntitiesDefinitionsNestedContainmentAndDirectedTypedRelations
+328/801 Test #290: InspectorTest.EmptyAndMissingEntities ...................................................................   Passed    0.01 sec
+        Start 292: InspectorTest.PopulationReserveMaterializationAndImmutableOrigin
+329/801 Test #292: InspectorTest.PopulationReserveMaterializationAndImmutableOrigin ........................................   Passed    0.00 sec
+        Start 293: InspectorTest.PageBoundariesRevisionChangesAndRepeatability
+330/801 Test #291: InspectorTest.EntitiesDefinitionsNestedContainmentAndDirectedTypedRelations .............................   Passed    0.01 sec
+        Start 294: InspectorTest.EverySparseTablePagesWithoutCopiesAndHasUniformBoundaryRules
+331/801 Test #293: InspectorTest.PageBoundariesRevisionChangesAndRepeatability .............................................   Passed    0.00 sec
+        Start 295: InspectorTest.PageFailurePrecedenceAndWorldReplacementAreExplicit
+332/801 Test #294: InspectorTest.EverySparseTablePagesWithoutCopiesAndHasUniformBoundaryRules ..............................   Passed    0.00 sec
+        Start 296: InspectorTest.LastPossibleEntityIdPagesWithoutOverflowOrDenseAllocation
+333/801 Test #295: InspectorTest.PageFailurePrecedenceAndWorldReplacementAreExplicit .......................................   Passed    0.00 sec
+        Start 297: KnowledgeTest.ExistenceDoesNotGrantAnyOtherFactOrOtherObserver
+334/801 Test #296: InspectorTest.LastPossibleEntityIdPagesWithoutOverflowOrDenseAllocation .................................   Passed    0.00 sec
+        Start 298: KnowledgeTest.ValidatesObserversSubjectsAndClosedKeys
+335/801 Test #297: KnowledgeTest.ExistenceDoesNotGrantAnyOtherFactOrOtherObserver ..........................................   Passed    0.00 sec
+        Start 299: KnowledgeTest.KnownAbsenceIsDifferentFromUnknownAndRequiresExplicitRefresh
+336/801 Test #298: KnowledgeTest.ValidatesObserversSubjectsAndClosedKeys ...................................................   Passed    0.00 sec
+        Start 300: KnowledgeTest.DefinitionIdentityIsExplicitAndImmutableByValue
+337/801 Test #299: KnowledgeTest.KnownAbsenceIsDifferentFromUnknownAndRequiresExplicitRefresh ..............................   Passed    0.00 sec
+        Start 301: KnowledgeTest.ReferencesRequireKnownExistenceAndRevocationCascadesOnlyForObserver
+338/801 Test #300: KnowledgeTest.DefinitionIdentityIsExplicitAndImmutableByValue ...........................................   Passed    0.00 sec
+        Start 302: KnowledgeTest.ExactRelationsIncludeKnownAbsenceWithoutInferringOtherEdges
+339/801 Test #301: KnowledgeTest.ReferencesRequireKnownExistenceAndRevocationCascadesOnlyForObserver .......................   Passed    0.00 sec
+        Start 303: KnowledgeTest.PopulationOriginAndReserveAreIndependentRememberedFacts
+340/801 Test #302: KnowledgeTest.ExactRelationsIncludeKnownAbsenceWithoutInferringOtherEdges ...............................   Passed    0.00 sec
+        Start 304: KnowledgeTest.CopiesAndAssignmentsAreIndependentAndRevokeAllIsOneRevision
+341/801 Test #303: KnowledgeTest.PopulationOriginAndReserveAreIndependentRememberedFacts ...................................   Passed    0.00 sec
+        Start 305: KnowledgeTest.CanonicalOrderDoesNotDependOnInsertionOrderOrConsumeRng
+342/801 Test #304: KnowledgeTest.CopiesAndAssignmentsAreIndependentAndRevokeAllIsOneRevision ...............................   Passed    0.00 sec
+        Start 306: KnowledgePersistenceTest.IndependentGoldenV3HasExactBytesAndKnownAbsence
+343/801 Test #305: KnowledgeTest.CanonicalOrderDoesNotDependOnInsertionOrderOrConsumeRng ...................................   Passed    0.00 sec
+        Start 307: KnowledgePersistenceTest.AllFactKindsRoundTripWithoutRefreshingMemories
+344/801 Test #306: KnowledgePersistenceTest.IndependentGoldenV3HasExactBytesAndKnownAbsence ................................   Passed    0.00 sec
+        Start 308: KnowledgePersistenceTest.LegacyLoadsClearKnowledgeAndNeverInferIt
+345/801 Test #307: KnowledgePersistenceTest.AllFactKindsRoundTripWithoutRefreshingMemories .................................   Passed    0.00 sec
+        Start 309: KnowledgePersistenceTest.RejectsDowngradeDuplicatesOrderAndUnknownReferencesAtomically
+346/801 Test #308: KnowledgePersistenceTest.LegacyLoadsClearKnowledgeAndNeverInferIt .......................................   Passed    0.00 sec
+        Start 310: KnowledgePersistenceTest.LimitsAndRevisionExhaustionAreCheckedBeforeMutation
+347/801 Test #309: KnowledgePersistenceTest.RejectsDowngradeDuplicatesOrderAndUnknownReferencesAtomically ..................   Passed    0.00 sec
+        Start 311: KnowledgePersistenceTest.InvalidPayloadsAndTextLimitsAreRejectedWithoutNormalizing
+348/801 Test #310: KnowledgePersistenceTest.LimitsAndRevisionExhaustionAreCheckedBeforeMutation ............................   Passed    0.00 sec
+        Start 312: KnowledgePersistenceTest.EveryTruncationAndSingleByteCorruptionPreservesDestinations
+349/801 Test #311: KnowledgePersistenceTest.InvalidPayloadsAndTextLimitsAreRejectedWithoutNormalizing ......................   Passed    0.00 sec
+        Start 313: KnowledgePersistenceTest.RecomputedCrcCannotHideMalformedCountsFlagsOrLengths
+350/801 Test #313: KnowledgePersistenceTest.RecomputedCrcCannotHideMalformedCountsFlagsOrLengths ...........................   Passed    0.00 sec
+        Start 314: KnowledgePersistenceTest.MissingCatalogForRememberedDefinitionIsAtomic
+351/801 Test #312: KnowledgePersistenceTest.EveryTruncationAndSingleByteCorruptionPreservesDestinations ....................   Passed    0.01 sec
+        Start 315: KnowledgePersistenceTest.RestoringClonesCallerOwnedMutableStringAliases
+352/801 Test #314: KnowledgePersistenceTest.MissingCatalogForRememberedDefinitionIsAtomic ..................................   Passed    0.00 sec
+        Start 316: KnowledgePersistenceTest.ContinuityPreservesRngAndBothObserversOverOneHundredSteps
+353/801 Test #315: KnowledgePersistenceTest.RestoringClonesCallerOwnedMutableStringAliases .................................   Passed    0.00 sec
+        Start 317: VisibilityTest.UnknownAndUninformedObserversHaveIdenticalEmptyViews
+354/801 Test #317: VisibilityTest.UnknownAndUninformedObserversHaveIdenticalEmptyViews .....................................   Passed    0.00 sec
+        Start 318: VisibilityTest.HiddenMutationsDoNotChangeEnumerationFactsOrMetadata
+355/801 Test #316: KnowledgePersistenceTest.ContinuityPreservesRngAndBothObserversOverOneHundredSteps ......................   Passed    0.01 sec
+        Start 319: VisibilityTest.TemporaryGrantsAreNonPersistentAndOrderIndependent
+356/801 Test #318: VisibilityTest.HiddenMutationsDoNotChangeEnumerationFactsOrMetadata .....................................   Passed    0.01 sec
+        Start 320: VisibilityTest.GrantsDoNotImplyExistenceOrRevealUnknownReferences
+357/801 Test #319: VisibilityTest.TemporaryGrantsAreNonPersistentAndOrderIndependent .......................................   Passed    0.00 sec
+        Start 321: VisibilityTest.MemoriesOnlyRefreshWithExplicitAuthorization
+358/801 Test #320: VisibilityTest.GrantsDoNotImplyExistenceOrRevealUnknownReferences .......................................   Passed    0.01 sec
+        Start 322: VisibilityTest.DetachedCopiesOutliveRevocationAndWorldDestruction
+359/801 Test #321: VisibilityTest.MemoriesOnlyRefreshWithExplicitAuthorization .............................................   Passed    0.00 sec
+        Start 323: VisibilityTest.ThreeObserversCanDetectIdentifyAndKnowAdditionalFactsIndependently
+360/801 Test #322: VisibilityTest.DetachedCopiesOutliveRevocationAndWorldDestruction .......................................   Passed    0.00 sec
+        Start 324: VisibilityTest.ProvenanceDistinguishesEqualCurrentGrantsFromPersistedMemories
+361/801 Test #323: VisibilityTest.ThreeObserversCanDetectIdentifyAndKnowAdditionalFactsIndependently .......................   Passed    0.00 sec
+        Start 325: ContextBuilderTest.CompleteCanonicalSelectionMatchesEveryAuthorizedValue
+362/801 Test #324: VisibilityTest.ProvenanceDistinguishesEqualCurrentGrantsFromPersistedMemories ...........................   Passed    0.00 sec
+        Start 326: ContextBuilderTest.ExplicitFiltersAreConjunctiveAndPreserveCanonicalOrder
+363/801 Test #325: ContextBuilderTest.CompleteCanonicalSelectionMatchesEveryAuthorizedValue ................................   Passed    0.00 sec
+        Start 327: ContextBuilderTest.ExaminationBudgetBoundsWorkEvenWhenNothingMatches
+364/801 Test #326: ContextBuilderTest.ExplicitFiltersAreConjunctiveAndPreserveCanonicalOrder ...............................   Passed    0.00 sec
+        Start 328: ContextBuilderTest.SubjectBudgetsCountOnlyItsRecordsIncludingKindMismatches
+365/801 Test #327: ContextBuilderTest.ExaminationBudgetBoundsWorkEvenWhenNothingMatches ....................................   Passed    0.00 sec
+        Start 329: ContextBuilderTest.SubjectAndKindKeepRelationKindAndTargetOrder
+366/801 Test #328: ContextBuilderTest.SubjectBudgetsCountOnlyItsRecordsIncludingKindMismatches .............................   Passed    0.00 sec
+        Start 330: ContextBuilderTest.SelectionAndCapacityReportTruncationOnlyWhenAnotherMatchIsBlocked
+367/801 Test #329: ContextBuilderTest.SubjectAndKindKeepRelationKindAndTargetOrder .........................................   Passed    0.00 sec
+        Start 331: ContextBuilderTest.ContentUsesLogicalFixedWidthsAndActualDefinitionBytes
+368/801 Test #330: ContextBuilderTest.SelectionAndCapacityReportTruncationOnlyWhenAnotherMatchIsBlocked ....................   Passed    0.00 sec
+        Start 332: ContextBuilderTest.ValidationRejectsBeforeWritingAndHasStablePrecedence
+369/801 Test #331: ContextBuilderTest.ContentUsesLogicalFixedWidthsAndActualDefinitionBytes ................................   Passed    0.00 sec
+        Start 333: ContextBuilderTest.OnlyReportedPrefixChangesAndEmptyViewIsCompleteAtZeroLimits
+370/801 Test #332: ContextBuilderTest.ValidationRejectsBeforeWritingAndHasStablePrecedence .................................   Passed    0.00 sec
+        Start 334: ContextBuilderTest.RepeatedBuildsAreIdenticalAndDoNotMutateWorldKnowledgeOrRng
+371/801 Test #333: ContextBuilderTest.OnlyReportedPrefixChangesAndEmptyViewIsCompleteAtZeroLimits ..........................   Passed    0.00 sec
+        Start 335: ContextBuilderScaleTest.DefaultLimitsReachSubjectAfterMoreThan4096AuthorizedRecords
+372/801 Test #334: ContextBuilderTest.RepeatedBuildsAreIdenticalAndDoNotMutateWorldKnowledgeOrRng ..........................   Passed    0.01 sec
+        Start 336: ContextBuilderScaleTest.SingleSubjectStillHonorsDefaultAndMaximumExaminationBudgets
+373/801 Test #335: ContextBuilderScaleTest.DefaultLimitsReachSubjectAfterMoreThan4096AuthorizedRecords .....................   Passed    0.01 sec
+        Start 337: ContextSecurityTest.DifferentHiddenWorldsAndRepeatedProbesProduceIdenticalContexts
+374/801 Test #337: ContextSecurityTest.DifferentHiddenWorldsAndRepeatedProbesProduceIdenticalContexts ......................   Passed    0.00 sec
+        Start 338: ContextSecurityTest.KnownAbsenceUnknownAndStaleMemoryAreNotConflatedWithCurrentGrant
+375/801 Test #338: ContextSecurityTest.KnownAbsenceUnknownAndStaleMemoryAreNotConflatedWithCurrentGrant ....................   Passed    0.00 sec
+        Start 339: ContextSecurityTest.ObserverIsolationRevocationAndSurvivingOwnedText
+376/801 Test #339: ContextSecurityTest.ObserverIsolationRevocationAndSurvivingOwnedText ....................................   Passed    0.00 sec
+        Start 340: ContextSecurityTest.EverySupportedKindAndMaximumScalarsHaveStableTypedRepresentation
+377/801 Test #340: ContextSecurityTest.EverySupportedKindAndMaximumScalarsHaveStableTypedRepresentation ....................   Passed    0.00 sec
+        Start 341: ContextSecurityTest.DirectedLookupReachesSubjectBeyondTheExaminationCeiling
+378/801 Test #341: ContextSecurityTest.DirectedLookupReachesSubjectBeyondTheExaminationCeiling .............................   Passed    0.08 sec
+        Start 342: ContextSecurityTest.HistoricalFormatsKeepMemoriesAndNeverPersistGrantsOrContext
+379/801 Test #336: ContextBuilderScaleTest.SingleSubjectStillHonorsDefaultAndMaximumExaminationBudgets .....................   Passed    0.10 sec
+        Start 343: ContextSecurityTest.AdversarialEnumAndVersionValuesRejectWithoutWriting
+380/801 Test #342: ContextSecurityTest.HistoricalFormatsKeepMemoriesAndNeverPersistGrantsOrContext .........................   Passed    0.01 sec
+        Start 344: ContextSecurityTest.OversizedAuthorizedTextCannotOverflowOrBypassTheContentCeiling
+381/801 Test #343: ContextSecurityTest.AdversarialEnumAndVersionValuesRejectWithoutWriting .................................   Passed    0.00 sec
+        Start 345: ContextHostSecurityTest.DomainDenialUnknownReferencesAndSessionReplacementNeverExecute
+382/801 Test #345: ContextHostSecurityTest.DomainDenialUnknownReferencesAndSessionReplacementNeverExecute ..................   Passed    0.01 sec
+        Start 346: ContextHostSecurityTest.CoreRevalidatesStalenessConditionsAndStructuralValidityAfterHostAuthorization
+383/801 Test #346: ContextHostSecurityTest.CoreRevalidatesStalenessConditionsAndStructuralValidityAfterHostAuthorization ...   Passed    0.01 sec
+        Start 347: PopulationTest.DeclarationIsExplicitImmutableAndHasNoImplicitIndividuals
+384/801 Test #347: PopulationTest.DeclarationIsExplicitImmutableAndHasNoImplicitIndividuals ................................   Passed    0.01 sec
+        Start 348: PopulationTest.MaterializationConservesReserveAndEmitsStableContiguousIds
+385/801 Test #344: ContextSecurityTest.OversizedAuthorizedTextCannotOverflowOrBypassTheContentCeiling ......................   Passed    0.03 sec
+        Start 349: PopulationTest.InvalidBatchesAreRejectedAsWholeWithoutConsumingRng
+386/801 Test #348: PopulationTest.MaterializationConservesReserveAndEmitsStableContiguousIds ...............................   Passed    0.01 sec
+        Start 350: PopulationTest.MaximumReserveIsConstantSizeUntilExplicitIndividualization
+387/801 Test #350: PopulationTest.MaximumReserveIsConstantSizeUntilExplicitIndividualization ...............................   Passed    0.00 sec
+        Start 351: PopulationTest.HostRepresentationsNeverControlExistenceOrIdentity
+388/801 Test #349: PopulationTest.InvalidBatchesAreRejectedAsWholeWithoutConsumingRng ......................................   Passed    0.01 sec
+        Start 352: PopulationTest.CopiesAndMultipleNonHumanCompatibleGroupsRemainIndependent
+389/801 Test #351: PopulationTest.HostRepresentationsNeverControlExistenceOrIdentity .......................................   Passed    0.00 sec
+        Start 353: PopulationTest.NestedCollectivesHaveOriginsWithoutHumanOrSpatialAssumptions
+390/801 Test #352: PopulationTest.CopiesAndMultipleNonHumanCompatibleGroupsRemainIndependent ...............................   Passed    0.00 sec
+        Start 354: PopulationTest.NeutralRosterSettlementAndNonHumanColonyUseTheSameContracts
+391/801 Test #353: PopulationTest.NestedCollectivesHaveOriginsWithoutHumanOrSpatialAssumptions .............................   Passed    0.01 sec
+        Start 355: PopulationPersistenceTest.V2MatchesIndependentGoldenAndRestoresEveryField
+392/801 Test #354: PopulationTest.NeutralRosterSettlementAndNonHumanColonyUseTheSameContracts ..............................   Passed    0.01 sec
+        Start 356: PopulationPersistenceTest.V1ReadingClearsAllNewStateAndReencodesExactly
+393/801 Test #355: PopulationPersistenceTest.V2MatchesIndependentGoldenAndRestoresEveryField ...............................   Passed    0.00 sec
+        Start 357: PopulationPersistenceTest.RequiredCatalogIsCheckedBeforePublishingEitherDestination
+394/801 Test #356: PopulationPersistenceTest.V1ReadingClearsAllNewStateAndReencodesExactly .................................   Passed    0.00 sec
+        Start 358: PopulationPersistenceTest.NewFieldsCannotBeDowngradedIntoV1
+395/801 Test #357: PopulationPersistenceTest.RequiredCatalogIsCheckedBeforePublishingEitherDestination .....................   Passed    0.00 sec
+        Start 359: PopulationPersistenceTest.ContinuationMatchesUninterruptedIdentityPopulationAndRng
+396/801 Test #358: PopulationPersistenceTest.NewFieldsCannotBeDowngradedIntoV1 .............................................   Passed    0.00 sec
+        Start 360: PopulationPersistenceTest.AllTruncationsAndSingleOctetCorruptionAreAtomic
+397/801 Test #360: PopulationPersistenceTest.AllTruncationsAndSingleOctetCorruptionAreAtomic ...............................   Passed    0.01 sec
+        Start 361: PopulationPersistenceTest.BadReferencesDuplicatesOrderingAndConservationAreRejected
+398/801 Test #359: PopulationPersistenceTest.ContinuationMatchesUninterruptedIdentityPopulationAndRng ......................   Passed    0.01 sec
+        Start 362: PopulationPersistenceTest.RecomputedChecksumStillRequiresValidLengthsAndInvariants
+399/801 Test #361: PopulationPersistenceTest.BadReferencesDuplicatesOrderingAndConservationAreRejected .....................   Passed    0.00 sec
+        Start 363: PopulationPersistenceTest.LimitsAndNumericExhaustionPreserveBothValues
+400/801 Test #362: PopulationPersistenceTest.RecomputedChecksumStillRequiresValidLengthsAndInvariants ......................   Passed    0.00 sec
+        Start 364: PersistenceContractTest.EmptyCandidateHasExplicitIndependentVersions
+401/801 Test #363: PopulationPersistenceTest.LimitsAndNumericExhaustionPreserveBothValues ..................................   Passed    0.00 sec
+        Start 365: PersistenceContractTest.CandidateOwnsCopiesAndFullWidthUnsignedValues
+402/801 Test #364: PersistenceContractTest.EmptyCandidateHasExplicitIndependentVersions ....................................   Passed    0.00 sec
+        Start 366: PersistenceExportTest.CaptureIsCompleteCanonicalAndDoesNotConsumeOrMutate
+403/801 Test #365: PersistenceContractTest.CandidateOwnsCopiesAndFullWidthUnsignedValues ...................................   Passed    0.00 sec
+        Start 367: PersistenceExportTest.ChecksumMatchesIndependentCastagnoliVector
+404/801 Test #366: PersistenceExportTest.CaptureIsCompleteCanonicalAndDoesNotConsumeOrMutate ...............................   Passed    0.01 sec
+        Start 368: PersistenceExportTest.EmptySnapshotMatchesPortableGoldenBytes
+405/801 Test #367: PersistenceExportTest.ChecksumMatchesIndependentCastagnoliVector ........................................   Passed    0.01 sec
+        Start 369: PersistenceExportTest.PopulatedSnapshotMatchesIndependentPortableGoldenBytes
+406/801 Test #368: PersistenceExportTest.EmptySnapshotMatchesPortableGoldenBytes ...........................................   Passed    0.00 sec
+        Start 370: PersistenceExportTest.RejectsInvalidCandidatesInsteadOfSerializingThem
+407/801 Test #369: PersistenceExportTest.PopulatedSnapshotMatchesIndependentPortableGoldenBytes ............................   Passed    0.00 sec
+        Start 371: PersistenceExportTest.MaximumImplicitIdentityRangeNeedsNoEntityAllocation
+408/801 Test #370: PersistenceExportTest.RejectsInvalidCandidatesInsteadOfSerializingThem ..................................   Passed    0.00 sec
+        Start 372: PersistenceRestoreTest.RoundTripRestoresExactWorldAllocatorRevisionAndStreams
+409/801 Test #371: PersistenceExportTest.MaximumImplicitIdentityRangeNeedsNoEntityAllocation ...............................   Passed    0.00 sec
+        Start 373: PersistenceRestoreTest.EmptyWorldAndNoStreamsReplaceBothDestinations
+410/801 Test #373: PersistenceRestoreTest.EmptyWorldAndNoStreamsReplaceBothDestinations ....................................   Passed    0.00 sec
+        Start 374: PersistenceRestoreTest.NumericBoundariesPreserveExhaustionWithoutWraparound
+411/801 Test #372: PersistenceRestoreTest.RoundTripRestoresExactWorldAllocatorRevisionAndStreams ...........................   Passed    0.01 sec
+        Start 375: PersistenceValidationTest.RejectsInvalidWorldsLinksCyclesAndOrderingAtomically
+412/801 Test #374: PersistenceRestoreTest.NumericBoundariesPreserveExhaustionWithoutWraparound .............................   Passed    0.01 sec
+413/801 Test #375: PersistenceValidationTest.RejectsInvalidWorldsLinksCyclesAndOrderingAtomically ..........................   Passed    0.01 sec
+        Start 376: PersistenceValidationTest.EveryTruncationAndSingleByteCorruptionPreservesDestinations
+        Start 377: PersistenceValidationTest.ResourceLimitsAreExplicitAndEnforcedBeforeRecords
+414/801 Test #377: PersistenceValidationTest.ResourceLimitsAreExplicitAndEnforcedBeforeRecords .............................   Passed    0.00 sec
+        Start 378: PersistenceValidationTest.ValidChecksumDoesNotBypassSemanticValidation
+415/801 Test #376: PersistenceValidationTest.EveryTruncationAndSingleByteCorruptionPreservesDestinations ...................   Passed    0.01 sec
+        Start 379: PersistenceValidationTest.DeepChainsAndSharedAncestorsAreIterativeAndSparse
+416/801 Test #378: PersistenceValidationTest.ValidChecksumDoesNotBypassSemanticValidation ..................................   Passed    0.01 sec
+        Start 380: PersistenceValidationTest.GoldenInputDecodesAndReencodesWithoutNativeLayoutAssumptions
+417/801 Test #380: PersistenceValidationTest.GoldenInputDecodesAndReencodesWithoutNativeLayoutAssumptions ..................   Passed    0.00 sec
+        Start 381: PersistenceContinuityTest.SaveLoadAndUninterruptedExecutionHaveIdenticalFuture
+418/801 Test #379: PersistenceValidationTest.DeepChainsAndSharedAncestorsAreIterativeAndSparse .............................   Passed    0.01 sec
+        Start 382: PersistenceContinuityTest.RestoredWorldAndPoolCopiesRemainIndependent
+419/801 Test #381: PersistenceContinuityTest.SaveLoadAndUninterruptedExecutionHaveIdenticalFuture ..........................   Passed    0.01 sec
+        Start 383: DeterministicRandomTest.SameSeedProducesSameSequence
+420/801 Test #382: PersistenceContinuityTest.RestoredWorldAndPoolCopiesRemainIndependent ...................................   Passed    0.00 sec
+        Start 384: DeterministicRandomTest.DifferentSeedsProduceDifferentSequences
+421/801 Test #383: DeterministicRandomTest.SameSeedProducesSameSequence ....................................................   Passed    0.01 sec
+        Start 385: DeterministicRandomTest.SeedZeroMatchesGoldenVector
+422/801 Test #384: DeterministicRandomTest.DifferentSeedsProduceDifferentSequences .........................................   Passed    0.00 sec
+        Start 386: DeterministicRandomTest.UniformClosedStaysInsideRange
+423/801 Test #385: DeterministicRandomTest.SeedZeroMatchesGoldenVector .....................................................   Passed    0.01 sec
+        Start 387: DeterministicRandomTest.FixedRangeDoesNotAdvanceState
+424/801 Test #386: DeterministicRandomTest.UniformClosedStaysInsideRange ...................................................   Passed    0.00 sec
+        Start 388: DeterministicRandomTest.InvalidRangeDoesNotAdvanceState
+425/801 Test #387: DeterministicRandomTest.FixedRangeDoesNotAdvanceState ...................................................   Passed    0.01 sec
+        Start 389: DeterministicRandomTest.FullRangeConsumesExactlyOneValue
+426/801 Test #388: DeterministicRandomTest.InvalidRangeDoesNotAdvanceState .................................................   Passed    0.00 sec
+        Start 390: DeterministicRandomTest.SavedStateCanResumeSequence
+427/801 Test #389: DeterministicRandomTest.FullRangeConsumesExactlyOneValue ................................................   Passed    0.00 sec
+        Start 391: RandomStreamsTest.CanonicalInitialStatesIncludeZeroAndUnsignedLimits
+428/801 Test #390: DeterministicRandomTest.SavedStateCanResumeSequence .....................................................   Passed    0.01 sec
+        Start 392: RandomStreamsTest.StreamsDoNotDependOnCreationOrderOrOtherDraws
+429/801 Test #391: RandomStreamsTest.CanonicalInitialStatesIncludeZeroAndUnsignedLimits ....................................   Passed    0.01 sec
+        Start 393: RandomStreamsTest.ObservingAnAbsentStreamNeverCreatesOrConsumesIt
+430/801 Test #392: RandomStreamsTest.StreamsDoNotDependOnCreationOrderOrOtherDraws .........................................   Passed    0.01 sec
+        Start 394: RandomStreamsTest.CopiesPreserveThenIndependentlyAdvanceAllStates
+431/801 Test #393: RandomStreamsTest.ObservingAnAbsentStreamNeverCreatesOrConsumesIt .......................................   Passed    0.01 sec
+        Start 395: RandomStreamsTest.ReferenceStaysValidWhenNewStreamsAreAdded
+432/801 Test #394: RandomStreamsTest.CopiesPreserveThenIndependentlyAdvanceAllStates .......................................   Passed    0.01 sec
+        Start 396: RandomStreamsTest.RollActionConsumesOnlyItsExplicitStream
+433/801 Test #395: RandomStreamsTest.ReferenceStaysValidWhenNewStreamsAreAdded .............................................   Passed    0.01 sec
+        Start 397: RuleCheckTest.ExistenceDistinguishesUnsatisfiedAndMalformedInput
+434/801 Test #396: RandomStreamsTest.RollActionConsumesOnlyItsExplicitStream ...............................................   Passed    0.01 sec
+        Start 398: RuleCheckTest.DirectContainmentIsNotTransitiveAndReportsMissingEntities
+435/801 Test #397: RuleCheckTest.ExistenceDistinguishesUnsatisfiedAndMalformedInput ........................................   Passed    0.00 sec
+        Start 399: RuleCheckTest.OrderedAllOfFindsFirstUnmetAndAnEmptyBatchSucceeds
+436/801 Test #398: RuleCheckTest.DirectContainmentIsNotTransitiveAndReportsMissingEntities .................................   Passed    0.00 sec
+        Start 400: RuleCheckTest.EvaluationIsReadOnlyAndDoesNotTouchRngOrCopies
+437/801 Test #399: RuleCheckTest.OrderedAllOfFindsFirstUnmetAndAnEmptyBatchSucceeds ........................................   Passed    0.00 sec
+        Start 401: RollActionTest.ExistingEntityProducesValueInsideRange
+438/801 Test #400: RuleCheckTest.EvaluationIsReadOnlyAndDoesNotTouchRngOrCopies ............................................   Passed    0.01 sec
+        Start 402: RollActionTest.MissingEntityFailsWithoutConsumingRandomness
+439/801 Test #401: RollActionTest.ExistingEntityProducesValueInsideRange ...................................................   Passed    0.00 sec
+        Start 403: RollActionTest.InvalidRangeFailsWithoutConsumingRandomness
+440/801 Test #402: RollActionTest.MissingEntityFailsWithoutConsumingRandomness .............................................   Passed    0.00 sec
+        Start 404: RollActionTest.FixedRangeSucceedsWithoutConsumingRandomness
+441/801 Test #403: RollActionTest.InvalidRangeFailsWithoutConsumingRandomness ..............................................   Passed    0.00 sec
+        Start 405: RollActionTest.SameInputsProduceSameResultAndFinalRandomState
+442/801 Test #404: RollActionTest.FixedRangeSucceedsWithoutConsumingRandomness .............................................   Passed    0.00 sec
+        Start 406: RollActionTest.EquivalentWorldsProduceSameResult
+443/801 Test #405: RollActionTest.SameInputsProduceSameResultAndFinalRandomState ...........................................   Passed    0.00 sec
+        Start 407: RollActionTest.SuccessfulRollDoesNotChangeWorldRevision
+444/801 Test #406: RollActionTest.EquivalentWorldsProduceSameResult ........................................................   Passed    0.00 sec
+        Start 408: CoreRPGSmokeTest.PublicApiReportsLibraryVersion
+445/801 Test #407: RollActionTest.SuccessfulRollDoesNotChangeWorldRevision .................................................   Passed    0.01 sec
+        Start 409: CoreRPGSmokeTest.SemanticCoreVersionMatchesLibraryVersion
+446/801 Test #408: CoreRPGSmokeTest.PublicApiReportsLibraryVersion .........................................................   Passed    0.00 sec
+        Start 410: SimulationTest.ActionsObserveEarlierConsequencesInExplicitInputOrder
+447/801 Test #409: CoreRPGSmokeTest.SemanticCoreVersionMatchesLibraryVersion ...............................................   Passed    0.00 sec
+        Start 411: SimulationTest.SameRevisionRequestsConflictAfterFirstEffectiveChange
+448/801 Test #410: SimulationTest.ActionsObserveEarlierConsequencesInExplicitInputOrder ....................................   Passed    0.00 sec
+        Start 412: SimulationTest.NoOpDoesNotInvalidateFollowingRevisionGuard
+449/801 Test #411: SimulationTest.SameRevisionRequestsConflictAfterFirstEffectiveChange ....................................   Passed    0.00 sec
+        Start 413: SimulationTest.OversizedBatchAndShortOutputRejectWholeStepBeforeAnyAction
+450/801 Test #412: SimulationTest.NoOpDoesNotInvalidateFollowingRevisionGuard ..............................................   Passed    0.00 sec
+        Start 414: SimulationTest.EmptyAndZeroBudgetStepsDoNotInventTimeOrMutateState
+451/801 Test #413: SimulationTest.OversizedBatchAndShortOutputRejectWholeStepBeforeAnyAction ...............................   Passed    0.00 sec
+        Start 415: SimulationTest.PerActionBudgetRejectsOneRequestAndContinuesTheBatch
+452/801 Test #414: SimulationTest.EmptyAndZeroBudgetStepsDoNotInventTimeOrMutateState ......................................   Passed    0.01 sec
+        Start 416: SimulationTest.BatchPartitionDoesNotAlterCausalityOrRng
+453/801 Test #415: SimulationTest.PerActionBudgetRejectsOneRequestAndContinuesTheBatch .....................................   Passed    0.00 sec
+        Start 417: SimulationTest.ExplicitRepeatsAreNoOpsForLinksAndNewDrawsForRolls
+454/801 Test #416: SimulationTest.BatchPartitionDoesNotAlterCausalityOrRng .................................................   Passed    0.00 sec
+        Start 418: SimulationTest.LogicalCohortContinuesWithNoHostRepresentations
+455/801 Test #417: SimulationTest.ExplicitRepeatsAreNoOpsForLinksAndNewDrawsForRolls .......................................   Passed    0.01 sec
+        Start 419: SimulationTest.DistantInhabitantsKeepIdentityAndConsequencesAcrossSteps
+456/801 Test #418: SimulationTest.LogicalCohortContinuesWithNoHostRepresentations ..........................................   Passed    0.00 sec
+        Start 420: WorldStateIntegrationTest.NestedContainmentReassociationCyclesAndWithdrawalPreserveState
+457/801 Test #419: SimulationTest.DistantInhabitantsKeepIdentityAndConsequencesAcrossSteps .................................   Passed    0.00 sec
+        Start 421: WorldStateIntegrationTest.MultilevelCopiesKeepLinksRevisionsAndFutureIdentitiesIndependent
+458/801 Test #420: WorldStateIntegrationTest.NestedContainmentReassociationCyclesAndWithdrawalPreserveState ................   Passed    0.00 sec
+        Start 422: WorldStateIntegrationTest.RollActionIgnoresContainmentAndPreservesPersistentFacts
+459/801 Test #421: WorldStateIntegrationTest.MultilevelCopiesKeepLinksRevisionsAndFutureIdentitiesIndependent ..............   Passed    0.01 sec
+        Start 423: WorldStateTest.NewWorldIsEmpty
+460/801 Test #422: WorldStateIntegrationTest.RollActionIgnoresContainmentAndPreservesPersistentFacts .......................   Passed    0.00 sec
+        Start 424: WorldStateTest.FirstEntityReceivesFirstValidId
+461/801 Test #423: WorldStateTest.NewWorldIsEmpty ..........................................................................   Passed    0.00 sec
+        Start 425: WorldStateTest.CreatedIdsAreDistinctAndMonotonic
+462/801 Test #424: WorldStateTest.FirstEntityReceivesFirstValidId ..........................................................   Passed    0.00 sec
+        Start 426: WorldStateTest.ContainsRecognizesOnlyCreatedEntities
+463/801 Test #425: WorldStateTest.CreatedIdsAreDistinctAndMonotonic ........................................................   Passed    0.00 sec
+        Start 427: WorldStateTest.EntityCountTracksCreations
+464/801 Test #426: WorldStateTest.ContainsRecognizesOnlyCreatedEntities ....................................................   Passed    0.01 sec
+        Start 428: WorldStateTest.EntityIdsAreScopedToWorldAndIndependentWorldsMayReuseValues
+465/801 Test #427: WorldStateTest.EntityCountTracksCreations ...............................................................   Passed    0.00 sec
+        Start 429: WorldStateTest.RevisionChangesOnlyAfterMutations
+466/801 Test #428: WorldStateTest.EntityIdsAreScopedToWorldAndIndependentWorldsMayReuseValues ..............................   Passed    0.00 sec
+        Start 430: WorldStateTest.EmptyWorldHasNoNextEntityForAnyCursor
+467/801 Test #429: WorldStateTest.RevisionChangesOnlyAfterMutations ........................................................   Passed    0.00 sec
+        Start 431: WorldStateTest.EnumerationReturnsCreatedEntitiesInStrictAscendingOrder
+468/801 Test #430: WorldStateTest.EmptyWorldHasNoNextEntityForAnyCursor ....................................................   Passed    0.00 sec
+        Start 432: WorldStateTest.EquivalentWorldsEnumerateEquallyAndQueriesObserveLaterCreations
+469/801 Test #431: WorldStateTest.EnumerationReturnsCreatedEntitiesInStrictAscendingOrder ..................................   Passed    0.00 sec
+        Start 433: WorldStateCreationTest.EachCounterCanReachItsMaximumWithoutWrapping
+470/801 Test #432: WorldStateTest.EquivalentWorldsEnumerateEquallyAndQueriesObserveLaterCreations ..........................   Passed    0.01 sec
+        Start 434: WorldStateCreationTest.ExhaustedIdOrRevisionRejectsWithoutChangingEitherCounter
+471/801 Test #433: WorldStateCreationTest.EachCounterCanReachItsMaximumWithoutWrapping .....................................   Passed    0.01 sec
+472/801 Test #434: WorldStateCreationTest.ExhaustedIdOrRevisionRejectsWithoutChangingEitherCounter .........................   Passed    0.01 sec
+        Start 435: WorldStateContainmentQueryTest.EmptyWorldDistinguishesMissingEntities
+        Start 436: WorldStateContainmentQueryTest.IndependentWorldsProduceCanonicalLinksForTheSameOperations
+473/801 Test #435: WorldStateContainmentQueryTest.EmptyWorldDistinguishesMissingEntities ...................................   Passed    0.00 sec
+        Start 437: WorldStateContainmentTest.CreatedEntitiesHaveNoAutomaticLinks
+474/801 Test #436: WorldStateContainmentQueryTest.IndependentWorldsProduceCanonicalLinksForTheSameOperations ...............   Passed    0.01 sec
+        Start 438: WorldStateContainmentTest.AssociationReassociationAndNoOpPreserveIdentity
+475/801 Test #437: WorldStateContainmentTest.CreatedEntitiesHaveNoAutomaticLinks ...........................................   Passed    0.01 sec
+        Start 439: WorldStateContainmentTest.WithdrawalRemovesOnlyTheDirectLink
+476/801 Test #438: WorldStateContainmentTest.AssociationReassociationAndNoOpPreserveIdentity ...............................   Passed    0.01 sec
+        Start 440: WorldStateContainmentTest.InvalidPlacementHasStablePrecedenceAndPreservesLinks
+477/801 Test #439: WorldStateContainmentTest.WithdrawalRemovesOnlyTheDirectLink ............................................   Passed    0.01 sec
+        Start 441: WorldStateContainmentTest.DirectAndIndirectCyclesAreRejectedAtomically
+478/801 Test #440: WorldStateContainmentTest.InvalidPlacementHasStablePrecedenceAndPreservesLinks ..........................   Passed    0.00 sec
+        Start 442: WorldStateContainmentTest.MovingAContainerPreservesAllItsDirectContents
+479/801 Test #441: WorldStateContainmentTest.DirectAndIndirectCyclesAreRejectedAtomically ..................................   Passed    0.00 sec
+        Start 443: WorldStateContainmentTest.QueriesAndMutationsRemainIndependentOfRandomAndContent
+480/801 Test #442: WorldStateContainmentTest.MovingAContainerPreservesAllItsDirectContents .................................   Passed    0.01 sec
+        Start 444: WorldStateContainmentTest.CopyConstructionAndAssignmentHaveIndependentValueSemantics
+481/801 Test #443: WorldStateContainmentTest.QueriesAndMutationsRemainIndependentOfRandomAndContent ........................   Passed    0.00 sec
+        Start 445: WorldStateContainmentTransitionTest.ExhaustedRevisionPreservesLinksAndErrorPrecedence
+482/801 Test #444: WorldStateContainmentTest.CopyConstructionAndAssignmentHaveIndependentValueSemantics ....................   Passed    0.01 sec
+        Start 446: WorldStateContainmentTransitionTest.EachMutationCanReachMaximumRevisionThenRejectsChanges
+483/801 Test #445: WorldStateContainmentTransitionTest.ExhaustedRevisionPreservesLinksAndErrorPrecedence ...................   Passed    0.01 sec
+        Start 447: TimelineAllocation.ReverseIndexAllocationFailureKeepsTheReferenceSemantics
+484/801 Test #446: WorldStateContainmentTransitionTest.EachMutationCanReachMaximumRevisionThenRejectsChanges ...............   Passed    0.00 sec
+        Start 448: TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory
+485/801 Test #447: TimelineAllocation.ReverseIndexAllocationFailureKeepsTheReferenceSemantics ..............................   Passed    0.01 sec
+        Start 449: TimelineAllocation.AdvanceFailureLeavesPendingActionAndRngUntouched
+486/801 Test #448: TimelineAllocation.RestoreCanRecoverWhenOnlyTheDerivedIndexRunsOutOfMemory ..............................   Passed    0.00 sec
+        Start 450: TimelineAllocation.RestoreIsAtomicAtEveryAllocationFailure
+487/801 Test #449: TimelineAllocation.AdvanceFailureLeavesPendingActionAndRngUntouched .....................................   Passed    0.00 sec
+        Start 451: TimelineAllocation.ScheduleFailurePreservesIdempotencyLedger
+488/801 Test #450: TimelineAllocation.RestoreIsAtomicAtEveryAllocationFailure ..............................................   Passed    0.00 sec
+        Start 452: TimelineAllocation.CompletedPrefixSurvivesFailureAndResumesWithoutReplay
+489/801 Test #451: TimelineAllocation.ScheduleFailurePreservesIdempotencyLedger ............................................   Passed    0.00 sec
+        Start 453: TimelineAllocation.I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes
+490/801 Test #452: TimelineAllocation.CompletedPrefixSurvivesFailureAndResumesWithoutReplay ................................   Passed    0.00 sec
+        Start 454: TimelineAllocation.I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan
+491/801 Test #453: TimelineAllocation.I1ScheduleAllAllocationFailuresPreserveIdentityAndBytes ..............................   Passed    0.00 sec
+        Start 455: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy
+492/801 Test #454: TimelineAllocation.I1LegacyRngFailureLeavesConfirmedPrefixAndNoOrphan ...................................   Passed    0.00 sec
+        Start 456: TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation
+493/801 Test #455: TimelineAllocation.I1AllocationFailureDuringExplicitMigrationPreservesLegacy ............................   Passed    0.00 sec
+        Start 457: TimelineAllocation.NumericDirectPublicationIsAtomicWithAndWithoutASharedSnapshot
+494/801 Test #456: TimelineAllocation.I1TypedAdvanceAndJointRestoreInjectEveryAllocation ...................................   Passed    0.00 sec
+        Start 458: TimelineAllocation.I2WorldRngAndEventPublicationAreAtomicAtEveryFailure
+495/801 Test #457: TimelineAllocation.NumericDirectPublicationIsAtomicWithAndWithoutASharedSnapshot ........................   Passed    0.00 sec
+        Start 459: TimelineAllocation.I2RestoreOfControlAndPartiallyDeliveredEventIsAtomic
+496/801 Test #458: TimelineAllocation.I2WorldRngAndEventPublicationAreAtomicAtEveryFailure .................................   Passed    0.00 sec
+        Start 460: TimelineAllocation.I2ControlAllocationDoesNotStopTheTargetUntilCommit
+497/801 Test #459: TimelineAllocation.I2RestoreOfControlAndPartiallyDeliveredEventIsAtomic .................................   Passed    0.00 sec
+        Start 461: TimelineAllocation.I2AdmissionReservesTheFutureEventBeforeIssuingIdentity
+498/801 Test #460: TimelineAllocation.I2ControlAllocationDoesNotStopTheTargetUntilCommit ...................................   Passed    0.00 sec
+        Start 462: TimelineAllocation.CommitmentReservationKeepsPrefixOnAllocationFailure
+499/801 Test #461: TimelineAllocation.I2AdmissionReservesTheFutureEventBeforeIssuingIdentity ...............................   Passed    0.00 sec
+        Start 463: TimelineAllocation.I3EnrollmentChangeCrossingAndRestorePreserveAtomicity
+500/801 Test #462: TimelineAllocation.CommitmentReservationKeepsPrefixOnAllocationFailure ..................................   Passed    0.00 sec
+        Start 464: TimelineAllocation.I3CrossingsCannotExhaustTheOrdinalsReservedForFollowingEffects
+501/801 Test #463: TimelineAllocation.I3EnrollmentChangeCrossingAndRestorePreserveAtomicity ................................   Passed    0.00 sec
+        Start 465: TypedStateAllocation.ActivationAndEffectStagingRemainAtomicAtEveryAllocation
+502/801 Test #464: TimelineAllocation.I3CrossingsCannotExhaustTheOrdinalsReservedForFollowingEffects .......................   Passed    0.00 sec
+        Start 466: TypedStateAllocation.RestoreLeavesAllThreeDestinationsUnchangedAtEveryAllocation
+503/801 Test #465: TypedStateAllocation.ActivationAndEffectStagingRemainAtomicAtEveryAllocation ............................   Passed    0.01 sec
+504/801 Test #466: TypedStateAllocation.RestoreLeavesAllThreeDestinationsUnchangedAtEveryAllocation ........................   Passed    0.00 sec
+        Start 467: TypedSchemaAllocation.EveryFailedBuildLeavesExistingRegistryUsableAndReturnsNoRegistry
+        Start 468: TypedSchemaAllocation.PreflightAndRegistryReadsDoNotAllocate
+505/801 Test #467: TypedSchemaAllocation.EveryFailedBuildLeavesExistingRegistryUsableAndReturnsNoRegistry ..................   Passed    0.00 sec
+        Start 469: WorldStateAllocationTest.FailedFirstAssociationPreservesTheEntireWorld
+506/801 Test #468: TypedSchemaAllocation.PreflightAndRegistryReadsDoNotAllocate ............................................   Passed    0.00 sec
+        Start 470: WorldStateAllocationTest.FailedInsertionPreservesAllExistingLinksAndRevision
+507/801 Test #469: WorldStateAllocationTest.FailedFirstAssociationPreservesTheEntireWorld ..................................   Passed    0.01 sec
+        Start 471: WorldStateAllocationTest.ReassociationAndWithdrawalDoNotAllocate
+508/801 Test #470: WorldStateAllocationTest.FailedInsertionPreservesAllExistingLinksAndRevision ............................   Passed    0.01 sec
+        Start 472: WorldStateAllocationTest.FailedCopyAssignmentPreservesBothCompleteWorlds
+509/801 Test #471: WorldStateAllocationTest.ReassociationAndWithdrawalDoNotAllocate ........................................   Passed    0.01 sec
+        Start 473: WorldStateAllocationTest.FailedCopyConstructionPreservesTheSource
+510/801 Test #472: WorldStateAllocationTest.FailedCopyAssignmentPreservesBothCompleteWorlds ................................   Passed    0.01 sec
+        Start 474: PersistenceAllocationTest.CapturePreservesSourceAtEveryAllocationFailure
+511/801 Test #473: WorldStateAllocationTest.FailedCopyConstructionPreservesTheSource .......................................   Passed    0.00 sec
+        Start 475: PersistenceAllocationTest.SerializePreservesInputsAtEveryAllocationFailure
+512/801 Test #474: PersistenceAllocationTest.CapturePreservesSourceAtEveryAllocationFailure ................................   Passed    0.00 sec
+        Start 476: PersistenceAllocationTest.DeserializePublishesNothingAtEveryAllocationFailure
+513/801 Test #475: PersistenceAllocationTest.SerializePreservesInputsAtEveryAllocationFailure ..............................   Passed    0.00 sec
+        Start 477: PersistenceAllocationTest.RestorePreservesBothDestinationsAtEveryAllocationFailure
+514/801 Test #476: PersistenceAllocationTest.DeserializePublishesNothingAtEveryAllocationFailure ...........................   Passed    0.00 sec
+        Start 478: PersistenceAllocationTest.LoadPreservesBothDestinationsAtEveryAllocationFailure
+515/801 Test #477: PersistenceAllocationTest.RestorePreservesBothDestinationsAtEveryAllocationFailure ......................   Passed    0.00 sec
+        Start 479: PersistenceAllocationTest.ExternalMetadataAndLoadPreserveDestinationsAtEveryAllocationFailure
+516/801 Test #478: PersistenceAllocationTest.LoadPreservesBothDestinationsAtEveryAllocationFailure .........................   Passed    0.00 sec
+        Start 480: CompositeAllocation.EveryStagingFailurePreservesWorldAndTheNextId
+517/801 Test #479: PersistenceAllocationTest.ExternalMetadataAndLoadPreserveDestinationsAtEveryAllocationFailure ...........   Passed    0.00 sec
+        Start 481: CompositeAllocation.EveryRestoreFailurePreservesThePublishedCampaign
+518/801 Test #480: CompositeAllocation.EveryStagingFailurePreservesWorldAndTheNextId .......................................   Passed    0.00 sec
+        Start 482: EntityStructureAllocationTest.DefinitionBindingCopiesAndInsertionAreAtomic
+519/801 Test #481: CompositeAllocation.EveryRestoreFailurePreservesThePublishedCampaign ....................................   Passed    0.01 sec
+520/801 Test #482: EntityStructureAllocationTest.DefinitionBindingCopiesAndInsertionAreAtomic ..............................   Passed    0.01 sec
+        Start 483: EntityStructureAllocationTest.RelationInsertionPreservesEveryOtherTable
+        Start 484: EntityStructureAllocationTest.PopulationDeclarationPreservesEveryOtherTable
+521/801 Test #483: EntityStructureAllocationTest.RelationInsertionPreservesEveryOtherTable .................................   Passed    0.00 sec
+        Start 485: EntityStructureAllocationTest.MaterializationFailureCannotEmitPartialIdentities
+522/801 Test #484: EntityStructureAllocationTest.PopulationDeclarationPreservesEveryOtherTable .............................   Passed    0.00 sec
+        Start 486: EntityStructureAllocationTest.WholeWorldCopyAssignmentPreservesTheDestination
+523/801 Test #485: EntityStructureAllocationTest.MaterializationFailureCannotEmitPartialIdentities .........................   Passed    0.01 sec
+        Start 487: EntityStructureAllocationTest.CapturePreservesBindingsRelationsPopulationAndRng
+524/801 Test #486: EntityStructureAllocationTest.WholeWorldCopyAssignmentPreservesTheDestination ...........................   Passed    0.01 sec
+        Start 488: EntityStructureAllocationTest.SerializePreservesCompleteSnapshotAtEveryFailure
+525/801 Test #487: EntityStructureAllocationTest.CapturePreservesBindingsRelationsPopulationAndRng .........................   Passed    0.00 sec
+        Start 489: EntityStructureAllocationTest.DeserializeNeverPublishesAPartialV2Candidate
+526/801 Test #488: EntityStructureAllocationTest.SerializePreservesCompleteSnapshotAtEveryFailure ..........................   Passed    0.00 sec
+        Start 490: EntityStructureAllocationTest.RestorePreservesAllTablesAndRngAtEveryFailure
+527/801 Test #489: EntityStructureAllocationTest.DeserializeNeverPublishesAPartialV2Candidate ..............................   Passed    0.01 sec
+        Start 491: EntityStructureAllocationTest.LoadPreservesAllTablesAndRngAtEveryFailure
+528/801 Test #490: EntityStructureAllocationTest.RestorePreservesAllTablesAndRngAtEveryFailure .............................   Passed    0.01 sec
+        Start 492: EntityStructureAllocationTest.QueriesAndNoOpsDoNotAllocateOrConsumeState
+529/801 Test #491: EntityStructureAllocationTest.LoadPreservesAllTablesAndRngAtEveryFailure ................................   Passed    0.00 sec
+530/801 Test #492: EntityStructureAllocationTest.QueriesAndNoOpsDoNotAllocateOrConsumeState ................................   Passed    0.00 sec
+        Start 493: ActionAllocationTest.ContainmentInsertionPreservesEntireWorldAndRngAtEveryFailure
+        Start 494: ActionAllocationTest.RelationInsertionPreservesEntireWorldAndRngAtEveryFailure
+531/801 Test #493: ActionAllocationTest.ContainmentInsertionPreservesEntireWorldAndRngAtEveryFailure .......................   Passed    0.00 sec
+        Start 495: ActionAllocationTest.OpeningRollStreamNeverPublishesAStreamWithoutItsResult
+532/801 Test #494: ActionAllocationTest.RelationInsertionPreservesEntireWorldAndRngAtEveryFailure ..........................   Passed    0.00 sec
+        Start 496: ActionAllocationTest.RejectionsNoOpsReassignmentRemovalAndExistingRollDoNotAllocate
+533/801 Test #495: ActionAllocationTest.OpeningRollStreamNeverPublishesAStreamWithoutItsResult .............................   Passed    0.00 sec
+        Start 497: ActionAllocationTest.EveryInterruptedStepPublishesExactPrefixAndResumesWithoutDuplicates
+534/801 Test #496: ActionAllocationTest.RejectionsNoOpsReassignmentRemovalAndExistingRollDoNotAllocate .....................   Passed    0.01 sec
+535/801 Test #497: ActionAllocationTest.EveryInterruptedStepPublishesExactPrefixAndResumesWithoutDuplicates ................   Passed    0.00 sec
+        Start 498: ActionAllocationTest.BudgetAndOutputFailuresRequireNoAllocationOrMutation
+        Start 499: KnowledgeAllocationTest.LearningExistencePreservesAllStateAndReferencesAtEveryFailure
+536/801 Test #498: ActionAllocationTest.BudgetAndOutputFailuresRequireNoAllocationOrMutation ...............................   Passed    0.00 sec
+        Start 500: KnowledgeAllocationTest.RefreshingDefinitionStagesTextBeforeReplacingMemory
+537/801 Test #499: KnowledgeAllocationTest.LearningExistencePreservesAllStateAndReferencesAtEveryFailure ...................   Passed    0.00 sec
+        Start 501: KnowledgeAllocationTest.NewDefinitionAndTableInsertionPublishTogetherAtEveryFailure
+538/801 Test #500: KnowledgeAllocationTest.RefreshingDefinitionStagesTextBeforeReplacingMemory .............................   Passed    0.00 sec
+        Start 502: KnowledgeAllocationTest.CopyAssignmentPreservesBothWorldsAtEveryFailure
+539/801 Test #501: KnowledgeAllocationTest.NewDefinitionAndTableInsertionPublishTogetherAtEveryFailure .....................   Passed    0.00 sec
+        Start 503: KnowledgeAllocationTest.CapturePreservesSourceAtEveryFailure
+540/801 Test #502: KnowledgeAllocationTest.CopyAssignmentPreservesBothWorldsAtEveryFailure .................................   Passed    0.00 sec
+        Start 504: KnowledgeAllocationTest.SerializePreservesSnapshotAtEveryFailure
+541/801 Test #503: KnowledgeAllocationTest.CapturePreservesSourceAtEveryFailure ............................................   Passed    0.00 sec
+        Start 505: KnowledgeAllocationTest.DeserializeNeverPublishesPartialKnowledge
+542/801 Test #504: KnowledgeAllocationTest.SerializePreservesSnapshotAtEveryFailure ........................................   Passed    0.00 sec
+        Start 506: KnowledgeAllocationTest.RestorePreservesWorldAndRngAtEveryFailure
+543/801 Test #505: KnowledgeAllocationTest.DeserializeNeverPublishesPartialKnowledge .......................................   Passed    0.00 sec
+        Start 507: KnowledgeAllocationTest.LoadPreservesWorldAndRngAtEveryFailure
+544/801 Test #506: KnowledgeAllocationTest.RestorePreservesWorldAndRngAtEveryFailure .......................................   Passed    0.00 sec
+        Start 508: KnowledgeAllocationTest.ProjectionAssignmentPreservesPreviousViewAndWorldAtEveryFailure
+545/801 Test #507: KnowledgeAllocationTest.LoadPreservesWorldAndRngAtEveryFailure ..........................................   Passed    0.00 sec
+        Start 509: KnowledgeAllocationTest.ViewCopyAssignmentHasStrongExceptionGuarantee
+546/801 Test #508: KnowledgeAllocationTest.ProjectionAssignmentPreservesPreviousViewAndWorldAtEveryFailure .................   Passed    0.00 sec
+        Start 510: KnowledgeAllocationTest.QueriesNoOpsAndRevocationNeedNoAllocationOrRng
+547/801 Test #509: KnowledgeAllocationTest.ViewCopyAssignmentHasStrongExceptionGuarantee ...................................   Passed    0.00 sec
+        Start 511: InspectorAllocationTest.AllQueriesAndBudgetRejectionAllocateNothing
+548/801 Test #510: KnowledgeAllocationTest.QueriesNoOpsAndRevocationNeedNoAllocationOrRng ..................................   Passed    0.00 sec
+        Start 512: InspectorAllocationTest.EveryLiveAndCandidateScratchFailureIsInconclusiveAndNonDestructive
+549/801 Test #511: InspectorAllocationTest.AllQueriesAndBudgetRejectionAllocateNothing .....................................   Passed    0.00 sec
+        Start 513: ContextAllocationTest.SelectionNeverAllocatesEvenWhenReplacingOwnedTextOrRejectingCapacity
+550/801 Test #512: InspectorAllocationTest.EveryLiveAndCandidateScratchFailureIsInconclusiveAndNonDestructive ..............   Passed    0.00 sec
+        Start 514: ContextAllocationTest.DirectedLookupNeverAllocatesOrMutatesViewWorldOrRng
+551/801 Test #513: ContextAllocationTest.SelectionNeverAllocatesEvenWhenReplacingOwnedTextOrRejectingCapacity ..............   Passed    0.01 sec
+        Start 515: ContextAllocationTest.EveryProjectionAllocationFailurePreservesPublishedContextAndWorld
+552/801 Test #514: ContextAllocationTest.DirectedLookupNeverAllocatesOrMutatesViewWorldOrRng ...............................   Passed    0.01 sec
+        Start 516: ProceduralAllocation.CapabilityIdCopyAssignmentPreservesIdentityAndManifestInput
+553/801 Test #515: ContextAllocationTest.EveryProjectionAllocationFailurePreservesPublishedContextAndWorld .................   Passed    0.00 sec
+        Start 517: ProceduralAllocation.RecipeIdCopyAssignmentPreservesIdentity
+554/801 Test #516: ProceduralAllocation.CapabilityIdCopyAssignmentPreservesIdentityAndManifestInput ........................   Passed    0.00 sec
+        Start 518: ProceduralAllocation.RecipeRefCopyAssignmentPreservesAllFieldsAndManifestInput
+555/801 Test #517: ProceduralAllocation.RecipeIdCopyAssignmentPreservesIdentity ............................................   Passed    0.00 sec
+        Start 519: ProceduralAllocation.KeyCopyAssignmentPreservesTupleAndSeed
+556/801 Test #518: ProceduralAllocation.RecipeRefCopyAssignmentPreservesAllFieldsAndManifestInput ..........................   Passed    0.01 sec
+        Start 520: ProceduralAllocation.ValidatedManifestOwnershipTransfersWithoutAllocation
+557/801 Test #519: ProceduralAllocation.KeyCopyAssignmentPreservesTupleAndSeed .............................................   Passed    0.01 sec
+        Start 521: ProceduralAllocation.CapabilityBuildReturnsNoPartialResultAtEveryAllocation
+558/801 Test #520: ProceduralAllocation.ValidatedManifestOwnershipTransfersWithoutAllocation ...............................   Passed    0.00 sec
+        Start 522: ProceduralAllocation.RecipeBuildReturnsNoPartialResultAtEveryAllocation
+559/801 Test #521: ProceduralAllocation.CapabilityBuildReturnsNoPartialResultAtEveryAllocation .............................   Passed    0.00 sec
+        Start 523: ProceduralAllocation.LimitsAndInvalidCatalogAreRejectedBeforeAllocating
+560/801 Test #522: ProceduralAllocation.RecipeBuildReturnsNoPartialResultAtEveryAllocation .................................   Passed    0.00 sec
+        Start 524: ProceduralAllocation.SeedDerivationAndOversizedIdentityUseNoAllocation
+561/801 Test #523: ProceduralAllocation.LimitsAndInvalidCatalogAreRejectedBeforeAllocating .................................   Passed    0.01 sec
+        Start 525: ProceduralAdmissionAllocation.BootstrapPreservesAllDestinationsAtEveryAllocation
+562/801 Test #524: ProceduralAllocation.SeedDerivationAndOversizedIdentityUseNoAllocation ..................................   Passed    0.01 sec
+        Start 526: ProceduralAdmissionAllocation.RestorePreservesAllDestinationsAtEveryAllocation
+563/801 Test #525: ProceduralAdmissionAllocation.BootstrapPreservesAllDestinationsAtEveryAllocation ........................   Passed    0.00 sec
+        Start 527: ProceduralAdmissionAllocation.MixedAdmissionPreservesPublishedStateAtEveryAllocation
+564/801 Test #526: ProceduralAdmissionAllocation.RestorePreservesAllDestinationsAtEveryAllocation ..........................   Passed    0.00 sec
+        Start 528: ProceduralReservesAllocation.DeclarationAndMaterializationAreTransactionalAtEveryAllocation
+565/801 Test #527: ProceduralAdmissionAllocation.MixedAdmissionPreservesPublishedStateAtEveryAllocation ....................   Passed    0.00 sec
+        Start 529: ProceduralReservesAllocation.RestorePreservesAllDestinationsAtEveryAllocation
+566/801 Test #528: ProceduralReservesAllocation.DeclarationAndMaterializationAreTransactionalAtEveryAllocation .............   Passed    0.01 sec
+        Start 530: Psychology.P06.PythonWire
+567/801 Test #529: ProceduralReservesAllocation.RestorePreservesAllDestinationsAtEveryAllocation ...........................   Passed    0.01 sec
+        Start 531: Psychology.P06.Adversarial
+568/801 Test #530: Psychology.P06.PythonWire ...............................................................................   Passed    0.01 sec
+        Start 532: Psychology.P06.FailedRestorePreservesLiveDelivery
+569/801 Test #532: Psychology.P06.FailedRestorePreservesLiveDelivery .......................................................   Passed    0.00 sec
+        Start 533: Psychology.P01.Origins
+570/801 Test #533: Psychology.P01.Origins ..................................................................................   Passed    0.01 sec
+        Start 534: Psychology.P01.IndependentOrdersAndReadmission
+571/801 Test #531: Psychology.P06.Adversarial ..............................................................................   Passed    0.02 sec
+        Start 535: Psychology.P01.Lifecycle
+572/801 Test #535: Psychology.P01.Lifecycle ................................................................................   Passed    0.00 sec
+        Start 536: Psychology.P02.DescriptorsAndArithmetic
+573/801 Test #536: Psychology.P02.DescriptorsAndArithmetic .................................................................   Passed    0.00 sec
+        Start 537: Psychology.P02.LimitsAndSaturation
+574/801 Test #534: Psychology.P01.IndependentOrdersAndReadmission ..........................................................   Passed    0.02 sec
+        Start 538: Psychology.P02.SeparateCounterAndSectionLimits
+575/801 Test #537: Psychology.P02.LimitsAndSaturation ......................................................................   Passed    0.01 sec
+        Start 539: Psychology.P02.IndependentProfilesInOneRoot
+576/801 Test #538: Psychology.P02.SeparateCounterAndSectionLimits ..........................................................   Passed    0.01 sec
+        Start 540: Psychology.P02.DeltaCancellationAndAtomicRejection
+577/801 Test #539: Psychology.P02.IndependentProfilesInOneRoot .............................................................   Passed    0.00 sec
+        Start 541: Psychology.P03.ConflictRetryAndRevocation
+578/801 Test #540: Psychology.P02.DeltaCancellationAndAtomicRejection ......................................................   Passed    0.00 sec
+        Start 542: Psychology.P03.RejectedCauseAndNullChange
+579/801 Test #541: Psychology.P03.ConflictRetryAndRevocation ...............................................................   Passed    0.00 sec
+        Start 543: Psychology.P03.CheckpointAndBranch
+580/801 Test #542: Psychology.P03.RejectedCauseAndNullChange ...............................................................   Passed    0.00 sec
+        Start 544: Psychology.P03.ControlBeforeOriginAndTechnicalFailure
+581/801 Test #543: Psychology.P03.CheckpointAndBranch ......................................................................   Passed    0.00 sec
+        Start 545: Psychology.P04.DiscreteOracle
+582/801 Test #544: Psychology.P03.ControlBeforeOriginAndTechnicalFailure ...................................................   Passed    0.01 sec
+        Start 546: Psychology.P04.OverflowPreservesRow
+583/801 Test #546: Psychology.P04.OverflowPreservesRow .....................................................................   Passed    0.00 sec
+        Start 547: Psychology.P04.EmptyAudienceAndNonMonotonicExecution
+584/801 Test #545: Psychology.P04.DiscreteOracle ...........................................................................   Passed    0.01 sec
+        Start 548: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging
+585/801 Test #547: Psychology.P04.EmptyAudienceAndNonMonotonicExecution ....................................................   Passed    0.00 sec
+        Start 549: Psychology.P05.IsolationAndFrontier
+586/801 Test #548: Psychology.P04.ThirdPartyAndRevocationDoNotLeakThroughPaging ............................................   Passed    0.00 sec
+        Start 550: Psychology.P05.ExactQuotaAndSharedReservation
+587/801 Test #549: Psychology.P05.IsolationAndFrontier .....................................................................   Passed    0.01 sec
+        Start 551: Psychology.P05.SixtyFourEffectsAndRejectedCoupling
+588/801 Test #550: Psychology.P05.ExactQuotaAndSharedReservation ...........................................................   Passed    0.01 sec
+        Start 552: Psychology.P05.RetainedDirectorySharesUntouchedOwners
+589/801 Test #551: Psychology.P05.SixtyFourEffectsAndRejectedCoupling ......................................................   Passed    0.00 sec
+        Start 553: Memory.P07.DistributionAndPartialAudience
+590/801 Test #552: Psychology.P05.RetainedDirectorySharesUntouchedOwners ...................................................   Passed    0.01 sec
+591/801 Test #553: Memory.P07.DistributionAndPartialAudience ...............................................................   Passed    0.00 sec
+        Start 554: Memory.P07.HistoricalContractAndPresentCorrection
+        Start 555: Memory.P07.RevokeOrFailBeforeAcquisition
+592/801 Test #554: Memory.P07.HistoricalContractAndPresentCorrection .......................................................   Passed    0.00 sec
+        Start 556: Memory.P08.CircularReportsAndSeparateWitness
+593/801 Test #555: Memory.P07.RevokeOrFailBeforeAcquisition ................................................................   Passed    0.00 sec
+        Start 557: Memory.P08.EqualTicksAndReverseEmissionAcrossRestore
+594/801 Test #556: Memory.P08.CircularReportsAndSeparateWitness ............................................................   Passed    0.00 sec
+        Start 558: Memory.P08.InaccessibleParentCannotBeForwarded
+595/801 Test #557: Memory.P08.EqualTicksAndReverseEmissionAcrossRestore ....................................................   Passed    0.01 sec
+        Start 559: Memory.P09.PartialRetractionAndScientificDisagreement
+596/801 Test #558: Memory.P08.InaccessibleParentCannotBeForwarded ..........................................................   Passed    0.00 sec
+        Start 560: Memory.P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance
+597/801 Test #559: Memory.P09.PartialRetractionAndScientificDisagreement ...................................................   Passed    0.00 sec
+        Start 561: Memory.P10.DecayPartitionsAndPureRecall
+598/801 Test #560: Memory.P09.PropositionValidityAndUnresolvedAreDistinctFromIgnorance .....................................   Passed    0.00 sec
+        Start 562: Memory.P10.ReinforcementConsolidationAndExpiry
+599/801 Test #562: Memory.P10.ReinforcementConsolidationAndExpiry ..........................................................   Passed    0.00 sec
+        Start 563: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange
+600/801 Test #561: Memory.P10.DecayPartitionsAndPureRecall .................................................................   Passed    0.01 sec
+        Start 564: Memory.P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure
+601/801 Test #563: Memory.P10.AppraisalUsesPriorProfileWithoutAutomaticChange ..............................................   Passed    0.00 sec
+        Start 565: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage
+602/801 Test #564: Memory.P10.PropositionSurvivesAllEpisodesAndKeepsCampaignPure ...........................................   Passed    0.01 sec
+        Start 566: Memory.P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers
+603/801 Test #565: Memory.P11.HiddenUpdatesDoNotInvalidateVisiblePage ......................................................   Passed    0.01 sec
+        Start 567: Memory.P11.PropositionSearchIncludesOldestAtJournalCapacity
+604/801 Test #566: Memory.P11.PropositionGrantsHidePrivateSupportAndPartialFrontiers .......................................   Passed    0.00 sec
+        Start 568: Memory.P12.IndependentWireAndLegacyUpgrade
+605/801 Test #567: Memory.P11.PropositionSearchIncludesOldestAtJournalCapacity .............................................   Passed    0.00 sec
+        Start 569: Memory.P12.CorruptEpisodeWithRecomputedChecksums
+606/801 Test #568: Memory.P12.IndependentWireAndLegacyUpgrade ..............................................................   Passed    0.01 sec
+        Start 570: Memory.P12.DeepHistoryReservationAndContinuation
+607/801 Test #570: Memory.P12.DeepHistoryReservationAndContinuation ........................................................   Passed    0.01 sec
+        Start 571: Memory.P12.InvalidSupportRollsBackPersonality
+608/801 Test #571: Memory.P12.InvalidSupportRollsBackPersonality ...........................................................   Passed    0.00 sec
+        Start 572: Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve
+609/801 Test #572: Memory.P12.UnresolvedSourceKeepsPendingCredentialAndReserve .............................................   Passed    0.00 sec
+        Start 573: Memory.P12.NoCrossVersionReinterpretation
+610/801 Test #573: Memory.P12.NoCrossVersionReinterpretation ...............................................................   Passed    0.00 sec
+        Start 574: Social.P13.SparseDirectedContextAndExplicitAbsence
+611/801 Test #574: Social.P13.SparseDirectedContextAndExplicitAbsence ......................................................   Passed    0.00 sec
+        Start 575: Social.P13.PluralIntervalsAndTerminalIdentity
+612/801 Test #575: Social.P13.PluralIntervalsAndTerminalIdentity ...........................................................   Passed    0.00 sec
+        Start 576: Social.P14.OrderedSaturationOverflowAndInterval
+613/801 Test #576: Social.P14.OrderedSaturationOverflowAndInterval .........................................................   Passed    0.00 sec
+        Start 577: Social.P14.PartitionAndLiveCapture
+614/801 Test #569: Memory.P12.CorruptEpisodeWithRecomputedChecksums ........................................................   Passed    0.05 sec
+        Start 578: Social.P15.ObservedHelpTestimonyAndRefusal
+615/801 Test #577: Social.P14.PartitionAndLiveCapture ......................................................................   Passed    0.01 sec
+        Start 579: Social.P15.PerceivedAttitudeCorrectionAndInaccessibleExperience
+616/801 Test #578: Social.P15.ObservedHelpTestimonyAndRefusal ..............................................................   Passed    0.00 sec
+        Start 580: Social.P16.NonInterferencePagesDiagnosticAndReusableBuffer
+617/801 Test #579: Social.P15.PerceivedAttitudeCorrectionAndInaccessibleExperience .........................................   Passed    0.00 sec
+        Start 581: Social.P16.PrivilegedCausesAndSingleStructuralRecord
+618/801 Test #580: Social.P16.NonInterferencePagesDiagnosticAndReusableBuffer ..............................................   Passed    0.00 sec
+        Start 582: Social.P17.ContractualTrainingHistoryAndPresentContact
+619/801 Test #581: Social.P16.PrivilegedCausesAndSingleStructuralRecord ....................................................   Passed    0.00 sec
+        Start 583: Social.P18.IndependentB3GoldenAndAckBoundaries
+620/801 Test #583: Social.P18.IndependentB3GoldenAndAckBoundaries ..........................................................   Passed    0.00 sec
+        Start 584: Social.P18.OptInQueueAndDeferredUpgrade
+621/801 Test #582: Social.P17.ContractualTrainingHistoryAndPresentContact ..................................................   Passed    0.01 sec
+        Start 585: Social.P18.ForgedTransitionsAndVersionsCannotReplaceDestination
+622/801 Test #584: Social.P18.OptInQueueAndDeferredUpgrade .................................................................   Passed    0.01 sec
+        Start 586: Social.P18.LateBadReferenceDiscardsJournalAndEdits
+623/801 Test #586: Social.P18.LateBadReferenceDiscardsJournalAndEdits ......................................................   Passed    0.01 sec
+        Start 587: Social.P18.ExactSlotsAndPressure
+624/801 Test #587: Social.P18.ExactSlotsAndPressure ........................................................................   Passed    0.00 sec
+        Start 588: Social.P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay
+625/801 Test #588: Social.P18.TerminalRowsCannotRecycleAndNoLivePermissionReplay ...........................................   Passed    0.00 sec
+        Start 589: Social.P18.FullEffectBudgetAndExcessAreAtomic
+626/801 Test #589: Social.P18.FullEffectBudgetAndExcessAreAtomic ...........................................................   Passed    0.00 sec
+        Start 590: Social.P18.SixtyFourCellsAndEightReferences
+627/801 Test #590: Social.P18.SixtyFourCellsAndEightReferences .............................................................   Passed    0.00 sec
+        Start 591: Social.P18.SharedRootPlusMinusOneAndOrigins
+628/801 Test #591: Social.P18.SharedRootPlusMinusOneAndOrigins .............................................................   Passed    0.01 sec
+        Start 592: Social.P18.MigrationCutoffAndLifecycle
+629/801 Test #585: Social.P18.ForgedTransitionsAndVersionsCannotReplaceDestination .........................................   Passed    0.04 sec
+        Start 593: Physiology.AutonomyStorage.MigratesB4WithPendingReservationsAndChecksExactBudgets
+630/801 Test #592: Social.P18.MigrationCutoffAndLifecycle ..................................................................   Passed    0.00 sec
+        Start 594: Physiology.AutonomyStorage.RejectsOversizeFramingAndFutureFormatsBeforePublication
+631/801 Test #593: Physiology.AutonomyStorage.MigratesB4WithPendingReservationsAndChecksExactBudgets .......................   Passed    0.01 sec
+632/801 Test #594: Physiology.AutonomyStorage.RejectsOversizeFramingAndFutureFormatsBeforePublication ......................   Passed    0.00 sec
+        Start 595: Physiology.AutonomyDecision.IndependentArgmaxHardGatesAndHysteresis
+        Start 596: Physiology.AutonomyDecision.MemoryCounterfactualPermissionAndSameTickRoundtrip
+633/801 Test #595: Physiology.AutonomyDecision.IndependentArgmaxHardGatesAndHysteresis .....................................   Passed    0.00 sec
+        Start 597: Physiology.AutonomyDecision.ReceiptWakesAndPartitionsProduceTheSameImage
+634/801 Test #596: Physiology.AutonomyDecision.MemoryCounterfactualPermissionAndSameTickRoundtrip ..........................   Passed    0.01 sec
+        Start 598: Physiology.AutonomyDecision.ResourceKnowledgeEffectiveCapacityAndPlayerUseSameRules
+635/801 Test #597: Physiology.AutonomyDecision.ReceiptWakesAndPartitionsProduceTheSameImage ................................   Passed    0.00 sec
+        Start 599: Physiology.AutonomyDecision.ExhaustedReviewBudgetPreservesRecoverableWake
+636/801 Test #598: Physiology.AutonomyDecision.ResourceKnowledgeEffectiveCapacityAndPlayerUseSameRules .....................   Passed    0.00 sec
+        Start 600: Physiology.P19.ProfileApplicabilityAndParity
+637/801 Test #599: Physiology.AutonomyDecision.ExhaustedReviewBudgetPreservesRecoverableWake ...............................   Passed    0.00 sec
+        Start 601: Physiology.P19.InvalidRegistryAndDuplicateAuthority
+638/801 Test #600: Physiology.P19.ProfileApplicabilityAndParity ............................................................   Passed    0.00 sec
+        Start 602: Physiology.P20.ExactDiscreteRestAndPartition
+639/801 Test #601: Physiology.P19.InvalidRegistryAndDuplicateAuthority .....................................................   Passed    0.00 sec
+        Start 603: Physiology.P20.TieBeforeChangeBudgetAndContinuation
+640/801 Test #603: Physiology.P20.TieBeforeChangeBudgetAndContinuation .....................................................   Passed    0.00 sec
+        Start 604: Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange
+641/801 Test #604: Physiology.P20.CancelPendingRateAndRejectUnauthorizedChange .............................................   Passed    0.00 sec
+        Start 605: Physiology.P21.MealRequiresExecutionAndOneReceipt
+642/801 Test #605: Physiology.P21.MealRequiresExecutionAndOneReceipt .......................................................   Passed    0.00 sec
+        Start 606: Physiology.P21.LateFailureDiscardsAllFourFamilies
+643/801 Test #606: Physiology.P21.LateFailureDiscardsAllFourFamilies .......................................................   Passed    0.00 sec
+        Start 607: Physiology.P21.InterruptedRecoveryAndPersistentCause
+644/801 Test #607: Physiology.P21.InterruptedRecoveryAndPersistentCause ....................................................   Passed    0.00 sec
+        Start 608: Physiology.P21.EffectLimitAndProfessionalInspection
+645/801 Test #608: Physiology.P21.EffectLimitAndProfessionalInspection .....................................................   Passed    0.00 sec
+        Start 609: Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery
+646/801 Test #609: Physiology.P22.SamePublicCapacityWithHiddenRestrictionAndDeniedFirstDelivery ............................   Passed    0.01 sec
+        Start 610: Physiology.P22.PureFunctionalCounterfactual
+647/801 Test #610: Physiology.P22.PureFunctionalCounterfactual .............................................................   Passed    0.01 sec
+        Start 611: Physiology.P22.NoPrivateProjectionThroughProfessionalGrant
+648/801 Test #602: Physiology.P20.ExactDiscreteRestAndPartition ............................................................   Passed    0.05 sec
+        Start 612: Physiology.P23.RootExactPlusMinusOne
+649/801 Test #611: Physiology.P22.NoPrivateProjectionThroughProfessionalGrant ..............................................   Passed    0.01 sec
+        Start 613: Physiology.P23.IndependentVectorsAndUpgrade
+650/801 Test #612: Physiology.P23.RootExactPlusMinusOne ....................................................................   Passed    0.00 sec
+        Start 614: Physiology.P23.FalseAnchorCauseAndTruncation
+651/801 Test #613: Physiology.P23.IndependentVectorsAndUpgrade .............................................................   Passed    0.01 sec
+        Start 615: Physiology.Activity.UDA08Workshop
+652/801 Test #615: Physiology.Activity.UDA08Workshop .......................................................................   Passed    0.00 sec
+        Start 616: Physiology.Activity.InvitationsNeedAnIndependentDecisionAndCanBeWithdrawn
+653/801 Test #616: Physiology.Activity.InvitationsNeedAnIndependentDecisionAndCanBeWithdrawn ...............................   Passed    0.01 sec
+        Start 617: Physiology.Activity.RejectionBeforeAdmissionIsInert
+654/801 Test #617: Physiology.Activity.RejectionBeforeAdmissionIsInert .....................................................   Passed    0.00 sec
+        Start 618: Physiology.Activity.InterruptionAndRevocationPreserveOnlyTheEarnedPrefix
+655/801 Test #618: Physiology.Activity.InterruptionAndRevocationPreserveOnlyTheEarnedPrefix ................................   Passed    0.00 sec
+        Start 619: Physiology.Activity.SameWorkshopDifferentAccessChangesOnlyLaterRanking
+656/801 Test #619: Physiology.Activity.SameWorkshopDifferentAccessChangesOnlyLaterRanking ..................................   Passed    0.01 sec
+        Start 620: Physiology.Activity.InsufficientStockCannotAccreditAStage
+657/801 Test #620: Physiology.Activity.InsufficientStockCannotAccreditAStage ...............................................   Passed    0.00 sec
+        Start 621: Physiology.Activity.BoundedPollingDeferredAckAndCorruptRecovery
+658/801 Test #614: Physiology.P23.FalseAnchorCauseAndTruncation ............................................................   Passed    0.05 sec
+659/801 Test #621: Physiology.Activity.BoundedPollingDeferredAckAndCorruptRecovery .........................................   Passed    0.01 sec
+        Start 622: Physiology.Activity.SoloRecoveryContendsForOnePlaceAndReplans
+        Start 623: Physiology.Organization.VerticalWorkDelegationHandoffCareerAndRestoration
+660/801 Test #622: Physiology.Activity.SoloRecoveryContendsForOnePlaceAndReplans ...........................................   Passed    0.01 sec
+        Start 624: Physiology.Organization.CoverageDeficitRevocationAndReturn
+661/801 Test #623: Physiology.Organization.VerticalWorkDelegationHandoffCareerAndRestoration ...............................   Passed    0.01 sec
+        Start 625: Physiology.Organization.PrivateRegistryIndependentConsentAndConflict
+662/801 Test #624: Physiology.Organization.CoverageDeficitRevocationAndReturn ..............................................   Passed    0.01 sec
+        Start 626: Physiology.Organization.HierarchiesAndExplicitMigration
+663/801 Test #625: Physiology.Organization.PrivateRegistryIndependentConsentAndConflict ....................................   Passed    0.00 sec
+        Start 627: Physiology.Organization.InterruptedTeamResumesOnlyTheUnconfirmedStages
+664/801 Test #626: Physiology.Organization.HierarchiesAndExplicitMigration .................................................   Passed    0.01 sec
+        Start 628: Physiology.Organization.AutonomousWorkAndConflictingAppointments
+665/801 Test #627: Physiology.Organization.InterruptedTeamResumesOnlyTheUnconfirmedStages ..................................   Passed    0.00 sec
+        Start 629: Physiology.OrganizationContinuity.AutonomousCorrectionAndContinuity
+666/801 Test #628: Physiology.Organization.AutonomousWorkAndConflictingAppointments ........................................   Passed    0.00 sec
+        Start 630: Physiology.OrganizationContinuity.RankingMandatoryFailureAndUnstaffedEscalation
+667/801 Test #630: Physiology.OrganizationContinuity.RankingMandatoryFailureAndUnstaffedEscalation .........................   Passed    0.00 sec
+        Start 631: Physiology.OrganizationContinuity.MigrationAndRestrictedSupervisedWork
+668/801 Test #629: Physiology.OrganizationContinuity.AutonomousCorrectionAndContinuity .....................................   Passed    0.01 sec
+        Start 632: Physiology.OrganizationContinuity.ProjectedAvailabilityAndRedeployment
+669/801 Test #632: Physiology.OrganizationContinuity.ProjectedAvailabilityAndRedeployment ..................................   Passed    0.01 sec
+        Start 633: Physiology.OrganizationContinuity.CredentialsForecastAndRevocationReopenTheCase
+670/801 Test #631: Physiology.OrganizationContinuity.MigrationAndRestrictedSupervisedWork ..................................   Passed    0.01 sec
+        Start 634: Physiology.Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry
+671/801 Test #633: Physiology.OrganizationContinuity.CredentialsForecastAndRevocationReopenTheCase .........................   Passed    0.01 sec
+        Start 635: Physiology.Production.ConcurrentRequestsAndUnauthorizedOrder
+672/801 Test #634: Physiology.Production.AnalyticalBalanceCapacityPrivacyAndDurableExactRetry ..............................   Passed    0.01 sec
+        Start 636: Physiology.Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed
+673/801 Test #635: Physiology.Production.ConcurrentRequestsAndUnauthorizedOrder ............................................   Passed    0.01 sec
+        Start 637: Physiology.Production.PatternAndInstallationLossPreserveThePendingDemand
+674/801 Test #636: Physiology.Production.MultiInputFailureLeavesNoPrefixAndOppositeTrialsAreReviewed .......................   Passed    0.01 sec
+        Start 638: Physiology.Production.AllocationFailurePreservesStockAndResumesExactly
+675/801 Test #637: Physiology.Production.PatternAndInstallationLossPreserveThePendingDemand ................................   Passed    0.00 sec
+        Start 639: Physiology.Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits
+676/801 Test #638: Physiology.Production.AllocationFailurePreservesStockAndResumesExactly ..................................   Passed    0.00 sec
+        Start 640: Physiology.Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement
+677/801 Test #639: Physiology.Production.ExplicitFormatMigrationAndUnauthorizedDirectEdits .................................   Passed    0.00 sec
+        Start 641: Physiology.Logistics.LinkedConsiderationIsAtomicPrivateAndIdempotent
+678/801 Test #640: Physiology.Production.ManualWorkKeepsItsPrefixAndResumesWithReplacement .................................   Passed    0.00 sec
+        Start 642: Physiology.Logistics.ReceptionReservationAndPartialDeliverySurviveRestore
+679/801 Test #641: Physiology.Logistics.LinkedConsiderationIsAtomicPrivateAndIdempotent ....................................   Passed    0.01 sec
+        Start 643: Physiology.Logistics.RouteFailurePreservesCargoAndMigratesFromTime15
+680/801 Test #642: Physiology.Logistics.ReceptionReservationAndPartialDeliverySurviveRestore ...............................   Passed    0.00 sec
+        Start 644: Physiology.Logistics.CustodyUsesTheAccreditedSiteForBothMediaAndAccounts
+681/801 Test #643: Physiology.Logistics.RouteFailurePreservesCargoAndMigratesFromTime15 ....................................   Passed    0.00 sec
+        Start 645: Physiology.Logistics.CustodyRejectsRevocationAndLateCapacityFailureWithoutPartialEffects
+682/801 Test #644: Physiology.Logistics.CustodyUsesTheAccreditedSiteForBothMediaAndAccounts ................................   Passed    0.01 sec
+        Start 646: Physiology.Logistics.LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand
+683/801 Test #645: Physiology.Logistics.CustodyRejectsRevocationAndLateCapacityFailureWithoutPartialEffects ................   Passed    0.00 sec
+        Start 647: Physiology.Logistics.IncompatibleResourcesAndCyclicAgendaEdgesAreRejected
+684/801 Test #646: Physiology.Logistics.LocalPagesAreOrderedAndRestockDoesNotDuplicateOpenDemand ...........................   Passed    0.00 sec
+        Start 648: Physiology.Logistics.EscrowReleasesGoodsOnlyWhenTheCounterpartyPays
+685/801 Test #647: Physiology.Logistics.IncompatibleResourcesAndCyclicAgendaEdgesAreRejected ...............................   Passed    0.00 sec
+        Start 649: Physiology.Logistics.EscrowRequiresABijectionBeforePublishingAnyHold
+686/801 Test #648: Physiology.Logistics.EscrowReleasesGoodsOnlyWhenTheCounterpartyPays .....................................   Passed    0.01 sec
+687/801 Test #649: Physiology.Logistics.EscrowRequiresABijectionBeforePublishingAnyHold ....................................   Passed    0.00 sec
+        Start 650: Physiology.Logistics.EscrowConsumesLegitimateMultiplicitiesExactlyOnce
+        Start 651: Physiology.Logistics.IndividualGoodsKeepTheirIdentityThroughTransitAndRestore
+688/801 Test #650: Physiology.Logistics.EscrowConsumesLegitimateMultiplicitiesExactlyOnce ..................................   Passed    0.00 sec
+        Start 652: Physiology.Logistics.I4CannotUseReceivingCapacityAndCanSupplyAnAutomatedChain
+689/801 Test #651: Physiology.Logistics.IndividualGoodsKeepTheirIdentityThroughTransitAndRestore ...........................   Passed    0.00 sec
+        Start 653: Physiology.Logistics.RejectedRemainderCanReturnWithoutReversingTheDeliveredPrefix
+690/801 Test #652: Physiology.Logistics.I4CannotUseReceivingCapacityAndCanSupplyAnAutomatedChain ...........................   Passed    0.00 sec
+        Start 654: Physiology.Logistics.DeteriorationCreditsOnlyTheAuthorizedByproductAtArrival
+691/801 Test #653: Physiology.Logistics.RejectedRemainderCanReturnWithoutReversingTheDeliveredPrefix .......................   Passed    0.00 sec
+        Start 655: InitiativeWire.CanonicalGoldenVectorsAndEveryTruncation
+692/801 Test #654: Physiology.Logistics.DeteriorationCreditsOnlyTheAuthorizedByproductAtArrival ............................   Passed    0.01 sec
+        Start 656: InitiativeWire.InclusiveLimitsAndInvalidReferences
+693/801 Test #655: InitiativeWire.CanonicalGoldenVectorsAndEveryTruncation .................................................   Passed    0.01 sec
+        Start 657: InitiativePlanning.FailedMethodAndPageRestoreKeepCanonicalPrecedences
+694/801 Test #656: InitiativeWire.InclusiveLimitsAndInvalidReferences ......................................................   Passed    0.00 sec
+        Start 658: InitiativePlanning.DeclaredMethodPredicatePrecedesLeafValidation
+695/801 Test #657: InitiativePlanning.FailedMethodAndPageRestoreKeepCanonicalPrecedences ...................................   Passed    0.00 sec
+        Start 659: InitiativePlanning.IndependentEnumerationAndChangedGuardBetweenPages
+696/801 Test #658: InitiativePlanning.DeclaredMethodPredicatePrecedesLeafValidation ........................................   Passed    0.00 sec
+        Start 660: InitiativePersistence.ActivatesTime16OnACopyAndPreservesPendingLogistics
+697/801 Test #659: InitiativePlanning.IndependentEnumerationAndChangedGuardBetweenPages ....................................   Passed    0.00 sec
+        Start 661: InitiativePersistence.UnobservedStockDoesNotChangeSelectionAndInterestDoes
+698/801 Test #660: InitiativePersistence.ActivatesTime16OnACopyAndPreservesPendingLogistics ................................   Passed    0.00 sec
+        Start 662: InitiativePersistence.RememberedExperienceAndCurrentObligationIndependentlyRankInitiative
+699/801 Test #661: InitiativePersistence.UnobservedStockDoesNotChangeSelectionAndInterestDoes ..............................   Passed    0.01 sec
+        Start 663: InitiativePersistence.ObservedDemandStartsAndCompletesTwoSessionsWithoutDriverDecisions
+700/801 Test #662: InitiativePersistence.RememberedExperienceAndCurrentObligationIndependentlyRankInitiative ...............   Passed    0.01 sec
+        Start 664: InitiativePersistence.RecomputedChecksumDoesNotAuthorizeForgedSearch
+701/801 Test #663: InitiativePersistence.ObservedDemandStartsAndCompletesTwoSessionsWithoutDriverDecisions .................   Passed    0.01 sec
+        Start 665: InitiativePersistence.OwnerCancellationFencesPendingPlanAcrossRestore
+702/801 Test #664: InitiativePersistence.RecomputedChecksumDoesNotAuthorizeForgedSearch ....................................   Passed    0.00 sec
+        Start 666: InitiativePersistence.SharedTermsRequireTheRecipientsOwnAcceptance
+703/801 Test #665: InitiativePersistence.OwnerCancellationFencesPendingPlanAcrossRestore ...................................   Passed    0.00 sec
+        Start 667: InitiativePersistence.PlayerProposesAndAnswersThroughCore
+704/801 Test #666: InitiativePersistence.SharedTermsRequireTheRecipientsOwnAcceptance ......................................   Passed    0.02 sec
+705/801 Test #667: InitiativePersistence.PlayerProposesAndAnswersThroughCore ...............................................   Passed    0.01 sec
+        Start 668: InitiativePersistence.LogisticsLeafUsesAccreditedReplenishmentAndKeepsStockSeparate
+        Start 669: InitiativePersistence.ReplenishmentWithDeliverySettlesOnlyAnAuthorizedOffer
+706/801 Test #668: InitiativePersistence.LogisticsLeafUsesAccreditedReplenishmentAndKeepsStockSeparate .....................   Passed    0.01 sec
+        Start 670: InitiativePersistence.InstitutionalProductionWaitsForAccreditedMaterialCompletion
+707/801 Test #669: InitiativePersistence.ReplenishmentWithDeliverySettlesOnlyAnAuthorizedOffer .............................   Passed    0.01 sec
+        Start 671: InitiativePersistence.AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcomes
+708/801 Test #670: InitiativePersistence.InstitutionalProductionWaitsForAccreditedMaterialCompletion .......................   Passed    0.01 sec
+        Start 672: InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption
+709/801 Test #672: InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption ............   Passed    0.00 sec
+        Start 673: InitiativePersistence.SharedScienceProjectReviewsThreeDistinctTrialsAfterRestore
+710/801 Test #671: InitiativePersistence.AutonomousTrialsConsumeTwoUnitsAcrossAllThreeOutcomes .............................   Passed    0.01 sec
+        Start 674: InitiativeVertical.WorkshopConsumesObservesTrainsReplenishesAndInstalls
+711/801 Test #673: InitiativePersistence.SharedScienceProjectReviewsThreeDistinctTrialsAfterRestore ........................   Passed    0.01 sec
+        Start 675: InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter
+712/801 Test #674: InitiativeVertical.WorkshopConsumesObservesTrainsReplenishesAndInstalls .................................   Passed    0.01 sec
+        Start 676: InitiativeVertical.StationObservationSuppliesCollectiveTrialAndChoosesFollowUp
+713/801 Test #675: InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter ................................   Passed    0.02 sec
+        Start 677: AdaptationPreflight.HistoricalCancellationPendingWorkAndLaterRevocation
+714/801 Test #676: InitiativeVertical.StationObservationSuppliesCollectiveTrialAndChoosesFollowUp ..........................   Passed    0.01 sec
+        Start 678: AdaptationPreflight.TagGoldenBoundsAndReceiptCharge
+715/801 Test #678: AdaptationPreflight.TagGoldenBoundsAndReceiptCharge .....................................................   Passed    0.00 sec
+        Start 679: AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+716/801 Test #677: AdaptationPreflight.HistoricalCancellationPendingWorkAndLaterRevocation .................................   Passed    0.01 sec
+        Start 680: AdaptationPreflight.RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor
+717/801 Test #680: AdaptationPreflight.RestoreOldAckThenFenceAndAttributeExactlyOneSuccessor ...............................   Passed    0.01 sec
+        Start 681: AdaptationWorkshop.PriorityTieAndRepeatedSignalsBeforeAndAfterConsumption
+718/801 Test #679: AdaptationPreflight.ExactDescriptorAndMigrationAtomicity ................................................   Passed    0.01 sec
+        Start 682: AdaptationWorkshop.FiniteWaitOrRecoveryAfterRevocation
+719/801 Test #682: AdaptationWorkshop.FiniteWaitOrRecoveryAfterRevocation ..................................................   Passed    0.03 sec
+        Start 683: AdaptationWorkshop.QualifiedSubstituteAndReturnOrContinuedAbsence
+720/801 Test #681: AdaptationWorkshop.PriorityTieAndRepeatedSignalsBeforeAndAfterConsumption ...............................   Passed    0.07 sec
+        Start 684: AdaptationWorkshop.EmptyCoverageWithAndWithoutLaterCertification
+721/801 Test #683: AdaptationWorkshop.QualifiedSubstituteAndReturnOrContinuedAbsence .......................................   Passed    0.05 sec
+        Start 685: AdaptationWorkshop.RepairedChecksumCannotChangeExecutorCursorOrAttempt
+722/801 Test #685: AdaptationWorkshop.RepairedChecksumCannotChangeExecutorCursorOrAttempt ..................................   Passed    0.01 sec
+        Start 686: AdaptationWorkshop.EveryActionBoundaryIncludingPendingReceipt
+723/801 Test #684: AdaptationWorkshop.EmptyCoverageWithAndWithoutLaterCertification ........................................   Passed    0.04 sec
+        Start 687: AdaptationWorkshop.ExcludeUninformedOrDeniedCandidateAndHandleRemoval
+724/801 Test #687: AdaptationWorkshop.ExcludeUninformedOrDeniedCandidateAndHandleRemoval ...................................   Passed    0.01 sec
+        Start 688: AdaptationWorkshop.FacilityReleasedByAnotherWorkerAndCapacityRecovered
+725/801 Test #688: AdaptationWorkshop.FacilityReleasedByAnotherWorkerAndCapacityRecovered ..................................   Passed    0.01 sec
+        Start 689: AdaptationWorkshop.DefinitiveWithdrawalSupersedesPendingRecovery
+726/801 Test #689: AdaptationWorkshop.DefinitiveWithdrawalSupersedesPendingRecovery ........................................   Passed    0.01 sec
+        Start 690: AdaptationWorkshop.MandateRecheckedAtHandoffAndRetryBudgetRetained
+727/801 Test #686: AdaptationWorkshop.EveryActionBoundaryIncludingPendingReceipt ...........................................   Passed    0.07 sec
+        Start 691: AdaptationWorkshop.WithdrawBeforeProposalAndBeforeFirstEffect
+728/801 Test #690: AdaptationWorkshop.MandateRecheckedAtHandoffAndRetryBudgetRetained ......................................   Passed    0.01 sec
+        Start 692: AdaptationWorkshop.RepeatedWriterRefusalCannotResetAnExecutionAttempt
+729/801 Test #691: AdaptationWorkshop.WithdrawBeforeProposalAndBeforeFirstEffect ...........................................   Passed    0.01 sec
+730/801 Test #692: AdaptationWorkshop.RepeatedWriterRefusalCannotResetAnExecutionAttempt ...................................   Passed    0.01 sec
+        Start 693: AdaptationStudy.OnlyOwnAdverseMeasurementChangesCompatibleMethod
+        Start 694: RecoveryBoundary.Time18StructuralRoundTripLosesTheInterval
+731/801 Test #694: RecoveryBoundary.Time18StructuralRoundTripLosesTheInterval ..............................................   Passed    0.01 sec
+        Start 695: RecoverySocial.PersonalResponseAndPrivateExperience
+732/801 Test #695: RecoverySocial.PersonalResponseAndPrivateExperience .....................................................   Passed    0.02 sec
+        Start 696: RecoverySocial.InstitutionalConsentRevocationAndPrivateCounterfactual
+733/801 Test #696: RecoverySocial.InstitutionalConsentRevocationAndPrivateCounterfactual ...................................   Passed    0.01 sec
+        Start 697: RecoverySocial.ANewEncounterNeedsFreshResponsesAfterAConflict
+734/801 Test #697: RecoverySocial.ANewEncounterNeedsFreshResponsesAfterAConflict ...........................................   Passed    0.01 sec
+        Start 698: RecoveryCredit.ExplicitAndAutomaticAckDeliverTheSameOpportunityOnce
+735/801 Test #698: RecoveryCredit.ExplicitAndAutomaticAckDeliverTheSameOpportunityOnce .....................................   Passed    0.01 sec
+        Start 699: RecoveryCredit.IndependentWorkBudgetsResumeWithoutASecondDecision
+736/801 Test #693: AdaptationStudy.OnlyOwnAdverseMeasurementChangesCompatibleMethod ........................................   Passed    0.06 sec
+        Start 700: RecoveryCredit.PendingAndPublishedEpisodesShareOneQuota
+737/801 Test #700: RecoveryCredit.PendingAndPublishedEpisodesShareOneQuota .................................................   Passed    0.01 sec
+        Start 701: RecoveryPublication.OnlyConfirmedPointerCanReopenTheWriter
+738/801 Test #699: RecoveryCredit.IndependentWorkBudgetsResumeWithoutASecondDecision .......................................   Passed    0.01 sec
+        Start 702: RecoveryPublication.TruncationQuotasAndForgedReferencesPreserveInstalledRoot
+739/801 Test #701: RecoveryPublication.OnlyConfirmedPointerCanReopenTheWriter ..............................................   Passed    0.03 sec
+        Start 703: Time19.RetainedFrameSurvivesRollbackReplacementAndWriterDestruction
+740/801 Test #703: Time19.RetainedFrameSurvivesRollbackReplacementAndWriterDestruction .....................................   Passed    0.01 sec
+        Start 704: Time19.ConcurrentResponsesAndDirectFences
+741/801 Test #704: Time19.ConcurrentResponsesAndDirectFences ...............................................................   Passed    0.01 sec
+        Start 705: Time19.ExactIntervalDelegationExpiryAndPrivatePagination
+742/801 Test #705: Time19.ExactIntervalDelegationExpiryAndPrivatePagination ................................................   Passed    0.01 sec
+        Start 706: Time19.FractionalGroupAndRetriesAreOneCommit
+743/801 Test #706: Time19.FractionalGroupAndRetriesAreOneCommit ............................................................   Passed    0.02 sec
+        Start 707: Time19.SilentExpiryAndPersonalWithdrawal
+744/801 Test #707: Time19.SilentExpiryAndPersonalWithdrawal ................................................................   Passed    0.01 sec
+        Start 708: Time19.SameCommunicationsDifferentPrivateKnowledge
+745/801 Test #708: Time19.SameCommunicationsDifferentPrivateKnowledge ......................................................   Passed    0.01 sec
+        Start 709: Time19.QueuedDelegationCannotFollowReconciliation
+746/801 Test #709: Time19.QueuedDelegationCannotFollowReconciliation .......................................................   Passed    0.01 sec
+        Start 710: Time19.AbsentHolderReturnsBeforeJointInvalidation
+747/801 Test #710: Time19.AbsentHolderReturnsBeforeJointInvalidation .......................................................   Passed    0.01 sec
+        Start 711: Time19.AutonomousOpeningResumesWithOneEffect
+748/801 Test #702: RecoveryPublication.TruncationQuotasAndForgedReferencesPreserveInstalledRoot ............................   Passed    0.11 sec
+        Start 712: Time19.AdmissionAndHistoricalCatalogFences
+749/801 Test #711: Time19.AutonomousOpeningResumesWithOneEffect ............................................................   Passed    0.01 sec
+        Start 714: HistoryProcess.read_0
+750/801 Test #712: Time19.AdmissionAndHistoricalCatalogFences ..............................................................   Passed    0.01 sec
+        Start 716: HistoryProcess.read_1
+751/801 Test #714: HistoryProcess.read_0 ...................................................................................   Passed    0.01 sec
+        Start 718: HistoryProcess.read_2
+752/801 Test #716: HistoryProcess.read_1 ...................................................................................   Passed    0.01 sec
+753/801 Test #718: HistoryProcess.read_2 ...................................................................................   Passed    0.00 sec
+        Start 720: HistoryProcess.read_3
+        Start 722: HistoryProcess.read_4
+754/801 Test #720: HistoryProcess.read_3 ...................................................................................   Passed    0.01 sec
+        Start 724: HistoryProcess.read_5
+755/801 Test #722: HistoryProcess.read_4 ...................................................................................   Passed    0.00 sec
+        Start 726: HistoryProcess.read_6
+756/801 Test #724: HistoryProcess.read_5 ...................................................................................   Passed    0.00 sec
+        Start 728: TypedStateProcess.read
+757/801 Test #726: HistoryProcess.read_6 ...................................................................................   Passed    0.00 sec
+        Start 730: ProceduralAdmissionProcess.read
+758/801 Test #728: TypedStateProcess.read ..................................................................................   Passed    0.00 sec
+        Start 732: ProceduralReservesProcess.read
+759/801 Test #730: ProceduralAdmissionProcess.read .........................................................................   Passed    0.00 sec
+        Start 734: ProceduralCompositionProcess.read
+760/801 Test #732: ProceduralReservesProcess.read ..........................................................................   Passed    0.00 sec
+        Start 736: ProceduralUniverses.station.read
+761/801 Test #734: ProceduralCompositionProcess.read .......................................................................   Passed    0.01 sec
+        Start 738: ProceduralUniverses.village.read
+762/801 Test #736: ProceduralUniverses.station.read ........................................................................   Passed    0.01 sec
+        Start 740: ProceduralUniverses.industry.read
+763/801 Test #738: ProceduralUniverses.village.read ........................................................................   Passed    0.01 sec
+        Start 742: CompositeProcess.energy.read
+764/801 Test #740: ProceduralUniverses.industry.read .......................................................................   Passed    0.01 sec
+        Start 744: CompositeProcess.repair.read
+765/801 Test #742: CompositeProcess.energy.read ............................................................................   Passed    0.00 sec
+        Start 745: ContextHostExample
+766/801 Test #744: CompositeProcess.repair.read ............................................................................   Passed    0.00 sec
+        Start 747: AgendaProcess.legacy.read
+767/801 Test #745: ContextHostExample ......................................................................................   Passed    0.00 sec
+        Start 749: AgendaProcess.typed.read
+768/801 Test #749: AgendaProcess.typed.read ................................................................................   Passed    0.00 sec
+        Start 751: AgendaProcess.legacy-i2.read
+769/801 Test #747: AgendaProcess.legacy.read ...............................................................................   Passed    0.01 sec
+        Start 753: AgendaProcess.typed-i2.read
+770/801 Test #751: AgendaProcess.legacy-i2.read ............................................................................   Passed    0.00 sec
+        Start 755: AgendaProcess.legacy-i3.read
+771/801 Test #753: AgendaProcess.typed-i2.read .............................................................................   Passed    0.00 sec
+        Start 757: AgendaProcess.typed-i3.read
+772/801 Test #755: AgendaProcess.legacy-i3.read ............................................................................   Passed    0.00 sec
+        Start 759: AgendaProcess.legacy-i4.read
+773/801 Test #757: AgendaProcess.typed-i3.read .............................................................................   Passed    0.00 sec
+        Start 761: Psychology.P06.Process_read
+774/801 Test #759: AgendaProcess.legacy-i4.read ............................................................................   Passed    0.00 sec
+        Start 762: Psychology.P05.Allocation
+775/801 Test #761: Psychology.P06.Process_read .............................................................................   Passed    0.01 sec
+        Start 764: Memory.P12.Process_read
+776/801 Test #764: Memory.P12.Process_read .................................................................................   Passed    0.00 sec
+        Start 765: Memory.P12.Allocation
+777/801 Test #762: Psychology.P05.Allocation ...............................................................................   Passed    0.02 sec
+        Start 767: Memory.P10.Proposition_process_read
+778/801 Test #767: Memory.P10.Proposition_process_read .....................................................................   Passed    0.00 sec
+        Start 769: Social.P17.Counterfactual_read
+779/801 Test #769: Social.P17.Counterfactual_read ..........................................................................   Passed    0.00 sec
+        Start 770: Social.P18.Allocation
+780/801 Test #765: Memory.P12.Allocation ...................................................................................   Passed    0.02 sec
+        Start 772: LogisticsReceiptProcess.read
+781/801 Test #772: LogisticsReceiptProcess.read ............................................................................   Passed    0.00 sec
+        Start 773: Physiology.P23.Allocation
+782/801 Test #770: Social.P18.Allocation ...................................................................................   Passed    0.03 sec
+        Start 775: Physiology.P23.Counterfactual_read
+783/801 Test #775: Physiology.P23.Counterfactual_read ......................................................................   Passed    0.00 sec
+        Start 776: Autonomy.Allocation
+784/801 Test #776: Autonomy.Allocation .....................................................................................   Passed    0.00 sec
+        Start 778: Autonomy.Counterfactual_read
+785/801 Test #778: Autonomy.Counterfactual_read ............................................................................   Passed    0.00 sec
+        Start 779: Activity.Allocation
+786/801 Test #773: Physiology.P23.Allocation ...............................................................................   Passed    0.05 sec
+        Start 781: Activity.Process_read
+787/801 Test #781: Activity.Process_read ...................................................................................   Passed    0.01 sec
+        Start 782: Organization.Allocation
+788/801 Test #782: Organization.Allocation .................................................................................   Passed    0.01 sec
+        Start 784: Organization.Process_read
+789/801 Test #779: Activity.Allocation .....................................................................................   Passed    0.04 sec
+        Start 785: OrganizationContinuity.Allocation
+790/801 Test #784: Organization.Process_read ...............................................................................   Passed    0.01 sec
+        Start 787: OrganizationContinuity.Process_read
+791/801 Test #787: OrganizationContinuity.Process_read .....................................................................   Passed    0.00 sec
+        Start 789: InitiativeProcess.read
+792/801 Test #789: InitiativeProcess.read ..................................................................................   Passed    0.02 sec
+        Start 790: InitiativeAllocation.PreparationAndRestore
+793/801 Test #785: OrganizationContinuity.Allocation .......................................................................   Passed    0.04 sec
+        Start 791: AdaptationAllocation.FenceAndReassignment
+794/801 Test #790: InitiativeAllocation.PreparationAndRestore ..............................................................   Passed    0.16 sec
+        Start 793: RecoveryProcess.read
+795/801 Test #791: AdaptationAllocation.FenceAndReassignment ...............................................................   Passed    0.33 sec
+        Start 794: RecoveryAllocation.RestoreCreditAndAck
+796/801 Test #793: RecoveryProcess.read ....................................................................................   Passed    0.39 sec
+        Start 796: Time19Process.read
+797/801 Test #794: RecoveryAllocation.RestoreCreditAndAck ..................................................................   Passed    0.21 sec
+        Start 798: Time19AuthorityProcess.history_read
+798/801 Test #798: Time19AuthorityProcess.history_read .....................................................................   Passed    0.01 sec
+        Start 800: Time19AuthorityProcess.revocation_read
+799/801 Test #800: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.00 sec
+        Start 801: P42.Viability
+800/801 Test #796: Time19Process.read ......................................................................................   Passed    0.86 sec
+801/801 Test #801: P42.Viability ...........................................................................................   Passed    1.43 sec
+
+100% tests passed, 0 tests failed out of 801
+
+Total Test time (real) =   5.53 sec

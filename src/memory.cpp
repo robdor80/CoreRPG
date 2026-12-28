@@ -176,6 +176,10 @@ std::shared_ptr<const Journal> Memory::prepare(Shelf s, U id, Tick tick, const O
         if (evidence(o.role))
             entry.root = {id, s.first};
     }
+    // A replay builds many journals concurrently. Bound unused capacity after
+    // the first few entries while keeping geometric growth for deep histories.
+    if (replay && next->size() == next->capacity() && next->size() >= 4)
+        next->reserve(std::min<std::size_t>(depth, next->size() + std::max<std::size_t>(2, next->size() / 4)));
     next->push_back(entry);
     next->back().then = review(*next, c, rules.corroboration);
     return next;

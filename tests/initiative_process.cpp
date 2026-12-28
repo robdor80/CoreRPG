@@ -1,4 +1,4 @@
-#include "fixtures/initiative_active.hpp"
+#include "fixtures/adaptation.hpp"
 
 #include <filesystem>
 
@@ -44,6 +44,40 @@ int main(int argc, char** argv) {
     const auto snapshot = base / "pending.crpg";
     const auto final = base / "final.crpg";
     Campaign campaign;
+    using adaptation_fixture::Case;
+    const auto study = adaptation_fixture::study_policy(true);
+    if (std::string_view{argv[1]} == "write") {
+        std::filesystem::create_directories(base);
+        Campaign live;
+        if (!adaptation_fixture::study_start(live, study, 2) || !run_to(live, std::array{64u}, false, 12) ||
+            !save_file(base / "trial-cut", live.serialize_once()) || !run_to(live, std::array{64u}, false, 44) ||
+            !save_file(base / "trial-end", live.serialize_once())) return 17;
+    } else {
+        const auto cut = read_file(base / "trial-cut");
+        Campaign copy;
+        if (copy.restore_adaptation(cut, inventory_profile(), study, adaptation_fixture::study_catalog(),
+                branch, adaptation_fixture::pack, 1, config().limits) != ok || copy.capture().serialize() != cut ||
+            !run_to(copy, std::array{7u, 1u, 64u}, true, 44) ||
+            copy.serialize_once() != read_file(base / "trial-end")) return 18;
+    }
+    for (auto test : {Case::after, Case::temporary, Case::shift, Case::uncovered}) {
+        const auto p = adaptation_fixture::workshop_policy(test);
+        const auto path = base / ("recovery-" + std::to_string(static_cast<unsigned>(test)));
+        if (std::string_view{argv[1]} == "write") {
+            std::filesystem::create_directories(path);
+            Campaign live;
+            if (!adaptation_fixture::start(live, p, test) || !run_to(live, std::array{64u}, false, 9) ||
+                !save_file(path / "cut", live.serialize_once()) || !run_to(live, std::array{64u}, false, 51) ||
+                !save_file(path / "end", live.serialize_once())) return 15;
+        } else {
+            const auto cut = read_file(path / "cut");
+            Campaign copy;
+            if (copy.restore_adaptation(cut, inventory_profile(), p, catalog, branch, adaptation_fixture::pack,
+                    test >= Case::shift ? 4 : 1, config().limits) != ok || copy.capture().serialize() != cut ||
+                !run_to(copy, std::array{1u, 7u, 64u}, true, 51) ||
+                copy.serialize_once() != read_file(path / "end")) return 16;
+        }
+    }
     if (std::string_view{argv[1]} == "write") {
         std::filesystem::create_directories(base);
         if (!pending_search(campaign, policy, catalog) || !save_file(snapshot, campaign.serialize_once()))

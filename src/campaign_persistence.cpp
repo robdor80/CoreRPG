@@ -182,6 +182,16 @@ CampaignArchiveBytes CampaignPersistence::serialize_profiled(const CampaignArchi
                                                                PersistenceLimits limits,
                                                                std::vector<std::uint8_t>* scratch, std::size_t extra_capacity,
                                                                const Timeline* live_records, bool initiative) {
+    return serialize_versioned(s, limits, scratch, extra_capacity, live_records, initiative, false);
+}
+CampaignArchiveBytes CampaignPersistence::serialize_versioned(const CampaignArchiveSnapshot& s,
+        PersistenceLimits limits, std::vector<std::uint8_t>* scratch, std::size_t extra_capacity,
+        const Timeline* live_records, bool initiative, bool adaptation) {
+    return encode_frame(s, limits, scratch, extra_capacity, live_records, initiative, adaptation, {});
+}
+CampaignArchiveBytes CampaignPersistence::encode_frame(const CampaignArchiveSnapshot& s,
+        PersistenceLimits limits, std::vector<std::uint8_t>* scratch, std::size_t extra_capacity,
+        const Timeline* live_records, bool initiative, bool adaptation, std::span<const std::uint8_t> expected) {
     CampaignArchiveBytes result;
     result.status = validate_records(s, limits, live_records, initiative);
     if (result.status!=CampaignArchiveStatus::success) return result;
@@ -218,13 +228,25 @@ CampaignArchiveBytes CampaignPersistence::serialize_profiled(const CampaignArchi
                 bytes.clear();
             } else std::vector<std::uint8_t>().swap(*scratch);
         }
-        bytes.reserve(size + extra_capacity);
+        // When comparing, encode the agenda into a byte comparator. Only the
+        // header and structural SAVE frame need contiguous storage.
+        const auto prefix = detail::archive_overhead(evolved, temporal) + *core_size;
+        // SAVE4 needs an origins length and core length. SAVE5 already has the former.
+        bytes.reserve(expected.empty() ? size + extra_capacity : prefix + 16);
         bytes.insert(bytes.end(), magic.begin(), magic.end());
         detail::append_agenda_header(bytes, s.timeline, *core_size,
             pending ? pending->size() : s.timeline.pending.size(),
-            terminal ? terminal->size() : s.timeline.terminal.size(), initiative);
+            terminal ? terminal->size() : s.timeline.terminal.size(), initiative, adaptation);
         Persistence::append_validated(bytes, s.campaign);
-        detail::append_agenda_tail(bytes, s.timeline, pending, terminal);
+        if (expected.empty()) {
+            detail::append_agenda_tail(bytes, s.timeline, pending, terminal);
+        } else {
+            const auto tail = size - prefix;
+            if (expected.size() != size + extra_capacity ||
+                !detail::matches_agenda_tail(expected.last(tail + 4).first(tail), s.timeline, pending, terminal))
+                result.status = CampaignArchiveStatus::core_rejected;
+            bytes.resize(bytes.size() + 4); // slot for the final outer CRC
+        }
         return result;
     }
     bytes.reserve(overhead+*core_size+record_size*s.timeline.records.size());
@@ -269,9 +291,9 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
     std::size_t pos=8;
     const auto read=[&](unsigned width=8) { std::uint64_t v=0; for (unsigned i=0;i<width;++i) v|=static_cast<std::uint64_t>(bytes[pos++])<<(8*i); return v; };
     const auto version=read(4);
-    if ((version == detail::i6::time_version) != initiative ||
-        (personal && (version < 14 || version > detail::i6::time_version))) return {CampaignArchiveStatus::unsupported_version, {}};
-    const auto expanded = profiled && (version >= 12 && version <= detail::i6::time_version) && profile &&
+    if ((version >= detail::i6::time_version) != initiative ||
+        (personal && (version < 14 || version > detail::i7::bond_version))) return {CampaignArchiveStatus::unsupported_version, {}};
+    const auto expanded = profiled && (version >= 12 && version <= detail::i7::bond_version) && profile &&
         profile->save_budget.storage == ArchiveStorage::autonomy;
     if ((version >= 4 && version <= 7) || expanded) {
         const auto storage = expanded ? ArchiveStorage::autonomy : ArchiveStorage::historical;

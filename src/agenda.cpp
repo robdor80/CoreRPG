@@ -1,7 +1,7 @@
 #include "agenda_internal.hpp"
 #include "initiative_agenda.hpp"
 #include <ranges>
-#include <corerpg/psychology.hpp>
+#include "psychology_internal.hpp"
 #include "timeline_internal.hpp"
 #include "typed_persistence_internal.hpp"
 #include "persistence_internal.hpp"
@@ -34,7 +34,7 @@ bool equal(const AgendaRequest& a, const AgendaRequest& b) noexcept {
         return *org == std::get<organization::Payload>(b.payload);
     if (const auto* initiative = detail::i6::extension(a)) {
         const auto* other = detail::i6::extension(b);
-        return other && initiative->bytes == other->bytes;
+        return other && initiative->act.index() == other->act.index() && initiative->bytes == other->bytes;
     }
     if (detail::i6::extension(b)) return false;
     if (const auto* logistics = std::get_if<logistics::Payload>(&a.payload))
@@ -398,6 +398,12 @@ bool receipt_valid(const AgendaRecord& record, std::uint64_t revision, bool type
                    act.operation == organization::Operation::evaluate_course ||
                    act.operation == organization::Operation::review_experiment || !r.intervention));
     }
+    if (initiative && (std::holds_alternative<detail::i7::Bond>(initiative->act) ||
+                       std::holds_alternative<detail::i7::Fact>(initiative->act)))
+        return !prevention && !blocked && r.state == TimedState::accepted && !r.roll &&
+            r.typed_status == typed::StateStatus::ok && r.rejection == ActionRejection::none && !r.intervention;
+    if (initiative && std::holds_alternative<detail::i7::Link>(initiative->act))
+        return !prevention && !blocked && neutral && r.state == TimedState::accepted;
     if (prevention) return neutral && r.state == TimedState::cancelled;
     if (expired(record.request)) return neutral && r.state == TimedState::expired;
     if (blocked) return neutral && r.state == TimedState::causal_rejected;
@@ -1155,7 +1161,8 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         if (eligible && needs_authorization && !authorize)
             return pause(TimelineStatus::authorization_required);
         const auto target = control ? control->target : step ? step->operation.commitment : 0;
-        const bool permitted = eligible && (!(control || change || logistics || (step && !expiration)) ||
+        const bool is_transfer = std::holds_alternative<AgendaTransfer>(request.payload);
+        const bool permitted = eligible && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
         auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
@@ -1175,6 +1182,12 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         if (permitted && !control && !wake && (!initiative || personal_initiative) &&
             step_cost > budget.effects - effects)
             return pause(TimelineStatus::effect_limit);
+        // A non-bonded transaction cannot spend the revisions retained for
+        // unilateral exits and the vital domain.
+        if (permitted && campaign && campaign->root->ledger.revisions &&
+            (is_transfer || logistics || (step && (step->batch() || step->effect()))) &&
+            world.revision() >= UINT64_MAX-campaign->root->ledger.revisions)
+            return pause(TimelineStatus::capacity_failure);
         if (prevention) {
             receipt.state = TimedState::cancelled;
             receipt.intervention = prevention;

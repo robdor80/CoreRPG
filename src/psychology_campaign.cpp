@@ -15,6 +15,7 @@ const AgendaRecord *Root::current() const noexcept {
     return c.event < timeline.event_ids_.size() ? timeline.find(timeline.event_ids_[c.event]) : nullptr;
 }
 bool Root::blocked() const noexcept {
+    if (!preparing.expired() || (seal && !seal->authority->available(seal->lineage))) return true;
     const auto &ids = timeline.event_ids_;
     if (cursor().event == ids.size())
         return false;
@@ -182,7 +183,7 @@ std::optional<Pressure> Campaign::pressure(const AgendaRequest &r) const {
     return {};
 }
 TimelineStatus Campaign::schedule(const AgendaRequest &r) {
-    if (!root || root->blocked())
+    if (!root || root->blocked() || (root->seal && !root->capable(r.actor) && !root->timeline.find(r.key.id)))
         return invalid_request;
     auto &t = root->timeline;
     if (std::holds_alternative<organization::Payload>(r.payload) || std::holds_alternative<logistics::Payload>(r.payload))
@@ -274,6 +275,22 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
     if (!root || !root->matches(e) || !root->block().selected(e.terminal.request))
         return {key_conflict};
     const auto &b = root->block();
+    // A selected delivery can be consumed explicitly or by advance(). Both
+    // paths must publish the same downstream work before moving the cursor.
+    // On failure the receipt is durable and a retry owes just the notice + ACK.
+    const auto finish_delivery = [&](Result result) {
+        if (defer || e.cursor != root->cursor()) return result;
+        if (root->initiative_rules) {
+            const auto status = initiative_notice(*root->current(), e.recipient);
+            if (status != completed && status != no_change) {
+                result.status = status;
+                return result;
+            }
+        }
+        root->ack();
+        ++result.effects;
+        return result;
+    };
     Pair key{e.terminal.request.key.id, e.recipient};
     if (const auto *prior = b.receipts.get(key)) {
         if (e.cursor > root->cursor())
@@ -281,9 +298,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         const bool ack = e.cursor == root->cursor() && !defer;
         if (ack && !budget)
             return {effect_limit};
-        if (ack)
-            root->ack();
-        return {no_change, *prior, ack ? 1U : 0U};
+        return finish_delivery({no_change, *prior});
     }
     if (!root->live(e) || e.cursor != root->cursor() || !root->blocked() || expected != revision() ||
         e.terminal.request.key.due != now())
@@ -293,7 +308,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         const auto cost = decision.edits + 1 + (!defer ? 1 : 0);
         if (budget < cost)
             return {effect_limit};
-        if (decision.changed() && revision() == UINT64_MAX)
+        if (decision.changed() && revision() >= UINT64_MAX-root->ledger.revisions)
             return {capacity_failure};
         Receipt receipt{expected, decision.outcome};
         auto staged = std::make_shared<Block>(b);
@@ -304,8 +319,13 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         if (!staged->fits(root->state()))
             return {capacity_failure};
         const auto &rules = root->policy().autonomy_rules;
-        if (staged->expanded && rules && decision.changed() && transfer(e.terminal.request) &&
-            std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)) {
+        const auto* step = std::get_if<AgendaCommitmentStep>(&e.terminal.request.payload);
+        const auto* progress = step ? root->timeline.commitment(step->operation.commitment) : nullptr;
+        const bool measured = root->adaptation && key.first > root->adaptation_cut &&
+            e.terminal.receipt.state == TimedState::accepted && progress && progress->cursor < progress->stages &&
+            step->batch() && step->batch()->trial.measurement.is_valid();
+        if (staged->expanded && rules && (measured || (decision.changed() && transfer(e.terminal.request) &&
+            std::ranges::binary_search(rules->wake_kinds, transfer(e.terminal.request)->action_kind)))) {
             auto &slot = root->world.typed_state_;
             std::shared_ptr<State> detached;
             if (slot.share().use_count() > 1)
@@ -319,9 +339,7 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         }
         if (decision.changed())
             ++root->world.revision_;
-        if (!defer)
-            root->ack();
-        return {completed, receipt, cost};
+        return finish_delivery({completed, receipt, decision.edits + 1U});
     } catch (const Invalid &) {
         return {authorization_required};
     } catch (const std::bad_alloc &) {
@@ -337,18 +355,61 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
     budget.effects = std::min<std::size_t>(64, budget.effects);
     budget.decisions = std::min<std::size_t>(64, budget.decisions);
     auto &t = root->timeline;
+    // A silent opportunity can move the clock across several response keys
+    // before an ordinary agenda action is attempted. Keep that whole time
+    // projection reversible until an action or a budget boundary commits it.
+    struct Projection {
+        U tick, charge;
+        bonds::Ledger ledger;
+    };
+    std::optional<Projection> projection;
     auto finish = [&](TimelineStatus status) {
+        if (projection && status == allocation_failure) {
+            t.state_.now = projection->tick;
+            t.charged_bytes_ = projection->charge;
+            root->ledger = std::move(projection->ledger);
+        }
         out.reached_tick = now();
         out.status = status;
         out.continuation = t.continuation();
-        out.more = root->current() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
+        const auto boundary = root->social_boundary();
+        out.more = root->pending_choice ||
+                   (boundary && boundary->due <= horizon && status != completed) ||
+                   root->current() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
         return out;
     };
+    if ((!root->pending_choice && !root->preparing.expired()) ||
+        (root->seal && !root->seal->authority->available(root->seal->lineage)))
+        return finish(authorization_required);
+    if (root->seal && horizon == UINT64_MAX && root->ledger.slots &&
+        std::ranges::any_of(t.queue_, [](const auto& key) {
+            return key.due == UINT64_MAX && key.priority != AgendaClass::control;
+        }))
+        return finish(limit_exceeded);
     if (horizon < now())
         return finish(backwards_time);
+    if (root->pending_choice) {
+        // Work was reserved at the last control frontier. No second choice
+        // or action. Restoring a capture instead recomputes from that prefix.
+        auto& work = *root->pending_choice;
+        const auto& request = work.held->request;
+        const auto& act = std::get<bonds::Bond>(i6::extension(request)->act);
+        const auto step = Root::commit(*this, request.key, request.actor, act, budget, &work);
+        out.effects = step.charged.effects;
+        out.events = step.charged.events;
+        if (step.status == effect_limit || step.status == event_limit)
+            return finish(step.status);
+        root->pending_choice.reset();
+        if (step.status != completed)
+            return finish(step.status);
+    }
     while (true) {
         if (const auto *event = root->current(); event && i6::extension(event->request)) {
-            const bool decision = event->request.key.priority == AgendaClass::decision;
+            // The final actor-local ranking is metered too, even though its
+            // agenda key must precede the new physical proposal.
+            const auto* recovery = i6::get<corerpg::detail::i7::Link>(event);
+            const bool decision = event->request.key.priority == AgendaClass::decision ||
+                (recovery && recovery->kind == corerpg::detail::i7::Kind::resume);
             if (out.processed == budget.actions || (decision && out.decisions == budget.decisions))
                 return finish(action_limit);
             try {
@@ -366,6 +427,10 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         if (const auto *event = root->current(); event && std::holds_alternative<AgendaDecisionWake>(event->request.payload)) {
             if (out.processed == budget.actions || out.decisions == budget.decisions)
                 return finish(action_limit);
+            if (!root->capable(event->request.actor)) {
+                out.processed += t.poll_propagation(1).examined;
+                continue;
+            }
             try {
                 const auto first = t.last_agenda_id() + 1;
                 const auto resume = t.continuation();
@@ -474,27 +539,73 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 const auto delivery = pending();
                 if (!delivery)
                     return finish(invalid_request);
-                const bool initiative = bool(root->initiative_rules);
-                if (initiative && budget.effects == out.effects) return finish(effect_limit);
-                auto result = receive(*delivery, revision(), initiative,
-                    budget.effects - out.effects - unsigned(initiative));
+                if (root->initiative_rules && budget.effects == out.effects) return finish(effect_limit);
+                const auto result = receive(*delivery, revision(), false, budget.effects - out.effects);
                 ++out.processed;
-                if (!result.receipt)
-                    return finish(result.status);
                 out.effects += result.effects;
-                if (initiative) {
-                    const auto status = initiative_notice(delivery->terminal, delivery->recipient);
-                    if (status != completed && status != no_change) return finish(status);
-                    root->ack();
-                    ++out.effects;
-                }
+                if (result.status != completed && result.status != no_change) return finish(result.status);
             } catch (const std::bad_alloc &) {
                 return finish(allocation_failure);
             }
             continue;
         }
         // Stop at the next actual key, even if it is the last in the heap.
-        const U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
+        U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
+        if (const auto boundary = root->social_boundary();
+            boundary && boundary->due <= horizon &&
+            (t.queue_.empty() || *boundary < t.queue_.front())) {
+            if (!projection)
+                projection.emplace(now(), t.charged_bytes_, root->ledger);
+            const auto prior = now();
+            const auto ledger = root->ledger;
+            const auto charge = t.charged_bytes_;
+            if (boundary->due > now()) {
+                try {
+                    root->expire_bonds(boundary->due);
+                } catch (const std::bad_alloc&) {
+                    return finish(allocation_failure);
+                }
+                t.state_.now = boundary->due;
+            }
+            auto status = allocation_failure;
+            try {
+                status = root->deliberate(*this, budget, out);
+            } catch (const std::bad_alloc&) {
+            }
+            if (status == completed) {
+                projection.reset();
+                continue;
+            }
+            if (root->pending_choice)
+                return finish(status);
+            if (status != no_change) {
+                t.state_.now = prior;
+                root->ledger = ledger;
+                t.charged_bytes_ = charge;
+                return finish(status);
+            }
+            // A consumed opportunity from the preceding tick can coincide
+            // with a fresh one. Do not jump past the latter's response key.
+            if (now() < until && t.state_.frontier && t.state_.frontier->due == now()) {
+                try {
+                    root->expire_bonds(now() + 1);
+                } catch (const std::bad_alloc&) {
+                    return finish(allocation_failure);
+                }
+                ++t.state_.now;
+                continue;
+            }
+        }
+        const auto before_expiry = root->ledger.bytes;
+        std::optional<bonds::Ledger> expired;
+        if (root->seal) {
+            try {
+                expired.emplace(root->ledger);
+                expired->expire(until);
+            } catch (const std::bad_alloc&) {
+                return finish(allocation_failure);
+            }
+        }
         auto authorize = root->policy().authorize;
         if (!t.queue_.empty() && t.queue_.front().due <= horizon && out.processed < budget.actions &&
             t.queue_.front().priority != AgendaClass::temporal_crossing &&
@@ -519,6 +630,21 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                                 {std::min<std::size_t>(1, budget.actions - out.processed),
                                  budget.effects - out.effects, budget.events - out.events},
                                 authorize, this);
+        if (result.processed || result.status == completed)
+            projection.reset();
+        if (expired && now() == until && expired->bytes != before_expiry) {
+            // I3 can simultaneously move a document reservation. Only expiry
+            // directories and offer holds belong to the time transition.
+            auto& l = root->ledger;
+            const auto released = before_expiry - expired->bytes;
+            l.offers = expired->offers;
+            l.invitations = expired->invitations;
+            l.proposals = expired->proposals;
+            l.expiry = expired->expiry;
+            l.bytes -= released;
+            l.slots -= released / 149;
+            t.charged_bytes_ -= released;
+        }
         if (result.events && !root->occupations.empty())
             index_activity(*t.find(t.event_ids_.back()));
         out.processed += result.processed;
@@ -560,6 +686,60 @@ bool writes_inventory(const typed::CompositeEffect &effect) noexcept {
 }
 } // namespace
 
+template <class Result> Result Root::enroll(auto&& apply) {
+    const auto before = world.revision();
+    try {
+        WorldState candidate(world);
+        auto result = apply(candidate);
+        if (result.status != typed::StateStatus::ok)
+            return result;
+        auto l = ledger;
+        for (const auto& e : candidate.typed_state_->entities) {
+            if (e.id.value() <= world.entity_count() || !seal->authority->member(e.id, e.type))
+                continue;
+            if (e.lifecycle != typed::Lifecycle::active)
+                return {{typed::StateStatus::read_only, before, before}};
+            l.lives.put(e.id.value(), e.lifecycle);
+            l.reserve(108, 1);
+        }
+        const auto used = timeline.charged_bytes_ - ledger.bytes;
+        if (!fits_bonds(l, used + timeline.reserved_crossings_, timeline.last_id_,
+                        candidate.revision()))
+            return {{typed::StateStatus::limit_exceeded, before, before}};
+        world.swap_state(candidate);
+        timeline.charged_bytes_ = used + l.bytes;
+        ledger = std::move(l);
+        return result;
+    } catch (const std::bad_alloc&) {
+        return {{typed::StateStatus::allocation_failure, before, before}};
+    }
+}
+bool Root::protected_admission(const typed::AdmissionRequest& request) const noexcept {
+    for (const auto& candidate : request.candidates)
+        for (auto relation : candidate.relations)
+            if (protected_type(relation.kind))
+                return true;
+    return !capable(request.actor);
+}
+bool Root::protected_edit(const typed::CompositeTransaction& tx) const noexcept {
+    if (!capable(tx.actor))
+        return true;
+    for (const auto& effect : tx.effects) {
+        if (const auto* edge = std::get_if<typed::ChangeRelation>(&effect);
+            edge && protected_type(edge->kind))
+            return true;
+        if (const auto* fact = std::get_if<typed::ChangeObservation>(&effect);
+            fact && protected_type(fact->relation_kind))
+            return true;
+        if (const auto* edit = std::get_if<typed::EditEntity>(&effect);
+            edit && std::holds_alternative<typed::TransitionLifecycle>(edit->operation)) {
+            const auto* id = std::get_if<EntityId>(&edit->entity);
+            if (!id || ledger.lives.get(id->value()))
+                return true;
+        }
+    }
+    return false;
+}
 typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
                                        const typed::AdmissionCatalog &catalog) {
     if (!root || root->partial())
@@ -571,6 +751,12 @@ typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
                 if (!initial_stock(property.id, atom ? std::get_if<typed::ScalarValue>(atom) : nullptr))
                     return {{typed::StateStatus::read_only, revision(), revision()}};
             }
+    if (root->seal) {
+        if (root->protected_admission(request))
+            return {{typed::StateStatus::read_only, revision(), revision()}};
+        return root->enroll<typed::AdmissionResult>(
+            [&](auto& w) { return typed::TypedState::admit(w, request, catalog); });
+    }
     return typed::TypedState::admit(root->world, request, catalog);
 }
 
@@ -591,6 +777,12 @@ typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
                 root->timeline.commitments_.held_receiving.contains(*entity)))
                 return {{typed::StateStatus::read_only, revision(), revision()}};
         }
+    }
+    if (root->seal) {
+        if (root->protected_edit(tx))
+            return {{typed::StateStatus::read_only, revision(), revision()}};
+        return root->enroll<typed::CompositeResult>(
+            [&](auto& w) { return typed::TypedState::apply(w, tx); });
     }
     return typed::TypedState::apply(root->world, tx);
 }

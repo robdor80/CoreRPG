@@ -221,3 +221,15 @@ La auditoría inicial o recurrente, la orden, el aviso, el compromiso, el recibo
 | G8 | Repetir las verticales acumuladas y la continuidad en el ámbito autorizado para la certificación final. |
 
 [Contrato P19–P24](../phases/ud-03-06-i4-contrato.md) · [Matriz G4](../phases/ud-03-06-i4-g4.md)
+
+## UD-03.06 · Transferencia acumulada tras G6 e I7-A/B
+
+| Bloque | Estado y transferencia |
+|---|---|
+| I0–I6 | G0–G6 ratificadas e integradas. G5 conserva la incidencia R5 como diagnóstico. G6 conserva la reserva documental P35. [G5](https://github.com/robdor80/CoreRPG/pull/78#issuecomment-7888576252) · [G6](https://github.com/robdor80/CoreRPG/pull/83#issuecomment-7919063438) |
+| I7-A | P37–P39 ratificados incrementalmente en la PR #84 con adaptación, replanteamiento y relevo. [Acta](https://github.com/robdor80/CoreRPG/pull/84#issuecomment-7948460700) |
+| I7-B | P40/P41 ratificados incrementalmente en la PR #84 con recuperación social y transversal, TIME19 optativo y H01/H02/H03 subsanados. [Acta REV-06](https://github.com/robdor80/CoreRPG/pull/84#issuecomment-8112301874) |
+| I7-C / G7 | P42 autorizado. G7 Cloud pendiente de banco acumulativo, dictamen de Data y ratificación expresa. [Orden](https://github.com/robdor80/CoreRPG/pull/84#issuecomment-8112313840) |
+| G8 / UD-03.07 | Gate físico en su autorización propia. Persistencia segmentada, retención verificable y fuente vital auténtica reservadas a UD-03.07 en su alcance y con su autorización. [Contrato I7](../phases/ud-03-06-i7-contrato.md) · [Acta I7-B](https://github.com/robdor80/CoreRPG/pull/84#issuecomment-8112301874) |
+
+Esta entrada regulariza H2 documental. Los estados de las entradas fechadas anteriores corresponden a sus respectivos actos. [REV-03](https://github.com/robdor80/CoreRPG/pull/84#issuecomment-8088948927)

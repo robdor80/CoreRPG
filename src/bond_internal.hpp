@@ -1,0 +1,182 @@
+#pragma once
+#include "bond_wire.hpp"
+#include "personal_index.hpp"
+#include <corerpg/history.hpp>
+#include <corerpg/psychology.hpp>
+#include <set>
+
+namespace corerpg::psych::detail {
+namespace bonds {
+using namespace corerpg::detail::i7;
+using Life = typed::Lifecycle;
+struct Mode {
+    RelationKind kind;
+    std::uint32_t version{};
+    U action{};
+    std::uint32_t terms{};
+    bool operator==(const Mode&) const = default;
+};
+// The custodian binds a single immutable pack and source to the lineage.
+// No default permissive source. Historical attestations concern the exact
+// key and actors. A service credential is never a disclosure credential.
+struct Authority {
+    // Pack opt-in to a distinct personal reconsideration after a learned
+    // incident. Never infer a decision to leave from a failed hard gate.
+    virtual bool reconsider(EntityId, EntityId, const autonomy::Candidate&) const noexcept {
+        return false;
+    }
+    // A grant can depend on one exact interval. The immutable pack rule
+    // identifies its key, never the caller or an untrusted grant payload.
+    virtual std::optional<Key> dependency(EntityId, const organization::Act&) const noexcept {
+        return {};
+    }
+    virtual ~Authority() = default;
+    virtual bool available(Lineage) const noexcept = 0;
+    virtual bool member(EntityId, typed::TypeId) const noexcept = 0;
+    virtual bool permits(Lineage, AgendaKey, EntityId, const Bond&,
+                         bool historical) const noexcept = 0;
+    // Check the pack's historical I3 policy in its original context.
+    // The final world is not a substitute for the state at execution.
+    virtual bool organization_allowed(Lineage, const AgendaRequest&,
+                                      bool historical) const noexcept = 0;
+    virtual bool verifies(Lineage, AgendaKey, EntityId, const Vital&,
+                          bool historical) const noexcept = 0;
+};
+struct Config {
+    const typed::Profile& profile;
+    const Policy& policy;
+    const initiative::Catalog& initiatives;
+    Lineage lineage;
+    std::span<const std::uint8_t> manifest;
+    U adaptation_cut;
+    PersistenceLimits limits;
+    const typed::AdmissionCatalog* publication{};
+    const ContentCatalog* catalog{};
+};
+struct Seal {
+    std::shared_ptr<const Authority> authority;
+    std::vector<Mode> modes = std::vector<Mode>(0);
+    std::vector<Key> inherited = std::vector<Key>(0);
+    std::vector<std::pair<U, Life>> members = std::vector<std::pair<U, Life>>(0);
+    Bytes annex = Bytes(0);
+    Migration migration;
+    Lineage lineage;
+    U tick{}, revision{}, terminals{}, entities{}, generation{};
+    std::set<U> pending;
+    HistoryHash prefix{}, descriptor{};
+    std::uint16_t ordinal(RelationKind) const noexcept;
+};
+struct Offer {
+    Key key;
+    U actor{}, end{}, low{}, high{};
+};
+struct Document {
+    Key key;
+    U interval{}, confirmation{}, scope{};
+    bool proven{};
+};
+struct Permission {
+    Key key;
+    U interval{}, end{}, grantee{};
+};
+enum class Plane { shared, registry };
+struct Item {
+    EntityId first, second;
+    std::uint16_t mode{};
+    std::uint8_t operation{}, reason{};
+    std::optional<U> effective;
+    U delivered{};
+    bool operator==(const Item&) const = default;
+};
+struct Channel {
+    Index<U, Item> items;
+    U count{};
+};
+class Cursor {
+    friend struct corerpg::psych::detail::Root;
+    std::weak_ptr<const int> session;
+    EntityId actor, scope;
+    Plane plane{};
+    U grant{}, after{}, count{};
+};
+struct Page {
+    std::array<Item, 32> rows{};
+    std::size_t count{};
+    std::optional<Cursor> next;
+};
+struct Changes {
+    std::vector<Key> removed = std::vector<Key>(0);
+    std::optional<Key> added;
+    U effects{}, events{}, tick{};
+};
+struct Ledger {
+    Index<U, Life> lives;
+    Index<Key, U> live, previous;
+    Index<std::pair<Key, U>, U> ends;
+    Index<U, Offer> offers;
+    Index<std::pair<Key, U>, bool> proposals;
+    Index<std::pair<U, U>, bool> expiry;
+    Index<std::pair<U, Key>, bool> intervals;
+    Index<std::pair<U, U>, bool> invitations, declarations;
+    Index<U, Document> claims, seats;
+    Index<U, U> sources;
+    Index<std::pair<Plane, U>, Channel> channels;
+    Index<U, Permission> permissions;
+    Index<std::pair<Key, U>, bool> dependents;
+    Index<U, bool> invalid;
+    // Filter a capability in the requesting principal's own directory,
+    // before probing a global ID or any document index.
+    Index<U, Index<U, bool>> access;
+    bool owns(U actor, U grant) const noexcept {
+        const auto* ids = access.get(actor);
+        return ids && ids->get(grant);
+    }
+    void expose(U actor, U grant, bool add);
+    void record(Plane, U, Item);
+    Index<std::tuple<Key, U, U, U, U>, bool> notices;
+    Index<std::pair<U, U>, bool> corrections;
+    U bytes{}, slots{}, revisions{};
+    void reserve(U amount, U delta = 0) {
+        bytes += amount;
+        ++slots;
+        revisions += delta;
+    }
+    void release(U amount, U delta = 0) {
+        bytes -= amount;
+        --slots;
+        revisions -= delta;
+    }
+    void expire(U);
+    void drop(U);
+    void insert(Key, U);
+    void close(Key, U, Changes&);
+    bool capable(U) const noexcept;
+    void vote(const Timeline&, const Seal&, const AgendaRequest&, const Bond&, Changes&);
+    void transition(const AgendaRequest&, const Vital&, Changes&);
+};
+// Private reservation held only by a serialized dispatcher, never captured.
+// Changing the prefix discards the reservation before any work can commit.
+struct Prepared {
+    AgendaRequest request;
+    Ledger ledger;
+    Changes changes;
+};
+struct Preparation {
+    std::weak_ptr<const int> session;
+    U last{}, tick{}, revision{}, request{}, effects{}, events{};
+    bool started{};
+    std::shared_ptr<const Prepared> held;
+    Preparation() = default;
+    Preparation(const Preparation&) = delete;
+    Preparation& operator=(const Preparation&) = delete;
+    Preparation(Preparation&&) = default;
+    Preparation& operator=(Preparation&&) = default;
+};
+struct Result {
+    TimelineStatus status;
+    U id{};
+    AgendaReceipt receipt{};
+    AgendaWorkBudget charged{0, 0, 0, 0};
+};
+} // namespace bonds
+} // namespace corerpg::psych::detail

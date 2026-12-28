@@ -1,0 +1,48 @@
+Captura de metadatos de la instancia Cloud después de la ejecución
+Sun Dec 27 14:59:09 UTC 2026
+Linux 6.18.64 x86_64
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.7
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+g++ (Debian 14.2.0-19) 14.2.0
+Copyright (C) 2024 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+ldd (Debian GLIBC 2.41-12+deb13u4) 2.41
+cmake version 3.31.6
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+Python 3.12.14
+Architecture:                            x86_64
+CPU(s):                                  3
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+cpu.max 200000 100000
+memory.max 8589934592
+Filesystem de tmpfile() overlay
+BUILD_TESTING:BOOL=ON
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG
+CORERPG_BUILD_CONTENT_JSON:BOOL=OFF
+CORERPG_BUILD_PSYCHOLOGY_BENCHMARK:BOOL=ON
+GoogleTest b514bdc898e2951020cbdca1304b75f5950d1f59
+BASE y HEAD remotos antes de publicar
+10bd5018fddcff0311e31c37b7acac0ea463f750	refs/heads/main
+d414a2c30ada0610d4ecc2d334299a806ef2eb66	refs/heads/ud-03-06-i7
+SHA funcional y árbol de motor de partida
+cc5ccdbd264b6e840d5e3d2a980e52f1bf5d5fa3
+5bb6263ff9ec66e6a4de6df6b04cf6f1d0c26295
+438a080b498ceeac6ac2817fddea925a5311af34
+5647009079834c22ed53bde1fbd4c8da04d4efba
+Huellas del banco y la biblioteca enlazada
+c3a5a4655c701ec0b76c0fdf77afd64eeee552d72ed73976abcd36f1601267f1  /workspace/i7-run/build/tests/corerpg_psychology_benchmark
+50c45bdde7d7137d4c570486941a1d27400e2aa85fcbae219871a13b09fb29e4  /workspace/i7-run/build/libCoreRPG.a
+17f3fc70a351d86d45a58db5347cf17b33e940b0342864a7ceb5a68103b98b63  benchmarks/psychology/benchmark.cpp
+29604b14a43124b8db67513d8ffd73048b64060f21f6413097190d5c6005d931  benchmarks/psychology/p42_scenarios.hpp

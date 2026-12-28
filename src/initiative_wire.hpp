@@ -1,6 +1,8 @@
 #pragma once
 
 #include <corerpg/initiative.hpp>
+#include "adaptation.hpp"
+#include "bond_wire.hpp"
 
 #include <array>
 #include <optional>
@@ -131,7 +133,7 @@ struct Credit {
     std::uint8_t node{};
 };
 using Act = std::variant<Evaluation, Open, Search, Plan, Proposal, Response, Leaf,
-                         Milestone, Close, Withdraw, Cancel, Hypothesis, Review, Credit>;
+                         Milestone, Close, Withdraw, Cancel, Hypothesis, Review, Credit, i7::Link, i7::Bond, i7::Fact>;
 
 // Positions are fixed by the wire table. These values never participate in a
 // public AgendaRequest variant's discriminant.

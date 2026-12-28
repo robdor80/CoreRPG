@@ -1,0 +1,72 @@
+R0 2: 16 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 8: 64 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0 32: 256 individual observations, 8 fingerprints, one checkpoint and one transfer, reservations released, PASS
+R0: CSV y huellas idénticos a REV-01
+R2 advance64 n=40 p50_ns=414656 p95_ns=816621 p99_ns=1123895 max_ns=1123895
+R2 persist n=30 p50_ns=223561562 p95_ns=278622998 p99_ns=390402883 max_ns=390402883
+R2 reload n=30 p50_ns=450107235 p95_ns=568852314 p99_ns=571329793 max_ns=571329793
+R2 rebuild n=30 p50_ns=234719289 p95_ns=266454262 p99_ns=279686933 max_ns=279686933
+R2 3631 identical logical rows and 2 identical hashes, incremental_rss_kib=222080 archive_bytes=21776997, PASS
+n,start,first_valid,final,roots,beliefs,destinations,objectives,active,social_B,typed_B,min_margin,max_root_reserved,max_agenda,lots,i3_edits,advance_peak_KiB,first_save_peak_KiB,restore_peak_KiB,pending_at_limit,free_at_limit
+1000,34851,34979,36259,28323,1500,9439,1999,1999,372238,5617357,11091571,22550719,1651404,40,1280,42620,48620,89504,4916,539
+10000,82851,82979,84259,66755,11000,41250,19999,19999,2234946,15987703,721225,33065065,5258408,40,1280,120200,130384,221912,347,1823
+PASS C07 peak=69504 KiB (67.875000 MiB) limit=262144 KiB margin=192640 KiB phase=i7_probe_enable19 baseline=2092 KiB
+i7_probe_enable18 0 rss_kib=54956 hwm_kib=71468 delta_kib=69376 ns=529959577 requested_bytes=196315174
+p42_admit 0 rss_kib=54956 hwm_kib=71468 delta_kib=69376 ns=576403 requested_bytes=1292308
+i7_probe_enable19 0 rss_kib=55508 hwm_kib=71596 delta_kib=69504 ns=721997289 requested_bytes=214349336
+i7_probe_durable19 0 rss_kib=55524 hwm_kib=71596 delta_kib=69504 ns=77770838 requested_bytes=9414444
+i7_probe_restore19 0 rss_kib=55524 hwm_kib=71596 delta_kib=69504 ns=231580315 requested_bytes=92176730
+i7_probe_capture19 0 rss_kib=55524 hwm_kib=71596 delta_kib=69504 ns=20107257 requested_bytes=3646918
+i7_probe_restore19 1 rss_kib=58048 hwm_kib=71596 delta_kib=69504 ns=239356113 requested_bytes=92176730
+i7_probe_compare19 0 rss_kib=63884 hwm_kib=71596 delta_kib=69504 ns=324271915 requested_bytes=9414444
+p42_bad_restore 0 rss_kib=64108 hwm_kib=71596 delta_kib=69504 ns=23725485 requested_bytes=7759
+p42_verify_rollback 0 rss_kib=64108 hwm_kib=71596 delta_kib=69504 ns=198796085 requested_bytes=853876
+PASS D05 typed: 6874963 B / 67108864 B
+PASS D05 agenda: 2885371 B / 67108864 B
+PASS D05 origins: 5018 B / 33554432 B
+PASS D05 root: 74082789 B / 268435456 B
+PASS C07 archive: 8560568 B / 134217728 B
+Descriptive ordinary advances n=78 p50_ns=100081 p95_ns=264746 p99_ns=408376 max_ns=408376
+Descriptive active advances n=300 p50_ns=89513 p95_ns=297767 p99_ns=547737 max_ns=1364828
+Descriptive aggregate advances n=378 p50_ns=96005 p95_ns=297698 p99_ns=547737 max_ns=1364828
+NOT_RUN contractual percentiles: viability probe without 30+30 pairs
+PASS reopening equivalence: 10 cases, 2 reopenings, 10 historical I6 groups
+Frontier training, production, freight and agenda: (15361, 15600, 24, 10, 29)
+Outcomes: 10 PASS, 0 FAIL, maximum verified wait 37 ticks
+PASS C08 short probe: retained comparison and rejection of truncated image
+FAIL C07 peak=280632 KiB (274.054688 MiB) limit=262144 KiB margin=-18488 KiB phase=i7_probe_enable19 baseline=2096 KiB
+i7_probe_enable18 0 rss_kib=221984 hwm_kib=251684 delta_kib=249588 ns=2469716052 requested_bytes=623247175
+p42_admit 0 rss_kib=221984 hwm_kib=251684 delta_kib=249588 ns=69735566 requested_bytes=84442032
+i7_probe_enable19 0 rss_kib=250920 hwm_kib=282728 delta_kib=280632 ns=3571466374 requested_bytes=715932906
+i7_probe_durable19 0 rss_kib=250936 hwm_kib=282728 delta_kib=280632 ns=363588653 requested_bytes=38249098
+i7_probe_restore19 0 rss_kib=250936 hwm_kib=282728 delta_kib=280632 ns=1150997616 requested_bytes=304585314
+i7_probe_capture19 0 rss_kib=250936 hwm_kib=282728 delta_kib=280632 ns=147453557 requested_bytes=20712121
+i7_probe_restore19 1 rss_kib=250936 hwm_kib=282728 delta_kib=280632 ns=1256205068 requested_bytes=304585314
+i7_probe_compare19 0 rss_kib=264528 hwm_kib=282728 delta_kib=280632 ns=893302722 requested_bytes=38249098
+p42_bad_restore 0 rss_kib=264748 hwm_kib=282728 delta_kib=280632 ns=81570710 requested_bytes=7759
+p42_verify_rollback 0 rss_kib=264748 hwm_kib=282728 delta_kib=280632 ns=574796614 requested_bytes=7096584
+PASS D05 typed: 28593202 B / 67108864 B
+PASS D05 agenda: 14552624 B / 67108864 B
+PASS D05 origins: 5018 B / 33554432 B
+PASS D05 root: 96020008 B / 268435456 B
+PASS C07 archive: 31152514 B / 134217728 B
+Descriptive ordinary advances n=768 p50_ns=154914 p95_ns=300761 p99_ns=658854 max_ns=1511675
+Descriptive active advances n=2877 p50_ns=184034 p95_ns=558288 p99_ns=1260829 max_ns=9906423
+Descriptive aggregate advances n=3645 p50_ns=175213 p95_ns=512453 p99_ns=1159676 max_ns=9906423
+NOT_RUN contractual percentiles: viability probe without 30+30 pairs
+PASS reopening equivalence: 100 cases, 2 reopenings, 100 historical I6 groups
+Frontier training, production, freight and agenda: (81786, 83739, 24, 100, 268)
+FAIL group=4 case=8: no bilateral outcome in recorded events
+FAIL group=4 case=9: no bilateral outcome in recorded events
+FAIL group=5 case=8: no bilateral outcome in recorded events
+FAIL group=5 case=9: no bilateral outcome in recorded events
+FAIL group=6 case=8: no bilateral outcome in recorded events
+FAIL group=6 case=9: no bilateral outcome in recorded events
+FAIL group=7 case=8: no bilateral outcome in recorded events
+FAIL group=7 case=9: no bilateral outcome in recorded events
+FAIL group=8 case=8: no bilateral outcome in recorded events
+FAIL group=8 case=9: no bilateral outcome in recorded events
+FAIL group=9 case=8: no bilateral outcome in recorded events
+FAIL group=9 case=9: no bilateral outcome in recorded events
+Outcomes: 88 PASS, 12 FAIL, maximum verified wait 37 ticks
+PASS C08 short probe: retained comparison and rejection of truncated image

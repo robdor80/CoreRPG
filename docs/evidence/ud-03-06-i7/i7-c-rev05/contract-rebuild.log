@@ -1,0 +1,3 @@
+90db9fffa15b8bddbfc80f7d01717f03cda972b954b8efae87c0f5fed6523842  /workspace/g7-work/contract-measured.bin
+90db9fffa15b8bddbfc80f7d01717f03cda972b954b8efae87c0f5fed6523842  /workspace/g7-work/contract-rebuilt.bin
+PASS: reproducible binary matches the measured conductor byte for byte

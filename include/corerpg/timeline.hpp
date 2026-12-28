@@ -85,6 +85,18 @@ struct AgendaLifecycle {
     bool operator==(const AgendaLifecycle&) const = default;
 };
 
+namespace detail {
+// MSVC checked iterators allocate a proxy even in vector's noexcept move
+// constructor. Use the throwing copy path at both by-value boundaries.
+inline decltype(auto) batch_source(production::Batch& batch) noexcept {
+#if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+    return std::as_const(batch);
+#else
+    return std::move(batch);
+#endif
+}
+} // namespace detail
+
 class AgendaCommitmentStep final {
 public:
     AgendaCommitment operation;
@@ -101,7 +113,7 @@ public:
         return *this;
     }
     void set_effect(const AgendaTransfer& effect) { effect_ = std::make_unique<const Effect>(effect); }
-    void set_batch(production::Batch batch) { effect_ = std::make_unique<const Effect>(std::move(batch)); }
+    void set_batch(production::Batch batch) { effect_ = std::make_unique<const Effect>(detail::batch_source(batch)); }
     [[nodiscard]] const AgendaTransfer* effect() const noexcept {
         return effect_ ? std::get_if<AgendaTransfer>(effect_.get()) : nullptr;
     }

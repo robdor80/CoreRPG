@@ -1,0 +1,4 @@
+[ 96%] Built target CoreRPG
+[ 96%] Building CXX object CMakeFiles/corerpg_psychology_benchmark.dir/benchmarks/psychology/benchmark.cpp.o
+[132%] Linking CXX executable tests/corerpg_psychology_benchmark
+[132%] Built target corerpg_psychology_benchmark

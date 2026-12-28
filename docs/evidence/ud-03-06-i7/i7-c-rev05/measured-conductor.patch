@@ -1,0 +1,132 @@
+--- a/benchmarks/psychology/benchmark.cpp
++++ b/benchmarks/psychology/benchmark.cpp
+@@ -169 +169 @@
+-           bool productive, bool logistical, bool initiative, bool expanded, bool congested) {
++           bool productive, bool logistical, bool initiative, bool expanded) {
+@@ -261 +261 @@
+-        if (expanded) p42::seed(w, people, props, n, congested);
++        if (expanded) p42::seed(w, people, props, n);
+@@ -516,3 +516 @@
+-    const bool observe = argc == 3 && std::string_view(argv[2]) == "p42-r4";
+-    const bool congested = argc == 3 && std::string_view(argv[2]) == "p42-r4-saturation";
+-    const bool partitions = observe || (argc == 3 && std::string_view(argv[2]) == "p42-partitions");
++    const bool partitions = argc == 3 && std::string_view(argv[2]) == "p42-partitions";
+@@ -520 +518 @@
+-    const bool expanded = contractual || partitions || congested || (argc == 3 && std::string_view(argv[2]) == "p42-viability");
++    const bool expanded = contractual || partitions || (argc == 3 && std::string_view(argv[2]) == "p42-viability");
+@@ -535 +533 @@
+-    if ((congested && n != 10000) || (expanded && n != 1000 && n != 10000) || (deep && n != 10000) || (pressure30 && n != 30000))
++    if ((expanded && n != 1000 && n != 10000) || (deep && n != 10000) || (pressure30 && n != 30000))
+@@ -542 +540 @@
+-    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative, expanded, congested);
++    const auto v7 = base(n, s, f, organizations, corrective, productive, logistical, initiative, expanded);
+@@ -1595 +1593 @@
+-                    measure("p42_admit", 0, n / 100, [&] { cases = p42::populate(c, n, congested); });
++                    measure("p42_admit", 0, n / 100, [&] { cases = p42::populate(c, n); });
+@@ -1811,4 +1808,0 @@
+-                    if (congested) {
+-                        p42::verify_saturation(c, case_start);
+-                        return 0;
+-                    }
+@@ -1878 +1872 @@
+-                                return p42::partitions(image, settings, seal, cases, case_start, observe) ? 0 : 1;
++                                return p42::partitions(image, settings, seal, cases, case_start) ? 0 : 1;
+--- a/benchmarks/psychology/p42_scenarios.hpp
++++ b/benchmarks/psychology/p42_scenarios.hpp
+@@ -22,3 +22 @@
+-EntityId room(U group, bool congested = false) {
+-    return congested ? meeting_room : rooms.at(group / (initiatives::max_open_scope / 4));
+-}
++EntityId room(U group) { return rooms.at(group / (initiatives::max_open_scope / 4)); }
+@@ -31 +29 @@
+-          std::span<const typed::InitialProperty> properties, U population, bool congested) {
++          std::span<const typed::InitialProperty> properties, U population) {
+@@ -35,2 +33,2 @@
+-        if (group && room(group, congested) != room(group - 1, congested))
+-            people.push_back({room(group, congested), person, typed::Lifecycle::active, properties});
++        if (group && room(group) != room(group - 1))
++            people.push_back({room(group), person, typed::Lifecycle::active, properties});
+@@ -57,2 +55,2 @@
+-                (void)world.learn_fact(actor, FactKey{room(group, congested)});
+-                (void)world.learn_fact(peer, FactKey{room(group, congested)});
++                (void)world.learn_fact(actor, FactKey{room(group)});
++                (void)world.learn_fact(peer, FactKey{room(group)});
+@@ -147 +145 @@
+-std::vector<Scenario> populate(Campaign& campaign, U population, bool congested) {
++std::vector<Scenario> populate(Campaign& campaign, U population) {
+@@ -218 +216 @@
+-                entry.first = stimulus(actor, actor, entry.peer, training_tick + 4, 1, room(group, congested), true);
++                entry.first = stimulus(actor, actor, entry.peer, training_tick + 4, 1, room(group), true);
+@@ -220 +218 @@
+-                    scenario == 8 ? 1 : 2, room(group, congested), true);
++                    scenario == 8 ? 1 : 2, room(group), true);
+@@ -227,23 +224,0 @@
+-void verify_saturation(const Campaign& campaign, U first) {
+-    const auto& timeline = BondRoot::inspect(campaign).timeline;
+-    U accepted{}, rejected{};
+-    for (U id = first; id <= campaign.last_agenda_id(); ++id) {
+-        const auto* record = timeline.find(id);
+-        const auto* opening = i6::get<i6::Open>(record);
+-        if (!opening || opening->rule != 12) continue;
+-        check(opening->scope == meeting_room.value());
+-        const auto expected = accepted < initiatives::max_open_scope ? TimedState::accepted : TimedState::rejected;
+-        std::cerr << "R4_SCOPE " << id << ' ' << record->request.actor.value() << ' ' << opening->scope
+-                  << ' ' << opening->episode << ' ' << unsigned(record->receipt.state) << '\n';
+-        check(record->receipt.state == expected);
+-        if (expected == TimedState::accepted) {
+-            check(campaign.project(record->request.actor, id).has_value());
+-            ++accepted;
+-        } else {
+-            check(!campaign.project(record->request.actor, id));
+-            ++rejected;
+-        }
+-    }
+-    check(accepted == 16 && rejected == 24);
+-}
+-
+@@ -356 +331 @@
+-                const std::vector<Scenario>& cases, U first, bool observe) {
++                const std::vector<Scenario>& cases, U first) {
+@@ -360,5 +335 @@
+-    for (unsigned variant : {0, 1, 2, 3, 4}) {
+-        if (!observe && variant == 4) break;
+-        const auto batch = std::array<unsigned, 5>{64, 1, 7, 0, 64}[variant];
+-        const bool queries = observe && variant != 0;
+-        U observations = 0, deliveries = 0, budget_stops = 0;
++    for (unsigned batch : {64, 1, 7, 0}) {
+@@ -372,9 +342,0 @@
+-                if (queries) {
+-                    const auto& sample = cases[step % cases.size()];
+-                    const auto watcher = step % 2 ? sample.actor : donor;
+-                    if (watcher == donor) check(!state.activity(watcher, sample.actor));
+-                    else (void)state.activity(watcher, sample.actor);
+-                    (void)state.recall(watcher, watcher);
+-                    (void)state.coverage(watcher, sample.seat);
+-                    ++observations;
+-                }
+@@ -382,9 +343,0 @@
+-                if (observe) {
+-                    if (const auto pending = state.pending()) {
+-                        ++deliveries;
+-                        std::cerr << "R4_RECEIPT " << variant << ' ' << step << ' '
+-                                  << pending->terminal.request.key.id << ' ' << pending->cursor.recipient
+-                                  << ' ' << pending->recipient.value() << '\n';
+-                    }
+-                    budget_stops += result.more;
+-                }
+@@ -407 +360 @@
+-                if (variant == 0) at_offer = pending;
++                if (batch == 64) at_offer = pending;
+@@ -410 +363 @@
+-                if (variant != 0) {
++                if (batch != 64) {
+@@ -417 +370 @@
+-        if (variant == 0) reference = final;
++        if (batch == 64) reference = final;
+@@ -422,6 +374,0 @@
+-        if (observe) {
+-            check(!state.pending());
+-            std::cerr << "R4_VARIANT " << variant << ' ' << batch << ' ' << observations << ' ' << deliveries
+-                      << ' ' << budget_stops << ' ' << (final == reference) << '\n';
+-            if (variant == 4) check(observations && budget_stops);
+-        }

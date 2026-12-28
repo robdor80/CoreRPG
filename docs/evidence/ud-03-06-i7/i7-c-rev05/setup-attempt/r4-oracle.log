@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/workspace/corerpg-g7/docs/evidence/ud-03-06-i7/i7-c-rev05/report-r4.py", line 56, in <module>
+    main(Path(sys.argv[1]))
+  File "/workspace/corerpg-g7/docs/evidence/ud-03-06-i7/i7-c-rev05/report-r4.py", line 12, in main
+    assert path.with_suffix(".exit").read_text().strip() == "0", path
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: docs/evidence/ud-03-06-i7/i7-c-rev05/r4/1000

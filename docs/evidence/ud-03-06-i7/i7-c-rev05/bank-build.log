@@ -1,0 +1,213 @@
+[  0%] Building CXX object CMakeFiles/CoreRPG.dir/src/timeline.cpp.o
+[  3%] Building CXX object CMakeFiles/CoreRPG.dir/src/agenda.cpp.o
+[  3%] Building CXX object CMakeFiles/CoreRPG.dir/src/activity.cpp.o
+In file included from /workspace/corerpg-g7/src/activity.cpp:4:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[  6%] Building CXX object CMakeFiles/CoreRPG.dir/src/logistics.cpp.o
+[  6%] Building CXX object CMakeFiles/CoreRPG.dir/src/initiative_wire.cpp.o
+[  9%] Building CXX object CMakeFiles/CoreRPG.dir/src/initiative_plan.cpp.o
+[  9%] Building CXX object CMakeFiles/CoreRPG.dir/src/initiative_campaign.cpp.o
+[ 12%] Building CXX object CMakeFiles/CoreRPG.dir/src/adaptation_campaign.cpp.o
+In file included from /workspace/corerpg-g7/src/initiative_campaign.cpp:3:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 12%] Building CXX object CMakeFiles/CoreRPG.dir/src/bond_wire.cpp.o
+In file included from /usr/include/x86_64-linux-gnu/c++/14/bits/c++allocator.h:33,
+                 from /usr/include/c++/14/bits/allocator.h:46,
+                 from /usr/include/c++/14/vector:63,
+                 from /workspace/corerpg-g7/include/corerpg/initiative.hpp:9,
+                 from /workspace/corerpg-g7/src/initiative_wire.hpp:3,
+                 from /workspace/corerpg-g7/src/initiative_agenda.hpp:3,
+                 from /workspace/corerpg-g7/src/bond_wire.cpp:1:
+In member function 'void std::__new_allocator<_Tp>::deallocate(_Tp*, size_type) [with _Tp = unsigned char]',
+    inlined from 'constexpr void std::allocator< <template-parameter-1-1> >::deallocate(_Tp*, std::size_t) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/allocator.h:208:35,
+    inlined from 'static constexpr void std::allocator_traits<std::allocator<_Up> >::deallocate(allocator_type&, pointer, size_type) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/alloc_traits.h:550:23,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::_M_realloc_append(_Args&& ...)::_Guard::~_Guard() [with _Args = {unsigned char}; _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/vector.tcc:616:18,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::_M_realloc_append(_Args&& ...) [with _Args = {unsigned char}; _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/vector.tcc:688:7,
+    inlined from 'constexpr std::vector<_Tp, _Alloc>::reference std::vector<_Tp, _Alloc>::emplace_back(_Args&& ...) [with _Args = {unsigned char}; _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/vector.tcc:123:21,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::push_back(value_type&&) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:1301:21,
+    inlined from 'void corerpg::detail::i7::{anonymous}::write(Bytes&, corerpg::detail::i7::U, unsigned int)' at /workspace/corerpg-g7/src/bond_wire.cpp:8:22,
+    inlined from 'corerpg::detail::i7::{anonymous}::Bytes corerpg::detail::i7::body(const Fact&)' at /workspace/corerpg-g7/src/bond_wire.cpp:88:10:
+/usr/include/c++/14/bits/new_allocator.h:172:33: warning: 'void operator delete(void*, std::size_t)' called on pointer '<unknown>' with nonzero offset [1, 9223372036854775807] [-Wfree-nonheap-object]
+  172 |         _GLIBCXX_OPERATOR_DELETE(_GLIBCXX_SIZED_DEALLOC(__p, __n));
+      |                                 ^
+In member function '_Tp* std::__new_allocator<_Tp>::allocate(size_type, const void*) [with _Tp = unsigned char]',
+    inlined from 'constexpr _Tp* std::allocator< <template-parameter-1-1> >::allocate(std::size_t) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/allocator.h:196:40,
+    inlined from 'static constexpr _Tp* std::allocator_traits<std::allocator<_Up> >::allocate(allocator_type&, size_type) [with _Tp = unsigned char]' at /usr/include/c++/14/bits/alloc_traits.h:515:28,
+    inlined from 'constexpr std::_Vector_base<_Tp, _Alloc>::pointer std::_Vector_base<_Tp, _Alloc>::_M_allocate(std::size_t) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/stl_vector.h:380:33,
+    inlined from 'constexpr void std::vector<_Tp, _Alloc>::reserve(size_type) [with _Tp = unsigned char; _Alloc = std::allocator<unsigned char>]' at /usr/include/c++/14/bits/vector.tcc:79:33,
+    inlined from 'corerpg::detail::i7::{anonymous}::Bytes corerpg::detail::i7::body(const Fact&)' at /workspace/corerpg-g7/src/bond_wire.cpp:87:16:
+/usr/include/c++/14/bits/new_allocator.h:151:55: note: returned from 'void* operator new(std::size_t)'
+  151 |         return static_cast<_Tp*>(_GLIBCXX_OPERATOR_NEW(__n * sizeof(_Tp)));
+      |                                                       ^
+[ 16%] Building CXX object CMakeFiles/CoreRPG.dir/src/bond_campaign.cpp.o
+[ 19%] Building CXX object CMakeFiles/CoreRPG.dir/src/organization.cpp.o
+[ 19%] Building CXX object CMakeFiles/CoreRPG.dir/src/continuity.cpp.o
+[ 22%] Building CXX object CMakeFiles/CoreRPG.dir/src/autonomy.cpp.o
+[ 22%] Building CXX object CMakeFiles/CoreRPG.dir/src/autonomy_campaign.cpp.o
+[ 25%] Building CXX object CMakeFiles/CoreRPG.dir/src/psychology.cpp.o
+In file included from /workspace/corerpg-g7/src/autonomy_campaign.cpp:2:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 25%] Building CXX object CMakeFiles/CoreRPG.dir/src/memory.cpp.o
+[ 29%] Building CXX object CMakeFiles/CoreRPG.dir/src/physiology.cpp.o
+In file included from /workspace/corerpg-g7/include/corerpg/context_builder.hpp:3,
+                 from /workspace/corerpg-g7/src/physiology.cpp:3:
+/workspace/corerpg-g7/include/corerpg/visibility.hpp: In member function 'bool corerpg::ObserverView::knows(corerpg::EntityId) const':
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   66 |     [[nodiscard]] bool knows(EntityId entity) const noexcept { return find({entity}) != nullptr; }
+      |                                                                       ~~~~^~~~~~~~~~
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 29%] Building CXX object CMakeFiles/CoreRPG.dir/src/social.cpp.o
+[ 32%] Building CXX object CMakeFiles/CoreRPG.dir/src/social_view.cpp.o
+In file included from /workspace/corerpg-g7/include/corerpg/context_builder.hpp:3,
+                 from /workspace/corerpg-g7/src/social_view.cpp:2:
+/workspace/corerpg-g7/include/corerpg/visibility.hpp: In member function 'bool corerpg::ObserverView::knows(corerpg::EntityId) const':
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   66 |     [[nodiscard]] bool knows(EntityId entity) const noexcept { return find({entity}) != nullptr; }
+      |                                                                       ~~~~^~~~~~~~~~
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 32%] Building CXX object CMakeFiles/CoreRPG.dir/src/psychology_campaign.cpp.o
+[ 35%] Building CXX object CMakeFiles/CoreRPG.dir/src/psychology_persistence.cpp.o
+In file included from /workspace/corerpg-g7/src/psychology_campaign.cpp:3:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 38%] Building CXX object CMakeFiles/CoreRPG.dir/src/commitment.cpp.o
+[ 38%] Building CXX object CMakeFiles/CoreRPG.dir/src/temporal.cpp.o
+[ 41%] Building CXX object CMakeFiles/CoreRPG.dir/src/agenda_persistence.cpp.o
+[ 41%] Building CXX object CMakeFiles/CoreRPG.dir/src/typed_schema.cpp.o
+[ 45%] Building CXX object CMakeFiles/CoreRPG.dir/src/typed_state.cpp.o
+In file included from /workspace/corerpg-g7/src/typed_state.cpp:10:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 45%] Building CXX object CMakeFiles/CoreRPG.dir/src/composite_effects.cpp.o
+In file included from /workspace/corerpg-g7/src/world_validation_internal.hpp:3,
+                 from /workspace/corerpg-g7/src/composite_effects.cpp:7:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 48%] Building CXX object CMakeFiles/CoreRPG.dir/src/typed_persistence.cpp.o
+[ 48%] Building CXX object CMakeFiles/CoreRPG.dir/src/history.cpp.o
+/workspace/corerpg-g7/src/history.cpp: In static member function 'static corerpg::HistoryStatus corerpg::HistoryPersistence::decode_manifest(std::span<const unsigned char>, corerpg::HistoryArchive&, corerpg::HistoryLimits)':
+/workspace/corerpg-g7/src/history.cpp:200:13: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+  200 |             for(auto r:s.ids)all.push_back(r);a.segments_.push_back(std::move(s));}
+      |             ^~~
+/workspace/corerpg-g7/src/history.cpp:200:47: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+  200 |             for(auto r:s.ids)all.push_back(r);a.segments_.push_back(std::move(s));}
+      |                                               ^
+/workspace/corerpg-g7/src/history.cpp: In static member function 'static corerpg::HistoryPage corerpg::HistoryPersistence::query(const corerpg::HistoryArchive&, corerpg::EntityId, corerpg::{anonymous}::U, corerpg::HistoryLimits, corerpg::HistoryFault)':
+/workspace/corerpg-g7/src/history.cpp:409:17: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+  409 |                 for(const auto& k:s.facts.knowledge)if(k.observer.value()==id)fact.knowledge.push_back(k);page.facts.push_back(std::move(fact));}}
+      |                 ^~~
+/workspace/corerpg-g7/src/history.cpp:409:107: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+  409 |                 for(const auto& k:s.facts.knowledge)if(k.observer.value()==id)fact.knowledge.push_back(k);page.facts.push_back(std::move(fact));}}
+      |                                                                                                           ^~~~
+[ 51%] Building CXX object CMakeFiles/CoreRPG.dir/src/campaign_persistence.cpp.o
+[ 54%] Building CXX object CMakeFiles/CoreRPG.dir/src/action.cpp.o
+[ 54%] Building CXX object CMakeFiles/CoreRPG.dir/src/content_compatibility.cpp.o
+[ 58%] Building CXX object CMakeFiles/CoreRPG.dir/src/content_catalog.cpp.o
+[ 58%] Building CXX object CMakeFiles/CoreRPG.dir/src/content_diagnostic.cpp.o
+[ 61%] Building CXX object CMakeFiles/CoreRPG.dir/src/content_id.cpp.o
+[ 61%] Building CXX object CMakeFiles/CoreRPG.dir/src/procedural.cpp.o
+[ 64%] Building CXX object CMakeFiles/CoreRPG.dir/src/procedural_origin.cpp.o
+[ 64%] Building CXX object CMakeFiles/CoreRPG.dir/src/procedural_admission.cpp.o
+In file included from /workspace/corerpg-g7/src/world_validation_internal.hpp:3,
+                 from /workspace/corerpg-g7/src/procedural_admission.cpp:2:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+In file included from /workspace/corerpg-g7/include/corerpg/typed_schema.hpp:9,
+                 from /workspace/corerpg-g7/include/corerpg/typed_state.hpp:3,
+                 from /workspace/corerpg-g7/src/typed_state_internal.hpp:3,
+                 from /workspace/corerpg-g7/src/procedural_origin_internal.hpp:3,
+                 from /workspace/corerpg-g7/src/procedural_origin.cpp:1:
+In function 'constexpr std::__optional_eq_t<_Tp, _Up> std::operator==(const optional<_Tp>&, const optional<_Up>&) [with _Tp = long unsigned int; _Up = long unsigned int]',
+    inlined from 'corerpg::PersistenceStatus corerpg::typed::detail::validate_origins(const State&, uint64_t, std::span<const corerpg::PopulationRecord>, std::span<const corerpg::PopulationMembership>, const void*, OriginBindingLookup)' at /workspace/corerpg-g7/src/procedural_origin.cpp:690:64:
+/usr/include/c++/14/optional:1236:25: warning: '*(std::_Optional_payload_base<long unsigned int>::_Storage<long unsigned int, true>*)((char*)&total + offsetof(const std::optional<long unsigned int>,std::optional<long unsigned int>::<unnamed>.std::_Optional_base<long unsigned int, true, true>::<unnamed>)).std::_Optional_payload_base<long unsigned int>::_Storage<long unsigned int, true>::_M_value' may be used uninitialized [-Wmaybe-uninitialized]
+ 1236 |              && (!__lhs || *__lhs == *__rhs);
+      |                 ~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/procedural_origin.cpp: In function 'corerpg::PersistenceStatus corerpg::typed::detail::validate_origins(const State&, uint64_t, std::span<const corerpg::PopulationRecord>, std::span<const corerpg::PopulationMembership>, const void*, OriginBindingLookup)':
+/workspace/corerpg-g7/src/procedural_origin.cpp:686:24: note: '*(std::_Optional_payload_base<long unsigned int>::_Storage<long unsigned int, true>*)((char*)&total + offsetof(const std::optional<long unsigned int>,std::optional<long unsigned int>::<unnamed>.std::_Optional_base<long unsigned int, true, true>::<unnamed>)).std::_Optional_payload_base<long unsigned int>::_Storage<long unsigned int, true>::_M_value' was declared here
+  686 |             const auto total = group != populations.end() && group->group == record->entity
+      |                        ^~~~~
+[ 67%] Building CXX object CMakeFiles/CoreRPG.dir/src/entity_structure.cpp.o
+[ 67%] Building CXX object CMakeFiles/CoreRPG.dir/src/inspector.cpp.o
+[ 70%] Building CXX object CMakeFiles/CoreRPG.dir/src/knowledge.cpp.o
+In file included from /workspace/corerpg-g7/src/knowledge.cpp:3:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+In file included from /workspace/corerpg-g7/src/world_validation_internal.hpp:3,
+                 from /workspace/corerpg-g7/src/inspector.cpp:4:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 74%] Building CXX object CMakeFiles/CoreRPG.dir/src/visibility.cpp.o
+In file included from /workspace/corerpg-g7/src/visibility.cpp:1:
+/workspace/corerpg-g7/include/corerpg/visibility.hpp: In member function 'bool corerpg::ObserverView::knows(corerpg::EntityId) const':
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   66 |     [[nodiscard]] bool knows(EntityId entity) const noexcept { return find({entity}) != nullptr; }
+      |                                                                       ~~~~^~~~~~~~~~
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+In file included from /workspace/corerpg-g7/src/visibility.cpp:4:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 74%] Building CXX object CMakeFiles/CoreRPG.dir/src/context_builder.cpp.o
+In file included from /workspace/corerpg-g7/include/corerpg/context_builder.hpp:3,
+                 from /workspace/corerpg-g7/src/context_builder.cpp:1:
+/workspace/corerpg-g7/include/corerpg/visibility.hpp: In member function 'bool corerpg::ObserverView::knows(corerpg::EntityId) const':
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   66 |     [[nodiscard]] bool knows(EntityId entity) const noexcept { return find({entity}) != nullptr; }
+      |                                                                       ~~~~^~~~~~~~~~
+/workspace/corerpg-g7/include/corerpg/visibility.hpp:66:75: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 77%] Building CXX object CMakeFiles/CoreRPG.dir/src/population.cpp.o
+[ 77%] Building CXX object CMakeFiles/CoreRPG.dir/src/semantic_version.cpp.o
+[ 80%] Building CXX object CMakeFiles/CoreRPG.dir/src/simulation.cpp.o
+[ 80%] Building CXX object CMakeFiles/CoreRPG.dir/src/version_requirement.cpp.o
+[ 83%] Building CXX object CMakeFiles/CoreRPG.dir/src/random.cpp.o
+[ 83%] Building CXX object CMakeFiles/CoreRPG.dir/src/random_streams.cpp.o
+[ 87%] Building CXX object CMakeFiles/CoreRPG.dir/src/persistence.cpp.o
+[ 90%] Building CXX object CMakeFiles/CoreRPG.dir/src/rule_check.cpp.o
+In file included from /workspace/corerpg-g7/src/world_validation_internal.hpp:3,
+                 from /workspace/corerpg-g7/src/persistence.cpp:8:
+/workspace/corerpg-g7/src/knowledge_internal.hpp: In function 'bool corerpg::detail::known_entity(std::span<const corerpg::KnowledgeRecord>, corerpg::EntityId)':
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::relation_kind' [-Wmissing-field-initializers]
+   36 |     return find_fact(records, {entity}) != nullptr;
+      |            ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/workspace/corerpg-g7/src/knowledge_internal.hpp:36:21: warning: missing initializer for member 'corerpg::FactKey::target' [-Wmissing-field-initializers]
+[ 90%] Building CXX object CMakeFiles/CoreRPG.dir/src/resource_kind.cpp.o
+[ 93%] Building CXX object CMakeFiles/CoreRPG.dir/src/roll_action.cpp.o
+[ 93%] Building CXX object CMakeFiles/CoreRPG.dir/src/version.cpp.o
+[ 96%] Building CXX object CMakeFiles/CoreRPG.dir/src/world_state.cpp.o
+[ 96%] Linking CXX static library libCoreRPG.a
+[ 96%] Built target CoreRPG
+[ 96%] Building CXX object CMakeFiles/corerpg_psychology_benchmark.dir/benchmarks/psychology/benchmark.cpp.o
+[100%] Linking CXX executable tests/corerpg_psychology_benchmark
+[100%] Built target corerpg_psychology_benchmark

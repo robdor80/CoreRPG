@@ -1,0 +1,20 @@
+TIME19 H1 / isolated preflight / seed 3505
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+cmake version 3.31.6
+Python 3.12.14
+BUILD_TESTING:BOOL=TRUE
+CMAKE_BUILD_TYPE:STRING=Debug
+CORERPG_BUILD_CONTENT_JSON:BOOL=TRUE
+0fdf16925ef6171acc6f4f65c13d134ffd043df3
+PASS TIME18 fixture generator transcript identical to REV-01
+PASS H1 write / origins match REV-01 / scenarios 13
+Core CRC32C x2, old reader unsupported_version, unchanged writer PASS 33
+PASS fresh process / frames, exact+conflicting retries, C08 branches 33 20 160
+PASS 65 offers / private plan 64+1 / cut and retry
+PASS authority, exact dependency sets, shared interval, unrelated opening, reversible, 4 preparation faults
+PASS caller agenda 1346/1345 and 5151/5150, D05, IDs, revisions, final control
+PASS private reality 15 / scoped notice 23 / separate close 26, historical policy mismatch
+PASS CRC-correct rejects, including partial state with known digest 31
+PASS independent raw agenda, complete vital records, typed diff, reserves and revisions 33
+6c80d4b10a2e74f34475de163c60ac268815c9a58422e1726376a2526d5e38cf  h1.csv

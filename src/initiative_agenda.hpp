@@ -85,6 +85,8 @@ inline const AgendaRecord* replenishment_for(const Timeline& timeline, const Age
 }
 
 inline AgendaClass priority(const Act& act) noexcept {
+    if (std::holds_alternative<i7::Bond>(act) || std::holds_alternative<i7::Fact>(act)) return AgendaClass::control;
+    if (const auto* link = std::get_if<i7::Link>(&act)) return i7::priority(*link);
     if (std::holds_alternative<Evaluation>(act) || std::holds_alternative<Search>(act) ||
         std::holds_alternative<Response>(act)) return AgendaClass::decision;
     if (std::holds_alternative<Withdraw>(act) || std::holds_alternative<Cancel>(act))
@@ -102,7 +104,9 @@ inline bool request_valid(const AgendaRequest& request, const Act& act, U last) 
     };
     return std::visit([&](const auto& value) {
         using T = std::decay_t<decltype(value)>;
-        if constexpr (std::is_same_v<T, Evaluation> || std::is_same_v<T, Open>)
+        if constexpr (std::is_same_v<T, i7::Bond> || std::is_same_v<T, i7::Fact>) return i7::valid(value,request,last);
+        else if constexpr (std::is_same_v<T, i7::Link>) return i7::valid(value, request);
+        else if constexpr (std::is_same_v<T, Evaluation> || std::is_same_v<T, Open>)
             return entity(value.scope) && entity(value.object) && cause(value.episode) &&
                 request.key.due < value.end;
         else {
@@ -146,6 +150,11 @@ struct Work {
 };
 
 inline Work work(const Timeline& timeline, const AgendaRecord* basis) noexcept {
+    if (const auto* link = get<i7::Link>(basis); link && link->kind == i7::Kind::resume) {
+        const auto* source = timeline.find(link->origin);
+        if (!source || source->request.causes.size() != 1) return {};
+        basis = timeline.find(source->request.causes.front().id);
+    }
     const AgendaRecord* proposal = nullptr;
     if (const auto* response = get<Response>(basis)) {
         proposal = timeline.find(response->proposal);

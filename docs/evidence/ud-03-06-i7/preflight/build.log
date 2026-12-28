@@ -1,0 +1,23 @@
+[  3%] Built target gtest
+[  9%] Built target gtest_main
+[ 93%] Built target CoreRPG
+[100%] Built target corerpg_initiative_wire_tests
+[ 96%] Built target CoreRPG
+[ 96%] Building CXX object tests/CMakeFiles/corerpg_initiative_process.dir/initiative_process.cpp.o
+[100%] Linking CXX executable corerpg_initiative_process
+[100%] Built target corerpg_initiative_process
+[ 96%] Built target CoreRPG
+[100%] Building CXX object tests/CMakeFiles/corerpg_psychology_allocation.dir/psychology_allocation.cpp.o
+[100%] Linking CXX executable corerpg_psychology_allocation
+[100%] Built target corerpg_psychology_allocation
+[  2%] Built target gtest
+[  8%] Built target gtest_main
+[ 88%] Built target CoreRPG
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/activity_test.cpp.o
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/continuity_test.cpp.o
+[ 88%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/logistics_test.cpp.o
+[ 91%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/organization_test.cpp.o
+[ 94%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/physiology_test.cpp.o
+[ 97%] Building CXX object tests/CMakeFiles/corerpg_physiology_tests.dir/production_test.cpp.o
+[100%] Linking CXX executable corerpg_physiology_tests
+[100%] Built target corerpg_physiology_tests

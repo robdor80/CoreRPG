@@ -1,0 +1,23 @@
+10bd5018fddcff0311e31c37b7acac0ea463f750
+production::Batch          72 8
+AgendaCommitmentStep       112 8
+AgendaRequest              304 8
+AgendaRecord               360 8
+Timeline                   1176 8
+CampaignArchiveSnapshot    544 8
+CampaignPersistence        1 1
+psych::Campaign            8 8
+psych::Migration           88 8
+psych::Policy              888 8
+c3f746bff7b875b327de164930bd3ea194f620cd
+production::Batch          72 8
+AgendaCommitmentStep       112 8
+AgendaRequest              304 8
+AgendaRecord               360 8
+Timeline                   1176 8
+CampaignArchiveSnapshot    544 8
+CampaignPersistence        1 1
+psych::Campaign            8 8
+psych::Migration           88 8
+psych::Policy              888 8
+Selected sizes, alignments and setter signature match on this platform

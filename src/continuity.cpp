@@ -327,7 +327,7 @@ bool detail::organizational::supervised_available(const Root &root, U assignment
 }
 
 std::optional<U> Root::continuity_transition(const Block &b, Organization &state,
-    const AgendaRequest &r, std::optional<U> replay) const {
+    const AgendaRequest &r, std::optional<U> replay, bool inherited) const {
     const auto &rules = *b.policy->organization_rules;
     const auto &a = std::get<Payload>(r.payload).act();
     const auto actor = r.actor;
@@ -336,7 +336,7 @@ std::optional<U> Root::continuity_transition(const Block &b, Organization &state
     const auto *p = post(rules, a.scope);
     const auto *config = continuity_for(rules, a.scope);
     const auto can = [&](EntityId where, Power power, EntityId target = {}) {
-        return has_organization_authority(b, state, actor, where, power, a.grant, tick, target);
+        return has_organization_authority(b, organization, actor, where, power, a.grant, tick, target, inherited);
     };
     const auto known = [&](U event, Op op) {
         return past(timeline.find(event), r) ? accepted(timeline, event, op) : nullptr;

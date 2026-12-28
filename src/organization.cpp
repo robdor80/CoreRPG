@@ -1,4 +1,6 @@
+#include "adaptation_internal.hpp"
 #include "initiative_agenda.hpp"
+#include "agenda_internal.hpp"
 #include "organization_internal.hpp"
 
 #include <algorithm>
@@ -223,9 +225,12 @@ void detail::describe_organizations(Bytes &out, const Policy &policy) {
 }
 
 bool Root::has_organization_authority(const Block &b, const Organization &state, EntityId actor,
-                                      EntityId where, OrgPermission power, U grant, U tick, EntityId target) const {
+                                      EntityId where, OrgPermission power, U grant, U tick, EntityId target,
+                                      bool inherited) const {
     const auto &rules = *b.policy->organization_rules;
-    if (!actor.is_valid() || !unit(rules, where)) return false;
+    // The seal records lifecycle at the cut. For earlier acts the pack
+    // attests historical policy, and authority still follows the I3 prefix.
+    if (!actor.is_valid() || !unit(rules, where) || (!inherited && !capable(actor))) return false;
     const auto mask = static_cast<U>(power);
     if (rules.avoid_supervision && target.is_valid() && actor != target &&
         (power == OrgPermission::command || power == OrgPermission::career)) {
@@ -234,12 +239,23 @@ bool Root::has_organization_authority(const Block &b, const Organization &state,
             if (get(state.relationships, relationship(actor, target, scope->id))) return false;
     }
     for (unsigned depth = 0; grant && depth < max_depth; ++depth) {
+        if (seal) {
+            if (!ledger.owns(actor.value(), grant) || ledger.invalid.get(grant))
+                return false;
+            if (const auto* dependency = ledger.permissions.get(grant)) {
+                const auto* live = ledger.live.get(dependency->key);
+                if (!live || *live != dependency->interval ||
+                    !ledger.capable(dependency->key.low) || !ledger.capable(dependency->key.high))
+                    return false;
+            }
+        }
         const auto *entry = timeline.find(grant);
         const auto *a = accepted(timeline, grant, Op::delegate);
         if (!a || a->subject != actor || !inside(rules, where, a->scope) || !(a->value & mask) ||
             !during(a->window, tick) || get(state.closed, grant) || (a->target.is_valid() && a->target != target))
             return false;
         actor = entry->request.actor;
+        if (!inherited && !capable(actor)) return false;
         grant = a->grant;
     }
     if (grant) return false;
@@ -260,12 +276,12 @@ bool Root::organization_available(const Block &b, EntityId actor, const Post &p,
         during(duty(timeline, get(organization.absences, actor)).window, tick) || (check_busy && busy(actor)))
         return false;
     if (p.capacity.empty()) return true;
-    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick);
+    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick, adaptation ? this : nullptr);
     return capacity && capacity->score >= p.minimum_capacity;
 }
 
 std::optional<U> Root::organization_transition(const Block &b, Organization &state, const AgendaRequest &request,
-                                                std::optional<U> replay) const {
+                                                std::optional<U> replay, bool inherited, const Campaign *live) const {
     const auto &rules = *b.policy->organization_rules;
     const auto &a = std::get<Payload>(request.payload).act();
     const auto tick = request.key.due;
@@ -280,7 +296,7 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         (!replay && (!active(world, actor) || !rules.policy(world, actor, a, tick))))
         return {};
     const auto can = [&](OrgPermission power, EntityId person = {}) {
-        return has_organization_authority(b, state, actor, where, power, a.grant, tick, person);
+        return has_organization_authority(b, organization, actor, where, power, a.grant, tick, person, inherited);
     };
     const auto known = [&](U event, Op op) -> const Act * {
         const auto *prior = timeline.find(event);
@@ -296,6 +312,41 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
             during(duty(timeline, get(state.absences, person)).window, tick) ||
             (!replay && ((check_busy && busy(person)) ||
                 !organization_available(b, person, p, tick, false)))) return false;
+        // Filter candidates before I3 ranks them. A credential is necessary
+        // but cannot stand in for the entrant's own knowledge or permission.
+        if (live && adaptation && p.automatic_work && p.team_posts.empty() &&
+            (a.operation == Op::review || a.operation == Op::resume_work)) {
+            const auto& ai = *b.policy->autonomy_rules;
+            if (player_controlled(person)) return false;
+            const auto job = get(state.jobs, get(state.orders, p.id));
+            const auto* progress = timeline.commitment(job);
+            const auto* prior = adapt::procedure(*b.policy, timeline.find(job));
+            const auto permitted = [&](const autonomy::Procedure& candidate) {
+                const auto view = live->project_decision(person, candidate.action);
+                if (view.count != 1 || tick < view.candidates[0].begin || tick >= view.candidates[0].end)
+                    return false;
+                auto option = view.candidates[0];
+                if (progress && progress->participant == person && a.operation == Op::review)
+                    option.gates.commitments = true;
+                if (!option.gates.allow() || !ai.permit(world, person, option.key, tick)) return false;
+                const auto it = occupations.find(person);
+                auto place = it == occupations.end() ? EntityId{} : it->second.location;
+                if (!place.is_valid() && ai.initial_site) place = ai.initial_site(person);
+                return !candidate.site.is_valid() || place == (candidate.transit ? candidate.origin : candidate.site);
+            };
+            const auto matches = [&](const autonomy::Procedure& candidate) {
+                if (a.operation == Op::resume_work) return candidate.action == a.value && permitted(candidate);
+                if (!prior || !progress || progress->state == CommitmentState::completed ||
+                    progress->cursor < unsigned(bool(prior->transit))) return candidate.action == p.action && permitted(candidate);
+                const auto offset = progress->cursor - unsigned(bool(prior->transit));
+                return offset < prior->stages.size() && !candidate.transit && !candidate.automated &&
+                    candidate.site == prior->site && candidate.equipment == prior->equipment &&
+                    candidate.recipe_version == prior->recipe_version && candidate.pattern == prior->pattern &&
+                    candidate.contact == prior->contact && candidate.participants == prior->participants &&
+                    std::ranges::equal(candidate.stages, std::span{prior->stages}.subspan(offset)) && permitted(candidate);
+            };
+            if (!std::ranges::any_of(ai.procedures, matches)) return false;
+        }
         const auto prior = duty(timeline, get(state.duties, person));
         const auto *source = act_of(timeline.find(prior.event));
         return !during(prior.window, tick) || !source || source->scope == p.id ||
@@ -368,7 +419,7 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         return checkpoint->receipt.intervention;
     }
     if (a.operation >= Op::audit_unit)
-        return continuity_transition(b, state, request, replay);
+        return continuity_transition(b, state, request, replay, inherited);
     switch (a.operation) {
     case Op::affiliate:
         if (position || a.value > 2 || !can(OrgPermission::staffing, a.subject)) return {};
@@ -599,6 +650,20 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
         if (get(state.relationships, key) ||
             (!replay && !reciprocal(world, rules.relationship, first, declaration->subject))) return {};
         state.relationships.put(key, id);
+        // Keep history discoverable by its parties even after a later end.
+        // Index only IDs, bounded by the validated unit ancestry.
+        const auto expose = [&](EntityId reader) {
+            Index<U, bool> ids;
+            if (const auto* current = state.registry_documents.get(reader)) ids = *current;
+            ids.put(id, true);
+            state.registry_documents.put(reader, ids);
+        };
+        expose(first);
+        expose(declaration->subject);
+        for (auto scope = unit(rules, where); scope; scope = unit(rules, scope->parent)) {
+            expose(scope->id);
+            expose(scope->steward);
+        }
         close(a.basis);
         break;
     }
@@ -620,8 +685,10 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
                 (a.subject != first && a.subject != second) || (!position->powers && !position->action) ||
                 duty(timeline, get(state.appointments, a.scope)).person != a.subject) return {};
             const auto other = a.subject == first ? second : first;
-            if (!has_organization_authority(b, state, other, where, OrgPermission::command, 0, tick) &&
-                !has_organization_authority(b, state, a.subject, where, OrgPermission::command, 0, tick)) return {};
+            if (!has_organization_authority(b, organization, other, where, OrgPermission::command, 0, tick,
+                                            {}, inherited) &&
+                !has_organization_authority(b, organization, a.subject, where, OrgPermission::command, 0, tick,
+                                            {}, inherited)) return {};
             state.appointments.erase(a.scope);
             state.coverage.erase(a.scope);
         }
@@ -630,6 +697,18 @@ std::optional<U> Root::organization_transition(const Block &b, Organization &sta
     default: return {};
     }
     return 0;
+}
+
+std::optional<U> Root::prepare_organization(const Block &b, Organization &staged, bonds::Ledger &permissions,
+                                            const AgendaRequest &request, std::optional<U> replay,
+                                            bool inherited, const Campaign *live) const {
+    // Authority is resolved against this root's prefix. In particular a
+    // revocation can use the grant it is about to remove from the directory.
+    const auto value = organization_transition(b, staged, request, replay, inherited, live);
+    if (!value || (replay && *value != *replay) ||
+        (seal && !registry(permissions, b, request, inherited, replay.has_value())))
+        return {};
+    return value;
 }
 
 void detail::Root::rebuild_organization(const Block &b) {
@@ -651,11 +730,58 @@ void detail::Root::rebuild_organization(const Block &b) {
         if (c.emergency_supervisor.is_valid())
             require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
     }
+    U ordinal{}, charged{}, admitted{}, last_control{};
+    const auto account = [&](U through) {
+        while (admitted < through)
+            charged += corerpg::detail::request_size(timeline.find(++admitted)->request) + 36;
+    };
+    if (seal)
+        account(seal->migration.activation_id);
     for (const auto id : timeline.event_ids_) {
         const auto &r = *timeline.find(id);
-        if (!act_of(&r) || r.receipt.state != TimedState::accepted) continue;
-        const auto value = organization_transition(b, organization, r.request, r.receipt.intervention);
-        require(value && *value == r.receipt.intervention);
+        const bool inherited = seal && ordinal++ < seal->terminals;
+        if (seal) {
+            const auto key = r.request.key;
+            if (inherited)
+                require(id <= seal->migration.activation_id && !seal->pending.contains(id) &&
+                        key.due <= seal->tick && r.receipt.revision_after <= seal->revision);
+            else {
+                require(key.due >= seal->tick && r.receipt.revision_before >= seal->revision);
+                ledger.expire(key.due);
+                account(id);
+                if (r.receipt.state == TimedState::accepted && !capable(r.request.actor)) {
+                    const auto* step = std::get_if<AgendaCommitmentStep>(&r.request.payload);
+                    require((step && step->operation.operation == CommitmentOperation::expire) ||
+                            std::holds_alternative<AgendaTemporalCrossing>(r.request.payload) ||
+                            corerpg::detail::i6::get<corerpg::detail::i6::Close>(&r));
+                }
+                if (corerpg::detail::i6::get<bonds::Bond>(&r) ||
+                    corerpg::detail::i6::get<bonds::Fact>(&r)) {
+                    require(id > last_control && id == admitted &&
+                            r.receipt.state == TimedState::accepted);
+                    last_control = id;
+                    auto delta = change(ledger, b, r.request, true);
+                    require(r.receipt.revision_after - r.receipt.revision_before == delta.effects);
+                }
+            }
+        }
+        if (act_of(&r) && r.receipt.state == TimedState::accepted) {
+            auto staged = organization;
+            auto permissions = ledger;
+            require(prepare_organization(b, staged, permissions, r.request, r.receipt.intervention,
+                                         inherited).has_value());
+            organization = std::move(staged);
+            ledger = std::move(permissions);
+        }
+        if (seal) {
+            if (!inherited || ordinal == seal->terminals)
+                if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
+                    throw CampaignArchiveStatus::limit_exceeded;
+        }
+    }
+    if (seal) {
+        ledger.expire(timeline.now());
+        timeline.charged_bytes_ += ledger.bytes;
     }
     for (const auto &[id, r] : timeline.pending_) {
         (void)id;
@@ -667,8 +793,20 @@ void detail::Root::rebuild_organization(const Block &b) {
 TimelineStatus Campaign::execute_organization(const AgendaRequest &request, AgendaReceipt &receipt) {
     if (!root->policy().organization_rules) return TimelineStatus::authorization_required;
     auto staged = root->organization;
-    const auto value = root->organization_transition(root->block(), staged, request);
+    auto l=root->ledger;
+    const auto value = root->prepare_organization(root->block(), staged, l, request, {}, false, this);
     if (value) {
+        if (root->seal) {
+            auto& t = root->timeline;
+            const auto used = t.charged_bytes_ - root->ledger.bytes;
+            if (!root->fits_bonds(l, used + t.reserved_crossings_, t.last_id_, revision())) {
+                receipt.state = TimedState::rejected;
+                receipt.rejection = ActionRejection::precondition_failed;
+                return TimelineStatus::completed;
+            }
+            t.charged_bytes_ = used + l.bytes;
+            root->ledger = std::move(l);
+        }
         root->organization = std::move(staged);
         receipt.state = TimedState::accepted;
         receipt.intervention = *value;
@@ -704,6 +842,12 @@ TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Ac
             request.causes.push_back({context, CauseKind::association});
             std::ranges::sort(request.causes, {}, &AgendaCause::id);
         }
+        if (root->seal && !root->timeline.find(id)) {
+            auto candidate = root->ledger;
+            if (!root->capable(actor) || !rules.policy(root->world, actor, act, due) ||
+                !root->registry(candidate, root->block(), request, false))
+                return authorization_required;
+        }
         if (!initiative && root->blocked() && !root->timeline.find(id)) return invalid_request;
         return root->timeline.schedule(root->world, request);
     } catch (const std::bad_alloc &) {
@@ -738,6 +882,13 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
         if (recipe->pattern.is_valid() && !active(root->world, recipe->pattern)) return completed;
         return admit_automatic(record, *recipe);
     }
+    if (root->adaptation && a.operation == Op::release) {
+        const auto* p = post(rules, a.scope);
+        const auto assignment = duty(timeline, a.basis);
+        if (p && p->automatic_work && assignment.window.end > now())
+            return schedule_child(now(), unit(rules, p->unit)->steward,
+                {Op::review, p->id, {}, {}, 0, 0, 0, {now(), assignment.window.end}});
+    }
     if (a.operation == Op::absence || a.operation == Op::return_to_duty) {
         const auto existing = duty(timeline, get(root->organization.duties, a.subject));
         const auto *assignment = act_of(timeline.find(existing.event));
@@ -763,7 +914,11 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
         const auto first = timeline.last_agenda_id() + 1;
         const auto saved = timeline.state_.continuation;
         try {
-            if (p->automatic_work && record.receipt.intervention && now() < a.window.end) {
+            const auto job = get(root->organization.jobs, get(root->organization.orders, p->id));
+            const auto *progress = timeline.commitment(job);
+            const bool continuing = root->adaptation && job && (root->recovery.suspended.get(job) ||
+                !progress || progress->state < CommitmentState::completed);
+            if (p->automatic_work && !continuing && record.receipt.intervention && now() < a.window.end) {
                 const auto person = EntityId{record.receipt.intervention};
                 const auto status = schedule_child(now(), steward, {Op::order, p->id, person, {},
                     0, 0, p->action, {now(), next}});
@@ -795,7 +950,22 @@ TimelineStatus Campaign::dispatch_organization(const AgendaRecord &record) {
     if (instruction.window.begin > now()) return completed;
     const auto current = duty(timeline, get(root->organization.coverage, p.id));
     if (current.person != instruction.subject || !during(current.window, now())) return completed;
-    const auto intent = current_intention(instruction.subject);
+    auto intent = current_intention(instruction.subject);
+    if (root->adaptation && p.team_posts.empty() && !root->player_controlled(instruction.subject)) {
+        if (const auto* link = adapt::link_of(timeline, record.request)) {
+            const auto* grant = adapt::i6::get<adapt::Link>(link);
+            if (grant->kind != adapt::Kind::resume || link->request.actor != instruction.subject ||
+                get(root->recovery.latest, grant->origin) != link->request.key.id ||
+                grant->cause != current.event || link->receipt.state != TimedState::accepted) return completed;
+            const auto view = project_decision(instruction.subject, instruction.value);
+            if (view.count != 1 || !view.candidates[0].gates.allow() || view.candidates[0].begin > now() ||
+                !root->policy().autonomy_rules->permit(root->world, instruction.subject, view.candidates[0].key, now()))
+                return completed;
+            intent = autonomy::Intention{link->request.key.id, view.candidates[0].key,
+                std::min(instruction.window.end, view.candidates[0].end), 0};
+        } else if (a.operation == Op::order && p.automatic_work && !intent)
+            return wake_after(instruction.subject, record, DecisionTrigger::opportunity);
+    }
     if (!intent || intent->key.action != instruction.value) return completed;
     const auto &methods = root->policy().autonomy_rules->procedures;
     const auto &procedure = *std::ranges::find(methods, instruction.value, &autonomy::Procedure::action);
@@ -953,7 +1123,7 @@ std::optional<Career> Campaign::career(EntityId principal, EntityId person, Enti
 }
 
 std::optional<CommitmentProgress> Campaign::organizational_work(EntityId principal, U order) const {
-    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid()) return {};
+    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid() || !root->capable(principal)) return {};
     const auto &timeline = root->timeline;
     const auto *request = timeline.find(order);
     const auto job = get(root->organization.jobs, order);
@@ -967,7 +1137,37 @@ std::optional<CommitmentProgress> Campaign::organizational_work(EntityId princip
 }
 
 std::optional<Registration> Campaign::registration(EntityId principal, U id, U grant) const {
-    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid()) return {};
+    if (!root || !root->policy().organization_rules || root->partial() || !principal.is_valid() || !root->capable(principal)) return {};
+    // Resolve the principal's possible audience before probing the global
+    // timeline. A revoked delegate must not pay extra for a real document.
+    const auto& state = root->organization;
+    const auto& rules = *root->policy().organization_rules;
+    const auto indexed = [&](EntityId reader) {
+        const auto* ids = state.registry_documents.get(reader);
+        return ids && ids->get(id);
+    };
+    if (!indexed(principal)) {
+        if (grant) {
+            if (root->seal && !root->ledger.owns(principal.value(),grant)) return {};
+            const auto* delegation = accepted(root->timeline, grant, Op::delegate);
+            if (!delegation || delegation->subject != principal || get(state.closed, grant) ||
+                delegation->target.is_valid() ||
+                !(delegation->value & static_cast<U>(OrgPermission::registry)) ||
+                !during(delegation->window, now()) ||
+                (root->seal && !root->has_organization_authority(
+                                   root->block(), state, principal, delegation->scope,
+                                   OrgPermission::registry, grant, now())) ||
+                !indexed(delegation->scope))
+                return {};
+        } else {
+            const auto current = duty(root->timeline, get(state.duties, principal));
+            const auto* assignment = act_of(root->timeline.find(current.event));
+            const auto* seat = assignment ? post(rules, assignment->scope) : nullptr;
+            if (!seat || !(seat->powers & static_cast<U>(OrgPermission::registry)) ||
+                !during(current.window, now()) || !root->has_organization_authority(root->block(), state,
+                    principal, seat->unit, OrgPermission::registry, 0, now()) || !indexed(seat->unit)) return {};
+        }
+    }
     const auto *document = accepted(root->timeline, id, Op::register_relationship);
     if (!document) return {};
     const auto *declaration = accepted(root->timeline, document->basis, Op::declare_relationship);

@@ -59,7 +59,10 @@ struct Writer {
         const auto* org = std::get_if<organization::Payload>(&request.payload);
         const auto* logistics = std::get_if<logistics::Payload>(&request.payload);
         const auto* initiative = i6::extension(request);
-        put(initiative ? i6::wire_tag : logistics ? 9 : org ? 8 : wake ? 7 : commitment ? 6 : crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
+        const bool adaptation = initiative && std::holds_alternative<i7::Link>(initiative->act);
+        put(initiative && std::holds_alternative<i7::Bond>(initiative->act) ? 12 :
+            initiative && std::holds_alternative<i7::Fact>(initiative->act) ? 13 :
+            adaptation ? i7::wire_tag : initiative ? i6::wire_tag : logistics ? 9 : org ? 8 : wake ? 7 : commitment ? 6 : crossing ? 5 : change ? 4 : control ? 3 : typed ? 2 : 1, 1);
         put(request.causes.size(), 1);
         put(request.lifecycle.has_value(), 1);
         if (typed) {
@@ -205,7 +208,7 @@ struct Reader {
     }
 
     bool request(AgendaRequest& r, bool evolved, bool temporal, bool commitments, bool autonomy, bool organizations,
-                 bool production_enabled, bool logistics_enabled, bool initiative_enabled) {
+                 bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool adaptation, std::uint64_t remaining_bond) {
         if (bytes.size() < request_header) return false;
         r.key.id = get(); r.key.due = get(); r.actor = EntityId{get()};
         r.key.priority = static_cast<AgendaClass>(get(1));
@@ -267,7 +270,7 @@ struct Reader {
             }
             if (effect == 2) {
                 if (bytes.size() < batch_header) return false;
-                production::Batch batch;
+                production::Batch batch{0, 0, std::vector<production::Movement>(0)};
                 batch.recipe = get();
                 batch.version = static_cast<std::uint32_t>(get(4));
                 batch.operation = static_cast<production::Operation>(get(1));
@@ -287,8 +290,24 @@ struct Reader {
                     const auto quantity = get(), reservation = get();
                     batch.movements.push_back({stock, quantity, reservation, static_cast<production::Outcome>(get(1))});
                 }
-                step.set_batch(std::move(batch));
+                step.set_batch(batch_source(batch));
             }
+        } else if ((tag == 12 || tag == 13) && remaining_bond && initiative_enabled) {
+            if (lifecycle || causes > 3 || (tag == 13 && causes) || bytes.size() < 4) return false;
+            const auto length = get(4);
+            const auto overhead = 36 + 9 * causes;
+            if (length > remaining_bond || length > bytes.size() || overhead > bytes.size()-length ||
+                32 + overhead > remaining_bond-length ||
+                !i7::decode_bond(r,static_cast<unsigned>(tag),bytes.first(length))) return false;
+            bytes = bytes.subspan(length);
+        } else if (tag == i7::wire_tag && adaptation && initiative_enabled) {
+            if (lifecycle || !causes || causes > 4 || bytes.size() < 4 + i7::body_size ||
+                get(4) != i7::body_size) return false;
+            const auto body = bytes.first(i7::body_size);
+            const auto link = i7::decode(body);
+            if (!link || r.key.priority != i7::priority(*link)) return false;
+            r.payload = i6::PayloadAccess::make(*link, body);
+            bytes = bytes.subspan(i7::body_size);
         } else if (tag == i6::wire_tag && initiative_enabled) {
             if (lifecycle || causes > i6::max_evidence || bytes.size() < 4) return false;
             const auto length = get(4);
@@ -377,11 +396,11 @@ struct Reader {
 } // namespace
 
 void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
-                          std::size_t core_size, std::size_t pending, std::size_t terminal, bool initiative) {
+                          std::size_t core_size, std::size_t pending, std::size_t terminal, bool initiative, bool adaptation) {
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
-    writer.put(initiative ? i6::time_version : s.logistics ? 16 : s.production ? 15 : s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
+    writer.put(adaptation ? i7::time_version : initiative ? i6::time_version : s.logistics ? 16 : s.production ? 15 : s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
                s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
@@ -409,9 +428,14 @@ void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapsh
     }
 }
 
-void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
-                        const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+void append_identity(std::vector<std::uint8_t>& bytes,const AgendaRecord& record,bool pending) {
     Writer writer{bytes};
+    writer.request(record.request);
+    if (!pending) writer.receipt(record.receipt,true);
+}
+
+static void write_agenda_tail(auto& writer, const TimelineSnapshot& s,
+                              const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
     const bool evolved = s.evolution.has_value();
     for (const auto& anchor : s.anchors) writer.anchor(anchor);
     const auto write_records = [&](const auto& records, bool completed) {
@@ -427,7 +451,28 @@ void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot
         write_records(s.pending, false);
         write_records(s.terminal, true);
     }
+}
+
+void append_agenda_tail(std::vector<std::uint8_t>& bytes, const TimelineSnapshot& s,
+                        const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+    Writer writer{bytes};
+    write_agenda_tail(writer, s, pending, terminal);
     writer.put(save_checksum(bytes), 4);
+}
+
+bool matches_agenda_tail(std::span<const std::uint8_t> expected, const TimelineSnapshot& s,
+                         const AgendaRecordMap* pending, const AgendaRecordMap* terminal) {
+    struct Comparison {
+        std::span<const std::uint8_t> input;
+        bool equal = true;
+        void push_back(std::uint8_t byte) noexcept {
+            if (input.empty() || input.front() != byte) equal = false;
+            else input = input.subspan(1);
+        }
+    } comparison{expected};
+    Writer writer{comparison};
+    write_agenda_tail(writer, s, pending, terminal);
+    return comparison.equal && comparison.input.empty();
 }
 
 AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& s,
@@ -522,7 +567,9 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
                 record = &records.emplace_back();
             }
             if (!reader.request(record->request, evolved, temporal, commitments,
-                                storage == ArchiveStorage::autonomy, organizations, production_enabled, logistics_enabled, initiative) ||
+                                storage == ArchiveStorage::autonomy, organizations, production_enabled, logistics_enabled, initiative,
+                                bytes[8] >= i7::time_version,
+                                is_terminal && bytes[8] == i7::bond_version ? config.entry_bytes-charged : 0) ||
                 (is_terminal && !reader.receipt(record->receipt, evolved))) return AgendaDecode::invalid;
             const auto charge = request_size(record->request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;

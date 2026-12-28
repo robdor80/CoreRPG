@@ -1,0 +1,13 @@
+./deceased-at-cut/final: OK
+./deceased-at-cut/migrated: OK
+./deceased-at-cut/source: OK
+./inactive-after-cut/final: OK
+./inactive-after-cut/migrated: OK
+./inactive-after-cut/source: OK
+./inactive-at-cut/final: OK
+./inactive-at-cut/migrated: OK
+./inactive-at-cut/source: OK
+./revocation/before: OK
+./revocation/reconciled: OK
+./revocation/revoked: OK
+./revocation/source: OK

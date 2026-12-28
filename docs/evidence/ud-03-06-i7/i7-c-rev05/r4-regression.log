@@ -1,0 +1,120 @@
+Internal ctest changing into directory: /workspace/g7-work/build
+UpdateCTestConfiguration  from :/workspace/g7-work/build/DartConfiguration.tcl
+Parse Config file:/workspace/g7-work/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/workspace/g7-work/build/DartConfiguration.tcl
+Parse Config file:/workspace/g7-work/build/DartConfiguration.tcl
+Test project /workspace/g7-work/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 672
+    Start 672: InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption
+
+672: Test command: /workspace/g7-work/build/tests/corerpg_initiative_wire_tests "--gtest_filter=InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption" "--gtest_also_run_disabled_tests"
+672: Working Directory: /workspace/g7-work/build/tests
+672: Test timeout computed to be: 1500
+672: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+672: Note: Google Test filter = InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption
+672: [==========] Running 1 test from 1 test suite.
+672: [----------] Global test environment set-up.
+672: [----------] 1 test from InitiativePersistence
+672: [ RUN      ] InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption
+672: P35 project=4 checkpoint=14 revoked_at=10 due=11 stock_before=10 stock_after=10 reserved_before=2 reserved_after=0 measurement=0 control_stock=8 control_reviews=1
+672: [       OK ] InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption (1 ms)
+672: [----------] 1 test from InitiativePersistence (1 ms total)
+672: 
+672: [----------] Global test environment tear-down
+672: [==========] 1 test from 1 test suite ran. (1 ms total)
+672: [  PASSED  ] 1 test.
+1/6 Test #672: InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption ...   Passed    0.00 sec
+test 675
+    Start 675: InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter
+
+675: Test command: /workspace/g7-work/build/tests/corerpg_initiative_wire_tests "--gtest_filter=InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter" "--gtest_also_run_disabled_tests"
+675: Working Directory: /workspace/g7-work/build/tests
+675: Test timeout computed to be: 1500
+675: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+675: Note: Google Test filter = InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter
+675: [==========] Running 1 test from 1 test suite.
+675: [----------] Global test environment set-up.
+675: [----------] 1 test from InitiativeVertical
+675: [ RUN      ] InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter
+675: [       OK ] InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter (12 ms)
+675: [----------] 1 test from InitiativeVertical (13 ms total)
+675: 
+675: [----------] Global test environment tear-down
+675: [==========] 1 test from 1 test suite ran. (13 ms total)
+675: [  PASSED  ] 1 test.
+2/6 Test #675: InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter .......................   Passed    0.02 sec
+test 679
+    Start 679: AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+
+679: Test command: /workspace/g7-work/build/tests/corerpg_initiative_wire_tests "--gtest_filter=AdaptationPreflight.ExactDescriptorAndMigrationAtomicity" "--gtest_also_run_disabled_tests"
+679: Working Directory: /workspace/g7-work/build/tests
+679: Test timeout computed to be: 1500
+679: Running main() from /workspace/CoreRPG/build/dev/_deps/googletest-src/googletest/src/gtest_main.cc
+679: Note: Google Test filter = AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+679: [==========] Running 1 test from 1 test suite.
+679: [----------] Global test environment set-up.
+679: [----------] 1 test from AdaptationPreflight
+679: [ RUN      ] AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+679: [       OK ] AdaptationPreflight.ExactDescriptorAndMigrationAtomicity (4 ms)
+679: [----------] 1 test from AdaptationPreflight (4 ms total)
+679: 
+679: [----------] Global test environment tear-down
+679: [==========] 1 test from 1 test suite ran. (4 ms total)
+679: [  PASSED  ] 1 test.
+3/6 Test #679: AdaptationPreflight.ExactDescriptorAndMigrationAtomicity .......................................   Passed    0.01 sec
+test 792
+    Start 792: RecoveryProcess.write
+
+792: Test command: /workspace/g7-work/build/tests/corerpg_recovery_process "write" "/workspace/g7-work/build/tests/recovery-process"
+792: Working Directory: /workspace/g7-work/build/tests
+792: Test timeout computed to be: 1500
+792: "0" prefixes=46 deferred=8
+792: "1" prefixes=26 deferred=4
+792: "2" prefixes=70 deferred=4
+792: "3" prefixes=106 deferred=6
+792: "4" prefixes=70 deferred=3
+792: "5" prefixes=64 deferred=3
+792: "6" prefixes=8 deferred=0
+4/6 Test #792: RecoveryProcess.write ..........................................................................   Passed    0.30 sec
+test 793
+    Start 793: RecoveryProcess.read
+
+793: Test command: /workspace/g7-work/build/tests/corerpg_recovery_process "read" "/workspace/g7-work/build/tests/recovery-process"
+793: Working Directory: /workspace/g7-work/build/tests
+793: Test timeout computed to be: 1500
+793: "0" reopened=54
+793: "1" reopened=30
+793: "2" reopened=74
+793: "3" reopened=112
+793: "4" reopened=73
+793: "5" reopened=67
+793: "6" reopened=8
+5/6 Test #793: RecoveryProcess.read ...........................................................................   Passed    0.31 sec
+test 794
+    Start 794: RecoveryAllocation.RestoreCreditAndAck
+
+794: Test command: /workspace/g7-work/build/tests/corerpg_psychology_allocation "recovery"
+794: Working Directory: /workspace/g7-work/build/tests
+794: Test timeout computed to be: 1500
+794: TIME18 restore 181 allocation cuts
+794: credit and ACK 17 allocation cuts
+794: pending ACK 10 allocation cuts
+6/6 Test #794: RecoveryAllocation.RestoreCreditAndAck .........................................................   Passed    0.15 sec
+
+The following tests passed:
+	InitiativePersistence.RevokedTrialPermitRejectsAdmittedCheckpointWithoutScienceOrConsumption
+	InitiativeVertical.Uda08ContentionRefusalAlternateAndRememberedEncounter
+	AdaptationPreflight.ExactDescriptorAndMigrationAtomicity
+	RecoveryProcess.write
+	RecoveryProcess.read
+	RecoveryAllocation.RestoreCreditAndAck
+
+100% tests passed, 0 tests failed out of 6
+
+Total Test time (real) =   0.82 sec

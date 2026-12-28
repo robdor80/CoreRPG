@@ -7,17 +7,7 @@
 #include <chrono>
 #include <iostream>
 
-namespace corerpg::psych {
-struct InitiativeEvidence {
-    static auto random(const Campaign& campaign) {
-        const auto snapshot = Persistence::capture(campaign.root->world, campaign.root->rng);
-        return std::pair{snapshot.master_seed, snapshot.streams};
-    }
-    static const AgendaRecord* record(const Campaign& campaign, std::uint64_t id) {
-        return campaign.root->timeline.find(id);
-    }
-};
-}
+#include "fixtures/initiative_evidence.hpp"
 
 namespace {
 using namespace initiative_fixture;
