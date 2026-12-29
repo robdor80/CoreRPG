@@ -1,0 +1,16 @@
+local_id,contract_case,d08_trace,result,basis,remaining_gate
+F01,Perfil legado y optativo,LV01;LV12,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 LV01/LV12; matriz completa G4/G5
+F02,Cercado de escritores y alias,LV08;VE01,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 rutas completas; altas P03/P05
+F03,Ausencia y retorno,LV07;VE08,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 residencia/fidelidad P05; no edad ni migración aquí
+F04,Tabla vital y terminal irreversible,LV08;VE09,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 P06 consecuencias adicionales
+F05,Fuente y perfil auténticos,VE01;VE02;VE14,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 VE01/02/14; R1 colisión marcador
+F06,Orden y dedup auténticos,VE04;VE05;VE08;VE14,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 negativo oportunidad social viable y orden integrado
+F07,Capacidad de admisión,DM04;DM15;VE03;VE14,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI","P03/P05 y G1 multihijo, contadores y ACK de nacimiento"
+F08,Salida con cola/cuota saturada,LV08;VE14,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1/G3 múltiples sujetos y presión; no disponibilidad física
+F09,Extinciones H1 e invalidaciones,LV08;VE09;VE14,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI","G1 causa común, asiento independiente y consecuencias P06; referencia heredada H1"
+F10,Privacidad focal y revocación del recibo,LV11;VE12,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",VE12 C08 diferencial público completo y latencias G1; HM13 G2
+F11,Interrupción segura y replay,LV08;VE14;PS12,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G1 causa común; G3 tramos; G4 publicación durable/PS12
+F12,Mutación semántica y custodia,VE01;VE14;PS12,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",G4/G5 custodia durable y matriz negativa completa
+F13,"ACK lógico, conflicto y recuperación física",VE04;VE05;VE14;PS12,PASS_FOCAL,"Regenerated focal tests and independent oracles, original archive members byte-identical; exact prior CI",VE10/PS12 G4 fallo antes/después CURRENT y ACK durable
+F14,Causa común y legado H1 de referencia,LV08;VE08;VE09;VE14,REFERENCE_ONLY,"H1 33 frames, archive and historical regression; no new global matrix",G1/P06 caso nativo de causa común y orden de consecuencias
+F15,Compatibilidad y matriz pendiente,LV01;LV12;PS12,REFERENCE_ONLY,"H1 33 frames, archive and historical regression; no new global matrix",G4/G5 matriz integral; P01.6 regresión focal

@@ -243,7 +243,13 @@ if(MSVC)
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(corerpg_action_allocation_tests PRIVATE -Wall -Wextra -Wpedantic)
 endif()
-gtest_discover_tests(corerpg_action_allocation_tests)
+# CI MSVC: observed discovery-only 5 s timeout in run 52421189463.
+# Give only this Windows enumeration more startup slack; test execution limits unchanged.
+if(MSVC)
+    gtest_discover_tests(corerpg_action_allocation_tests DISCOVERY_TIMEOUT 30)
+else()
+    gtest_discover_tests(corerpg_action_allocation_tests)
+endif()
 
 add_executable(corerpg_knowledge_allocation_tests knowledge_allocation_test.cpp)
 target_link_libraries(corerpg_knowledge_allocation_tests PRIVATE CoreRPG::CoreRPG GTest::gtest_main)
