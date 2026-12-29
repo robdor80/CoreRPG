@@ -221,3 +221,59 @@ assert u(bf, person_first+23*11) == 24 and bf[person_first+23*11+10] == 3
 assert len(tc) == 4*136 + 2*97 + 2*108
 assert bc[person_first+10] == 3 and bc[person_first+21] == 3
 print("PASS TIME20/SAVE12 raw standalone carrier, unchanged typed source, single manifest binding, independent domain and temporal journal, lifecycle and revision")
+
+# REV-02: custody, unlike the untrusted SAVE digest/CRC, is emitted by the
+# live Core on a separate trust channel. Independently compute the exact
+# transaction stream and compare the retained attestation and admission cut.
+import hashlib
+
+def custody_file(name):
+    fields = [int(x) for x in (root / ("standalone_" + name + ".custody")).read_text().split()]
+    assert len(fields) >= 66
+    digest, chain = bytes(fields[:32]), bytes(fields[32:64])
+    n, d = fields[64:66]
+    cuts = [fields[66+i*16:66+(i+1)*16] for i in range(n)]
+    direct = fields[66+n*16:]
+    assert len(direct) == d
+    return digest, chain, cuts, direct
+
+def origin_chain(*transactions):
+    result = bytes(32)
+    for tx in transactions:
+        result = hashlib.sha256(b"VIT-ORIGIN-2" + result + tx).digest()
+    return result
+
+r1 = transfer(1, 2, 701, 1, 7) + receipt(rev, rev+1)
+r2 = transfer(3, 4, 702, 7, 1) + receipt(rev+2, rev+3)
+r3 = transfer(5, 6, 703, 24, 7) + receipt(rev+5, rev+6)
+for name, raw, expected_chain in (
+    ("pending", sq, origin_chain()), ("proof", sp, origin_chain(r1)),
+    ("terminal", sf, origin_chain(r1, r2, r3))):
+    digest, chain, cuts, direct = custody_file(name)
+    assert digest == hashlib.sha256(raw).digest() and chain == expected_chain and not direct
+    if name != "terminal":
+        assert not cuts
+    else:
+        assert cuts == [[24, 5, 4, 4, rev+4, rev+5, 1, 103, 12, 7, 15, 8,
+                         len(tr), 5*(108+165), 10, 10]]
+dq, _, tq = independent("saturated_queue")
+digest, chain, cuts, direct = custody_file("saturated_queue")
+assert u(dq, 112) == 1 and u(dq, 40) == 1 and u(dq, 48) == 1
+assert dq[32:40] == word(0)
+assert u(dq, 96) == 4*(108+165) + 165 + 108
+assert tq == transfer(1, 2, 701, 1, 7) + transfer(2, 0, 703, 2, 7) + receipt(rev, rev+1)
+assert digest == hashlib.sha256(dq).digest() and chain == origin_chain(tq[129:])
+assert not cuts and direct == [2]
+dl, bl, tl = independent("last_tick")
+digest, chain, cuts, direct = custody_file("last_tick")
+last = (1 << 64)-1
+sources = [transfer(i, last-1, 703, subject, 7) + receipt(rev+i-1, rev+i)
+           for i, subject in enumerate((1,2,4,5), 1)]
+facts = [fact(i+4, last, 1, 4, i, subject, rev+i+3)
+         for i, subject in enumerate((1,2,4,5), 1)]
+assert u(dl, 32) == last and u(dl, 96) == 4*(108+165)
+assert tl == b"".join(sources + facts)
+assert digest == hashlib.sha256(dl).digest() and chain == origin_chain(*sources)
+assert not cuts and direct == [1,2,3,4]
+assert u(bl, 24) == rev+8
+print("PASS REV-02 independent custody chain, exact admission cut, simultaneous full queue/bytes and four terminal origins at maximum time")

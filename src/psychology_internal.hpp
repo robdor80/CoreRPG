@@ -256,6 +256,16 @@ struct Initiatives {
 struct Root {
     std::shared_ptr<const bonds::Seal> seal;
     bonds::Ledger ledger;
+    HistoryHash committed_origins{};
+    static HistoryHash extend_origin(const HistoryHash&, const AgendaRecord&);
+    std::vector<bonds::AdmissionCut> admission_cuts;
+    std::vector<U> direct_origins;
+    bool domain_vital() const noexcept { return seal && seal->vital && !seal->vital->rules.empty(); }
+    U source_reserve() const;
+    bool last_tick_safe() const noexcept;
+    TimelineStatus confirm_terminal(const AgendaRequest&);
+    static bonds::Result confirm_terminal(Campaign&, const AgendaRequest&, AgendaWorkBudget);
+    static std::shared_ptr<const bonds::Seal> checkpoint(const Campaign&, Bytes&);
     std::weak_ptr<const bonds::Prepared> preparing;
     std::optional<bonds::Preparation> pending_choice;
     mutable std::size_t vital_cursor{};
@@ -306,7 +316,7 @@ struct Root {
     }
     bool protected_edit(const typed::CompositeTransaction&) const noexcept;
     bool protected_admission(const typed::AdmissionRequest&) const noexcept;
-    template <class Result> Result enroll(auto&&);
+    template <class Result> Result enroll(auto&&, const auto&);
     TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&);
 
     std::optional<AgendaKey> social_boundary() const;

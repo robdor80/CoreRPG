@@ -85,6 +85,12 @@ struct Config {
     const ContentCatalog* catalog{};
     bool independent_vital{};
 };
+// These records are produced at the actual successful publication boundary, not
+// inferred from the first historical reference to an entity.
+struct AdmissionCut {
+    U entity{}, tick{}, last{}, terminals{}, before{}, after{}, actor{}, request{},
+      principal{}, authority{}, provenance{}, action{}, used{}, bytes{}, slots{}, revisions{};
+};
 struct Seal {
     std::shared_ptr<const Authority> authority;
     std::optional<CoreVitalPolicy> vital;
@@ -102,6 +108,12 @@ struct Seal {
     U tick{}, revision{}, terminals{}, entities{}, generation{};
     std::set<U> pending;
     HistoryHash prefix{}, descriptor{};
+    // V2 recovery requires independent trusted custody of this immutable
+    // checkpoint. It is not parsed from the untrusted campaign archive.
+    std::optional<HistoryHash> checkpoint;
+    HistoryHash committed_origins{};
+    std::vector<AdmissionCut> admissions;
+    std::vector<U> direct_origins;
     std::uint16_t ordinal(RelationKind) const noexcept;
 };
 struct Offer {
@@ -159,6 +171,9 @@ struct Ledger {
     Index<U, Document> claims, seats;
     Index<U, U> sources;
     Index<U, VitalOperation> vital_operations;
+    Index<U, U> source_reserves;
+    void reserve_source(U id, U amount);
+    void spend_source(U id);
     void start_vital(U subject, U id, std::uint8_t cause);
     void finish_vital(U subject, U id = 0);
     Index<std::pair<Plane, U>, Channel> channels;

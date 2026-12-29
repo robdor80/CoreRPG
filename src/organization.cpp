@@ -733,38 +733,15 @@ void detail::Root::rebuild_organization(const Block &b) {
         }
     }
     U ordinal{}, charged{}, admitted{}, last_control{};
-    // Immediate typed admissions are not agenda records. The final state is
-    // authoritative for identity, but its post-cut membership cannot be
-    // charged retroactively to a prefix before the entity was observable.
-    // Use the earliest journal reference as a conservative lower bound on
-    // its admission, and check the complete ledger against the final image.
-    std::set<U> future_members;
-    if (seal && seal->vital && !seal->vital->rules.empty())
-        ledger.lives.each([&](U id, bonds::Life) {
-            if (id > seal->entities)
-                future_members.insert(id);
-        });
-    const auto observe = [&](const AgendaRequest& request) {
-        if (future_members.empty()) return;
-        const auto mark = [&](EntityId e) { future_members.erase(e.value()); };
-        mark(request.actor);
-        if (const auto* op = transfer(request)) {
-            mark(op->source); mark(op->target); mark(op->read_dependency);
-        }
-        if (const auto* fact = corerpg::detail::i6::get<bonds::Fact>(timeline.find(request.key.id)))
-            for (auto id : (*fact)->subjects) future_members.erase(id);
-        if (const auto* bond = corerpg::detail::i6::get<bonds::Bond>(timeline.find(request.key.id))) {
-            future_members.erase(bond->key.low); future_members.erase(bond->key.high);
-        }
-        if (const auto* act = act_of(timeline.find(request.key.id))) {
-            mark(act->scope); mark(act->subject); mark(act->target);
-        }
-    };
+    std::size_t next_cut{};
+    const auto source_reserve_bytes = source_reserve();
+    std::size_t direct_pos{};
+    U replay_revision = seal ? seal->revision : 0, replay_tick = seal ? seal->tick : 0;
     const auto account = [&](U through) {
         while (admitted < through) {
             const auto& request = timeline.find(++admitted)->request;
             charged += corerpg::detail::request_size(request) + 36;
-            observe(request);
+
             if (seal && request.key.id > seal->migration.activation_id)
                 if (const auto* op = transfer(request); op && vital_kind(op->action_kind))
                     require(vital_action(request));
@@ -772,11 +749,43 @@ void detail::Root::rebuild_organization(const Block &b) {
                 const auto origin = vital_intent(request);
                 require(origin && vital_eligible(*origin));
                 ledger.start_vital(origin->subject.value(), admitted, origin->cause);
+                if (direct_pos < direct_origins.size() && direct_origins[direct_pos] == admitted) {
+                    const auto* terminal = timeline.find(admitted);
+                    require(origin->cause == 1 && vital_origin(*terminal) &&
+                            request.causes.empty() && !request.lifecycle &&
+                            ledger.source_reserves.get(origin->subject.value()));
+                    ledger.spend_source(origin->subject.value());
+                    ++direct_pos;
+                }
             }
         }
     };
     if (seal)
         account(seal->migration.activation_id);
+    const auto enroll_at = [&](U at, U bound_revision, U bound_tick) {
+        while (next_cut < admission_cuts.size() && admission_cuts[next_cut].terminals == at) {
+            const auto& cut = admission_cuts[next_cut++];
+            require(domain_vital() && cut.last >= admitted && cut.last <= timeline.last_id_ &&
+                    cut.tick >= replay_tick && cut.tick <= bound_tick && cut.after <= bound_revision &&
+                    cut.before >= replay_revision && cut.after > cut.before &&
+                    cut.entity > seal->entities && !ledger.lives.get(cut.entity) &&
+                    cut.request && cut.principal && cut.authority && cut.provenance && cut.action);
+            const auto* entity = state().entity(EntityId{cut.entity});
+            require(entity && seal->authority->member(entity->id, entity->type) &&
+                    supports_member(*seal->vital, state(), entity->id));
+            account(cut.last);
+            ledger.expire(cut.tick);
+            require(capable(EntityId{cut.actor}));
+            ledger.lives.put(cut.entity, bonds::Life::active);
+            ledger.reserve(108, 1);
+            ledger.reserve_source(cut.entity, source_reserve_bytes);
+            require(charged <= cut.used && ledger.bytes == cut.bytes &&
+                    ledger.slots == cut.slots && ledger.revisions == cut.revisions);
+            if (!fits_bonds(ledger, cut.used, admitted, cut.after))
+                throw CampaignArchiveStatus::limit_exceeded;
+            replay_tick = cut.tick;
+        }
+    };
     std::size_t source_pos = seal ? seal->terminals : 0;
     for (const auto id : timeline.event_ids_) {
         const auto &r = *timeline.find(id);
@@ -787,7 +796,10 @@ void detail::Root::rebuild_organization(const Block &b) {
                 require(id <= seal->migration.activation_id && !seal->pending.contains(id) &&
                         key.due <= seal->tick && r.receipt.revision_after <= seal->revision);
             else {
+                enroll_at(ordinal - 1, r.receipt.revision_before, key.due);
                 require(key.due >= seal->tick && r.receipt.revision_before >= seal->revision);
+                replay_revision = r.receipt.revision_after;
+                replay_tick = key.due;
                 if (seal->vital) {
                     const auto* proof = vital_pending_at(source_pos, ordinal - 1);
                     const auto* fact = corerpg::detail::i6::get<bonds::Fact>(&r);
@@ -805,8 +817,10 @@ void detail::Root::rebuild_organization(const Block &b) {
                     const auto origin = vital_intent(r.request);
                     require(origin.has_value());
                     const auto* op = ledger.vital_operations.get(origin->subject.value());
-                    if (r.receipt.state == TimedState::accepted)
+                    if (r.receipt.state == TimedState::accepted) {
                         require(vital_origin(r) && op && op->id == id && vital_eligible(*origin));
+                        if (domain_vital()) committed_origins = extend_origin(committed_origins, r);
+                    }
                     else
                         ledger.finish_vital(origin->subject.value(), id);
                 }
@@ -837,22 +851,14 @@ void detail::Root::rebuild_organization(const Block &b) {
         }
         if (seal) {
             if (!inherited || ordinal == seal->terminals) {
-                if (future_members.empty()) {
-                    if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
-                        throw CampaignArchiveStatus::limit_exceeded;
-                } else {
-                    auto projected = ledger;
-                    const auto future = static_cast<U>(future_members.size());
-                    projected.bytes -= 108 * future;
-                    projected.slots -= future;
-                    projected.revisions -= future;
-                    if (!fits_bonds(projected, charged, admitted, r.receipt.revision_after))
-                        throw CampaignArchiveStatus::limit_exceeded;
-                }
+                if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
+                    throw CampaignArchiveStatus::limit_exceeded;
             }
         }
     }
     if (seal) {
+        enroll_at(timeline.event_ids_.size(), world.revision(), timeline.now());
+        require(next_cut == admission_cuts.size());
         if (const auto* proof = vital_pending_at(source_pos, timeline.event_ids_.size())) {
             const auto due = proof->request.key.due + 1;
             require(timeline.now() <= due &&
@@ -862,6 +868,8 @@ void detail::Root::rebuild_organization(const Block &b) {
         vital_cursor = source_pos;
         if (seal->vital && !seal->vital->rules.empty())
             account(timeline.last_id_);
+        require(direct_pos == direct_origins.size() &&
+                (!domain_vital() || committed_origins == seal->committed_origins));
         ledger.expire(timeline.now());
         timeline.charged_bytes_ += ledger.bytes;
     }

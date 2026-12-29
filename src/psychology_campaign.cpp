@@ -471,6 +471,13 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
     if ((!root->pending_choice && !root->preparing.expired()) ||
         (root->seal && !root->seal->authority->available(root->seal->lineage)))
         return finish(authorization_required);
+    if (root->domain_vital() && horizon == UINT64_MAX && !root->last_tick_safe())
+        return finish(limit_exceeded);
+    if (root->domain_vital() && horizon == UINT64_MAX - 1 && !root->last_tick_safe() &&
+        std::ranges::any_of(t.queue_, [&](const auto& key) {
+            return key.due == UINT64_MAX - 1 && key.priority > AgendaClass::autonomous;
+        }))
+        return finish(limit_exceeded);
     if (root->seal && horizon == UINT64_MAX && root->ledger.slots &&
         std::ranges::any_of(t.queue_, [](const auto& key) {
             return key.due == UINT64_MAX && key.priority != AgendaClass::control;
@@ -677,6 +684,13 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 return finish(status);
             }
         }
+        if (root->domain_vital() && horizon >= UINT64_MAX - 1 &&
+            ((boundary && boundary->due == UINT64_MAX - 1 && boundary->due <= horizon &&
+              boundary->priority > AgendaClass::autonomous) ||
+             (!t.queue_.empty() && t.queue_.front().due == UINT64_MAX - 1 &&
+              t.queue_.front().due <= horizon && t.queue_.front().priority > AgendaClass::autonomous)) &&
+            !root->last_tick_safe())
+            return finish(limit_exceeded);
         if (boundary && boundary->due <= horizon &&
             (t.queue_.empty() || *boundary < t.queue_.front())) {
             if (!projection)
@@ -814,7 +828,7 @@ bool writes_inventory(const typed::CompositeEffect &effect) noexcept {
 }
 } // namespace
 
-template <class Result> Result Root::enroll(auto&& apply) {
+template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
     const auto before = world.revision();
     try {
         WorldState candidate(world);
@@ -822,6 +836,8 @@ template <class Result> Result Root::enroll(auto&& apply) {
         if (result.status != typed::StateStatus::ok)
             return result;
         auto l = ledger;
+        std::vector<bonds::AdmissionCut> cuts;
+        const auto source = source_reserve();
         for (const auto& e : candidate.typed_state_->entities) {
             if (e.id.value() <= world.entity_count() || !seal->authority->member(e.id, e.type))
                 continue;
@@ -831,14 +847,30 @@ template <class Result> Result Root::enroll(auto&& apply) {
                 return {{typed::StateStatus::read_only, before, before}};
             l.lives.put(e.id.value(), e.lifecycle);
             l.reserve(108, 1);
+            if (source) {
+                if (timeline.now() == UINT64_MAX ||
+                    (timeline.now() == UINT64_MAX - 1 && timeline.state_.frontier &&
+                     timeline.state_.frontier->due == timeline.now() &&
+                     timeline.state_.frontier->priority > AgendaClass::autonomous))
+                    return {{typed::StateStatus::read_only, before, before}};
+                l.reserve_source(e.id.value(), source);
+                cuts.push_back({e.id.value(), timeline.now(), timeline.last_id_,
+                    timeline.event_ids_.size(), before, candidate.revision(), request.actor.value(),
+                    request.request_id, request.principal, request.authority, request.provenance, request.action_kind,
+                    timeline.charged_bytes_ - ledger.bytes + timeline.reserved_crossings_,
+                    l.bytes, l.slots, l.revisions});
+            }
         }
         const auto used = timeline.charged_bytes_ - ledger.bytes;
         if (!fits_bonds(l, used + timeline.reserved_crossings_, timeline.last_id_,
                         candidate.revision()))
             return {{typed::StateStatus::limit_exceeded, before, before}};
+        if (admission_cuts.size() + cuts.size() > admission_cuts.capacity())
+            admission_cuts.reserve(std::max(admission_cuts.size() + cuts.size(), admission_cuts.capacity() * 2 + 1));
         world.swap_state(candidate);
         timeline.charged_bytes_ = used + l.bytes;
         ledger = std::move(l);
+        for (const auto& cut : cuts) admission_cuts.push_back(cut);
         return result;
     } catch (const std::bad_alloc&) {
         return {{typed::StateStatus::allocation_failure, before, before}};
@@ -891,7 +923,7 @@ typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
         if (root->protected_admission(request))
             return {{typed::StateStatus::read_only, revision(), revision()}};
         return root->enroll<typed::AdmissionResult>(
-            [&](auto& w) { return typed::TypedState::admit(w, request, catalog); });
+            [&](auto& w) { return typed::TypedState::admit(w, request, catalog); }, request);
     }
     return typed::TypedState::admit(root->world, request, catalog);
 }
@@ -918,7 +950,7 @@ typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
         if (root->protected_edit(tx))
             return {{typed::StateStatus::read_only, revision(), revision()}};
         return root->enroll<typed::CompositeResult>(
-            [&](auto& w) { return typed::TypedState::apply(w, tx); });
+            [&](auto& w) { return typed::TypedState::apply(w, tx); }, tx);
     }
     return typed::TypedState::apply(root->world, tx);
 }

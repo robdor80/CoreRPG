@@ -329,6 +329,43 @@ void Ledger::vote(const Timeline& t, const Seal& seal, const AgendaRequest& r, c
     }
     }
 }
+void Ledger::reserve_source(U id, U amount) {
+    require(amount && !source_reserves.get(id));
+    source_reserves.put(id, amount);
+    reserve(amount, 1);
+}
+void Ledger::spend_source(U id) {
+    if (const auto* amount = source_reserves.get(id)) {
+        release(*amount, 1);
+        source_reserves.erase(id);
+    }
+}
+U Root::source_reserve() const {
+    U largest{};
+    if (domain_vital())
+        for (const auto& rule : seal->vital->rules)
+            if (rule.cause == 1) {
+                AgendaRequest request;
+                AgendaTransfer op{};
+                op.debit = rule.debit;
+                op.credit = rule.credit;
+                request.payload = std::move(op);
+                largest = std::max(largest, corerpg::detail::request_size(request) + 36);
+            }
+    return largest;
+}
+bool Root::last_tick_safe() const noexcept {
+    bool safe = true;
+    if (domain_vital())
+        ledger.lives.each([&](U id, Life life) {
+            if (life == Life::deceased) return;
+            const auto* op = ledger.vital_operations.get(id);
+            const auto* proof = op ? timeline.find(op->id) : nullptr;
+            if (!op || op->cause != 1 || !proof || !vital_origin(*proof))
+                safe = false;
+        });
+    return safe;
+}
 void Ledger::start_vital(U subject, U id, std::uint8_t cause) {
     require(!vital_operations.get(subject));
     vital_operations.put(subject, {id, cause});
@@ -360,6 +397,7 @@ void Ledger::transition(const AgendaRequest& r, const Vital& f, Changes& delta) 
         if (f.cause != 1)
             continue;
         release(108, 1);
+        spend_source(subject);
         collect(intervals, subject, affected);
         collect(invitations, subject, pending);
         collect(declarations, subject, documents);
@@ -579,6 +617,34 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         return Status::allocation_failure;
     }
 }
+HistoryHash Root::extend_origin(const HistoryHash& previous, const AgendaRecord& event) {
+    // Domain-separated rolling attestation: the entire exact authorized
+    // request and committed receipt, in actual terminal publication order.
+    Bytes bytes{'V','I','T','-','O','R','I','G','I','N','-','2'};
+    bytes.insert(bytes.end(), previous.begin(), previous.end());
+    bytes.reserve(bytes.size() + corerpg::detail::request_size(event.request) + 36);
+    corerpg::detail::append_identity(bytes, event, false);
+    return HistoryPersistence::hash(bytes);
+}
+std::shared_ptr<const Seal> Root::checkpoint(const Campaign& c, Bytes& image) {
+    if (!c.root || !c.root->seal || !c.root->seal->authority->available(c.root->seal->lineage))
+        return {};
+    try {
+        auto bytes = c.serialize_once();
+        if (bytes.empty()) return {};
+        auto trusted = std::make_shared<Seal>(*c.root->seal);
+        if (c.root->domain_vital()) {
+            trusted->checkpoint = HistoryPersistence::hash(bytes);
+            trusted->committed_origins = c.root->committed_origins;
+            trusted->admissions = c.root->admission_cuts;
+            trusted->direct_origins = c.root->direct_origins;
+        }
+        image.swap(bytes);
+        return trusted;
+    } catch (const std::bad_alloc&) {
+        return {};
+    }
+}
 Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                            std::shared_ptr<const Seal> trusted) {
     try {
@@ -593,10 +659,21 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                 dest.root->seal->vital != trusted->vital ||
                 dest.root->seal->independent_vital != trusted->independent_vital)))
             return Status::profile_incompatible;
+        if (trusted->vital && !trusted->vital->rules.empty()) {
+            // Validate against independent custody before interpreting any
+            // reconstructed source, world state or receipt as authoritative.
+            if (image.size() > cfg.limits.max_bytes ||
+                HistoryPersistence::hash(image) != trusted->checkpoint.value_or(trusted->migration.target))
+                return Status::core_rejected;
+        }
         Campaign copy;
         copy.root = std::make_unique<Root>();
         auto& r = *copy.root;
         r.seal = std::move(trusted);
+        r.admission_cuts = r.seal->admissions;
+        r.direct_origins = r.seal->direct_origins;
+        require(std::ranges::is_sorted(r.direct_origins) &&
+                std::adjacent_find(r.direct_origins.begin(), r.direct_origins.end()) == r.direct_origins.end());
         if (!cfg.independent_vital) {
             r.initiative_rules = std::make_shared<const initiative::Catalog>(cfg.initiatives);
             r.adaptation = std::make_shared<const Bytes>(cfg.manifest.begin(), cfg.manifest.end());
@@ -737,15 +814,20 @@ void Root::seed_bonds() {
             seal->terminals <= timeline.event_ids_.size() &&
             identity(timeline, *seal) == seal->prefix);
     verify_vital_anchors();
-    for (const auto& [id, life] : seal->members)
+    const auto source = source_reserve();
+    for (const auto& [id, life] : seal->members) {
         increment(ledger, id, life);
+        if (source && life != Life::deceased)
+            ledger.reserve_source(id, source);
+    }
     for (const auto& e : state().entities) {
         const auto person = seal->authority->member(e.id, e.type);
         if (e.id.value() <= seal->entities)
             require(person == bool(ledger.lives.get(e.id.value())));
         else if (person) {
             require(!seal->vital || (!seal->vital->rules.empty() && supports_member(*seal->vital, state(), e.id)));
-            increment(ledger, e.id.value(), Life::active);
+            if (!domain_vital())
+                increment(ledger, e.id.value(), Life::active);
         }
     }
     for (auto k : seal->inherited)
@@ -770,6 +852,12 @@ void Root::verify_bonds() const {
         const auto* e = state().entity(EntityId{id});
         require(e && e->lifecycle == status);
     });
+    for (const auto& e : state().entities)
+        require(seal->authority->member(e.id, e.type) == bool(ledger.lives.get(e.id.value())));
+    require(!domain_vital() || last_tick_safe() ||
+        (timeline.now() < UINT64_MAX &&
+         (!timeline.state_.frontier || timeline.state_.frontier->due < UINT64_MAX - 1 ||
+          timeline.state_.frontier->priority <= AgendaClass::autonomous)));
     require(!ledger.slots || !timeline.state_.frontier ||
             timeline.state_.frontier->due < UINT64_MAX ||
             timeline.state_.frontier->priority == AgendaClass::control);
