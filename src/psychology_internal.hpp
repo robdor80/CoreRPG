@@ -258,8 +258,8 @@ struct Root {
     bonds::Ledger ledger;
     HistoryHash committed_origins{};
     static HistoryHash extend_origin(const HistoryHash&, const AgendaRecord&);
-    std::vector<bonds::AdmissionCut> admission_cuts;
-    std::vector<U> direct_origins;
+    std::vector<bonds::AdmissionCut> admission_cuts = std::vector<bonds::AdmissionCut>(0);
+    std::vector<U> direct_origins = std::vector<U>(0);
     bool domain_vital() const noexcept { return seal && seal->vital && !seal->vital->rules.empty(); }
     U source_reserve() const;
     bool last_tick_safe() const noexcept;
@@ -318,6 +318,10 @@ struct Root {
     bool protected_admission(const typed::AdmissionRequest&) const noexcept;
     template <class Result> Result enroll(auto&&, const auto&);
     TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&);
+    TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&, bool inspect_only);
+    static bonds::Result commit(Campaign&, AgendaKey, EntityId,
+                                const std::variant<bonds::Bond, bonds::Fact, organization::Act>&,
+                                AgendaWorkBudget, bonds::Preparation*, U notice, bool inspect_only);
 
     std::optional<AgendaKey> social_boundary() const;
     Organization organization;

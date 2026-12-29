@@ -27,6 +27,10 @@ struct Custodian final : b::Authority {
     mutable unsigned calls{};
     U first_new{};
     bool missing_member{};
+    bool receipt_access{true};
+    bool read_vital_receipt(Lineage l, const AgendaRequest& r) const noexcept override {
+        return receipt_access && l == branch && r.actor == market;
+    }
     bool available(Lineage l) const noexcept override { return l == branch; }
     bool member(EntityId actor, typed::TypeId type) const noexcept override {
         return actor == helper || actor == learner || actor == buyer || actor == stranger ||
@@ -261,7 +265,7 @@ void save_custody(const std::filesystem::path& path, const b::Seal& cert) {
     for (const auto& a : cert.admissions)
         out << a.entity << ' ' << a.tick << ' ' << a.last << ' ' << a.terminals << ' '
             << a.before << ' ' << a.after << ' ' << a.actor << ' ' << a.request << ' '
-            << a.principal << ' ' << a.authority << ' ' << a.provenance << ' ' << a.action << ' ' << a.used << ' ' << a.bytes << ' ' << a.slots << ' ' << a.revisions << '\n';
+            << a.principal << ' ' << a.authority << ' ' << a.provenance << ' ' << a.action << ' ' << a.used << ' ' << a.bytes << ' ' << a.slots << ' ' << a.revisions << ' ' << a.ordinary << ' ' << a.anchors << ' ' << a.crossings << ' ' << a.group_index << ' ' << a.group_count << '\n';
     for (auto id : cert.direct_origins) out << id << ' ';
     check(out.good());
 }
@@ -277,10 +281,70 @@ std::shared_ptr<const b::Seal> load_custody(const std::filesystem::path& path, c
     cert->direct_origins.resize(d);
     for (auto& a : cert->admissions)
         in >> a.entity >> a.tick >> a.last >> a.terminals >> a.before >> a.after >> a.actor >>
-            a.request >> a.principal >> a.authority >> a.provenance >> a.action >> a.used >> a.bytes >> a.slots >> a.revisions;
+            a.request >> a.principal >> a.authority >> a.provenance >> a.action >> a.used >> a.bytes >> a.slots >> a.revisions >> a.ordinary >> a.anchors >> a.crossings >> a.group_index >> a.group_count;
     for (auto& id : cert->direct_origins) in >> id;
     check(bool(in));
     return cert;
+}
+// Same-subject saturation, both TIME19 and TIME20. Preserve the queued
+// ordinary request, reject its later effect, and restore each prefix.
+void same_subject(const Bytes& source, U base_charge, U reserve, const b::Config& settings,
+                  const b::CoreVitalPolicy& policy, const std::shared_ptr<Custodian>& authority,
+                  const AgendaRequest& probe, const std::filesystem::path& output, std::string prefix) {
+    const auto bytes = corerpg::detail::request_size(probe)+36;
+    for (bool inactive : {false,true}) {
+        auto image = source;
+        const auto capacity = base_charge+reserve+bytes+108+(inactive ? bytes+108 : 0);
+        patch(image,96,capacity); patch(image,112,1); crc(image);
+        Campaign full;
+        std::shared_ptr<const b::Seal> cert;
+        check(Engine::activate(full,image,settings,{},authority,1,cert,&policy)==ok);
+        if (inactive) {
+            check(full.schedule(probe)==completed);
+            until(full,3);
+            check(life(full,helper)==Life::inactive);
+        }
+        auto future=probe;
+        future.key={full.now()+2,AgendaClass::autonomous,full.last_agenda_id()+1};
+        if (inactive) {
+            auto& op=std::get<AgendaTransfer>(future.payload);
+            op.action_kind=702; std::swap(op.source,op.target);
+        }
+        check(full.schedule(future)==completed);
+        check(full.usage().agenda_charge==capacity);
+        auto loss=probe;
+        loss.key={full.now(),AgendaClass::autonomous,full.last_agenda_id()+1};
+        std::get<AgendaTransfer>(loss.payload).action_kind=703;
+        const auto committed=Engine::confirm_terminal(full,loss,{});
+        check(committed.status==completed);
+        check(full.usage().agenda_charge==capacity-108);
+        const auto pending=full.serialize_once();
+        Campaign replay;
+        check(Engine::restore_bonds(replay,pending,settings,custody(full,pending))==ok);
+        authority->receipt_access=false;
+        check(Engine::confirm_terminal(full,loss,{}).status==authorization_required);
+        check(Engine::confirm_terminal(replay,loss,{}).status==authorization_required);
+        check(full.serialize_once()==pending && replay.serialize_once()==pending);
+        authority->receipt_access=true;
+        const auto retry=Engine::confirm_terminal(replay,loss,{});
+        check(retry.status==no_change && retry.id==committed.id && retry.receipt==committed.receipt &&
+              retry.charged.actions==0 && retry.charged.effects==0 && retry.charged.events==0);
+        auto wrong_actor=loss; wrong_actor.actor=learner;
+        check(Engine::confirm_terminal(replay,wrong_actor,{}).status==authorization_required);
+        check(replay.serialize_once()==pending);
+        until(full,loss.key.due+1); until(replay,loss.key.due+1);
+        check(life(full,helper)==Life::deceased && full.serialize_once()==replay.serialize_once());
+        until(full,future.key.due+1); until(replay,future.key.due+1);
+        check(life(full,helper)==Life::deceased && full.serialize_once()==replay.serialize_once());
+        const auto final=full.serialize_once();
+        const auto* receipt=Engine::inspect(full).timeline.find(future.key.id);
+        check(receipt && receipt->receipt.state==TimedState::rejected);
+        check(Engine::restore_bonds(replay,final,settings,custody(full,final))==ok);
+        if (!output.empty()) {
+            const auto name=prefix+(inactive?"_same_inactive":"_same_active");
+            save(output/name,final); save_custody(output/name,*custody(full,final));
+        }
+    }
 }
 void domain_sources(const std::filesystem::path& output) {
     auto p = project_policy();
@@ -420,6 +484,36 @@ void domain_sources(const std::filesystem::path& output) {
         const auto done = limited.serialize_once();
         check(!done.empty() && Engine::restore_bonds(limited, done, settings, custody(limited, done)) == ok);
     }
+    same_subject(source.serialize_once(), source.usage().agenda_charge, reserve, settings, policy, authority, absent, output, "domain");
+    // A real derived social boundary can survive expiry: at max-1 its
+    // no-change evaluation cannot strand authentic terminal sources.
+    {
+        Campaign full;
+        std::shared_ptr<const b::Seal> cert;
+        check(Engine::activate(full,source.serialize_once(),settings,modes,authority,1,cert,&policy)==ok);
+        until(full,UINT64_MAX-2);
+        const auto offered=issue(full,helper.value(), b::Bond{b::Verb::offer,0,ab,1,UINT64_MAX-1});
+        check(offered.status==completed);
+        until(full,UINT64_MAX-1);
+        const auto boundary=Engine::inspect(full).social_boundary();
+        check(boundary && boundary->due==full.now() && boundary->priority==AgendaClass::control);
+        const auto prefix=full.serialize_once();
+        check(Engine::restore_bonds(full,prefix,settings,custody(full,prefix))==ok);
+        for (auto subject:{helper,learner,stranger,buyer}) {
+            auto loss=absent;
+            loss.key={full.now(),AgendaClass::autonomous,full.last_agenda_id()+1};
+            auto& op=std::get<AgendaTransfer>(loss.payload);
+            op.action_kind=703; op.source=subject;
+            check(Engine::confirm_terminal(full,loss,{}).status==completed);
+        }
+        until(full,UINT64_MAX);
+        const auto final=full.serialize_once();
+        check(Engine::restore_bonds(full,final,settings,custody(full,final))==ok);
+        if (!output.empty()) {
+            save(output/"domain_social_last",final);
+            save_custody(output/"domain_social_last",*custody(full,final));
+        }
+    }
     // A rejected source releases its hold. A later member can then use it,
     // and loading must not charge that member before its creation.
     {
@@ -488,6 +582,7 @@ void domain_sources(const std::filesystem::path& output) {
               Engine::inspect(live_campaign).ledger.bytes == held - 216 - Engine::inspect(live_campaign).source_reserve());
         const auto finished = live_campaign.serialize_once();
         check(Engine::restore_bonds(live_campaign, finished, mixed_settings, custody(live_campaign, finished)) == ok);
+        if (!output.empty()) { save(output/"domain_mixed",finished); save_custody(output/"domain_mixed",*custody(live_campaign,finished)); }
     }
     std::cout << "Core-owned domain vital sources: PASS\n";
 }
@@ -674,6 +769,12 @@ void independent_sources(const std::filesystem::path& output, bool recovery = fa
             check(Engine::confirm_terminal(full, terminal_source, {}).status == completed);
             check(Engine::confirm_terminal(full, terminal_source, {}).status == no_change);
             const auto confirmed_source = full.serialize_once();
+            authority->receipt_access = false;
+            check(Engine::confirm_terminal(full, terminal_source, {}).status == authorization_required);
+            auto conflict = terminal_source;
+            std::get<AgendaTransfer>(conflict.payload).magnitude = 2;
+            check(Engine::confirm_terminal(full, conflict, {}).status == authorization_required);
+            check(full.serialize_once() == confirmed_source);
             check(Engine::restore_bonds(full, confirmed_source, settings, full_cert) != ok);
             auto trusted = custody(full, confirmed_source);
             auto broken = std::make_shared<b::Seal>(*trusted);
@@ -681,6 +782,9 @@ void independent_sources(const std::filesystem::path& output, bool recovery = fa
             check(Engine::restore_bonds(full, confirmed_source, settings, broken) != ok);
             check(full.serialize_once() == confirmed_source);
             check(Engine::restore_bonds(full, confirmed_source, settings, trusted) == ok);
+            check(Engine::confirm_terminal(full, terminal_source, {}).status == authorization_required);
+            authority->receipt_access = true;
+            check(Engine::confirm_terminal(full, terminal_source, {}).status == no_change);
         }
         until(full, UINT64_MAX);
         for (auto subject : {helper, learner, stranger, buyer})
@@ -725,6 +829,131 @@ void independent_sources(const std::filesystem::path& output, bool recovery = fa
         check(life(full, helper) == Life::inactive);
         const auto saved = full.serialize_once();
         check(Engine::restore_bonds(full, saved, settings, custody(full, saved)) == ok);
+    }
+    same_subject(source,base.usage().agenda_charge,reserve,settings,policy,authority,probe,output,"standalone");
+    // Same transaction, consecutive commits at the same ordinal, and
+    // mixed clocks + reversible control reservation. Exact and minus-one
+    // bytes, plus independent revision and slot boundary.
+    const auto per=108+Engine::inspect(c).source_reserve();
+    const typed::LocalEntity second{2};
+    const std::array<typed::EntityTarget,3> multi_scope{helper,local,second};
+    const std::array<typed::CompositeEffect,2> multi_effects{
+        typed::CreateEntity{local,person,Life::active,props},
+        typed::CreateEntity{second,person,Life::active,props}};
+    for (bool mixed_case:{false,true}) {
+        auto mixed=policy;
+        mixed.subsystem=vital_clock; mixed.threshold=30;
+        Bytes mixed_manifest(pack.begin(),pack.end());
+        const auto mix_binding=mixed.binding();
+        mixed_manifest.insert(mixed_manifest.end(),mix_binding.begin(),mix_binding.end());
+        auto cfg=settings;
+        Campaign mixed_base;
+        if (mixed_case) {
+            cfg.manifest=mixed_manifest;
+            check(seed_inventory(mixed_base,p));
+            check(mixed_base.enroll_temporal(clock(learner),consent)==completed);
+        }
+        for (bool exact:{false,true}) {
+            auto image=mixed_case?mixed_base.serialize_once():source;
+            patch(image,96,(mixed_case?mixed_base.usage().agenda_charge+bytes+108:base.usage().agenda_charge)+reserve+2*per-!exact);
+            crc(image);
+            Campaign full;
+            std::shared_ptr<const b::Seal> cert2;
+            check(Engine::activate(full,image,cfg,{},authority,1,cert2,mixed_case?&mixed:&policy)==ok);
+            if (mixed_case) check(full.schedule(probe)==completed);
+            const auto before=full.serialize_once();
+            const typed::CompositeTransaction tx2{1,personal_fixture::campaign,103,12,helper,
+                7,15,full.revision(),8,multi_scope,{},multi_effects};
+            check(full.apply(tx2).status==(exact?typed::StateStatus::ok:typed::StateStatus::limit_exceeded));
+            if (!exact) { check(full.serialize_once()==before); continue; }
+            const auto final=full.serialize_once();
+            auto trusted=custody(full,final);
+            check(trusted->admissions.size()==2 && trusted->admissions[0].group_count==2 && trusted->admissions[1].group_index==1);
+            check(trusted->admissions[0].ordinary==(mixed_case?bytes:0) &&
+                  trusted->admissions[0].anchors==U(mixed_case) &&
+                  trusted->admissions[0].crossings==(mixed_case?corerpg::detail::crossing_charge:0));
+            Campaign fresh;
+            check(Engine::restore_bonds(fresh,final,cfg,trusted)==ok);
+            for (int mutation:{0,1,2}) {
+                auto wrong=std::make_shared<b::Seal>(*trusted);
+                if (mutation==0) ++wrong->admissions[1].group_index;
+                if (mutation==1) ++wrong->admissions[0].ordinary;
+                if (mutation==2) ++wrong->admissions[0].crossings;
+                check(Engine::restore_bonds(fresh,final,cfg,wrong)!=ok && fresh.serialize_once()==final);
+            }
+            if (mixed_case) {
+                auto wrong=std::make_shared<b::Seal>(*trusted);
+                for(auto& cut:wrong->admissions){cut.used-=cut.crossings;cut.crossings=0;}
+                check(Engine::restore_bonds(fresh,final,cfg,wrong)!=ok);
+                until(full,11); until(fresh,11);
+                check(full.serialize_once()==fresh.serialize_once() && life(full,learner)==Life::deceased);
+                const auto done=full.serialize_once();
+                check(Engine::restore_bonds(fresh,done,cfg,custody(full,done))==ok);
+            }
+            if (!output.empty()) {
+                const auto name=mixed_case?"standalone_mixed_multi":"standalone_multi";
+                save(output/name,final); save_custody(output/name,*trusted);
+            }
+        }
+    }
+    {
+        Campaign full;
+        std::shared_ptr<const b::Seal> cert2;
+        check(Engine::activate(full,source,settings,{},authority,1,cert2,&policy)==ok);
+        for (U id:{103,104}) {
+            const typed::CompositeTransaction one{1,personal_fixture::campaign,id,12,helper,7,15,
+                full.revision(),8,scope,{},effects};
+            check(full.apply(one).status==typed::StateStatus::ok);
+        }
+        const auto final=full.serialize_once(); const auto trusted=custody(full,final);
+        check(trusted->admissions.size()==2 && trusted->admissions[0].terminals==trusted->admissions[1].terminals);
+        check(trusted->admissions[0].after==trusted->admissions[1].before);
+        Campaign fresh;
+        check(Engine::restore_bonds(fresh,final,settings,trusted)==ok);
+        if (!output.empty()) {save(output/"standalone_two_commits",final);save_custody(output/"standalone_two_commits",*trusted);}
+    }
+    for (bool exact:{false,true}) {
+        auto image=source;
+        const auto target=UINT64_MAX-8-4-2+!exact;
+        patch(image,224+24,target);
+        U size{};for(unsigned i=0;i<8;++i)size|=U(image[24+i])<<(8*i);
+        patch(image,224+size-4,corerpg::detail::save_checksum(std::span{image}.subspan(224,size-4)),4);crc(image);
+        Campaign full;std::shared_ptr<const b::Seal> cert2;
+        check(Engine::activate(full,image,settings,{},authority,1,cert2,&policy)==ok);
+        const auto before=full.serialize_once();
+        const typed::CompositeTransaction multi{1,personal_fixture::campaign,103,12,helper,7,15,full.revision(),8,multi_scope,{},multi_effects};
+        check(full.apply(multi).status==(exact?typed::StateStatus::ok:typed::StateStatus::limit_exceeded));
+        if(!exact){check(full.serialize_once()==before);continue;}
+        check(full.revision()==UINT64_MAX-12);
+        const auto final=full.serialize_once();Campaign fresh;const auto trusted=custody(full,final);
+        check(Engine::restore_bonds(fresh,final,settings,trusted)==ok);
+        const auto& root=Engine::inspect(full);
+        const auto slots=config().entry_bytes/(corerpg::detail::i6::min_record_bytes+36);
+        check(root.fits_bonds(root.ledger,0,slots-root.ledger.slots,full.revision()));
+        check(!root.fits_bonds(root.ledger,0,slots-root.ledger.slots+1,full.revision()));
+        if(!output.empty()){save(output/"standalone_revision_multi",final);save_custody(output/"standalone_revision_multi",*trusted);}
+    }
+    // An ordinary crossing later in priority at the last useful instant.
+    {
+        Campaign late_base,full;
+        check(seed_inventory(late_base,p)); until(late_base,UINT64_MAX-2);
+        auto generic=clock(helper);generic.identity.subsystem=vital_clock+1;
+        generic.rule.rate=1;generic.rule.thresholds[0]=1;
+        check(late_base.enroll_temporal(generic,consent)==completed);
+        std::shared_ptr<const b::Seal> cert2;
+        check(Engine::activate(full,late_base.serialize_once(),settings,{},authority,1,cert2,&policy)==ok);
+        check(full.advance(UINT64_MAX-1,{}).status==limit_exceeded && full.now()==UINT64_MAX-1);
+        const auto prefix=full.serialize_once();check(!prefix.empty());
+        if(!output.empty()){save(output/"standalone_last_prefix",prefix);save_custody(output/"standalone_last_prefix",*custody(full,prefix));}
+        check(Engine::restore_bonds(full,prefix,settings,custody(full,prefix))==ok);
+        for(auto subject:{helper,learner,stranger,buyer}){
+            auto loss=probe;loss.key={full.now(),AgendaClass::autonomous,full.last_agenda_id()+1};
+            auto& op=std::get<AgendaTransfer>(loss.payload);op.action_kind=703;op.source=subject;
+            check(Engine::confirm_terminal(full,loss,{}).status==completed);
+        }
+        until(full,UINT64_MAX);check(life(full,helper)==Life::deceased);
+        const auto final=full.serialize_once();check(Engine::restore_bonds(full,final,settings,custody(full,final))==ok);
+        if(!output.empty()){save(output/"standalone_last_crossing",final);save_custody(output/"standalone_last_crossing",*custody(full,final));}
     }
     // V1 clocks use the same standalone carrier and bypass initiative.
     Bytes clocks(pack.begin(), pack.end());

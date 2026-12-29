@@ -1137,6 +1137,11 @@ struct Reserved final : Prepared {
 bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                            const std::variant<Bond, Fact, organization::Act>& input,
                            AgendaWorkBudget budget, Preparation* progress, U notice) {
+    return commit(c, key, actor, input, budget, progress, notice, false);
+}
+bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
+                           const std::variant<Bond, Fact, organization::Act>& input,
+                           AgendaWorkBudget budget, Preparation* progress, U notice, bool inspect_only) {
     using enum TimelineStatus;
     try {
         require(c.root && c.root->seal && key.priority == AgendaClass::control);
@@ -1240,6 +1245,9 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                           typed::StateStatus::ok,
                           {},
                           0};
+        // The direct terminal route may validate an earlier social
+        // opportunity, but may not reserve or publish its effects.
+        if (inspect_only) return {authorization_required};
         const auto fingerprint = record.fingerprint();
         if (!held || p.session.lock() != root.session || p.last != t.last_id_ ||
             p.tick != t.now() || p.revision != rev || p.request != fingerprint) {
@@ -1413,6 +1421,9 @@ std::optional<AgendaKey> Root::social_boundary() const {
     return earliest;
 }
 TimelineStatus Root::deliberate(Campaign& c, AgendaWorkBudget budget, TimelineResult& out) {
+    return deliberate(c, budget, out, false);
+}
+TimelineStatus Root::deliberate(Campaign& c, AgendaWorkBudget budget, TimelineResult& out, bool inspect_only) {
     using enum TimelineStatus;
     const auto tick = c.now();
     const auto& ids = timeline.event_ids_;
@@ -1479,7 +1490,8 @@ TimelineStatus Root::deliberate(Campaign& c, AgendaWorkBudget budget, TimelineRe
             Preparation work;
             const auto result =
                 commit(c, key, owner, act,
-                       {1, budget.effects - out.effects, budget.events - out.events, 1}, &work);
+                       {1, budget.effects - out.effects, budget.events - out.events, 1}, &work, 0,
+                       inspect_only);
             if (result.status == invalid_request)
                 return no_change;
             if (result.status == effect_limit || result.status == event_limit)

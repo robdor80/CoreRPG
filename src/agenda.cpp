@@ -1005,6 +1005,11 @@ psych::detail::bonds::Result psych::detail::Root::confirm_terminal(
     if (!root.seal->authority->available(root.seal->lineage) || !root.capable(r.actor))
         return {authorization_required};
     if (const auto* existing = t.find(r.key.id)) {
+        // Consult the permission for the original request, not caller-provided
+        // substitutions. No conflict or receipt information after revocation.
+        if (r.actor != existing->request.actor ||
+            !root.seal->authority->read_vital_receipt(root.seal->lineage, existing->request))
+            return {authorization_required};
         if (!corerpg::detail::same_request(existing->request, r)) return {key_conflict};
         if (!std::binary_search(root.direct_origins.begin(), root.direct_origins.end(), r.key.id))
             return {invalid_request};
@@ -1019,9 +1024,25 @@ psych::detail::bonds::Result psych::detail::Root::confirm_terminal(
     if (!budget.actions) return {action_limit};
     if (!budget.effects) return {effect_limit};
     if (!budget.events) return {event_limit};
-    const auto status = root.confirm_terminal(r);
-    return status == completed ? bonds::Result{status, r.key.id, t.find(r.key.id)->receipt, {1,1,1,0}}
-                               : bonds::Result{status};
+    try {
+        const auto boundary = root.social_boundary();
+        if (boundary && *boundary < r.key) {
+            if (boundary->due != t.now()) return {authorization_required};
+            TimelineResult inspected{};
+            // Resolve a genuinely inapplicable opportunity without skipping
+            // an earlier viable social action or publishing a side effect.
+            const auto prior = root.deliberate(c, budget, inspected, true);
+            if (prior != no_change) return {prior};
+        }
+        if (!c.stage_allowed(r) || !c.professional_stage(r))
+            return {authorization_required};
+        const auto status = root.confirm_terminal(r);
+        if (status != completed) return {status};
+        if (!root.occupations.empty()) c.index_activity(*t.find(r.key.id));
+        return {status, r.key.id, t.find(r.key.id)->receipt, {1,1,1,0}};
+    } catch (const std::bad_alloc&) {
+        return {allocation_failure};
+    }
 }
 TimelineStatus psych::detail::Root::confirm_terminal(const AgendaRequest& r) {
     using enum TimelineStatus;
@@ -1029,16 +1050,26 @@ TimelineStatus psych::detail::Root::confirm_terminal(const AgendaRequest& r) {
     const auto origin = vital_intent(r);
     if (!origin || origin->cause != 1 || !vital_eligible(*origin) ||
         !ledger.source_reserves.get(origin->subject.value()) ||
-        ledger.vital_operations.get(origin->subject.value()) ||
         r.lifecycle || !r.causes.empty() || current() || t.advancing_ ||
         t.last_id_ == UINT64_MAX || r.key.id != t.last_id_ + 1 ||
         r.key.due != t.now() || (t.state_.frontier && r.key <= *t.state_.frontier) ||
         (!t.queue_.empty() && r.key >= t.queue_.front()) ||
         !seal->authority->available(seal->lineage) || !policy().authorize(world, r, nullptr))
         return authorization_required;
+    // Retire only the reversible obligation, not the queued request or its
+    // ordinary receipt charge. A confirmed or earlier action must run first.
+    const auto subject = origin->subject.value();
+    const auto* previous = ledger.vital_operations.get(subject);
+    if (previous) {
+        const auto* pending = t.find(previous->id);
+        if (previous->cause == 1 || !pending || pending->receipt.state != TimedState::pending ||
+            pending->request.key <= r.key)
+            return authorization_required;
+    }
     try {
         auto l = ledger;
-        l.start_vital(origin->subject.value(), r.key.id, 1);
+        if (previous) l.finish_vital(subject, previous->id);
+        l.start_vital(subject, r.key.id, 1);
         l.spend_source(origin->subject.value());
         const auto used = t.charged_bytes_ - ledger.bytes + corerpg::detail::request_size(r) + 36;
         if (world.revision() == UINT64_MAX ||

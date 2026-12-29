@@ -232,8 +232,8 @@ def custody_file(name):
     assert len(fields) >= 66
     digest, chain = bytes(fields[:32]), bytes(fields[32:64])
     n, d = fields[64:66]
-    cuts = [fields[66+i*16:66+(i+1)*16] for i in range(n)]
-    direct = fields[66+n*16:]
+    cuts = [fields[66+i*21:66+(i+1)*21] for i in range(n)]
+    direct = fields[66+n*21:]
     assert len(direct) == d
     return digest, chain, cuts, direct
 
@@ -255,7 +255,7 @@ for name, raw, expected_chain in (
         assert not cuts
     else:
         assert cuts == [[24, 5, 4, 4, rev+4, rev+5, 1, 103, 12, 7, 15, 8,
-                         len(tr), 5*(108+165), 10, 10]]
+                         len(tr), 5*(108+165), 10, 10, len(tr), 0, 0, 0, 1]]
 dq, _, tq = independent("saturated_queue")
 digest, chain, cuts, direct = custody_file("saturated_queue")
 assert u(dq, 112) == 1 and u(dq, 40) == 1 and u(dq, 48) == 1
@@ -277,3 +277,60 @@ assert digest == hashlib.sha256(dl).digest() and chain == origin_chain(*sources)
 assert not cuts and direct == [1,2,3,4]
 assert u(bl, 24) == rev+8
 print("PASS REV-02 independent custody chain, exact admission cut, simultaneous full queue/bytes and four terminal origins at maximum time")
+
+# REV-03: same-subject queue entries remain present, but may not overwrite death.
+for name, before_events, future, loss, origin_id, due, final_rev in (
+    ("same_active", b"", transfer(1,2,701,1,7), transfer(2,0,703,1,7), 2, 1, rev+2),
+    ("same_inactive", ta, transfer(3,5,702,7,1), transfer(4,3,703,1,7), 4, 4, rev+4),
+):
+    for carrier in ("standalone", "domain"):
+        if carrier == "standalone":
+            data, core, tail = independent(name)
+            digest, chain, cuts, direct = custody_file(name)
+        else:
+            data, core, tail = domain(name)
+            fields = [int(x) for x in (root / ("domain_" + name + ".custody")).read_text().split()]
+            digest, chain = bytes(fields[:32]), bytes(fields[32:64])
+            assert fields[64:66] == [0,1]
+            cuts, direct = [], fields[66:]
+        assert digest == hashlib.sha256(data).digest() and not cuts and direct == [origin_id]
+        assert u(data, 112) == 1 and u(data, 40) == 0
+        assert u(core, 24) == final_rev and core[person_first+10] == 3
+        assert tail.startswith(before_events + future)
+        rejected = tail[len(before_events)+len(future):len(before_events)+165]
+        assert rejected == receipt(final_rev,final_rev,3,20)
+        assert tail == before_events + future + rejected + loss + receipt(final_rev-2, final_rev-1) + fact(origin_id+1, due, 1, 4, origin_id, 1, final_rev-1)
+        assert chain == origin_chain(*(([r1] if before_events else []) + [loss + receipt(final_rev-2, final_rev-1)]))
+
+for name, groups, used, ordinary, anchors, crossings, reserve_extra in (
+    ("multi", [(rev,rev+2,103,0,2),(rev,rev+2,103,1,2)], 0,0,0,0,0),
+    ("two_commits", [(rev,rev+1,103,0,1),(rev+1,rev+2,104,0,1)], 0,0,0,0,0),
+    ("mixed_multi", [(rev,rev+2,103,0,2),(rev,rev+2,103,1,2)], 407,165,1,106,108),
+):
+    data, core, tail = independent(name)
+    digest, chain, cuts, direct = custody_file(name)
+    assert digest == hashlib.sha256(data).digest() and chain == bytes(32) and not direct
+    assert u(core,24) == rev+2 and len(cuts) == 2 and u(data,220,4) == anchors
+    assert used == ordinary + 136*anchors + crossings
+    assert len(tail) == ordinary - (36 if ordinary else 0) + 136*anchors
+    for i, (pre, post, request, index, count) in enumerate(groups):
+        num = 5+i
+        assert cuts[i] == [24+i,0,int(bool(ordinary)),0,pre,post,1,request,12,7,15,8,
+                           used,num*273+reserve_extra,num*2+int(bool(ordinary)),num*2+int(bool(ordinary)),
+                           ordinary,anchors,crossings,index,count]
+    if name != "two_commits":
+        assert u(data,96) == used+cuts[-1][13]
+data, core, tail = independent("revision_multi")
+digest, chain, cuts, direct = custody_file("revision_multi")
+assert digest == hashlib.sha256(data).digest() and chain == bytes(32) and not direct
+assert u(core,24) == last-12 and [x[4:6] for x in cuts] == [[last-14,last-12]]*2
+assert cuts[-1][15] == 12
+data, core, tail = independent("last_crossing")
+digest, chain, cuts, direct = custody_file("last_crossing")
+assert digest == hashlib.sha256(data).digest() and direct == [1,2,3,4] and not cuts
+assert u(data,32) == last and u(data,56) == 9 and u(data,220,4) == 1
+assert tail[136:136+4*165] == b"".join(sources)
+assert chain == origin_chain(*sources)
+assert tail[136+4*165+97:] == b"".join(fact(i+5,last,1,4,i,subject,rev+i+3) for i,subject in enumerate((1,2,4,5),1))
+assert u(core,24) == rev+8
+print("PASS REV-03 TIME19/TIME20 same-subject priority, admission groups, quota/revision and maximum-time later-priority crossing")

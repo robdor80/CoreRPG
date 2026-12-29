@@ -30,6 +30,9 @@ struct Authority {
     virtual std::optional<Key> dependency(EntityId, const organization::Act&) const noexcept {
         return {};
     }
+    // Current permission to consult a committed vital receipt, not permission
+    // to repeat its material effect. Default denies disclosure.
+    virtual bool read_vital_receipt(Lineage, const AgendaRequest&) const noexcept { return false; }
     virtual ~Authority() = default;
     virtual bool available(Lineage) const noexcept = 0;
     virtual bool member(EntityId, typed::TypeId) const noexcept = 0;
@@ -89,7 +92,8 @@ struct Config {
 // inferred from the first historical reference to an entity.
 struct AdmissionCut {
     U entity{}, tick{}, last{}, terminals{}, before{}, after{}, actor{}, request{},
-      principal{}, authority{}, provenance{}, action{}, used{}, bytes{}, slots{}, revisions{};
+      principal{}, authority{}, provenance{}, action{}, used{}, bytes{}, slots{}, revisions{},
+      ordinary{}, anchors{}, crossings{}, group_index{}, group_count{};
 };
 struct Seal {
     std::shared_ptr<const Authority> authority;
@@ -112,8 +116,8 @@ struct Seal {
     // checkpoint. It is not parsed from the untrusted campaign archive.
     std::optional<HistoryHash> checkpoint;
     HistoryHash committed_origins{};
-    std::vector<AdmissionCut> admissions;
-    std::vector<U> direct_origins;
+    std::vector<AdmissionCut> admissions = std::vector<AdmissionCut>(0);
+    std::vector<U> direct_origins = std::vector<U>(0);
     std::uint16_t ordinal(RelationKind) const noexcept;
 };
 struct Offer {

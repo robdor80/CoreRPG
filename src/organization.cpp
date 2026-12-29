@@ -737,6 +737,9 @@ void detail::Root::rebuild_organization(const Block &b) {
     const auto source_reserve_bytes = source_reserve();
     std::size_t direct_pos{};
     U replay_revision = seal ? seal->revision : 0, replay_tick = seal ? seal->tick : 0;
+    U previous_entity = seal ? seal->entities : 0, previous_anchors = 0;
+    U previous_group_end = replay_revision;
+    U sealed_crossings = seal ? seal->vital_anchors.size() : 0;
     const auto account = [&](U through) {
         while (admitted < through) {
             const auto& request = timeline.find(++admitted)->request;
@@ -748,8 +751,17 @@ void detail::Root::rebuild_organization(const Block &b) {
             if (vital_action(request)) {
                 const auto origin = vital_intent(request);
                 require(origin && vital_eligible(*origin));
-                ledger.start_vital(origin->subject.value(), admitted, origin->cause);
-                if (direct_pos < direct_origins.size() && direct_origins[direct_pos] == admitted) {
+                const auto subject = origin->subject.value();
+                const bool direct = direct_pos < direct_origins.size() && direct_origins[direct_pos] == admitted;
+                if (direct)
+                    if (const auto* prior = ledger.vital_operations.get(subject)) {
+                        const auto* pending = timeline.find(prior->id);
+                        require(prior->cause != 1 && pending && pending->request.key > request.key &&
+                                pending->receipt.state != TimedState::accepted);
+                        ledger.finish_vital(subject, prior->id);
+                    }
+                ledger.start_vital(subject, admitted, origin->cause);
+                if (direct) {
                     const auto* terminal = timeline.find(admitted);
                     require(origin->cause == 1 && vital_origin(*terminal) &&
                             request.causes.empty() && !request.lifecycle &&
@@ -765,6 +777,38 @@ void detail::Root::rebuild_organization(const Block &b) {
     const auto enroll_at = [&](U at, U bound_revision, U bound_tick) {
         while (next_cut < admission_cuts.size() && admission_cuts[next_cut].terminals == at) {
             const auto& cut = admission_cuts[next_cut++];
+            require(cut.group_count && cut.group_index < cut.group_count && cut.group_index < next_cut &&
+                    cut.group_count - cut.group_index <= admission_cuts.size() - next_cut + 1 &&
+                    cut.entity > previous_entity);
+            const auto& first = admission_cuts[next_cut - 1 - cut.group_index];
+            if (cut.group_index == 0) {
+                require(cut.before >= previous_group_end && cut.anchors >= previous_anchors);
+            } else {
+                const auto& prior = admission_cuts[next_cut - 2];
+                require(prior.group_index + 1 == cut.group_index &&
+                        cut.group_count == first.group_count &&
+                        cut.tick == first.tick && cut.last == first.last && cut.terminals == first.terminals &&
+                        cut.before == first.before && cut.after == first.after && cut.actor == first.actor &&
+                        cut.request == first.request && cut.principal == first.principal &&
+                        cut.authority == first.authority && cut.provenance == first.provenance &&
+                        cut.action == first.action && cut.used == first.used &&
+                        cut.ordinary == first.ordinary && cut.anchors == first.anchors &&
+                        cut.crossings == first.crossings);
+            }
+            if (next_cut > 1 && cut.group_index == 0) {
+                const auto& prior = admission_cuts[next_cut - 2];
+                require(prior.group_index + 1 == prior.group_count);
+            }
+            require(cut.anchors >= (seal ? seal->vital_anchors.size() : 0) &&
+                    cut.anchors <= timeline.state_.anchors.size() &&
+                    cut.crossings / corerpg::detail::crossing_charge >= sealed_crossings &&
+                    (!seal || cut.anchors != seal->vital_anchors.size() ||
+                        cut.crossings / corerpg::detail::crossing_charge == sealed_crossings) &&
+                    cut.crossings % corerpg::detail::crossing_charge == 0 &&
+                    cut.crossings / corerpg::detail::crossing_charge <= cut.anchors * 4 &&
+                    cut.ordinary <= cut.used &&
+                    cut.used - cut.ordinary >= cut.crossings &&
+                    cut.used - cut.ordinary - cut.crossings == cut.anchors * corerpg::detail::temporal_anchor_bytes);
             require(domain_vital() && cut.last >= admitted && cut.last <= timeline.last_id_ &&
                     cut.tick >= replay_tick && cut.tick <= bound_tick && cut.after <= bound_revision &&
                     cut.before >= replay_revision && cut.after > cut.before &&
@@ -779,11 +823,21 @@ void detail::Root::rebuild_organization(const Block &b) {
             ledger.lives.put(cut.entity, bonds::Life::active);
             ledger.reserve(108, 1);
             ledger.reserve_source(cut.entity, source_reserve_bytes);
-            require(charged <= cut.used && ledger.bytes == cut.bytes &&
+            require(charged == cut.ordinary && ledger.bytes == cut.bytes &&
                     ledger.slots == cut.slots && ledger.revisions == cut.revisions);
             if (!fits_bonds(ledger, cut.used, admitted, cut.after))
                 throw CampaignArchiveStatus::limit_exceeded;
             replay_tick = cut.tick;
+            previous_entity = cut.entity;
+            previous_anchors = cut.anchors;
+            if (cut.group_index + 1 == cut.group_count) {
+                previous_group_end = cut.after;
+                replay_revision = cut.after;
+            }
+        }
+        if (next_cut) {
+            const auto& last = admission_cuts[next_cut - 1];
+            require(last.group_index + 1 == last.group_count);
         }
     };
     std::size_t source_pos = seal ? seal->terminals : 0;
@@ -839,6 +893,10 @@ void detail::Root::rebuild_organization(const Block &b) {
                     require(r.receipt.revision_after - r.receipt.revision_before == delta.effects);
                 }
             }
+        }
+        if (seal && !inherited && r.receipt.state == TimedState::accepted && vital_crossing(r)) {
+            require(sealed_crossings != 0);
+            --sealed_crossings;
         }
         if (act_of(&r) && r.receipt.state == TimedState::accepted) {
             require(b.policy->organization_rules.has_value());

@@ -473,11 +473,6 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         return finish(authorization_required);
     if (root->domain_vital() && horizon == UINT64_MAX && !root->last_tick_safe())
         return finish(limit_exceeded);
-    if (root->domain_vital() && horizon == UINT64_MAX - 1 && !root->last_tick_safe() &&
-        std::ranges::any_of(t.queue_, [&](const auto& key) {
-            return key.due == UINT64_MAX - 1 && key.priority > AgendaClass::autonomous;
-        }))
-        return finish(limit_exceeded);
     if (root->seal && horizon == UINT64_MAX && root->ledger.slots &&
         std::ranges::any_of(t.queue_, [](const auto& key) {
             return key.due == UINT64_MAX && key.priority != AgendaClass::control;
@@ -684,13 +679,26 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 return finish(status);
             }
         }
-        if (root->domain_vital() && horizon >= UINT64_MAX - 1 &&
-            ((boundary && boundary->due == UINT64_MAX - 1 && boundary->due <= horizon &&
-              boundary->priority > AgendaClass::autonomous) ||
-             (!t.queue_.empty() && t.queue_.front().due == UINT64_MAX - 1 &&
-              t.queue_.front().due <= horizon && t.queue_.front().priority > AgendaClass::autonomous)) &&
-            !root->last_tick_safe())
-            return finish(limit_exceeded);
+        if (root->domain_vital() && horizon >= UINT64_MAX - 1 && !root->last_tick_safe()) {
+            auto next = t.queue_.empty() ? std::optional<AgendaKey>{} : std::optional<AgendaKey>{t.queue_.front()};
+            if (boundary && (!next || *boundary < *next)) next = boundary;
+            if (next && next->due == UINT64_MAX - 1 && next->priority > AgendaClass::autonomous) {
+                try {
+                    root->expire_bonds(next->due);
+                } catch (const std::bad_alloc&) {
+                    return finish(allocation_failure);
+                }
+                // Reach the last useful instant, without crossing the later
+                // key. Preserve the continuation and the already processed prefix.
+                t.state_.now = next->due;
+                if (!t.queue_.empty() && t.queue_.front().due <= horizon)
+                    t.state_.continuation = AgendaContinuation{horizon, t.queue_.front()};
+                else
+                    t.state_.continuation.reset();
+                projection.reset();
+                return finish(limit_exceeded);
+            }
+        }
         if (boundary && boundary->due <= horizon &&
             (t.queue_.empty() || *boundary < t.queue_.front())) {
             if (!projection)
@@ -836,8 +844,10 @@ template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
         if (result.status != typed::StateStatus::ok)
             return result;
         auto l = ledger;
-        std::vector<bonds::AdmissionCut> cuts;
+        std::vector<bonds::AdmissionCut> cuts(0);
         const auto source = source_reserve();
+        const auto anchor_bytes = timeline.state_.anchors.size() * corerpg::detail::temporal_anchor_bytes;
+        const auto ordinary = timeline.charged_bytes_ - ledger.bytes - anchor_bytes;
         for (const auto& e : candidate.typed_state_->entities) {
             if (e.id.value() <= world.entity_count() || !seal->authority->member(e.id, e.type))
                 continue;
@@ -858,13 +868,15 @@ template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
                     timeline.event_ids_.size(), before, candidate.revision(), request.actor.value(),
                     request.request_id, request.principal, request.authority, request.provenance, request.action_kind,
                     timeline.charged_bytes_ - ledger.bytes + timeline.reserved_crossings_,
-                    l.bytes, l.slots, l.revisions});
+                    l.bytes, l.slots, l.revisions, ordinary, timeline.state_.anchors.size(),
+                    timeline.reserved_crossings_, cuts.size(), 0});
             }
         }
         const auto used = timeline.charged_bytes_ - ledger.bytes;
         if (!fits_bonds(l, used + timeline.reserved_crossings_, timeline.last_id_,
                         candidate.revision()))
             return {{typed::StateStatus::limit_exceeded, before, before}};
+        for (auto& cut : cuts) cut.group_count = cuts.size();
         if (admission_cuts.size() + cuts.size() > admission_cuts.capacity())
             admission_cuts.reserve(std::max(admission_cuts.size() + cuts.size(), admission_cuts.capacity() * 2 + 1));
         world.swap_state(candidate);
