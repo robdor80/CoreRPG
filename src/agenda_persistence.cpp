@@ -531,11 +531,14 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
     reader.bytes = reader.bytes.subspan(static_cast<std::size_t>(core_size));
     if (reader.bytes.size() > config.entry_bytes) return AgendaDecode::limit;
     if (anchors > reader.bytes.size() / temporal_anchor_bytes) return AgendaDecode::size;
+    if (s.development_frozen.size() > anchors || s.development_charge > config.entry_bytes ||
+        anchors > (config.entry_bytes-s.development_charge)/temporal_anchor_bytes) return AgendaDecode::limit;
     std::optional<AgendaKey> next;
     s.anchors.reserve(static_cast<std::size_t>(anchors));
     for (std::uint32_t slot = 0; slot < anchors; ++slot) {
         auto& anchor = s.anchors.emplace_back();
         if (!reader.anchor(anchor)) return AgendaDecode::invalid;
+        if (slot < s.development_frozen.size() && s.development_frozen[slot]) continue;
         const auto wake = plan(anchor, slot).key;
         if (wake && (!next || *wake < *next)) next = wake;
     }
@@ -549,7 +552,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
         return AgendaDecode::size;
     if (!pending_nodes) s.pending.reserve(static_cast<std::size_t>(pending));
     if (!terminal_nodes) s.terminal.reserve(static_cast<std::size_t>(terminal));
-    std::uint64_t charged = anchors * temporal_anchor_bytes;
+    std::uint64_t charged = s.development_charge + anchors * temporal_anchor_bytes;
     for (const bool is_terminal : {false, true}) {
         auto& records = is_terminal ? s.terminal : s.pending;
         auto* nodes = is_terminal ? terminal_nodes : pending_nodes;

@@ -112,7 +112,9 @@ TemporalPlan plan(const TemporalAnchor& anchor, std::uint32_t slot) noexcept {
 bool validate_temporal(const TimelineSnapshot& s, std::uint64_t last, std::uint64_t charged,
                        std::span<const AgendaRecord* const> by_id, std::span<const AgendaRecord* const> by_execution,
                        std::optional<AgendaKey>& next) {
-    if (!s.temporal_version) return s.anchors.empty();
+    if (!s.temporal_version) return s.anchors.empty() && !s.development_charge && s.development_frozen.empty();
+    if (s.development_frozen.size() > s.anchors.size() ||
+        std::ranges::any_of(s.development_frozen, [](auto v){return v > 1;})) return false;
     if (s.temporal_version != 1 || !s.evolution || s.anchors.size() > AgendaConfig::max_pending_entries ||
         s.anchors.size() > (s.agenda->entry_bytes - charged) / temporal_anchor_bytes) return false;
     charged += s.anchors.size() * temporal_anchor_bytes;
@@ -271,6 +273,7 @@ bool validate_temporal(const TimelineSnapshot& s, std::uint64_t last, std::uint6
         const auto& history = histories[slot];
         if (!history.dependencies || *history.dependencies != row.dependencies ||
             anchor.sides != (sides(row) ^ history.crossed)) return false;
+        if (slot < s.development_frozen.size() && s.development_frozen[slot]) continue;
         const auto future = plan(anchor, slot);
         if (!future.key) continue;
         if (future.key->due < s.now || (last_wake && *future.key < *last_wake) ||
@@ -323,6 +326,7 @@ void Timeline::rebuild_temporal(const TimelineSnapshot& snapshot) {
     for (std::uint32_t slot = 0; slot < state_.anchors.size(); ++slot) {
         const auto& anchor = state_.anchors[slot];
         temporal_slots_.emplace(anchor.definition.identity, slot);
+        if (slot < state_.development_frozen.size() && state_.development_frozen[slot]) continue;
         if (anchor.definition.rule.enabled)
             for (const auto key : anchor.definition.dependencies)
                 if (key) subscriptions_.emplace(key, slot);

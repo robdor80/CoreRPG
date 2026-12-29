@@ -1,0 +1,103 @@
+"""Independent DVP1 byte and arithmetic oracle; no CoreRPG imports."""
+import hashlib
+import pathlib
+import struct
+import sys
+from fractions import Fraction
+
+if not __debug__:
+    raise RuntimeError("assertions required")
+root = pathlib.Path(sys.argv[1])
+
+def u(b, pos, n=8):
+    return int.from_bytes(b[pos:pos+n], "little")
+
+def crc32c(b):
+    crc = 0xffffffff
+    for byte in b:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0x82f63b78 if crc & 1 else 0)
+    return crc ^ 0xffffffff
+
+def str8(s):
+    return bytes([len(s)]) + s
+
+def configuration():
+    data = b"CRPGDEV\x01" + struct.pack("<H", 2)
+    for profile, denominator in ((1, 3), (2, 7)):
+        data += struct.pack("<QI", profile, 1) + str8(b"person")
+        axes = [(901, 1, 1000, (), b"age"),
+                (902, 3, 1000, (2, 3, 21, 27), b"maturity"),
+                (903, 2, 1000 if profile == 1 else 26, (), b"biology")]
+        for subsystem, rate, maximum, thresholds, unit in axes:
+            data += struct.pack("<IIqqB4q", subsystem, denominator, rate, maximum,
+                                len(thresholds), *(thresholds + (0,) * (4-len(thresholds))))
+            data += str8(unit)
+        data += struct.pack("<HQBB", 1, 42, 2, 4)
+    return data
+
+def decode(name, tick, terminal):
+    data = (root/name).read_bytes()
+    assert data[:8] == b"CRPGDVP1"
+    assert u(data, len(data)-4, 4) == crc32c(data[:-4])
+    assert hashlib.sha256(data).digest() == (root/(name+".trust")).read_bytes()
+    size, bsize, count, pending, reserved = struct.unpack_from("<QIIII", data, 8)
+    assert (count, pending, reserved) == (3, 2 if name=="pending" else 0, 0)
+    binding = data[32:32+bsize]
+    assert binding == configuration()
+    rows = []
+    pos = 32+bsize
+    admissions = binding + struct.pack("<I", count)
+    for index in range(count):
+        row = struct.unpack_from("<QQQQQBIIIBQH3q", data, pos)
+        pos += 88
+        owner, profile, source, precision, last, origin, s0, s1, s2, dead, death, zero, *initial = row
+        assert zero == 0
+        assert (owner,profile,source,precision,origin,(s0,s1,s2),initial) == [
+            (1,1,7,0,1,(4,5,6),[301,0,0]),
+            (2,2,0,0,3,(4294967295,7,8),[0,0,0]),
+            (4,2,9,2,2,(9,10,11),[20,0,0])][index]
+        assert (dead,death) == ((1,11) if terminal and index==0 else (0,0))
+        assert last == ([2,4,6] if name=="pending" else [16,13,14])[index]
+        admissions += struct.pack("<QQQQBIII3q",owner,profile,source,precision,origin,s0,s1,s2,*initial)
+        rows.append(row)
+    assert hashlib.sha256(admissions).digest() == (root/(name+".admission")).read_bytes()
+    for i in range(pending):
+        assert struct.unpack_from("<QQ",data,pos)==(7+i,1)
+        pos += 16
+    inner = data[pos:-4]
+    assert len(inner)==size and len(data)-size==36+bsize+88*count+16*pending
+    assert inner[:12]==b"CRPGTIME\x16\x00\x00\x00"
+    assert u(inner,len(inner)-4,4)==crc32c(inner[:-4])
+    assert u(inner,32)==tick and u(inner,40)==pending
+    assert u(inner,220,4)==12
+    start=224+u(inner,24)
+    assert inner[224:236]==b"CRPGSAVE\x0c\x00\x00\x00"
+    def anchor(slot):
+        a=inner[start+136*slot:start+136*(slot+1)]
+        return (u(a,0),u(a,8,4),u(a,12),u(a,20)-(1<<63),
+                u(a,28)-(1<<63),a[55],u(a,120),u(a,128))
+    def coordinate(slot, at, denominator):
+        _,_,epoch,value,rate,_,_,_=anchor(slot)
+        return Fraction(value+(at-epoch)*rate,denominator)
+    cutoff=11 if terminal else tick
+    assert coordinate(4,cutoff,3)==Fraction(301+cutoff,3)
+    assert coordinate(6,cutoff,3)==Fraction(2*cutoff,3)
+    assert coordinate(8,tick,7)==Fraction(2*tick,7)
+    assert coordinate(9,tick,7)==Fraction(20+tick,7)
+    if terminal:
+        # Rate 3 to tick 2, zero through tick 4, then 3 until death at 11.
+        # The threshold 27 is due at death; control wins, so stage remains 3.
+        assert coordinate(5,cutoff,3)==Fraction(27,3)
+        assert anchor(5)[5:7]==(7,3)
+    else:
+        assert coordinate(5,tick,3)==Fraction(3*tick,3)
+        assert anchor(5)[5:7]==(3,1)
+    return inner
+
+pending=decode("pending",1,False)
+dead=decode("dead",12,True)
+final=decode("final",13,True)
+assert dead[224:]==final[224:] or dead[224:-4]==final[224:-4]
+print("PASS independent DVP1 layout, CRC32C, SHA256 custody, admission binding, exact rational coordinates, frozen frontier and generation")

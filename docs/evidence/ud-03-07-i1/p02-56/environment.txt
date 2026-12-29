@@ -1,0 +1,5 @@
+Compiler: GCC 14.2.0 (Debian 14.2.0-19), C++20, -O1 -DNDEBUG, portable library (no optional JSON).
+Python: 3.12.16.
+Base verified against GitHub: f9dfe303ba90103e12c1774b28106f26959615a7; prior unchanged files matched blob SHA.
+Execution: workspace Linux cloud, not MSI or certified scale fixture.
+CI on final commit: pending until publication; separate evidence in Actions.

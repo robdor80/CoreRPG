@@ -222,6 +222,9 @@ struct TimelineSnapshot final {
     bool logistics{};
     bool independent_vital{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
+    // Private bonded-development decoding context; never encoded in historical frames.
+    std::uint64_t development_charge{};
+    std::vector<std::uint8_t> development_frozen = std::vector<std::uint8_t>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
     TimelineSnapshot& operator=(const TimelineSnapshot&) = default;
@@ -232,11 +235,12 @@ struct TimelineSnapshot final {
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
           continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version},
           commitments{other.commitments}, organizations{other.organizations}, production{other.production},
-          logistics{other.logistics}, independent_vital{other.independent_vital} {
+          logistics{other.logistics}, independent_vital{other.independent_vital}, development_charge{other.development_charge} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);
         anchors.swap(other.anchors);
+        development_frozen.swap(other.development_frozen);
     }
 };
 enum class TimelineStatus : std::uint8_t {

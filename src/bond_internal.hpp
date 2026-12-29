@@ -98,7 +98,7 @@ struct Config {
 struct AdmissionCut {
     U entity{}, tick{}, last{}, terminals{}, before{}, after{}, actor{}, request{},
       principal{}, authority{}, provenance{}, action{}, used{}, bytes{}, slots{}, revisions{},
-      ordinary{}, anchors{}, crossings{}, group_index{}, group_count{};
+      ordinary{}, anchors{}, crossings{}, group_index{}, group_count{}, development{};
 };
 struct Seal {
     std::shared_ptr<const Authority> authority;
@@ -120,6 +120,7 @@ struct Seal {
     // V2 recovery requires independent trusted custody of this immutable
     // checkpoint. It is not parsed from the untrusted campaign archive.
     std::optional<HistoryHash> checkpoint;
+    std::optional<HistoryHash> development_checkpoint, development_admission;
     HistoryHash committed_origins{};
     std::vector<AdmissionCut> admissions = std::vector<AdmissionCut>(0);
     std::vector<U> direct_origins = std::vector<U>(0);

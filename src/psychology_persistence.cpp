@@ -257,6 +257,8 @@ Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLim
     // The continuity codec can decode directly to the new timeline's nodes.
     // The old campaign and the decoded nodes remain separate until publication.
     Timeline nodes;
+    nodes.state_.development_charge = timeline.state_.development_charge;
+    nodes.state_.development_frozen = timeline.state_.development_frozen;
     auto *staged = personal ? &nodes : nullptr;
     auto decoded = CampaignPersistence::decode(bytes, limits, &profile, true, personal, staged, bool(initiative_rules));
     if (decoded.status != Status::success)
@@ -569,14 +571,22 @@ void Root::verify_bond_image(const Block &b, View image) const {
 struct Snapshot::Core {
     std::optional<CampaignArchiveSnapshot> snapshot;
     Bytes frame = Bytes(0);
+    bool development_image{};
 };
 
 Snapshot Campaign::capture() const {
     if (!root)
         throw std::logic_error("Campaign is closed");
-    if (root->development_state) return {}; // P02.5 must encode all vital state.
     Snapshot result;
     auto core = std::make_shared<Snapshot::Core>();
+    if (root->development_state) {
+        core->frame = serialize_once();
+        if (core->frame.empty()) return {};
+        core->development_image = true;
+        result.block = root->state().psychology;
+        result.core = std::move(core);
+        return result;
+    }
     // Freeze the validated structural frame and agenda while the writer is idle.
     // The immutable personal tree is still shared with the writer.
     if (root->block().bonded) {
@@ -606,7 +616,6 @@ Snapshot Campaign::capture() const {
 Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (!root)
         throw std::logic_error("Campaign is closed");
-    if (root->development_state) return {}; // Never emit a lossy historical archive.
     const auto &t = root->timeline;
     const auto &block = root->block();
     if (block.schema() != 7 && !block.independent_vital)
@@ -637,7 +646,11 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (archive.status != Status::success)
         return Bytes(0);
     View data;
-    return transcode(archive.bytes, data, &block, scratch, &archive.bytes);
+    auto image = transcode(archive.bytes, data, &block, scratch, &archive.bytes);
+    if (root->development_state)
+        return development::pack(std::move(image), *root->development_state,
+            std::min(config.limits.max_bytes, archive_ceilings(config.storage).root_bytes));
+    return image;
 }
 Bytes Snapshot::serialize() const {
     // Shared captures remain fully reusable and immutable.
@@ -647,6 +660,11 @@ Bytes Snapshot::serialize_once(Bytes *scratch) && {
     if (!core || !block)
         return Bytes(0);
     // The frozen frame is immutable even if a copy of the snapshot survives.
+    if (core->development_image) {
+        auto image = core->frame;
+        core.reset();
+        return image;
+    }
     if (!core->snapshot) {
         View data;
         auto image = transcode(core->frame, data, block.get(), scratch);

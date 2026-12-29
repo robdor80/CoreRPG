@@ -649,7 +649,8 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
     std::vector<const AgendaRecord*> by_execution(0);
     by_execution.reserve(terminal.size());
     std::optional<AgendaKey> next;
-    std::uint64_t charged = 0;
+    if (s.development_charge > s.agenda->entry_bytes) return false;
+    std::uint64_t charged = s.development_charge;
     const auto index = [&](const auto& records, bool is_pending) {
         std::uint64_t previous = 0;
         for (const auto& record : records) {
@@ -753,6 +754,7 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
 }
 bool validate_agenda(const TimelineSnapshot& snapshot, std::uint64_t last, std::uint64_t revision, bool typed,
                      const AgendaRecordMap* pending, const AgendaRecordMap* terminal, bool initiative) {
+    if ((!pending || !terminal) && (snapshot.development_charge || !snapshot.development_frozen.empty())) return false;
     if (pending && terminal)
         return validate_agenda_records(snapshot, last, revision, typed,
             std::views::values(*pending), std::views::values(*terminal), initiative);
@@ -882,6 +884,8 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(state_.production, other.state_.production);
     swap(state_.logistics, other.state_.logistics);
     swap(state_.independent_vital, other.state_.independent_vital);
+    swap(state_.development_charge, other.state_.development_charge);
+    state_.development_frozen.swap(other.state_.development_frozen);
     commitments_.swap(other.commitments_);
     expirations_.swap(other.expirations_);
     state_.anchors.swap(other.state_.anchors);
@@ -935,6 +939,9 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
         for (const auto& [id, record] : terminal_)
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
         last_id_ = pending_.size() + terminal_.size();
+        state_.development_charge = snapshot.development_charge;
+        state_.development_frozen = snapshot.development_frozen;
+        charged_bytes_ += state_.development_charge;
         rebuild_temporal(snapshot);
         if (state_.evolution) {
             delivery_epoch_ = std::make_shared<const int>(0);

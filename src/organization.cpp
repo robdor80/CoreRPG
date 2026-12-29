@@ -794,7 +794,7 @@ void detail::Root::rebuild_organization(const Block &b) {
                         cut.authority == first.authority && cut.provenance == first.provenance &&
                         cut.action == first.action && cut.used == first.used &&
                         cut.ordinary == first.ordinary && cut.anchors == first.anchors &&
-                        cut.crossings == first.crossings);
+                        cut.crossings == first.crossings && cut.development == first.development);
             }
             if (next_cut > 1 && cut.group_index == 0) {
                 const auto& prior = admission_cuts[next_cut - 2];
@@ -824,7 +824,8 @@ void detail::Root::rebuild_organization(const Block &b) {
             ledger.lives.put(cut.entity, bonds::Life::active);
             ledger.reserve(108, 1);
             ledger.reserve_source(cut.entity, source_reserve_bytes);
-            require(charged == cut.ordinary && ledger.bytes == cut.bytes &&
+            require(cut.development <= cut.ordinary && (!cut.development || seal->development_checkpoint) &&
+                    charged == cut.ordinary - cut.development && ledger.bytes == cut.bytes &&
                     ledger.slots == cut.slots && ledger.revisions == cut.revisions);
             if (!fits_bonds(ledger, cut.used, admitted, cut.after))
                 throw CampaignArchiveStatus::limit_exceeded;

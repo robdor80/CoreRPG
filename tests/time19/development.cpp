@@ -2,6 +2,9 @@
 #include "development_internal.hpp"
 #include "persistence_internal.hpp"
 #include <iostream>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <source_location>
 #include <stdexcept>
 namespace {
@@ -14,9 +17,10 @@ void check(bool good, std::source_location where = std::source_location::current
 }
 struct Authority final : b::Authority {
     bool disclosure = true, edits = true, self = false;
+    U first_new{};
     bool available(Lineage l) const noexcept override { return l == branch; }
-    bool member(EntityId actor, typed::TypeId) const noexcept override {
-        return actor == helper || actor == learner || actor == stranger || actor == buyer;
+    bool member(EntityId actor, typed::TypeId type) const noexcept override {
+        return actor == helper || actor == learner || actor == stranger || actor == buyer || (first_new && actor.value()>=first_new && type==person);
     }
     bool permits(Lineage, AgendaKey, EntityId, const b::Bond&, bool) const noexcept override { return true; }
     bool organization_allowed(Lineage, const AgendaRequest&, bool) const noexcept override { return true; }
@@ -66,7 +70,20 @@ void arithmetic() {
     check(!d::binding(profiles).empty());
     check(d::binding(std::array{profiles[1],profiles[0]}).empty());
 }
-void runtime() {
+void save(const std::filesystem::path& path, std::span<const std::uint8_t> bytes) {
+    std::ofstream out(path,std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
+    check(out.good());
+}
+Bytes load(const std::filesystem::path& path) {
+    std::ifstream in(path,std::ios::binary); check(in.good());
+    return Bytes(std::istreambuf_iterator<char>(in),{});
+}
+void repair_crc(Bytes& bytes) {
+    const auto crc=corerpg::detail::save_checksum(std::span{bytes}.first(bytes.size()-4));
+    for(unsigned i=0;i<4;++i) bytes[bytes.size()-4+i]=static_cast<std::uint8_t>(crc>>(8*i));
+}
+void runtime(const std::filesystem::path& output={},bool recovery=false) {
     auto p = project_policy();
     p.organization_rules.reset(); p.production_manifest.clear(); p.logistics_rules.reset(); p.autonomy_rules.reset();
     p.authorize = physiology_fixture::permit;
@@ -92,6 +109,32 @@ void runtime() {
     const std::array rows{d::Admission{helper,1,d::Origin::known,7,0,{301,0,0}},
                           d::Admission{learner,2,d::Origin::unknown,0,0,{0,0,0}},
                           d::Admission{stranger,2,d::Origin::estimated,9,2,{20,0,0}}};
+    if(recovery) {
+        check(prefix==load(output/"prefix"));
+        auto restore=[&](const char* name,Campaign& dest) {
+            auto bytes=load(output/name);
+            auto trust=std::make_shared<b::Seal>(*seal);
+            auto digest=load(output/(std::string(name)+".trust"));
+            check(digest.size()==HistoryHash{}.size());
+            HistoryHash h{}; std::ranges::copy(digest,h.begin()); trust->development_checkpoint=h;
+            auto admissions=load(output/(std::string(name)+".admission"));
+            check(admissions.size()==h.size());
+            std::ranges::copy(admissions,h.begin()); trust->development_admission=h;
+            check(Engine::restore_bonds(dest,bytes,settings,trust)==ok);
+            check(dest.serialize_once()==bytes);
+        };
+        Campaign resumed;
+        restore("pending",resumed); until(resumed,3,1);
+        check(resumed.schedule(change(resumed,4,3))==completed);
+        until(resumed,13,1);
+        check(resumed.serialize_once()==load(output/"final"));
+        Campaign dead;
+        restore("dead",dead); until(dead,13,1);
+        check(dead.serialize_once()==load(output/"final"));
+        std::cout<<"Development fresh-process recovery: PASS\n";
+        return;
+    }
+    if(!output.empty()) {std::filesystem::create_directories(output); save(output/"prefix",prefix);}
     auto invalid=rows; invalid[1].initial[0]=1;
     check(Engine::activate_development(c,profiles,invalid)!=completed);
     check(c.serialize_once()==prefix && c.usage().agenda_charge==charged && c.last_agenda_id()==id);
@@ -102,7 +145,7 @@ void runtime() {
     // Exact aggregate enrollment charge and one-byte-under: identical P01
     // activation source, including its independent terminal reserves.
     const auto increment=c.usage().agenda_charge-charged;
-    const auto expected=dev.size()+rows.size()*d::row_charge+8*136+12*106;
+    const auto expected=d::frame_charge+dev.size()+rows.size()*d::row_charge+8*136+12*106;
     check(increment==expected);
     for (U deficit : {0ULL,1ULL}) {
         auto image=base.serialize_once();
@@ -136,7 +179,78 @@ void runtime() {
     auto schedule_pair=[&](const AgendaRequest& r) {
         check(c.schedule(r)==completed && parallel.schedule(r)==completed);
     };
-    check(c.serialize_once().empty() && c.capture().serialize().empty());
+    check(!c.serialize_once().empty() && c.capture().serialize()==c.serialize_once());
+    auto emit=[&](const char* name) {
+        if(output.empty())return;
+        Bytes bytes; const auto trust=Engine::checkpoint(c,bytes);
+        check(trust && trust->development_checkpoint);
+        save(output/name,bytes); save(output/(std::string(name)+".trust"),*trust->development_checkpoint);
+        check(trust->development_admission.has_value());
+        save(output/(std::string(name)+".admission"),*trust->development_admission);
+
+    };
+    auto roundtrip=[&] {
+        Bytes bytes;
+        auto checkpoint=Engine::checkpoint(c,bytes);
+        check(checkpoint && bytes==c.serialize_once() && d::wrapped(bytes));
+        Campaign restored;
+        check(Engine::restore_bonds(restored,bytes,settings,checkpoint)==ok);
+        check(restored.serialize_once()==bytes && restored.usage().agenda_charge==c.usage().agenda_charge);
+        check(Engine::restore_bonds(restored,bytes,settings,seal)!=ok && restored.serialize_once()==bytes);
+        auto decoded=d::unpack(bytes,bytes.size()); check(decoded.has_value());
+        check(!d::unpack(bytes,bytes.size()-1));
+        check(d::pack(decoded->inner,decoded->state,bytes.size())==bytes);
+        check(d::pack(decoded->inner,decoded->state,bytes.size()-1).empty());
+        auto marked=Bytes(bytes.end()-4-decoded->inner.size(),bytes.end()-4);
+        Campaign legacy;
+        check(legacy.restore(marked,profile,p,branch,config().limits)!=ok);
+        for(const auto* raw:{&bytes,&marked}) {
+            check(CampaignPersistence::deserialize(*raw,config().limits).status!=ok);
+            check(CampaignPersistence::deserialize_typed(*raw,profile,config().limits).status!=ok);
+            check(Persistence::deserialize(*raw,config().limits).status!=PersistenceStatus::success);
+        }
+        check(Engine::restore_bonds(restored,marked,settings,checkpoint)!=ok);
+        check(Engine::restore_bonds(restored,decoded->inner,settings,checkpoint)!=ok);
+        check(Engine::restore_bonds(restored,decoded->inner,settings,seal)!=ok);
+        auto damaged=bytes; damaged.back()^=1;
+        check(Engine::restore_bonds(restored,damaged,settings,checkpoint)!=ok && restored.serialize_once()==bytes);
+        Campaign rejected;
+        check(rejected.restore(bytes,profile,p,branch,config().limits)!=ok);
+        auto other_manifest=manifest;
+        other_manifest[pack.size()+10]^=1; // profile ID / configuration mismatch
+        auto other_settings=settings;other_settings.manifest=other_manifest;
+        check(Engine::restore_bonds(restored,bytes,other_settings,checkpoint)!=ok);
+        auto stripped=std::make_shared<b::Seal>(*checkpoint);stripped->development_admission.reset();
+        check(Engine::restore_bonds(restored,bytes,settings,stripped)!=ok);
+        // CRC-valid and even custody-matched corruption must not bypass semantic replay.
+        for(auto offset:{32+dev.size()+64,32+dev.size()+32,32+dev.size()+41}) {
+            damaged=bytes; damaged[offset]^=1; repair_crc(damaged);
+            auto forged=std::make_shared<b::Seal>(*checkpoint);
+            forged->development_checkpoint=HistoryPersistence::hash(damaged);
+            check(Engine::restore_bonds(restored,damaged,settings,forged)!=ok && restored.serialize_once()==bytes);
+        }
+    };
+    roundtrip();
+    const auto frozen_capture=c.capture();
+    const auto initial_image=c.serialize_once();
+    check(frozen_capture.serialize()==initial_image);
+    // Independently restore the same initial prefix with different private coordinates.
+    Campaign secret;
+    check(Engine::restore_bonds(secret,prefix,settings,seal)==ok);
+    auto different=rows; different[0].initial[0]+=9;
+    check(Engine::activate_development(secret,profiles,different)==completed);
+    const auto& secret_root=Engine::inspect(secret);
+    check(secret_root.read_development(market,helper)->chronology!=read(helper)->chronology);
+    check(!secret_root.read_development(stranger,helper) && !root.read_development(stranger,helper));
+    check(!secret.decision_view(stranger,helper) && !c.decision_view(stranger,helper));
+    // A generic shared-dependency writer cannot subscribe to or edit a private axis.
+    auto shared=change(secret,2,99);
+    auto& edit=std::get<AgendaTemporalChange>(shared.payload);
+    edit.identity={};edit.dependency=777;
+    const auto shared_result=secret.schedule(shared);
+    check(shared_result==completed || shared_result==authorization_required || shared_result==invalid_request);
+    until(secret,3);
+    check(secret_root.read_development(market,helper)->maturation==d::Exact{3,0,3});
     check(read(helper)->chronology==d::Exact{100,1,3} && !read(learner)->chronology);
     check(read(stranger)->precision==2 && !read(buyer));
     check(!root.read_development(stranger,helper));
@@ -146,13 +260,23 @@ void runtime() {
     check(c.schedule(illegal)==authorization_required);
     illegal=change(c,2,0); std::get<AgendaTemporalChange>(illegal.payload).identity={helper,901};
     check(c.schedule(illegal)==authorization_required);
-    advance_pair(1);
+    // Pause in the middle of coincident crossings, checkpoint and continue on a third root.
+    const auto partial=c.advance(1,{1,64,64,64});
+    check(partial.more);
+    roundtrip();
+    Bytes partial_image;
+    auto partial_seal=Engine::checkpoint(c,partial_image);
+    Campaign resumed; check(Engine::restore_bonds(resumed,partial_image,settings,partial_seal)==ok);
+    advance_pair(1); until(resumed,1,1);
+    check(resumed.serialize_once()==c.serialize_once() && frozen_capture.serialize()==initial_image);
     check(read(helper)->stage==2 && root.development_action_allowed(helper,42));
     check(read(helper)->maturation==d::Exact{1,0,3} && read(learner)->maturation==d::Exact{0,3,7});
     schedule_pair(change(c,2,0));
     const auto stale=change(c,3,1);
     schedule_pair(stale);
+    roundtrip(); emit("pending");
     advance_pair(3);
+    roundtrip();
     check(root.timeline.find(stale.key.id)->receipt.state==TimedState::rejected);
     check(read(helper)->maturation==d::Exact{2,0,3});
     check(read(helper)->chronology==d::Exact{101,1,3});
@@ -168,11 +292,12 @@ void runtime() {
     check(dead->chronology==d::Exact{104,0,3});
     check(c.schedule(change(c,12,1))!=completed);
     advance_pair(12);
+    roundtrip(); emit("dead");
     check(read(helper)->chronology==dead->chronology && read(helper)->maturation==dead->maturation);
     check(read(learner)->maturation==d::Exact{5,1,7});
     check(root.development_measure({learner,903},12,"biology",2)==342);
     check(!root.development_measure({learner,903},12,"unrelated",0));
-    advance_pair(13); // exact maximum, then the rejected frontier
+    advance_pair(13); emit("final"); // exact maximum, then the rejected frontier
     const auto before=c.last_agenda_id(), rev=c.revision(), charge=c.usage().agenda_charge;
     check(c.advance(14,{}).status==limit_exceeded && c.now()==13 &&
         c.last_agenda_id()==before && c.revision()==rev && c.usage().agenda_charge==charge);
@@ -207,7 +332,21 @@ void integration() {
     std::shared_ptr<const b::Seal> seal;
     check(Engine::activate(c,source.serialize_once(),settings,{},authority,1,seal,&vital)==ok);
     const std::array rows{d::Admission{helper,1,d::Origin::known,7,0,{30,0,0}}};
+    const auto prefix=c.serialize_once();
     check(Engine::activate_development(c,profiles,rows)==completed);
+    Campaign secret;
+    check(Engine::restore_bonds(secret,prefix,settings,seal)==ok);
+    auto hidden=rows;hidden[0].initial={33,3,6};
+    check(Engine::activate_development(secret,profiles,hidden)==completed);
+    check(secret.decision_view(helper,helper).has_value() && c.decision_view(helper,helper).has_value());
+    const auto visible=secret.condition(helper,helper,physiology_fixture::fatigue,body::Use::self);
+    check(visible && visible->value==20);
+    check(Engine::inspect(secret).development_action_allowed(helper,6));
+    authority->disclosure=false;
+    check(!secret.decision_view(helper,helper) && !c.decision_view(helper,helper));
+    check(!secret.condition(helper,helper,physiology_fixture::fatigue,body::Use::self) &&
+          !c.condition(helper,helper,physiology_fixture::fatigue,body::Use::self));
+    authority->disclosure=true;
     const auto& root=Engine::inspect(c);
     auto gate=[&] {
         const auto view=c.decision_view(helper,helper); check(view.has_value());
@@ -243,10 +382,99 @@ void integration() {
     authority->edits=false; until(c,3);
     check(root.timeline.find(edit.key.id)->receipt.state==TimedState::rejected);
     check(root.read_development(helper,helper)->maturation==d::Exact{2,0,3});
+    Bytes bytes; const auto checkpoint=Engine::checkpoint(c,bytes);
+    Campaign restored;
+    check(checkpoint && Engine::restore_bonds(restored,bytes,settings,checkpoint)==ok);
+    check(restored.serialize_once()==bytes);
+    const auto decoded=d::unpack(bytes,bytes.size());check(decoded.has_value() && decoded->inner[8]==19);
+    const Bytes marked(bytes.end()-4-decoded->inner.size(),bytes.end()-4);
+    check(CampaignPersistence::deserialize(marked,config().limits).status!=ok);
+    Campaign wrong;
+    check(wrong.restore(bytes,profile,p,branch,config().limits)!=ok);
+    auto wrong_settings=settings;wrong_settings.independent_vital=true;
+    check(Engine::restore_bonds(restored,bytes,wrong_settings,checkpoint)!=ok && restored.serialize_once()==bytes);
+    check(Engine::restore_bonds(restored,decoded->inner,settings,seal)!=ok && restored.serialize_once()==bytes);
+    check(restored.condition(helper,helper,physiology_fixture::fatigue,body::Use::self).has_value());
 }
 
+void domain_lifecycle() {
+    auto p=project_policy();
+    p.organization_rules.reset(); p.production_manifest.clear(); p.logistics_rules.reset(); p.autonomy_rules.reset();
+    auto profile=inventory_profile();
+    corerpg::psych::initiative::Catalog no_initiatives{};
+    auto authority=std::make_shared<Authority>();
+    const b::CoreVitalPolicy policy{market,0,0,{
+        {701,12,7,97,1,"stock","stock",true,2},
+        {702,12,7,97,1,"stock","stock",false,3},
+        {703,12,7,97,1,"stock","stock",true,1}}};
+    const std::array profiles{model(1,3)};
+    Bytes manifest(pack.begin(),pack.end());
+    const auto bind=d::binding(profiles), mortality_binding=policy.binding();
+    manifest.insert(manifest.end(),bind.begin(),bind.end());manifest.insert(manifest.end(),mortality_binding.begin(),mortality_binding.end());
+    b::Config settings{profile,p,no_initiatives,branch,manifest,0,config().limits,nullptr,nullptr,true};
+    Campaign base,c;
+    check(seed_inventory(base,p));
+    authority->first_new=Engine::inspect(base).world.entity_count()+1;
+    std::shared_ptr<const b::Seal> seal;
+    check(Engine::activate(c,base.serialize_once(),settings,{},authority,1,seal,&policy)==ok);
+    const std::array rows{d::Admission{helper,1,d::Origin::known,7,0,{30,0,0}}};
+    check(Engine::activate_development(c,profiles,rows)==completed);
+    auto request=[&](Campaign& target,U tick,U action,bool from) {
+        AgendaRequest r;
+        r.key={tick,AgendaClass::autonomous,target.last_agenda_id()+1};r.actor=market;
+        r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,action,{},from?helper:market,from?market:helper,{},"stock","stock",1};
+        return r;
+    };
+    auto restore=[&]{
+        Bytes bytes; auto custody=Engine::checkpoint(c,bytes);
+        check(custody && custody->checkpoint && custody->development_checkpoint);
+        check(Engine::restore_bonds(c,bytes,settings,custody)==ok && c.serialize_once()==bytes);
+    };
+    Campaign inactive;
+    Bytes first;
+    const auto first_seal=Engine::checkpoint(c,first);
+    check(Engine::restore_bonds(inactive,first,settings,first_seal)==ok);
+    check(inactive.schedule(request(inactive,2,701,true))==completed);until(inactive,3);
+    check(inactive.schedule(request(inactive,6,703,true))==completed);until(inactive,7,1);
+    const auto frozen=Engine::inspect(inactive).read_development(market,helper);
+    check(frozen && frozen->terminal && frozen->stage==2 && frozen->maturation==d::Exact{7,0,3});
+    Bytes inactive_bytes;
+    const auto inactive_seal=Engine::checkpoint(inactive,inactive_bytes);
+    check(Engine::restore_bonds(inactive,inactive_bytes,settings,inactive_seal)==ok);
+    until(inactive,12,1);
+    check(Engine::inspect(inactive).read_development(market,helper)->maturation==frozen->maturation);
+    check(c.schedule(request(c,2,701,true))==completed);until(c,3);
+    check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::inactive);
+    check(Engine::inspect(c).read_development(market,helper)->chronology==d::Exact{11,0,3});
+    restore();
+    check(c.schedule(request(c,4,702,false))==completed);until(c,5);
+    check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::active);
+    check(Engine::inspect(c).read_development(market,helper)->chronology==d::Exact{11,2,3});
+    restore();
+    // Existing P01 admission remains recoverable with the additional developmental charge.
+    const typed::LocalEntity local{1};
+    const std::array<typed::EntityTarget,2> scope{helper,local};
+    const std::array props{typed::CompositeProperty{personal_fixture::stock,
+        typed::CompositeScalar{personal_fixture::amount(1000)}}};
+    const std::array<typed::CompositeEffect,1> effects{typed::CreateEntity{local,person,typed::Lifecycle::active,props}};
+    const typed::CompositeTransaction tx{1,personal_fixture::campaign,103,12,helper,
+        7,15,c.revision(),8,scope,{},effects};
+    check(c.apply(tx).status==typed::StateStatus::ok);
+    restore();
+    check(c.schedule(request(c,6,703,true))==completed);until(c,7);
+    check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::deceased);
+    const auto end=Engine::inspect(c).read_development(market,helper);
+    check(end && end->terminal);
+    restore(); until(c,12);
+    check(Engine::inspect(c).read_development(market,helper)->chronology==end->chronology);
+    restore();
 }
-int main() {
-    try { arithmetic(); runtime(); integration(); std::cout << "Development arithmetic and runtime: PASS\n"; }
+}
+int main(int argc,char** argv) {
+    try {
+        if(argc==3 && std::string_view(argv[1])=="read") {runtime(argv[2],true); return 0;}
+        arithmetic(); runtime(argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{}); integration(); domain_lifecycle();
+        std::cout << "Development arithmetic, runtime, persistence and lifecycle: PASS\n";
+    }
     catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }

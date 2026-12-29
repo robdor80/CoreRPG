@@ -1,0 +1,17 @@
+case_id,container,inner_time,save,flags,variant,reader,writer_or_source,expected,fixture_or_test,local_status,remaining_gate
+DVP01,DVP1,21,12,1,integrated V1,Root::restore_bonds,exact P02 seal and matching manifest,ACCEPT,development.cpp integration,PASS_FOCAL,G1
+DVP02,DVP1,21,12,3,integrated V1,Root::restore_bonds,exact P02 seal and continuation,ACCEPT,integrated continuation equivalent recipe beyond local fixture,NOT_RUN,G1
+DVP03,DVP1,21,12,1/3,integrated V2 domain,Root::restore_bonds,both P01 V2 and P02 seals exact,ACCEPT,combine P01 integrated V2 with developmental admission,NOT_RUN,G1
+DVP04,DVP1,21,12,1/3,integrated V2 mixed,Root::restore_bonds,both P01 V2 and P02 seals exact,ACCEPT,combine P01 integrated mixed with developmental admission,NOT_RUN,G1
+DVP05,DVP1,22,12,1,independent V1,Root::restore_bonds,exact P02 seal and matching manifest,ACCEPT,pending/dead/final and fresh process,PASS_FOCAL,G1
+DVP06,DVP1,22,12,3,independent V1,Root::restore_bonds,exact P02 seal and continuation,ACCEPT,development.cpp partial crossing,PASS_FOCAL,G1
+DVP07,DVP1,22,12,1,independent V2 domain,Root::restore_bonds,both P01 V2 and P02 seals exact,ACCEPT,development.cpp domain_lifecycle,PASS_FOCAL,G1
+DVP08,DVP1,22,12,3,independent V2 domain,Root::restore_bonds,both P01 V2 and P02 seals exact,ACCEPT,domain_lifecycle with partial frontier,NOT_RUN,G1
+DVP09,DVP1,22,12,1/3,independent V2 mixed,Root::restore_bonds,both P01 V2 and P02 seals exact,ACCEPT,combine P01 independent mixed with developmental admission,NOT_RUN,G1
+DVP10,DVP1,21/22,12,1/3,any,Persistence / CampaignPersistence / legacy Campaign readers,active development,REJECT,magic rejection and public restore,PASS_FOCAL,G4 full matrix
+DVP11,raw TIME,21/22,12,1/3,any,all externally reachable readers,marked raw extraction,REJECT,development.cpp marked raw,PASS_FOCAL,G4 full matrix
+DVP12,raw TIME,19/20,12,1/3,any,Root::restore_bonds,normalized inner with P02 seal or original opt-in seal,REJECT,development.cpp normalized image,PASS_FOCAL,G4 full matrix
+DVP13,raw TIME,19/20,12,1,any,Root::restore_bonds then activate_development,exact original P01 prefix and correct profile/custody,ACCEPT,development.cpp prefix migration,PASS_FOCAL,G1
+DVP14,DVP1,21/22,12,1/3,any,Root::restore_bonds,missing or wrong checkpoint / admission digest / wrong manifest,REJECT,development.cpp negative and P01 V2,PASS_FOCAL,G4 full matrix
+DVP15,DVP1,21/22,12,1/3,any,Root::restore_bonds,CRC-valid semantic change in admission or history,REJECT,development.cpp forged checksum and custody,PASS_FOCAL,G4 full matrix
+DVP16,DVP1,21/22,12,1/3,any,Root::restore_bonds,wrong independent/integrated profile or missing P01 V2 custody,REJECT,existing P01 gates plus wrapped profile mismatch,PASS_FOCAL,G4 full matrix

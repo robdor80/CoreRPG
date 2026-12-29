@@ -878,7 +878,7 @@ template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
                     request.request_id, request.principal, request.authority, request.provenance, request.action_kind,
                     timeline.charged_bytes_ - ledger.bytes + timeline.reserved_crossings_,
                     l.bytes, l.slots, l.revisions, ordinary, timeline.state_.anchors.size(),
-                    timeline.reserved_crossings_, cuts.size(), 0});
+                    timeline.reserved_crossings_, cuts.size(), 0, timeline.state_.development_charge});
             }
         }
         const auto used = timeline.charged_bytes_ - ledger.bytes;

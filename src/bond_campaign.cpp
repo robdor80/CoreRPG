@@ -633,6 +633,10 @@ std::shared_ptr<const Seal> Root::checkpoint(const Campaign& c, Bytes& image) {
         auto bytes = c.serialize_once();
         if (bytes.empty()) return {};
         auto trusted = std::make_shared<Seal>(*c.root->seal);
+        if (c.root->development_state) {
+            trusted->development_checkpoint = HistoryPersistence::hash(bytes);
+            trusted->development_admission = HistoryPersistence::hash(development::admissions(*c.root->development_state));
+        }
         if (c.root->domain_vital()) {
             trusted->checkpoint = HistoryPersistence::hash(bytes);
             trusted->committed_origins = c.root->committed_origins;
@@ -647,7 +651,6 @@ std::shared_ptr<const Seal> Root::checkpoint(const Campaign& c, Bytes& image) {
 }
 Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                            std::shared_ptr<const Seal> trusted) {
-    if (dest.root && dest.root->development_state) return Status::profile_incompatible;
     try {
         if (!trusted || !trusted->authority || !trusted->authority->available(cfg.lineage) ||
             trusted->lineage != cfg.lineage || trusted->independent_vital != cfg.independent_vital ||
@@ -667,9 +670,28 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                 HistoryPersistence::hash(image) != trusted->checkpoint.value_or(trusted->migration.target))
                 return Status::core_rejected;
         }
+        std::optional<development::Image> dev;
+        if (trusted->development_checkpoint) {
+            if (!trusted->vital || image.size() > cfg.limits.max_bytes ||
+                HistoryPersistence::hash(image) != *trusted->development_checkpoint)
+                return Status::core_rejected;
+            dev = development::unpack(image, std::min(cfg.limits.max_bytes, archive_ceilings(cfg.profile.save_budget.storage).root_bytes));
+            if (!dev || !trusted->development_admission ||
+                HistoryPersistence::hash(development::admissions(dev->state)) != *trusted->development_admission)
+                return Status::core_rejected;
+            image = dev->inner;
+        } else {
+            if (trusted->development_admission || development::wrapped(image) || (dest.root && dest.root->development_state)) return Status::profile_incompatible;
+            if (trusted->vital && development::bound_manifest(cfg.manifest,trusted->vital->binding().size()) &&
+                HistoryPersistence::hash(image) != trusted->migration.target) return Status::core_rejected;
+        }
         Campaign copy;
         copy.root = std::make_unique<Root>();
         auto& r = *copy.root;
+        if (dev) {
+            r.timeline.state_.development_charge = dev->charge;
+            r.timeline.state_.development_frozen = dev->frozen;
+        }
         r.seal = std::move(trusted);
         r.admission_cuts = r.seal->admissions;
         r.direct_origins = r.seal->direct_origins;
@@ -686,6 +708,10 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
         auto b = r.rebuild(cfg.policy, cfg.lineage, data, dest.root ? &dest.root->block() : nullptr);
         r.verify_bond_image(*b, image);
         Campaign::attach(r, std::move(b));
+        if (dev) {
+            require(r.restore_development(dev->state));
+            r.development_state = std::make_unique<development::State>(std::move(dev->state));
+        }
         require(r.seal->authority->available(cfg.lineage));
         dest.root.swap(copy.root);
         return Status::success;

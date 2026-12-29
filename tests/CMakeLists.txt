@@ -602,3 +602,13 @@ target_include_directories(corerpg_development PRIVATE "${PROJECT_SOURCE_DIR}/sr
 target_compile_features(corerpg_development PRIVATE cxx_std_20)
 target_compile_definitions(corerpg_development PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME Time20.DevelopmentRuntime COMMAND corerpg_development)
+set(development_dir "${CMAKE_CURRENT_BINARY_DIR}/development-custody")
+add_test(NAME Time22.DevelopmentWrite COMMAND corerpg_development write "${development_dir}")
+set_tests_properties(Time22.DevelopmentWrite PROPERTIES FIXTURES_SETUP development_image)
+add_test(NAME Time22.DevelopmentRecovery COMMAND corerpg_development read "${development_dir}")
+set_tests_properties(Time22.DevelopmentRecovery PROPERTIES FIXTURES_REQUIRED development_image)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME Time22.DevelopmentOracle COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/time19/development_oracle.py" "${development_dir}")
+    set_tests_properties(Time22.DevelopmentOracle PROPERTIES FIXTURES_REQUIRED development_image)
+endif()

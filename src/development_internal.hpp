@@ -66,10 +66,12 @@ struct Row {
     Origin origin{};
     std::array<std::uint32_t, 3> slots{UINT32_MAX, UINT32_MAX, UINT32_MAX};
     std::optional<U> death_tick;
+    std::array<I, 3> initial{};
 };
 // Logical runtime charge, not a wire format or a RAM estimate. Anchor and
 // crossing charges are accounted separately by Timeline.
-inline constexpr U row_charge = 64;
+inline constexpr U row_charge = 88;
+inline constexpr U frame_charge = 36;
 inline constexpr U request_charge = 16;
 struct State {
     std::vector<Profile> profiles;
@@ -78,4 +80,14 @@ struct State {
     std::map<U, U> pending_generations;
     const Profile* profile(U) const noexcept;
 };
+struct Image {
+    State state;
+    std::vector<std::uint8_t> inner, frozen;
+    U charge{};
+};
+std::vector<std::uint8_t> admissions(const State&);
+bool wrapped(std::span<const std::uint8_t>) noexcept;
+bool bound_manifest(std::span<const std::uint8_t>, std::size_t mortality_size);
+std::vector<std::uint8_t> pack(std::vector<std::uint8_t>, const State&, U limit);
+std::optional<Image> unpack(std::span<const std::uint8_t>, U limit);
 } // namespace corerpg::psych::detail::development

@@ -284,6 +284,7 @@ struct Root {
     std::unique_ptr<development::State> development_state;
     static TimelineStatus activate_development(Campaign&, std::span<const development::Profile>,
                                                std::span<const development::Admission>);
+    bool restore_development(development::State&);
     bool development_reserved(TemporalIdentity) const noexcept;
     bool development_edit_allowed(const AgendaRequest&, bool execution = false) const noexcept;
     TimelineStatus schedule_development(const AgendaRequest&);

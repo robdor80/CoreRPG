@@ -133,10 +133,11 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
         // profile binding is also held by the sealed manifest.
         if (rows.size() > config.entry_bytes / development::row_charge)
             return limit_exceeded;
-        const U overhead = bound.size() + rows.size() * development::row_charge;
+        const U overhead = development::frame_charge + bound.size() + rows.size() * development::row_charge;
         if (overhead > config.entry_bytes - staged.charged_bytes_ - staged.reserved_crossings_)
             return limit_exceeded;
         staged.charged_bytes_ += overhead;
+        staged.state_.development_charge = overhead;
         std::set<TemporalIdentity> pending_edits;
         for (const auto& [id, record] : staged.pending_)
             if (const auto* edit = std::get_if<AgendaTemporalChange>(&record.request.payload); edit && !edit->dependency)
@@ -153,7 +154,7 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
                 return authorization_required;
             previous = a.owner;
             development::Row row;
-            row.profile = a.profile; row.origin = a.origin; row.source = a.source; row.precision = a.precision;
+            row.profile = a.profile; row.origin = a.origin; row.source = a.source; row.precision = a.precision; row.initial = a.initial;
             for (unsigned n = 0; n < p->axes.size(); ++n) {
                 const auto& rule = p->axes[n];
                 const TemporalIdentity identity{a.owner, rule.subsystem};
@@ -178,6 +179,7 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
         if (crossings > UINT64_MAX - staged.last_id_ ||
             !r->fits_bonds(r->ledger, staged.charged_bytes_ - r->ledger.bytes + staged.reserved_crossings_,
                 staged.last_id_ + crossings, r->world.revision())) return limit_exceeded;
+        staged.state_.development_frozen.resize(staged.state_.anchors.size());
         r->timeline.swap(staged);
         r->development_state.swap(state);
         return completed;
@@ -225,6 +227,7 @@ TimelineStatus Root::schedule_development(const AgendaRequest& req) {
         if (!development_state->pending_generations.emplace(req.key.id, generation).second)
             return key_conflict;
         timeline.charged_bytes_ += development::request_charge;
+        timeline.state_.development_charge += development::request_charge;
         try {
             const auto result = timeline.schedule(world, req);
             if (result != completed) development_rate_finished(req.key.id);
@@ -237,8 +240,10 @@ TimelineStatus Root::schedule_development(const AgendaRequest& req) {
       catch (const std::length_error&) { return capacity_failure; }
 }
 void Root::development_rate_finished(U id) noexcept {
-    if (development_state && development_state->pending_generations.erase(id))
+    if (development_state && development_state->pending_generations.erase(id)) {
         timeline.charged_bytes_ -= development::request_charge;
+        timeline.state_.development_charge -= development::request_charge;
+    }
 }
 std::optional<U> Root::development_deadline(TemporalIdentity identity) const noexcept {
     if (!development_reserved(identity)) return {};
@@ -269,6 +274,7 @@ void Root::development_death(EntityId actor, U tick, U cause) noexcept {
         development_state->deadlines.erase({deadline(a), slot});
         timeline.reserved_crossings_ -= corerpg::detail::plan(a, slot).crossings * corerpg::detail::crossing_charge;
         timeline.update_wake(slot, {});
+        timeline.state_.development_frozen[slot] = 1;
     }
     row.death_tick = tick;
     row.last_transition = cause;
@@ -350,5 +356,282 @@ std::optional<std::int64_t> Root::development_measure(TemporalIdentity id, U tic
     const auto subunits = static_cast<U>(exact.whole) * factor +
         static_cast<U>(exact.remainder) * factor / exact.denominator;
     return subunits <= INT32_MAX ? std::optional{static_cast<std::int64_t>(subunits)} : std::nullopt;
+}
+} // namespace corerpg::psych::detail
+
+#include "persistence_internal.hpp"
+#include "initiative_agenda.hpp"
+namespace corerpg::psych::detail::development {
+namespace {
+using Bytes = std::vector<std::uint8_t>;
+using View = std::span<const std::uint8_t>;
+constexpr std::array<std::uint8_t,8> magic{'C','R','P','G','D','V','P','1'};
+constexpr std::array<std::uint8_t,8> profile_magic{'C','R','P','G','D','E','V',1};
+void put(Bytes& out, U v, unsigned n) {
+    for (unsigned i=0;i<n;++i) out.push_back(static_cast<std::uint8_t>(v>>(8*i)));
+}
+void patch(Bytes& out, std::size_t offset, U v, unsigned n) {
+    for (unsigned i=0;i<n;++i) out[offset+i]=static_cast<std::uint8_t>(v>>(8*i));
+}
+struct Reader {
+    View left;
+    bool ok{true};
+    U get(unsigned n) {
+        if (n>left.size()) {ok=false; return 0;}
+        U v{}; for(unsigned i=0;i<n;++i) v|=U(left[i])<<(8*i);
+        left=left.subspan(n); return v;
+    }
+    View take(U n) {
+        if (n>left.size()) {ok=false; return {};}
+        auto result=left.first(static_cast<std::size_t>(n)); left=left.subspan(result.size()); return result;
+    }
+    I signed64() {return std::bit_cast<I>(get(8));}
+    std::string str() {
+        auto n=get(1);
+        auto v=take(n);
+        return {v.begin(),v.end()};
+    }
+};
+bool crc_valid(View v) {
+    if(v.size()<4)return false;
+    Reader r{v.last(4)};
+    return r.get(4)==corerpg::detail::save_checksum(v.first(v.size()-4));
+}
+std::vector<Profile> parse_binding(View bytes) {
+    Reader r{bytes};
+    if (!std::ranges::equal(r.take(8),profile_magic)) return {};
+    U n=r.get(2);
+    if(!n || n>256) return {};
+    std::vector<Profile> profiles;
+    for(U i=0;i<n;++i) {
+        Profile p;
+        p.id=r.get(8); p.version=static_cast<std::uint32_t>(r.get(4)); p.type=r.str();
+        for(auto& a:p.axes) {
+            a.subsystem=static_cast<std::uint32_t>(r.get(4));
+            a.denominator=static_cast<std::uint32_t>(r.get(4));
+            a.rate=r.signed64(); a.maximum=r.signed64();
+            a.count=static_cast<std::uint8_t>(r.get(1));
+            for(auto& t:a.thresholds) t=r.signed64();
+            a.unit=r.str();
+        }
+        auto ng=r.get(2);
+        if (!r.ok || ng>256 || ng>r.left.size()/10) return {};
+        for(U j=0;j<ng;++j) p.gates.push_back({r.get(8),static_cast<std::uint8_t>(r.get(1)),static_cast<std::uint8_t>(r.get(1))});
+        if(!r.ok || !valid(p))return {};
+        profiles.push_back(std::move(p));
+    }
+    if(!r.ok || !r.left.empty() || !std::ranges::equal(binding(profiles),bytes))return {};
+    return profiles;
+}
+}
+// Separate immutable admission binding, independent of current coordinate and receipt state.
+Bytes admissions(const State& state) {
+    auto out=binding(state.profiles);
+    put(out,state.rows.size(),4);
+    for(const auto& [id,row]:state.rows) {
+        put(out,id.value(),8);put(out,row.profile,8);put(out,row.source,8);put(out,row.precision,8);
+        put(out,static_cast<U>(row.origin),1);
+        for(auto slot:row.slots)put(out,slot,4);
+        for(auto value:row.initial)put(out,static_cast<U>(value),8);
+    }
+    return out;
+}
+bool wrapped(View v) noexcept {return v.size()>=magic.size() && std::ranges::equal(v.first(magic.size()),magic);}
+bool bound_manifest(View v, std::size_t mortality_size) {
+    if(mortality_size>v.size())return false;
+    v=v.first(v.size()-mortality_size);
+    for(auto at=std::ranges::search(v,profile_magic); !at.empty(); at=std::ranges::search(v,profile_magic)) {
+        auto offset=static_cast<std::size_t>(at.begin()-v.begin());
+        if(!parse_binding(v.subspan(offset)).empty())return true;
+        v=v.subspan(offset+1);
+    }
+    return false;
+}
+Bytes pack(Bytes inner,const State& state,U limit) {
+    auto bind=binding(state.profiles);
+    if(bind.empty() || state.rows.empty() || state.rows.size()>UINT32_MAX || state.pending_generations.size()>UINT32_MAX ||
+       inner.size()<16 || (inner[8]!=19 && inner[8]!=20) || !crc_valid(inner))return {};
+    const U charge=frame_charge+bind.size()+row_charge*state.rows.size()+request_charge*state.pending_generations.size();
+    if(charge>limit || inner.size()>limit-charge || charge+inner.size()>inner.max_size())return {};
+    Bytes prefix(magic.begin(),magic.end());
+    put(prefix,inner.size(),8); put(prefix,bind.size(),4); put(prefix,state.rows.size(),4);
+    put(prefix,state.pending_generations.size(),4); put(prefix,0,4);
+    prefix.insert(prefix.end(),bind.begin(),bind.end());
+    for(const auto& [id,row]:state.rows) {
+        put(prefix,id.value(),8); put(prefix,row.profile,8); put(prefix,row.source,8); put(prefix,row.precision,8);
+        put(prefix,row.last_transition,8); put(prefix,static_cast<U>(row.origin),1);
+        for(auto slot:row.slots)put(prefix,slot,4);
+        put(prefix,row.death_tick.has_value(),1); put(prefix,row.death_tick.value_or(0),8); put(prefix,0,2);
+        for(auto v:row.initial)put(prefix,static_cast<U>(v),8);
+    }
+    for(const auto& [id,g]:state.pending_generations){put(prefix,id,8);put(prefix,g,8);}
+    if(prefix.size()+4!=charge)return {};
+    patch(inner,8,inner[8]+2,4);
+    patch(inner,inner.size()-4,corerpg::detail::save_checksum(View(inner).first(inner.size()-4)),4);
+    inner.insert(inner.begin(),prefix.begin(),prefix.end());
+    put(inner,corerpg::detail::save_checksum(inner),4);
+    return inner;
+}
+std::optional<Image> unpack(View bytes,U limit) {
+    if(bytes.size()>limit || bytes.size()<frame_charge || !wrapped(bytes) || !crc_valid(bytes))return {};
+    Reader r{bytes.subspan(8,bytes.size()-12)};
+    auto inner_size=r.get(8),bind_size=r.get(4),rows=r.get(4),pending=r.get(4);
+    if(r.get(4) || !rows || rows>AgendaConfig::max_pending_entries || pending>AgendaConfig::max_pending_entries ||
+       inner_size<16 || bind_size>r.left.size())return {};
+    const U charge=frame_charge+bind_size+rows*row_charge+pending*request_charge;
+    if(charge>bytes.size() || inner_size!=bytes.size()-charge)return {};
+    Image result;
+    result.charge=charge;
+    result.state.profiles=parse_binding(r.take(bind_size));
+    if(result.state.profiles.empty())return {};
+    U previous=0;
+    std::set<std::uint32_t> slots;
+    for(U i=0;i<rows;++i) {
+        auto id=r.get(8); Row row;
+        row.profile=r.get(8);row.source=r.get(8);row.precision=r.get(8);row.last_transition=r.get(8);
+        row.origin=static_cast<Origin>(r.get(1));
+        for(auto& slot:row.slots)slot=static_cast<std::uint32_t>(r.get(4));
+        auto dead=r.get(1),tick=r.get(8);
+        if(r.get(2) || dead>1 || (!dead&&tick) || id<=previous)return {};
+        if(dead)row.death_tick=tick;
+        for(auto& v:row.initial)v=r.signed64();
+        const auto* p=result.state.profile(row.profile);
+        if(!p || !valid(*p,{EntityId{id},row.profile,row.origin,row.source,row.precision,row.initial}))return {};
+        previous=id;
+        for(unsigned j=0;j<3;++j) {
+            auto slot=row.slots[j];
+            if (j==0 && row.origin==Origin::unknown) {if(slot!=UINT32_MAX)return {};continue;}
+            if(slot>=AgendaConfig::max_pending_entries || !slots.insert(slot).second)return {};
+            if(result.frozen.size()<=slot)result.frozen.resize(slot+1);
+            result.frozen[slot]=static_cast<std::uint8_t>(dead);
+        }
+        result.state.rows.emplace(EntityId{id},row);
+    }
+    previous=0;
+    for(U i=0;i<pending;++i) {
+        auto id=r.get(8),g=r.get(8);
+        if(id<=previous||!g)return {};
+        result.state.pending_generations.emplace(id,g);previous=id;
+    }
+    auto inner=r.take(inner_size);
+    if(!r.ok || !r.left.empty() || !crc_valid(inner) || (inner[8]!=21 && inner[8]!=22) || inner[9]||inner[10]||inner[11])return {};
+    result.inner.assign(inner.begin(),inner.end());
+    patch(result.inner,8,inner[8]-2,4);
+    patch(result.inner,result.inner.size()-4,corerpg::detail::save_checksum(View(result.inner).first(result.inner.size()-4)),4);
+    return result;
+}
+} // namespace corerpg::psych::detail::development
+
+namespace corerpg::psych::detail {
+bool Root::restore_development(development::State& dev) {
+    using namespace development;
+    const auto bound=binding(dev.profiles);
+    const auto mortality=seal->vital->binding();
+    const View manifest=seal->independent_vital ? View(seal->vital_manifest) : View(*adaptation);
+    if(bound.empty() || manifest.size()<bound.size()+mortality.size() ||
+       !std::ranges::equal(manifest.subspan(manifest.size()-mortality.size()-bound.size(),bound.size()),bound))return false;
+    const auto& anchors=timeline.state_.anchors;
+    std::map<std::uint32_t,TemporalAnchor> reconstructed;
+    std::map<EntityId,std::pair<std::optional<U>,U>> transitions;
+    std::map<TemporalIdentity,std::uint32_t> identities;
+    for(const auto& [owner,row]:dev.rows) {
+        const auto* p=dev.profile(row.profile);
+        const auto person=typed::TypedState::entity(world,owner);
+        if(!p || !person || person->type.value()!=p->type || !seal->authority->member(owner,person->type) ||
+           (person->lifecycle==typed::Lifecycle::deceased)!=row.death_tick.has_value())return false;
+        transitions.emplace(owner,std::pair<std::optional<U>,U>{});
+        for(unsigned n=0;n<3;++n) {
+            const auto& a=p->axes[n];
+            const TemporalIdentity identity{owner,a.subsystem};
+            if(vital_reserved(identity))return false;
+            const auto slot=row.slots[n];
+            if(slot==UINT32_MAX) {
+                if(n || row.origin!=Origin::unknown || timeline.temporal_slots_.contains(identity))return false;
+                continue;
+            }
+            if(slot>=anchors.size() || anchors[slot].definition.identity!=identity ||
+               !identities.emplace(identity,slot).second)return false;
+            const TemporalEnrollment enrollment{identity,{a.rate,0,a.maximum,1,true,a.count,a.thresholds},row.initial[n],{}};
+            if(!reconstructed.emplace(slot,TemporalAnchor{enrollment,seal->tick,1,0,corerpg::detail::sides(enrollment)}).second)return false;
+        }
+    }
+    // Replay ONLY accepted events after admission; no reauthorization of historical grants.
+    for(const auto id:timeline.event_ids_) {
+        const auto& record=timeline.terminal_.find(id)->second;
+        if(record.receipt.state!=TimedState::accepted || id<=seal->migration.activation_id)continue;
+        const auto& req=record.request;
+        if(const auto* cross=std::get_if<AgendaTemporalCrossing>(&req.payload)) {
+            const auto it=reconstructed.find(cross->slot);
+            if(it==reconstructed.end())continue;
+            auto& a=it->second;
+            auto& t=transitions.at(a.definition.identity.owner);
+            const auto expected=corerpg::detail::plan(a,cross->slot);
+            const auto value=project(a.definition.value,a.definition.rule.rate,a.definition.rule.maximum,req.key.due-a.tick);
+            if(t.first || req.actor!=a.definition.identity.owner || req.key.due<a.tick || !expected.key ||
+                expected.key->due!=req.key.due || cross->subsystem!=a.definition.identity.subsystem ||
+                cross->generation!=a.generation || !cross->rising || !value || *value!=cross->value ||
+                a.definition.rule.thresholds[expected.threshold]!=cross->threshold)return false;
+            a.sides^=static_cast<std::uint8_t>(1U<<expected.threshold);
+            t.second=id;
+        } else if(const auto* edit=std::get_if<AgendaTemporalChange>(&req.payload)) {
+            const auto found=identities.find(edit->identity);
+            if(found==identities.end())continue;
+            auto& a=reconstructed.at(found->second);
+            const auto& row=dev.rows.at(edit->identity.owner);
+            if(transitions.at(edit->identity.owner).first || found->second==row.slots[0] || req.key.due<a.tick ||
+                edit->dependency || edit->replace_dependencies || edit->dependencies!=TemporalDependencies{} ||
+                edit->minimum!=0 || edit->maximum!=a.definition.rule.maximum || edit->rate<0 || a.generation==UINT64_MAX)return false;
+            const auto next=corerpg::detail::plan(a,found->second);
+            const auto value=project(a.definition.value,a.definition.rule.rate,a.definition.rule.maximum,req.key.due-a.tick);
+            if(!value || (next.key && next.key->due<=req.key.due))return false;
+            if(edit->rate!=a.definition.rule.rate) {
+                a.definition.value=*value;a.definition.rule.rate=edit->rate;a.tick=req.key.due;
+                a.cause=id;++a.generation;a.sides=corerpg::detail::sides(a.definition);
+            }
+        } else if(const auto* ext=corerpg::detail::i6::extension(req)) {
+            if(const auto* fact=std::get_if<corerpg::detail::i7::Fact>(&ext->act); fact && *fact && (*fact)->cause==1) {
+                for(auto subject:(*fact)->subjects) {
+                    const auto it=transitions.find(EntityId{subject});
+                    if(it==transitions.end())continue;
+                    if(it->second.first)return false;
+                    // The terminal control may suppress crossings at its own tick,
+                    // never a crossing that was already due at an earlier tick.
+                    for (auto slot:dev.rows.at(EntityId{subject}).slots) {
+                        if (slot==UINT32_MAX) continue;
+                        const auto next=corerpg::detail::plan(reconstructed.at(slot),slot);
+                        if (next.key && next.key->due<req.key.due) return false;
+                    }
+                    it->second={req.key.due,id};
+                }
+            }
+        }
+    }
+    for(const auto& [owner,row]:dev.rows) {
+        const auto& t=transitions.at(owner);
+        if(t.first!=row.death_tick || t.second!=row.last_transition)return false;
+        for(auto slot:row.slots) {
+            if(slot==UINT32_MAX)continue;
+            const auto& a=anchors[slot];
+            if(a!=reconstructed.at(slot))return false;
+            const auto tick=row.death_tick.value_or(timeline.now());
+            if(tick<a.tick || tick>timeline.now() || !project(a.definition.value,a.definition.rule.rate,a.definition.rule.maximum,tick-a.tick))return false;
+            if(!row.death_tick)dev.deadlines.emplace(deadline(a),slot);
+        }
+    }
+    std::size_t pending_count=0;
+    for(const auto& [id,record]:timeline.pending_) {
+        const auto* edit=std::get_if<AgendaTemporalChange>(&record.request.payload);
+        if(!edit)continue;
+        const auto row=dev.rows.find(edit->identity.owner);
+        if(row==dev.rows.end() || !axis_for(*dev.profile(row->second.profile),edit->identity.subsystem))continue;
+        const auto found=identities.find(edit->identity);
+        const auto generation=dev.pending_generations.find(id);
+        if(found==identities.end() || found->second==row->second.slots[0] || edit->dependency || edit->replace_dependencies ||
+           edit->dependencies!=TemporalDependencies{} || edit->minimum!=0 || edit->rate<0 ||
+           edit->maximum!=anchors[found->second].definition.rule.maximum || generation==dev.pending_generations.end() ||
+           generation->second>anchors[found->second].generation)return false;
+        ++pending_count;
+    }
+    return pending_count==dev.pending_generations.size();
 }
 } // namespace corerpg::psych::detail

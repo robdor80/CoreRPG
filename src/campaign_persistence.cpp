@@ -127,6 +127,8 @@ CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapsho
 }
 CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiveSnapshot& s, PersistenceLimits limits,
                                                              const Timeline* record_nodes, bool initiative) {
+    if (!record_nodes && (s.timeline.development_charge || !s.timeline.development_frozen.empty()))
+        return CampaignArchiveStatus::invalid_timeline;
     if (s.timeline.agenda) {
         if (record_nodes && (!s.timeline.pending.empty() || !s.timeline.terminal.empty()))
             return CampaignArchiveStatus::invalid_timeline;
@@ -310,6 +312,10 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         DecodedCampaignArchive result{CampaignArchiveStatus::success, std::optional<CampaignArchiveSnapshot>{
             std::in_place}};
         auto& s = *result.snapshot;
+        if (decoded_nodes) {
+            s.timeline.development_charge = decoded_nodes->state_.development_charge;
+            s.timeline.development_frozen = decoded_nodes->state_.development_frozen;
+        }
         std::span<const std::uint8_t> core;
         const bool commitments = version == 7 || expanded;
         const auto organizations = static_cast<std::uint8_t>(expanded && !independent ? std::min<std::uint64_t>(2, version - 12) : 0);
