@@ -519,6 +519,14 @@ target_compile_definitions(corerpg_initiative_wire_tests PRIVATE
     CORERPG_I6_WIRE_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/initiative/wire-v1.txt")
 gtest_discover_tests(corerpg_initiative_wire_tests)
 
+# Focal UD-03.07 lifecycle contract, reusing the isolated TIME19 fixture.
+add_executable(corerpg_lifecycle_fences time19/lifecycle.cpp)
+target_link_libraries(corerpg_lifecycle_fences PRIVATE CoreRPG::CoreRPG)
+target_include_directories(corerpg_lifecycle_fences PRIVATE "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(corerpg_lifecycle_fences PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_lifecycle_fences PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME Time19.LifecycleFences COMMAND corerpg_lifecycle_fences)
+
 add_executable(corerpg_initiative_process initiative_process.cpp)
 target_link_libraries(corerpg_initiative_process PRIVATE CoreRPG::CoreRPG)
 target_compile_features(corerpg_initiative_process PRIVATE cxx_std_20)

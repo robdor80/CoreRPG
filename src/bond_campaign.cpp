@@ -224,8 +224,9 @@ void Ledger::transition(const AgendaRequest& r, const Vital& f, Changes& delta) 
     std::set<U> pending, documents;
     for (auto subject : f.subjects) {
         const auto* from = lives.get(subject);
-        require(from && *from != Life::deceased &&
-                (f.cause == 1 || *from == (f.cause == 2 ? Life::active : Life::inactive)));
+        require(from && f.cause >= 1 && f.cause <= 3 &&
+                typed::detail::valid_lifecycle_transition(
+                    *from, Life(f.target()), typed::detail::LifecycleTransitionMode::protected_fact));
         lives.put(subject, Life(f.target()));
         ++delta.effects;
         if (f.cause != 1)
@@ -877,8 +878,15 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                 for (auto subject : (*fact)->subjects) {
                     auto* entity =
                         const_cast<typed::detail::EntityRecord*>(state->entity(EntityId{subject}));
-                    require(entity != nullptr);
-                    entity->lifecycle = Life((*fact)->target());
+                    const auto* prior = root.ledger.lives.get(subject);
+                    const auto target = Life((*fact)->target());
+                    // Validate the actual world row against the trusted prefix
+                    // even on the single-tranche route without a preparation token.
+                    require(entity && prior && entity->lifecycle == *prior &&
+                            typed::detail::valid_lifecycle_transition(
+                                entity->lifecycle, target,
+                                typed::detail::LifecycleTransitionMode::protected_fact));
+                    entity->lifecycle = target;
                 }
             auto& edges = w.relations_;
             const auto edit = [&](Key k, bool add) {

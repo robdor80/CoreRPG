@@ -736,6 +736,12 @@ bool Root::protected_edit(const typed::CompositeTransaction& tx) const noexcept 
             const auto* id = std::get_if<EntityId>(&edit->entity);
             if (!id || ledger.lives.get(id->value()))
                 return true;
+            // A missing projection is not permission to change a member.
+            // Use the trusted membership predicate for this exact operand;
+            // a nonmember retains the historical route.
+            const auto* row = state().entity(*id);
+            if (row && seal->authority->member(*id, row->type))
+                return true;
         }
     }
     return false;
