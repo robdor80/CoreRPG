@@ -534,6 +534,8 @@ target_compile_definitions(corerpg_core_vital PRIVATE CORERPG_SOURCE_DIR="${PROJ
 set(core_vital_dir "${CMAKE_CURRENT_BINARY_DIR}/core-vital")
 add_test(NAME Time19.CoreVitalSource COMMAND corerpg_core_vital "${core_vital_dir}")
 set_tests_properties(Time19.CoreVitalSource PROPERTIES FIXTURES_SETUP core_vital_image)
+add_test(NAME Time20.IndependentVitalRecovery COMMAND corerpg_core_vital --recover-independent "${core_vital_dir}")
+set_tests_properties(Time20.IndependentVitalRecovery PROPERTIES FIXTURES_REQUIRED core_vital_image)
 
 add_executable(corerpg_initiative_process initiative_process.cpp)
 target_link_libraries(corerpg_initiative_process PRIVATE CoreRPG::CoreRPG)

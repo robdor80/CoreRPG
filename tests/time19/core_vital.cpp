@@ -8,6 +8,8 @@
 #include <iostream>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <string_view>
 #include <source_location>
 #include <stdexcept>
 
@@ -98,6 +100,33 @@ void run(bool with_bonds, bool saturated, const std::filesystem::path& output) {
         patch(original, 96, source.usage().agenda_charge + 4 * 108);
         crc(original);
     }
+    // Manifest advertises a vital profile: an otherwise valid bonded
+    // activation must never discard it, including with legitimate modes.
+    if (with_bonds) {
+        check(Engine::activate(c, original, settings, active_modes, authority, 1, seal) != ok);
+        check(!seal);
+        Bytes duplicate = manifest;
+        duplicate.insert(duplicate.end(), binding.begin(), binding.end());
+        Campaign duplicated;
+        Migration duplicate_migration{};
+        check(duplicated.enable_adaptation(old.serialize_once(), profile, p, catalog, branch,
+            duplicate, duplicate_migration, config().limits) == ok);
+        auto duplicate_settings = settings;
+        duplicate_settings.manifest = duplicate;
+        check(Engine::activate(c, duplicated.serialize_once(), duplicate_settings, active_modes,
+            authority, 1, seal, &vital) != ok);
+        auto truncated = manifest;
+        truncated.pop_back();
+        Campaign malformed;
+        check(malformed.enable_adaptation(old.serialize_once(), profile, p, catalog, branch,
+            truncated, duplicate_migration, config().limits) == ok);
+        auto truncated_settings = settings;
+        truncated_settings.manifest = truncated;
+        check(Engine::activate(c, malformed.serialize_once(), truncated_settings, active_modes,
+            authority, 1, seal) != ok);
+        check(Engine::activate(c, malformed.serialize_once(), truncated_settings, active_modes,
+            authority, 1, seal, &vital) != ok);
+    }
     auto wrong = vital;
     ++wrong.threshold;
     check(Engine::activate(c, original, settings, active_modes, authority, 1, seal, &wrong) != ok);
@@ -107,6 +136,17 @@ void run(bool with_bonds, bool saturated, const std::filesystem::path& output) {
     check(Engine::activate(c, original, settings, active_modes, authority, 1, seal, &vital) == ok);
     check(seal && seal->vital == vital && seal->vital_anchors.size() == 4);
     const auto initial = c.serialize_once();
+    if (with_bonds) {
+        auto wrong_seal = std::make_shared<b::Seal>(*seal);
+        wrong_seal->vital.reset();
+        Campaign empty;
+        check(Engine::restore_bonds(empty, initial, settings, wrong_seal) != ok);
+        check(Engine::restore_bonds(c, initial, settings, wrong_seal) != ok);
+        auto legacy_settings = settings;
+        legacy_settings.manifest = std::span<const std::uint8_t>(pack);
+        check(Engine::restore_bonds(empty, initial, legacy_settings, wrong_seal) != ok);
+        check(c.serialize_once() == initial);
+    }
     // Legacy admission can create a person, but the closed-source opt-in
     // must not publish that identity without an authenticated exit origin.
     if (!saturated) {
@@ -414,9 +454,182 @@ void domain_sources(const std::filesystem::path& output) {
     }
     std::cout << "Core-owned domain vital sources: PASS\n";
 }
+Bytes read_image(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    check(in.good());
+    return Bytes(std::istreambuf_iterator<char>(in), {});
+}
+void independent_sources(const std::filesystem::path& output, bool recovery = false) {
+    auto p = project_policy();
+    p.organization_rules.reset();
+    p.production_manifest.clear();
+    p.logistics_rules.reset();
+    p.autonomy_rules.reset();
+    auto profile = inventory_profile();
+    corerpg::psych::initiative::Catalog no_initiatives{};
+    auto authority = std::make_shared<Custodian>();
+    const b::CoreVitalPolicy policy{market, 0, 0, {
+        {701, 12, 7, 97, 1, "stock", "stock", true, 2},
+        {702, 12, 7, 97, 1, "stock", "stock", false, 3},
+        {703, 12, 7, 97, 1, "stock", "stock", true, 1}}};
+    Bytes manifest(pack.begin(), pack.end());
+    const auto binding = policy.binding();
+    manifest.insert(manifest.end(), binding.begin(), binding.end());
+    b::Config settings{profile, p, no_initiatives, branch, manifest, 0, config().limits, nullptr, nullptr, true};
+    Campaign base, c;
+    check(seed_inventory(base, p));
+    authority->first_new = Engine::inspect(base).world.entity_count() + 1;
+    const auto source = base.serialize_once();
+    check(!source.empty() && source[8] == 12 && source[232] == 10);
+    std::shared_ptr<const b::Seal> cert;
+    check(Engine::activate(c, source, settings, {}, authority, 1, cert, nullptr) != ok);
+    check(Engine::activate(c, source, settings, {}, authority, 1, cert, &policy) == ok);
+    const auto initial = c.serialize_once();
+    check(!initial.empty() && initial[8] == 20 && initial[232] == 12);
+    check(c.capture().serialize() == initial);
+    if (recovery) {
+        // This invocation starts in a fresh process without a previous
+        // live Root. The trusted configuration is rebuilt from the same
+        // canonical activation source, never from a self-asserted fact.
+        check(source == read_image(output / "standalone_source"));
+        check(initial == read_image(output / "standalone_initial"));
+        for (const auto* name : {"standalone_pending", "standalone_proof"}) {
+            Campaign restored;
+            check(Engine::restore_bonds(restored, read_image(output / name), settings, cert) == ok);
+            until(restored, 3);
+            check(restored.serialize_once() == read_image(output / "standalone_absent"));
+        }
+        Campaign restored;
+        const auto terminal = read_image(output / "standalone_terminal");
+        check(Engine::restore_bonds(restored, terminal, settings, cert) == ok);
+        check(restored.serialize_once() == terminal && life(restored, EntityId{authority->first_new}) == Life::deceased);
+        check(authority->calls == 0);
+        std::cout << "Independent vital recovery in fresh process: PASS\n";
+        return;
+    }
+    Campaign wrong_reader;
+    check(wrong_reader.restore(initial, profile, p, branch, config().limits) != ok);
+    auto wrong_settings = settings;
+    wrong_settings.independent_vital = false;
+    check(Engine::restore_bonds(c, initial, wrong_settings, cert) != ok);
+    auto incomplete = std::make_shared<b::Seal>(*cert);
+    incomplete->vital.reset();
+    check(Engine::restore_bonds(c, initial, settings, incomplete) != ok);
+    auto dupe = manifest;
+    dupe.insert(dupe.end(), binding.begin(), binding.end());
+    wrong_settings.independent_vital = true;
+    wrong_settings.manifest = dupe;
+    std::shared_ptr<const b::Seal> invalid_seal;
+    check(Engine::activate(wrong_reader, source, wrong_settings, {}, authority, 1, invalid_seal, &policy) != ok);
+    check(Engine::restore_bonds(c, initial, wrong_settings, cert) != ok);
+    auto bad_save = initial;
+    patch(bad_save, 232, 10, 4);
+    crc(bad_save);
+    check(Engine::restore_bonds(c, bad_save, settings, cert) != ok);
+    check(c.serialize_once() == initial);
+    if (!output.empty()) {
+        save(output / "standalone_source", source);
+        save(output / "standalone_initial", initial);
+    }
+    const auto reserve = Engine::inspect(c).ledger.bytes;
+    auto request = [&](U tick, U action, EntityId subject, bool from) {
+        AgendaRequest r;
+        r.key = {tick, AgendaClass::autonomous, c.last_agenda_id() + 1};
+        r.actor = market;
+        r.payload = AgendaTransfer{personal_fixture::campaign, 12, 7, 97, action, {},
+            from ? subject : market, from ? market : subject, {}, "stock", "stock", 1};
+        return r;
+    };
+    check(c.schedule(request(2, 701, helper, true)) == completed);
+    check(Engine::inspect(c).ledger.bytes == reserve + 108);
+    const auto pending = c.serialize_once();
+    check(Engine::restore_bonds(c, pending, settings, cert) == ok);
+    until(c, 2);
+    const auto proof = c.serialize_once();
+    Campaign recovered;
+    check(Engine::restore_bonds(recovered, proof, settings, cert) == ok);
+    until(c, 3);
+    until(recovered, 3);
+    const auto absent = c.serialize_once();
+    check(life(c, helper) == Life::inactive && recovered.serialize_once() == absent);
+    check(Engine::inspect(c).ledger.bytes == reserve);
+    check(c.schedule(request(4, 702, helper, false)) == completed);
+    until(c, 5);
+    check(life(c, helper) == Life::active);
+    const auto back = c.serialize_once();
+    const typed::LocalEntity local{1};
+    const std::array<typed::EntityTarget, 2> scope{helper, local};
+    const std::array props{typed::CompositeProperty{personal_fixture::stock,
+        typed::CompositeScalar{personal_fixture::amount(1000)}}};
+    const std::array<typed::CompositeEffect, 1> effects{typed::CreateEntity{local, person, Life::active, props}};
+    const typed::CompositeTransaction tx{1, personal_fixture::campaign, 103, 12, helper,
+        7, 15, c.revision(), 8, scope, {}, effects};
+    check(c.apply(tx).status == typed::StateStatus::ok);
+    const EntityId newcomer{authority->first_new};
+    check(life(c, newcomer) == Life::active && Engine::inspect(c).ledger.bytes == reserve + 108);
+    check(c.schedule(request(6, 703, newcomer, true)) == completed);
+    until(c, 7);
+    check(life(c, newcomer) == Life::deceased);
+    const auto terminal = c.serialize_once();
+    check(Engine::restore_bonds(recovered, terminal, settings, cert) == ok);
+    check(recovered.serialize_once() == terminal && authority->calls == 0);
+    if (!output.empty()) {
+        save(output / "standalone_pending", pending);
+        save(output / "standalone_proof", proof);
+        save(output / "standalone_absent", absent);
+        save(output / "standalone_return", back);
+        save(output / "standalone_terminal", terminal);
+    }
+    // H02 and reversible hold remain identical on the independent port.
+    AgendaRequest probe;
+    probe.key = {2, AgendaClass::autonomous, 1};
+    probe.actor = market;
+    probe.payload = AgendaTransfer{personal_fixture::campaign, 12, 7, 97, 701, {},
+        helper, market, {}, "stock", "stock", 1};
+    const auto bytes = corerpg::detail::request_size(probe) + 36;
+    for (bool exact : {false, true}) {
+        auto constrained = source;
+        patch(constrained, 96, base.usage().agenda_charge + reserve + bytes + 108 - !exact);
+        crc(constrained);
+        Campaign limited;
+        std::shared_ptr<const b::Seal> limited_seal;
+        check(Engine::activate(limited, constrained, settings, {}, authority, 1, limited_seal, &policy) == ok);
+        const auto before = limited.serialize_once();
+        if (exact) {
+            check(limited.schedule(probe) == completed);
+            until(limited, 3);
+            check(life(limited, helper) == Life::inactive);
+            const auto limited_image = limited.serialize_once();
+            check(Engine::restore_bonds(limited, limited_image, settings, limited_seal) == ok);
+        } else {
+            check(limited.schedule(probe) == limit_exceeded);
+            check(limited.serialize_once() == before);
+        }
+    }
+    // V1 clocks use the same standalone carrier and bypass initiative.
+    Bytes clocks(pack.begin(), pack.end());
+    const auto v1 = vital.binding();
+    clocks.insert(clocks.end(), v1.begin(), v1.end());
+    b::Config clock_cfg{profile, p, no_initiatives, branch, clocks, 0, config().limits, nullptr, nullptr, true};
+    for (auto actor : {helper, learner, stranger, buyer})
+        check(base.enroll_temporal(clock(actor), consent) == completed);
+    Campaign timed;
+    std::shared_ptr<const b::Seal> clock_cert;
+    check(Engine::activate(timed, base.serialize_once(), clock_cfg, {}, authority, 1, clock_cert, &vital) == ok);
+    until(timed, 11);
+    check(life(timed, helper) == Life::deceased && life(timed, learner) == Life::deceased);
+    const auto timed_image = timed.serialize_once();
+    check(Engine::restore_bonds(timed, timed_image, clock_cfg, clock_cert) == ok);
+    if (!output.empty()) save(output / "standalone_clock", timed_image);
+    std::cout << "Independent Core-owned vital carrier: PASS\n";
+}
 } // namespace
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--recover-independent") {
+            independent_sources(argv[2], true);
+            return 0;
+        }
         const std::filesystem::path output = argc == 2 ? argv[1] : "";
         if (!output.empty())
             std::filesystem::create_directories(output);
@@ -424,6 +637,7 @@ int main(int argc, char** argv) {
         run(false, false, {});
         run(false, true, output);
         domain_sources(output);
+        independent_sources(output);
         std::cout << "Core-owned terminal temporal source: PASS\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

@@ -220,6 +220,7 @@ struct TimelineSnapshot final {
     std::uint8_t organizations{};
     bool production{};
     bool logistics{};
+    bool independent_vital{};
     std::vector<TemporalAnchor> anchors = std::vector<TemporalAnchor>(0);
     TimelineSnapshot() = default;
     TimelineSnapshot(const TimelineSnapshot&) = default;
@@ -231,7 +232,7 @@ struct TimelineSnapshot final {
         : now{other.now}, agenda{other.agenda}, frontier{other.frontier},
           continuation{other.continuation}, evolution{other.evolution}, temporal_version{other.temporal_version},
           commitments{other.commitments}, organizations{other.organizations}, production{other.production},
-          logistics{other.logistics} {
+          logistics{other.logistics}, independent_vital{other.independent_vital} {
         records.swap(other.records);
         pending.swap(other.pending);
         terminal.swap(other.terminal);

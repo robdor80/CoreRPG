@@ -499,6 +499,12 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         if (const auto *event = root->current(); event && i6::extension(event->request)) {
             // The final actor-local ranking is metered too, even though its
             // agenda key must precede the new physical proposal.
+            if (t.state_.independent_vital) {
+                if (out.processed == budget.actions) return finish(action_limit);
+                if (!i6::get<bonds::Fact>(event)) return finish(invalid_request);
+                out.processed += t.poll_propagation(1).examined;
+                continue;
+            }
             const auto* recovery = i6::get<corerpg::detail::i7::Link>(event);
             const bool decision = event->request.key.priority == AgendaClass::decision ||
                 (recovery && recovery->kind == corerpg::detail::i7::Kind::resume);

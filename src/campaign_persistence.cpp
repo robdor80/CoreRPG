@@ -122,6 +122,7 @@ DecodedCampaignArchive CampaignPersistence::commitment_copy(const CampaignArchiv
 }
 
 CampaignArchiveStatus CampaignPersistence::validate(const CampaignArchiveSnapshot& s,PersistenceLimits limits) {
+    if (s.timeline.independent_vital) return CampaignArchiveStatus::profile_incompatible;
     return validate_records(s, limits, nullptr);
 }
 CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiveSnapshot& s, PersistenceLimits limits,
@@ -162,7 +163,7 @@ CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiv
         }
         return CampaignArchiveStatus::success;
     }
-    if (initiative || s.timeline.logistics || s.timeline.production || s.timeline.organizations || s.timeline.commitments || s.timeline.evolution || s.timeline.temporal_version || !s.timeline.anchors.empty() || !s.timeline.pending.empty() || !s.timeline.terminal.empty() || s.timeline.frontier || s.timeline.continuation)
+    if (initiative || s.timeline.independent_vital || s.timeline.logistics || s.timeline.production || s.timeline.organizations || s.timeline.commitments || s.timeline.evolution || s.timeline.temporal_version || !s.timeline.anchors.empty() || !s.timeline.pending.empty() || !s.timeline.terminal.empty() || s.timeline.frontier || s.timeline.continuation)
         return CampaignArchiveStatus::invalid_timeline;
     if (Persistence::validate(s.campaign,limits)!=PersistenceStatus::success) return CampaignArchiveStatus::core_rejected;
     if (s.campaign.has_typed_profile() && !s.timeline.records.empty()) return CampaignArchiveStatus::invalid_timeline;
@@ -171,7 +172,7 @@ CampaignArchiveStatus CampaignPersistence::validate_records(const CampaignArchiv
     return size && fits(*size,s.timeline.records.size(),limits) ? CampaignArchiveStatus::success : CampaignArchiveStatus::limit_exceeded;
 }
 CampaignArchiveBytes CampaignPersistence::serialize(const CampaignArchiveSnapshot& s,PersistenceLimits limits) {
-    if (s.timeline.agenda && s.timeline.agenda->storage != ArchiveStorage::historical) {
+    if (s.timeline.independent_vital || (s.timeline.agenda && s.timeline.agenda->storage != ArchiveStorage::historical)) {
         CampaignArchiveBytes rejected;
         rejected.status = CampaignArchiveStatus::profile_incompatible;
         return rejected;
@@ -291,9 +292,11 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
     std::size_t pos=8;
     const auto read=[&](unsigned width=8) { std::uint64_t v=0; for (unsigned i=0;i<width;++i) v|=static_cast<std::uint64_t>(bytes[pos++])<<(8*i); return v; };
     const auto version=read(4);
-    if ((version >= detail::i6::time_version) != initiative ||
-        (personal && (version < 14 || version > detail::i7::bond_version))) return {CampaignArchiveStatus::unsupported_version, {}};
-    const auto expanded = profiled && (version >= 12 && version <= detail::i7::bond_version) && profile &&
+    const bool independent = version == detail::i7::vital_version;
+    if ((independent && (!profiled || !personal || !profile || initiative)) ||
+        (!independent && ((version >= detail::i6::time_version) != initiative ||
+        (personal && (version < 14 || version > detail::i7::bond_version))))) return {CampaignArchiveStatus::unsupported_version, {}};
+    const auto expanded = profiled && (version >= 12 && version <= detail::i7::vital_version) && profile &&
         profile->save_budget.storage == ArchiveStorage::autonomy;
     if ((version >= 4 && version <= 7) || expanded) {
         const auto storage = expanded ? ArchiveStorage::autonomy : ArchiveStorage::historical;
@@ -309,9 +312,9 @@ DecodedCampaignArchive CampaignPersistence::decode(std::span<const std::uint8_t>
         auto& s = *result.snapshot;
         std::span<const std::uint8_t> core;
         const bool commitments = version == 7 || expanded;
-        const auto organizations = static_cast<std::uint8_t>(expanded ? std::min<std::uint64_t>(2, version - 12) : 0);
-        const bool production = version >= 15;
-        const bool logistics = version >= 16;
+        const auto organizations = static_cast<std::uint8_t>(expanded && !independent ? std::min<std::uint64_t>(2, version - 12) : 0);
+        const bool production = !independent && version >= 15;
+        const bool logistics = !independent && version >= 16;
         using enum detail::AgendaDecode;
         switch (detail::read_agenda(bytes, s.timeline, core, evolved, temporal, commitments, storage, limits, organizations, production, logistics,
             decoded_nodes ? &decoded_nodes->pending_ : nullptr,
@@ -414,6 +417,7 @@ CampaignArchiveStatus CampaignPersistence::restore_checked(const CampaignArchive
         Timeline& t,PersistenceLimits limits,const ContentCatalog* catalog,const typed::Profile* profile,
         const typed::AdmissionCatalog* publication, Timeline* decoded_nodes, bool initiative) {
     if (t.advancing_) return CampaignArchiveStatus::invalid_timeline;
+    if (s.timeline.independent_vital && !decoded_nodes) return CampaignArchiveStatus::profile_incompatible;
     if (!profile && (w.typed_profile_active() || s.campaign.has_typed_profile()))
         return CampaignArchiveStatus::profile_incompatible;
     const auto status = validate_records(s, limits, decoded_nodes, initiative);

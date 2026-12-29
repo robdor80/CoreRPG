@@ -59,8 +59,8 @@ void increment(Ledger& ledger, U id, Life life) {
 }
 } // namespace
 Bytes CoreVitalPolicy::binding() const {
-    // Fixed-size canonical suffix; the adaptation descriptor already binds
-    // all manifest bytes. No new archive field or tag is used.
+    // Canonical suffix bound by the integrated adaptation descriptor or
+    // the independent vital descriptor. No new agenda tag is used.
     Bytes out{'C','R','P','G','V','I','T',static_cast<std::uint8_t>(rules.empty() ? 1 : 2)};
     put(out, service.value(), 8);
     put(out, subsystem, 4);
@@ -105,6 +105,22 @@ bool bound(const CoreVitalPolicy& vital, View manifest) {
     return
            manifest.size() >= suffix.size() &&
            std::ranges::equal(manifest.last(suffix.size()), suffix);
+}
+bool manifest_matches(const CoreVitalPolicy* vital, View manifest) {
+    constexpr std::array<std::uint8_t, 7> marker{'C','R','P','G','V','I','T'};
+    const auto first = std::ranges::search(manifest, marker);
+    if (!vital) return first.empty();
+    if (first.empty() || !bound(*vital, manifest)) return false;
+    const auto suffix = vital->binding();
+    return static_cast<std::size_t>(first.begin() - manifest.begin()) == manifest.size() - suffix.size() &&
+           std::ranges::search(first.end(), manifest.end(), marker.begin(), marker.end()).empty();
+}
+bool independent_config(const Config& cfg) {
+    const auto& c = cfg.initiatives;
+    return !cfg.policy.organization_rules && cfg.policy.production_manifest.empty() &&
+           !cfg.policy.logistics_rules && !cfg.policy.autonomy_rules &&
+           !c.version && c.manifest.empty() && c.rules.empty() && c.tasks.empty() &&
+           c.methods.empty() && !c.player.is_valid();
 }
 } // namespace
 bool bonds::supports_member(const CoreVitalPolicy& policy, const typed::detail::State& state,
@@ -391,12 +407,16 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
                       std::shared_ptr<const Seal>& report, const CoreVitalPolicy* vital) {
     try {
         if (!authority || !authority->available(cfg.lineage) || !generation || (modes.empty() && !vital) ||
-            (vital && !bound(*vital, cfg.manifest)) ||
-            modes.size() > 32 || !cfg.policy.autonomy_rules || !cfg.policy.organization_rules ||
+            !manifest_matches(vital, cfg.manifest) ||
+            modes.size() > 32 ||
+            (cfg.independent_vital ? (!vital || !modes.empty() || !independent_config(cfg)) :
+                (!cfg.policy.autonomy_rules || !cfg.policy.organization_rules)) ||
             (dest.root && dest.root->seal))
             return Status::profile_incompatible;
         Campaign c;
-        auto status = c.restore_adaptation(original, cfg.profile, cfg.policy, cfg.initiatives,
+        auto status = cfg.independent_vital ?
+            c.restore(original, cfg.profile, cfg.policy, cfg.lineage, cfg.limits, cfg.publication, cfg.catalog) :
+            c.restore_adaptation(original, cfg.profile, cfg.policy, cfg.initiatives,
                                            cfg.lineage, cfg.manifest, cfg.adaptation_cut,
                                            cfg.limits, cfg.publication, cfg.catalog);
         if (status != Status::success)
@@ -412,6 +432,11 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         require(std::ranges::equal(original, scratch));
         auto& root = *c.root;
         auto s = std::make_shared<Seal>();
+        s->independent_vital = cfg.independent_vital;
+        if (cfg.independent_vital) {
+            require(cfg.adaptation_cut == c.last_agenda_id());
+            s->vital_manifest.assign(cfg.manifest.begin(), cfg.manifest.end());
+        }
         s->authority = std::move(authority);
         s->lineage = cfg.lineage;
         s->generation = generation;
@@ -478,8 +503,8 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
                 require(living > 0 && s->vital_anchors.size() == static_cast<std::size_t>(living));
             for (const auto& rule : vital->rules)
                 require(!std::ranges::binary_search(cfg.policy.descriptor.kinds, rule.action) &&
-                        std::ranges::find(cfg.policy.autonomy_rules->catalog, rule.action,
-                                          &autonomy::Rule::action) == cfg.policy.autonomy_rules->catalog.end());
+                        (!cfg.policy.autonomy_rules || std::ranges::find(cfg.policy.autonomy_rules->catalog, rule.action,
+                                          &autonomy::Rule::action) == cfg.policy.autonomy_rules->catalog.end()));
             for (const auto& [id, pending] : t.pending_) {
                 if (const auto* op = transfer(pending.request))
                     require(std::ranges::find(vital->rules, op->action_kind, &VitalRule::action) == vital->rules.end());
@@ -525,9 +550,15 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         }
         auto b = std::make_shared<Block>(root.block());
         auto descriptor = std::make_shared<Bytes>(*b->descriptor);
+        if (cfg.independent_vital) {
+            describe_vital_manifest(*descriptor, cfg.manifest, cfg.adaptation_cut);
+            s->descriptor = HistoryPersistence::hash(*descriptor);
+            root.timeline.state_.independent_vital = true;
+            b->independent_vital = true;
+        }
         descriptor->insert(descriptor->end(), out.begin(), out.end());
         b->descriptor = descriptor;
-        b->bytes += out.size();
+        b->bytes += descriptor->size() - root.block().descriptor->size();
         b->bonded = true;
         quota(b->fits(root.state()));
         Campaign::attach(root, std::move(b));
@@ -552,19 +583,27 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                            std::shared_ptr<const Seal> trusted) {
     try {
         if (!trusted || !trusted->authority || !trusted->authority->available(cfg.lineage) ||
-            trusted->lineage != cfg.lineage || !i6::descriptor(cfg.initiatives) ||
-            (trusted->vital && !bound(*trusted->vital, cfg.manifest)) ||
-            (dest.root && dest.root->seal && dest.root->seal->annex != trusted->annex))
+            trusted->lineage != cfg.lineage || trusted->independent_vital != cfg.independent_vital ||
+            !manifest_matches(trusted->vital ? &*trusted->vital : nullptr, cfg.manifest) ||
+            (cfg.independent_vital ? (!trusted->vital || !independent_config(cfg) ||
+                !trusted->modes.empty() || cfg.adaptation_cut != trusted->migration.activation_id ||
+                !std::ranges::equal(trusted->vital_manifest, cfg.manifest)) : !i6::descriptor(cfg.initiatives)) ||
+            (dest.root && dest.root->seal && (dest.root->seal->annex != trusted->annex ||
+                dest.root->seal->descriptor != trusted->descriptor ||
+                dest.root->seal->vital != trusted->vital ||
+                dest.root->seal->independent_vital != trusted->independent_vital)))
             return Status::profile_incompatible;
         Campaign copy;
         copy.root = std::make_unique<Root>();
         auto& r = *copy.root;
         r.seal = std::move(trusted);
-        r.initiative_rules = std::make_shared<const initiative::Catalog>(cfg.initiatives);
-        r.adaptation = std::make_shared<const Bytes>(cfg.manifest.begin(), cfg.manifest.end());
-        r.adaptation_cut = cfg.adaptation_cut;
-        r.initiative_window =
-            std::ranges::max(cfg.initiatives.rules, {}, &initiative::Rule::window).window;
+        if (!cfg.independent_vital) {
+            r.initiative_rules = std::make_shared<const initiative::Catalog>(cfg.initiatives);
+            r.adaptation = std::make_shared<const Bytes>(cfg.manifest.begin(), cfg.manifest.end());
+            r.adaptation_cut = cfg.adaptation_cut;
+            r.initiative_window =
+                std::ranges::max(cfg.initiatives.rules, {}, &initiative::Rule::window).window;
+        }
         auto data = r.decode(image, cfg.profile, cfg.limits, cfg.publication, cfg.catalog);
         auto b = r.rebuild(cfg.policy, cfg.lineage, data, dest.root ? &dest.root->block() : nullptr);
         r.verify_bond_image(*b, image);
@@ -1075,7 +1114,8 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                 !t.advancing_ && (!t.state_.frontier || key > *t.state_.frontier) &&
                 (t.queue_.empty() || key < t.queue_.front()) &&
                 corerpg::detail::request_valid(r, root.world.entity_count(), true, true, true, true,
-                                               true, 2, true, true, true));
+                                               true, t.state_.organizations, t.state_.production, t.state_.logistics,
+                                               bool(root.initiative_rules), t.state_.independent_vital));
         if (const auto* proof = root.vital_pending();
             proof && proof->request.key.due + 1 <= key.due)
             require(fact && (*fact)->evidence == proof->request.key.id);

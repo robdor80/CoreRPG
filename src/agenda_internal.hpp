@@ -38,7 +38,7 @@ constexpr std::size_t agenda_receipt_size(bool evolved) noexcept {
     return receipt_bytes + (evolved ? 8 : 0);
 }
 std::uint64_t request_size(const AgendaRequest&) noexcept;
-bool request_valid(const AgendaRequest&, std::uint64_t last_entity, bool typed, bool evolved, bool temporal = false, bool commitments = false, bool autonomy = false, std::uint8_t organizations = 0, bool production = false, bool logistics = false, bool initiative = false) noexcept;
+bool request_valid(const AgendaRequest&, std::uint64_t last_entity, bool typed, bool evolved, bool temporal = false, bool commitments = false, bool autonomy = false, std::uint8_t organizations = 0, bool production = false, bool logistics = false, bool initiative = false, bool independent_vital = false) noexcept;
 bool config_valid(const AgendaConfig&) noexcept;
 bool within_limits(PersistenceLimits, PersistenceLimits) noexcept;
 std::optional<PersistenceLimits> agenda_core_limits(const AgendaConfig&, bool evolved, bool temporal = false) noexcept;

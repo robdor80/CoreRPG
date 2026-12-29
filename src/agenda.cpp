@@ -537,7 +537,7 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
     return limits;
 }
 
-bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled, bool logistics_enabled, bool initiative_enabled) noexcept {
+bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool independent_vital) noexcept {
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;
@@ -583,7 +583,8 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
             (organizations < 2 && act.operation > organization::Operation::require_declaration))
             return false;
     } else if (const auto* initiative = i6::extension(request)) {
-        if (!initiative_enabled || !logistics_enabled || !typed ||
+        const bool vital = independent_vital && std::holds_alternative<i7::Fact>(initiative->act);
+        if ((!vital && (!initiative_enabled || !logistics_enabled)) || !typed ||
             !i6::request_valid(request, initiative->act, last)) return false;
     } else if (const auto* payload = std::get_if<logistics::Payload>(&request.payload)) {
         const auto &act = payload->act();
@@ -634,12 +635,14 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
     const bool evolved = s.evolution.has_value();
     if ((s.production && (!s.commitments || s.organizations != 2)) || (s.logistics && !s.production)) return false;
     if (initiative && !s.logistics) return false;
+    if (s.independent_vital && (initiative || s.organizations || s.production || s.logistics ||
+        !typed || s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.organizations > 2 || (s.organizations && s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
     if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = s.agenda->entry_bytes /
-        ((initiative ? i6::min_record_bytes : min_request) + receipt_size);
+        (((initiative || s.independent_vital) ? i6::min_record_bytes : min_request) + receipt_size);
     if (pending.size() > max_records || terminal.size() > max_records - pending.size()) return false;
     const auto count = pending.size() + terminal.size();
     std::vector<const AgendaRecord*> by_id(count);
@@ -654,14 +657,14 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
             const auto& key = request.key;
             if (key.id <= previous || key.id > count || by_id[key.id - 1] ||
                 !request_valid(request, last, typed, evolved, s.temporal_version != 0, s.commitments,
-                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production, s.logistics, initiative)) return false;
+                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production, s.logistics, initiative, s.independent_vital)) return false;
             previous = key.id;
             by_id[key.id - 1] = &record;
             const auto charge = request_size(request) + receipt_size;
             if (charge > s.agenda->entry_bytes - charged) return false;
             charged += charge;
             if (is_pending) {
-                if (record.receipt != AgendaReceipt{} || key.due < s.now ||
+                if ((s.independent_vital && i6::extension(request)) || record.receipt != AgendaReceipt{} || key.due < s.now ||
                     std::holds_alternative<AgendaTemporalCrossing>(request.payload) ||
                     (s.frontier && key <= *s.frontier)) return false;
                 if (!next || key < *next) next = key;
@@ -878,6 +881,7 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(state_.organizations, other.state_.organizations);
     swap(state_.production, other.state_.production);
     swap(state_.logistics, other.state_.logistics);
+    swap(state_.independent_vital, other.state_.independent_vital);
     commitments_.swap(other.commitments_);
     expirations_.swap(other.expirations_);
     state_.anchors.swap(other.state_.anchors);
@@ -907,6 +911,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
     state_.organizations = snapshot.organizations;
     state_.production = snapshot.production;
     state_.logistics = snapshot.logistics;
+    state_.independent_vital = snapshot.independent_vital;
     state_.frontier = snapshot.frontier;
     state_.continuation = snapshot.continuation;
     if (!extended()) {

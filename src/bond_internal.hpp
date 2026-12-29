@@ -83,10 +83,13 @@ struct Config {
     PersistenceLimits limits;
     const typed::AdmissionCatalog* publication{};
     const ContentCatalog* catalog{};
+    bool independent_vital{};
 };
 struct Seal {
     std::shared_ptr<const Authority> authority;
     std::optional<CoreVitalPolicy> vital;
+    bool independent_vital{};
+    Bytes vital_manifest;
     // Exact trusted initial anchor definitions and slots. Only sides may
     // change by executing the independently verified temporal crossing.
     std::vector<std::pair<std::uint32_t, TemporalAnchor>> vital_anchors;

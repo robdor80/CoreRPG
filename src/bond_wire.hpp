@@ -4,6 +4,7 @@
 namespace corerpg::detail::i7 {
 using U = std::uint64_t;
 inline constexpr unsigned bond_version = 19;
+inline constexpr unsigned vital_version = 20;
 enum class Verb : std::uint8_t { offer = 1, yes, no, revoke, open, end, notice, correct };
 struct Key {
     std::uint16_t mode{};

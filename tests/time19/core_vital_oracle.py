@@ -158,3 +158,66 @@ assert bf[person_first+23*11+10] == 3
 # existing stock is still in the same sorted slot within the property table.
 assert u(bn, 1192) == 1000 and u(bf, 1192) == 1001
 print("PASS independent V2 raw source receipts, 3 matching controls, rejected stale source, identity and typed state effects")
+
+# TIME20: standalone carrier. The reader-independent contract fixes TIME/SAVE
+# version bytes, requires the same typed payload as TIME12 and checks the
+# causal journal independently of the C++ seal and custodian.
+def independent(name, source=False):
+    data = (root / ("standalone_" + name)).read_bytes()
+    assert data[:12] == b"CRPGTIME" + word(12 if source else 20, 4)
+    assert u(data, 12, 4) in (1, 3)
+    assert u(data, len(data) - 4, 4) == crc32c(data[:-4])
+    size = u(data, 24)
+    save = data[224:224 + size]
+    assert save[:12] == b"CRPGSAVE" + word(10 if source else 12, 4)
+    assert u(save, len(save) - 4, 4) == crc32c(save[:-4])
+    return data, save, data[224 + size:-4]
+
+ds, bs, ts = independent("source", True)
+si, bi, ti = independent("initial")
+sq, bq, tq = independent("pending")
+sp, bp, tp = independent("proof")
+sa, ba, ta = independent("absent")
+sr, br, tr = independent("return")
+sf, bf, tf = independent("terminal")
+sc, bc, tc = independent("clock")
+assert ts == ti == b""
+assert [u(x, 32) for x in (si, sq, sp, sa, sr, sf, sc)] == [0, 0, 2, 3, 5, 7, 11]
+assert [u(x, 220, 4) for x in (si, sq, sp, sa, sr, sf, sc)] == [0]*6 + [4]
+assert bq == bi
+rev = u(bi, 24)
+assert u(bs, 24) == rev
+assert [u(x, 24) for x in (bp, ba, br, bf)] == [rev+1, rev+2, rev+4, rev+7]
+
+# Same underlying typed section, not just matching entity counts.
+def payload(save):
+    size = u(save, 96)
+    origins = u(save, 104)
+    start = len(save) - 4 - origins - size
+    core_size = u(save, start)
+    assert 8 + core_size <= size
+    return save[start+8:start+8+core_size], save[start+8+core_size:start+size]
+
+typed_source, personal_source = payload(bs)
+typed_initial, personal_initial = payload(bi)
+assert typed_source == typed_initial
+assert u(personal_source, 0, 4) == u(personal_initial, 0, 4) == 5
+descriptor = personal_initial[40:40+u(personal_initial, 4, 4)]
+old_descriptor = personal_source[40:40+u(personal_source, 4, 4)]
+assert descriptor.startswith(old_descriptor)
+assert descriptor.count(b"CRPGVIT") == 1
+at = descriptor.index(b"CRPGVIT")
+assert descriptor[at:at+8] == b"CRPGVIT\x02"
+assert u(descriptor, at+8) == 7 and u(descriptor, at+16, 4) == 0
+assert u(descriptor, at+28, 4) == 3
+assert tq == transfer(1, 2, 701, 1, 7)
+assert tp == tq + receipt(rev, rev+1)
+assert ta == tp + fact(2, 3, 2, 2, 1, 1, rev+1)
+assert tr == ta + transfer(3, 4, 702, 7, 1) + receipt(rev+2, rev+3) + fact(4, 5, 3, 3, 3, 1, rev+3)
+assert tf == tr + transfer(5, 6, 703, 24, 7) + receipt(rev+5, rev+6) + fact(6, 7, 1, 4, 5, 24, rev+6)
+person_first = 112 + 8 + 48 + u(bi, 112 + 44, 4)
+assert bi[person_first+10] == 1 and ba[person_first+10] == 2 and br[person_first+10] == 1
+assert u(bf, person_first+23*11) == 24 and bf[person_first+23*11+10] == 3
+assert len(tc) == 4*136 + 2*97 + 2*108
+assert bc[person_first+10] == 3 and bc[person_first+21] == 3
+print("PASS TIME20/SAVE12 raw standalone carrier, unchanged typed source, single manifest binding, independent domain and temporal journal, lifecycle and revision")

@@ -208,7 +208,7 @@ struct Reader {
     }
 
     bool request(AgendaRequest& r, bool evolved, bool temporal, bool commitments, bool autonomy, bool organizations,
-                 bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool adaptation, std::uint64_t remaining_bond) {
+                 bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool adaptation, std::uint64_t remaining_bond, bool independent_vital) {
         if (bytes.size() < request_header) return false;
         r.key.id = get(); r.key.due = get(); r.actor = EntityId{get()};
         r.key.priority = static_cast<AgendaClass>(get(1));
@@ -292,7 +292,7 @@ struct Reader {
                 }
                 step.set_batch(batch_source(batch));
             }
-        } else if ((tag == 12 || tag == 13) && remaining_bond && initiative_enabled) {
+        } else if (remaining_bond && ((initiative_enabled && (tag == 12 || tag == 13)) || (independent_vital && tag == 13))) {
             if (lifecycle || causes > 3 || (tag == 13 && causes) || bytes.size() < 4) return false;
             const auto length = get(4);
             const auto overhead = 36 + 9 * causes;
@@ -400,7 +400,7 @@ void append_agenda_header(std::vector<std::uint8_t>& bytes, const TimelineSnapsh
     Writer writer{bytes}; // Caller has already written the magic.
     const bool evolved = s.evolution.has_value();
     const bool temporal = s.temporal_version != 0;
-    writer.put(adaptation ? i7::time_version : initiative ? i6::time_version : s.logistics ? 16 : s.production ? 15 : s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
+    writer.put(s.independent_vital ? i7::vital_version : adaptation ? i7::time_version : initiative ? i6::time_version : s.logistics ? 16 : s.production ? 15 : s.organizations ? 12 + s.organizations : s.agenda->storage == ArchiveStorage::autonomy ? 12 :
                s.commitments ? 7 : temporal ? 6 : evolved ? 5 : 4, 4);
     writer.put(s.continuation ? 3 : 1, 4);
     writer.put(temporal ? 3 : evolved ? 2 : 1, 4); // order policy
@@ -480,6 +480,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
                          ArchiveStorage storage, PersistenceLimits caller, std::uint8_t organizations, bool production_enabled,
                          bool logistics_enabled,
                          AgendaRecordMap* pending_nodes, AgendaRecordMap* terminal_nodes, bool initiative) {
+    s.independent_vital = bytes.size() > 8 && bytes[8] == i7::vital_version;
     s.production = production_enabled;
     s.logistics = logistics_enabled;
     s.organizations = organizations;
@@ -538,7 +539,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
         const auto wake = plan(anchor, slot).key;
         if (wake && (!next || *wake < *next)) next = wake;
     }
-    const auto min_record = initiative ? i6::min_record_bytes : min_request;
+    const auto min_record = (initiative || s.independent_vital) ? i6::min_record_bytes : min_request;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = config.entry_bytes / (min_record + receipt_size);
     if (pending > config.max_pending || pending > max_records || terminal > max_records - pending ||
@@ -569,7 +570,7 @@ AgendaDecode read_agenda(std::span<const std::uint8_t> bytes, TimelineSnapshot& 
             if (!reader.request(record->request, evolved, temporal, commitments,
                                 storage == ArchiveStorage::autonomy, organizations, production_enabled, logistics_enabled, initiative,
                                 bytes[8] >= i7::time_version,
-                                is_terminal && bytes[8] == i7::bond_version ? config.entry_bytes-charged : 0) ||
+                                is_terminal && (bytes[8] == i7::bond_version || s.independent_vital) ? config.entry_bytes-charged : 0, s.independent_vital) ||
                 (is_terminal && !reader.receipt(record->receipt, evolved))) return AgendaDecode::invalid;
             const auto charge = request_size(record->request) + receipt_size;
             if (charge > config.entry_bytes - charged) return AgendaDecode::limit;

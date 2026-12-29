@@ -712,23 +712,25 @@ std::optional<U> Root::prepare_organization(const Block &b, Organization &staged
 }
 
 void detail::Root::rebuild_organization(const Block &b) {
-    if (!b.policy->organization_rules) return;
-    const auto &rules = *b.policy->organization_rules;
-    for (const auto &u : rules.units)
-        require(typed::TypedState::entity(world, u.id).has_value() &&
-                typed::TypedState::entity(world, u.steward).has_value() &&
-                !unit(rules, u.steward) && !post(rules, u.steward));
-    for (const auto &p : rules.posts) {
-        require(typed::TypedState::entity(world, p.id).has_value());
-        for (auto person : p.candidates)
-            require(typed::TypedState::entity(world, person).has_value() &&
-                    !unit(rules, person) && !post(rules, person));
-    }
-    for (const auto &c : rules.continuity) {
-        for (auto actor : {c.supervisor, c.responsible, c.instructor})
-            require(typed::TypedState::entity(world, actor).has_value());
-        if (c.emergency_supervisor.is_valid())
-            require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
+    if (!b.policy->organization_rules && !seal) return;
+    if (b.policy->organization_rules) {
+        const auto &rules = *b.policy->organization_rules;
+        for (const auto &u : rules.units)
+            require(typed::TypedState::entity(world, u.id).has_value() &&
+                    typed::TypedState::entity(world, u.steward).has_value() &&
+                    !unit(rules, u.steward) && !post(rules, u.steward));
+        for (const auto &p : rules.posts) {
+            require(typed::TypedState::entity(world, p.id).has_value());
+            for (auto person : p.candidates)
+                require(typed::TypedState::entity(world, person).has_value() &&
+                        !unit(rules, person) && !post(rules, person));
+        }
+        for (const auto &c : rules.continuity) {
+            for (auto actor : {c.supervisor, c.responsible, c.instructor})
+                require(typed::TypedState::entity(world, actor).has_value());
+            if (c.emergency_supervisor.is_valid())
+                require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
+        }
     }
     U ordinal{}, charged{}, admitted{}, last_control{};
     // Immediate typed admissions are not agenda records. The final state is
@@ -825,6 +827,7 @@ void detail::Root::rebuild_organization(const Block &b) {
             }
         }
         if (act_of(&r) && r.receipt.state == TimedState::accepted) {
+            require(b.policy->organization_rules.has_value());
             auto staged = organization;
             auto permissions = ledger;
             require(prepare_organization(b, staged, permissions, r.request, r.receipt.intervention,
@@ -864,8 +867,11 @@ void detail::Root::rebuild_organization(const Block &b) {
     }
     for (const auto &[id, r] : timeline.pending_) {
         (void)id;
-        if (const auto *a = act_of(&r))
+        if (const auto *a = act_of(&r)) {
+            require(b.policy->organization_rules.has_value());
+            const auto &rules = *b.policy->organization_rules;
             require(shape(*a, r.request.key.due) && (unit(rules, a->scope) || post(rules, a->scope)));
+        }
     }
 }
 

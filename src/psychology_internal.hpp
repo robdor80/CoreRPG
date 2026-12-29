@@ -120,6 +120,7 @@ struct Decision;
 inline constexpr U intention_bytes = 56;
 struct Block {
     bool bonded{};
+    bool independent_vital{};
     bool expanded{};
     U intentions_count{};
     Index<EntityId, autonomy::Intention> intentions;
@@ -180,6 +181,7 @@ struct Decision {
 const autonomy::Procedure *method(const Policy &, U provenance) noexcept;
 bool knows_material_method(const Root &, EntityId, std::uint32_t action) noexcept;
 void describe_procedures(Bytes &, const Policy &);
+void describe_vital_manifest(Bytes&, View, U);
 struct Occupation {
     U proposal{};
     EntityId location;
