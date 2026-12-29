@@ -3,6 +3,7 @@
 // be consulted for proof in this opt-in profile.
 #include "fixtures/bonds.hpp"
 #include "initiative_agenda.hpp"
+#include "agenda_internal.hpp"
 #include "persistence_internal.hpp"
 #include <iostream>
 #include <filesystem>
@@ -202,6 +203,217 @@ void run(bool with_bonds, bool saturated, const std::filesystem::path& output) {
         save(output / "confirmed", confirmed);
     }
 }
+// V2 uses normal committed typed domain transactions, never the test
+// custodian's injected facts. Pure transfer receipts are independent proofs.
+void domain_sources(const std::filesystem::path& output) {
+    auto p = project_policy();
+    auto profile = inventory_profile();
+    auto catalog = two_sessions();
+    auto authority = std::make_shared<Custodian>();
+    const b::CoreVitalPolicy policy{market, 0, 0, {
+        {701, 12, 7, 97, 1, "stock", "stock", true, 2},
+        {702, 12, 7, 97, 1, "stock", "stock", false, 3},
+        {703, 12, 7, 97, 1, "stock", "stock", true, 1}}};
+    Bytes manifest(pack.begin(), pack.end());
+    const auto binding = policy.binding();
+    manifest.insert(manifest.end(), binding.begin(), binding.end());
+    b::Config settings{profile, p, catalog, branch, manifest, 0, config().limits};
+    std::shared_ptr<const b::Seal> seal;
+    Campaign base, old, source, c;
+    Migration m{};
+    check(seed_inventory(base, p));
+    authority->first_new = Engine::inspect(base).world.entity_count() + 1;
+    check(old.enable_initiative(base.serialize_once(), profile, p, catalog, branch, m, config().limits) == ok);
+    check(source.enable_adaptation(old.serialize_once(), profile, p, catalog, branch, manifest, m, config().limits) == ok);
+    check(Engine::activate(c, source.serialize_once(), settings, {}, authority, 1, seal, &policy) == ok);
+    const auto start = c.serialize_once();
+    if (!output.empty()) save(output / "domain_initial", start);
+    const auto reserve = Engine::inspect(c).ledger.bytes;
+    auto request = [&](U tick, U action, EntityId subject, bool from) {
+        AgendaRequest r;
+        r.key = {tick, AgendaClass::autonomous, c.last_agenda_id() + 1};
+        r.actor = market;
+        r.payload = AgendaTransfer{personal_fixture::campaign, 12, 7, 97, action, {},
+            from ? subject : market, from ? market : subject, {}, "stock", "stock", 1};
+        return r;
+    };
+    auto absent = request(2, 701, helper, true);
+    auto wrong = absent;
+    std::get<AgendaTransfer>(wrong.payload).magnitude = 2;
+    check(c.schedule(wrong) == authorization_required);
+    check(c.serialize_once() == start);
+    auto forged = std::make_shared<const b::Vital>(b::Vital{2, 2, absent.key.id, absent.key.id, {helper.value()}});
+    check(Engine::commit(c, {3, AgendaClass::control, 0}, market, forged).status == invalid_request);
+    // A direct composite operation must not masquerade as the reserved
+    // agenda domain that creates an independently confirmed origin.
+    const std::array<typed::EntityTarget, 2> operands{helper, market};
+    const std::array<typed::CompositeEffect, 1> move{typed::TransferProperty{helper, personal_fixture::stock,
+        market, personal_fixture::stock, 1}};
+    check(c.apply({1, personal_fixture::campaign, 777, 12, market, 7, 97, c.revision(), 701,
+                   operands, {}, move}).status == typed::StateStatus::read_only);
+    check(c.schedule(absent) == completed);
+    check(c.schedule(absent) == no_change);
+    check(Engine::inspect(c).ledger.bytes == reserve + 108);
+    auto conflicting = request(2, 703, helper, true);
+    check(c.schedule(conflicting) == authorization_required);
+    const auto queued = c.serialize_once();
+    if (!output.empty()) save(output / "domain_pending", queued);
+    check(!queued.empty() && Engine::restore_bonds(c, queued, settings, seal) == ok);
+    until(c, 2);
+    const auto prefix = c.serialize_once();
+    if (!output.empty()) save(output / "domain_proof", prefix);
+    check(life(c, helper) == Life::active && !prefix.empty());
+    const auto* proof = Engine::inspect(c).vital_pending();
+    check(proof && proof->request.key.id == absent.key.id && proof->receipt.state == TimedState::accepted);
+    Campaign recovered;
+    check(Engine::restore_bonds(recovered, prefix, settings, seal) == ok);
+    until(c, 3, 1);
+    until(recovered, 3);
+    check(c.serialize_once() == recovered.serialize_once() && life(c, helper) == Life::inactive);
+    check(Engine::inspect(c).ledger.bytes == reserve);
+    const auto inactive = c.serialize_once();
+    if (!output.empty()) save(output / "domain_absent", inactive);
+    check(Engine::restore_bonds(c, inactive, settings, seal) == ok);
+    auto tampered = inactive;
+    patch(tampered, tampered.size() - 4 - 108 + 40, 4); // wrong rule ordinal
+    crc(tampered);
+    check(Engine::restore_bonds(c, tampered, settings, seal) != ok && c.serialize_once() == inactive);
+    tampered = inactive;
+    patch(tampered, tampered.size() - 4 - 108 + 56, learner.value()); // wrong serial
+    crc(tampered);
+    check(Engine::restore_bonds(c, tampered, settings, seal) != ok && c.serialize_once() == inactive);
+    tampered = prefix;
+    patch(tampered, tampered.size() - 4 - 165 + 68, 702); // alter canonical origin action
+    crc(tampered);
+    check(Engine::restore_bonds(c, tampered, settings, seal) != ok && c.serialize_once() == inactive);
+    check(c.schedule(request(4, 701, helper, true)) == authorization_required);
+    auto back = request(4, 702, helper, false);
+    check(c.schedule(back) == completed);
+    until(c, 5);
+    check(life(c, helper) == Life::active && Engine::inspect(c).ledger.bytes == reserve);
+    if (!output.empty()) save(output / "domain_return", c.serialize_once());
+    auto stale = request(6, 701, helper, true);
+    std::get<AgendaTransfer>(stale.payload).expected_revision = 0;
+    check(c.schedule(stale) == completed);
+    until(c, 7);
+    check(life(c, helper) == Life::active && Engine::inspect(c).ledger.bytes == reserve);
+    const auto rejected = c.serialize_once();
+    if (!output.empty()) save(output / "domain_rejected", rejected);
+    check(!rejected.empty() && Engine::restore_bonds(c, rejected, settings, seal) == ok);
+    // Dynamic identity gets its terminal reserve before publication.
+    const typed::LocalEntity local{1};
+    const std::array<typed::EntityTarget, 2> scope{helper, local};
+    const std::array props{typed::CompositeProperty{personal_fixture::stock,
+        typed::CompositeScalar{personal_fixture::amount(1000)}}};
+    const std::array<typed::CompositeEffect, 1> effects{typed::CreateEntity{local, person, Life::active, props}};
+    const typed::CompositeTransaction tx{1, personal_fixture::campaign, 103, 12, helper,
+        7, 15, c.revision(), 8, scope, {}, effects};
+    check(c.apply(tx).status == typed::StateStatus::ok);
+    const EntityId newcomer{authority->first_new};
+    check(life(c, newcomer) == Life::active && Engine::inspect(c).ledger.bytes == reserve + 108);
+    if (!output.empty()) save(output / "domain_admitted", c.serialize_once());
+    auto death = request(8, 703, newcomer, true);
+    check(c.schedule(death) == completed);
+    until(c, 9);
+    check(life(c, newcomer) == Life::deceased && Engine::inspect(c).ledger.bytes == reserve);
+    check(c.schedule(request(10, 702, newcomer, false)) == authorization_required);
+    const auto terminal = c.serialize_once();
+    check(!terminal.empty() && Engine::restore_bonds(c, terminal, settings, seal) == ok);
+    check(c.serialize_once() == terminal && authority->calls == 0);
+    if (!output.empty()) save(output / "domain_terminal", terminal);
+    // Exact 0 ordinary bytes after admitting a reversible source, plus
+    // one byte below the necessary capacity. Rejected entry is atomic.
+    const auto size = corerpg::detail::request_size(absent) + 36;
+    for (bool exact : {false, true}) {
+        auto image = source.serialize_once();
+        patch(image, 96, source.usage().agenda_charge + reserve + size + 108 - !exact);
+        crc(image);
+        Campaign limited;
+        std::shared_ptr<const b::Seal> limited_seal;
+        check(Engine::activate(limited, image, settings, {}, authority, 1, limited_seal, &policy) == ok);
+        const auto initial = limited.serialize_once();
+        check(limited.schedule(absent) == (exact ? completed : limit_exceeded));
+        if (!exact) {
+            check(limited.serialize_once() == initial);
+            continue;
+        }
+        check(limited.usage().agenda_charge == source.usage().agenda_charge + reserve + size + 108);
+        until(limited, 3);
+        check(life(limited, helper) == Life::inactive);
+        const auto done = limited.serialize_once();
+        check(!done.empty() && Engine::restore_bonds(limited, done, settings, limited_seal) == ok);
+    }
+    // A rejected source releases its hold. A later member can then use it,
+    // and loading must not charge that member before its creation.
+    {
+        auto image = source.serialize_once();
+        // Expected revision adds no encoded bytes in this format.
+        patch(image, 96, source.usage().agenda_charge + reserve + size + 108);
+        crc(image);
+        Campaign limited;
+        std::shared_ptr<const b::Seal> limited_seal;
+        check(Engine::activate(limited, image, settings, {}, authority, 1, limited_seal, &policy) == ok);
+        auto cancelled = absent;
+        std::get<AgendaTransfer>(cancelled.payload).expected_revision = 0;
+        check(limited.schedule(cancelled) == completed);
+        until(limited, 3);
+        const typed::CompositeTransaction admission{1, personal_fixture::campaign, 103, 12, helper,
+            7, 15, limited.revision(), 8, scope, {}, effects};
+        check(limited.apply(admission).status == typed::StateStatus::ok);
+        const auto saved = limited.serialize_once();
+        check(!saved.empty() && Engine::restore_bonds(limited, saved, settings, limited_seal) == ok);
+    }
+    // The independently confirmed typed receipt can also be cancelled before
+    // execution; its ordinary hold is recovered without a lifecycle fact.
+    {
+        Campaign cancelled;
+        std::shared_ptr<const b::Seal> cert;
+        check(Engine::activate(cancelled, source.serialize_once(), settings, {}, authority, 1, cert, &policy) == ok);
+        check(cancelled.schedule(absent) == completed);
+        AgendaRequest stop;
+        stop.key = {1, AgendaClass::control, absent.key.id + 1};
+        stop.actor = market;
+        stop.payload = AgendaControl{AgendaControlKind::cancel, absent.key.id, 0, 12, 7, 97};
+        check(cancelled.schedule(stop) == completed);
+        until(cancelled, 3);
+        check(life(cancelled, helper) == Life::active && Engine::inspect(cancelled).ledger.bytes == reserve);
+        const auto saved = cancelled.serialize_once();
+        check(!saved.empty() && Engine::restore_bonds(cancelled, saved, settings, cert) == ok);
+    }
+    // A temporal terminal proof can supersede an admitted, future
+    // reversible source. Both origin families share one lifecycle writer.
+    {
+        auto mixed = policy;
+        mixed.subsystem = vital_clock;
+        mixed.threshold = 30;
+        Bytes mixed_manifest(pack.begin(), pack.end());
+        const auto mixed_binding = mixed.binding();
+        mixed_manifest.insert(mixed_manifest.end(), mixed_binding.begin(), mixed_binding.end());
+        b::Config mixed_settings{profile, p, catalog, branch, mixed_manifest, 0, config().limits};
+        Campaign initial, prev, adapted, live_campaign;
+        check(seed_inventory(initial, p));
+        check(initial.enroll_temporal(clock(helper), consent) == completed);
+        check(prev.enable_initiative(initial.serialize_once(), profile, p, catalog, branch, m, config().limits) == ok);
+        check(adapted.enable_adaptation(prev.serialize_once(), profile, p, catalog, branch, mixed_manifest, m, config().limits) == ok);
+        std::shared_ptr<const b::Seal> mixed_seal;
+        check(Engine::activate(live_campaign, adapted.serialize_once(), mixed_settings, {}, authority, 1, mixed_seal, &mixed) == ok);
+        auto future = absent;
+        future.key.due = 20;
+        check(live_campaign.schedule(future) == completed);
+        const auto held = Engine::inspect(live_campaign).ledger.bytes;
+        until(live_campaign, 11);
+        check(life(live_campaign, helper) == Life::deceased);
+        check(Engine::inspect(live_campaign).ledger.bytes == held - 216);
+        const auto before_future = live_campaign.serialize_once();
+        check(Engine::restore_bonds(live_campaign, before_future, mixed_settings, mixed_seal) == ok);
+        until(live_campaign, 21);
+        check(life(live_campaign, helper) == Life::deceased &&
+              Engine::inspect(live_campaign).ledger.bytes == held - 216);
+        const auto finished = live_campaign.serialize_once();
+        check(Engine::restore_bonds(live_campaign, finished, mixed_settings, mixed_seal) == ok);
+    }
+    std::cout << "Core-owned domain vital sources: PASS\n";
+}
 } // namespace
 int main(int argc, char** argv) {
     try {
@@ -211,6 +423,7 @@ int main(int argc, char** argv) {
         run(true, false, {});
         run(false, false, {});
         run(false, true, output);
+        domain_sources(output);
         std::cout << "Core-owned terminal temporal source: PASS\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

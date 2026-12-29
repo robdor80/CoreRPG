@@ -194,6 +194,46 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
             edit && root->vital_reserved(edit->identity))
             return authorization_required;
     }
+    // A reserved domain kind cannot be disguised as an embedded checkpoint.
+    if (!t.find(r.key.id) && !std::holds_alternative<AgendaTransfer>(r.payload))
+        if (const auto* op = transfer(r); op && root->vital_kind(op->action_kind))
+            return authorization_required;
+    if (root->vital_action(r) && !t.find(r.key.id)) {
+        if (!corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true,
+                true, t.state_.organizations, t.state_.production, t.state_.logistics) ||
+            std::get<AgendaTransfer>(r.payload).campaign != root->state().profile.campaign)
+            return invalid_request;
+        const auto origin = root->vital_intent(r);
+        if (!origin || !root->vital_eligible(*origin) ||
+            root->ledger.vital_operations.get(origin->subject.value()) ||
+            !root->policy().authorize(root->world, r, nullptr))
+            return authorization_required;
+        try {
+            auto staged = root->ledger;
+            staged.start_vital(origin->subject.value(), r.key.id, origin->cause);
+            const auto used = t.charged_bytes_ - root->ledger.bytes;
+            const auto cost = corerpg::detail::request_size(r) + 36;
+            // Keep space for the source transaction's own revision, too.
+            if (root->world.revision() == UINT64_MAX ||
+                !root->fits_bonds(staged, used + cost + t.reserved_crossings_, r.key.id, root->world.revision() + 1))
+                return limit_exceeded;
+            const auto charge = t.charged_bytes_;
+            t.charged_bytes_ = used + staged.bytes;
+            try {
+                const auto status = t.schedule(root->world, r);
+                if (status == completed)
+                    root->ledger = std::move(staged);
+                else
+                    t.charged_bytes_ = charge;
+                return status;
+            } catch (...) {
+                t.charged_bytes_ = charge;
+                throw;
+            }
+        } catch (const std::bad_alloc&) {
+            return allocation_failure;
+        }
+    }
     if (std::holds_alternative<organization::Payload>(r.payload) || std::holds_alternative<logistics::Payload>(r.payload))
         return invalid_request;
     if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
@@ -364,8 +404,12 @@ TimelineStatus Root::dispatch_vital(Campaign& c, const AgendaRecord& proof, Agen
     const auto prior = c.now(), charge = timeline.charged_bytes_;
     const auto before = ledger;
     try {
+        const auto origin = vital_origin(proof);
+        if (!origin)
+            return invalid_request;
         auto fact = std::make_shared<const bonds::Vital>(bonds::Vital{
-            1, 1, proof.request.key.id, proof.request.key.id, {proof.request.actor.value()}});
+            origin->cause, origin->ordinal, proof.request.key.id, proof.request.key.id,
+            {origin->subject.value()}});
         expire_bonds(due);
         timeline.state_.now = due;
         bonds::Preparation work;
@@ -539,7 +583,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 // A sealed mortality-clock crossing is evidence, not an
                 // ordinary need event. Never spend the terminal reserve on
                 // a new autonomous wake or initiative before confirmation.
-                if (root->vital_crossing(*event)) {
+                if (root->vital_crossing(*event) || root->vital_action(event->request)) {
                     out.processed += t.poll_propagation(1).examined;
                     continue;
                 }
@@ -775,7 +819,9 @@ template <class Result> Result Root::enroll(auto&& apply) {
         for (const auto& e : candidate.typed_state_->entities) {
             if (e.id.value() <= world.entity_count() || !seal->authority->member(e.id, e.type))
                 continue;
-            if (seal->vital || e.lifecycle != typed::Lifecycle::active)
+            if ((seal->vital && (seal->vital->rules.empty() ||
+                                 !bonds::supports_member(*seal->vital, *candidate.typed_state_, e.id))) ||
+                e.lifecycle != typed::Lifecycle::active)
                 return {{typed::StateStatus::read_only, before, before}};
             l.lives.put(e.id.value(), e.lifecycle);
             l.reserve(108, 1);
@@ -797,10 +843,10 @@ bool Root::protected_admission(const typed::AdmissionRequest& request) const noe
         for (auto relation : candidate.relations)
             if (protected_type(relation.kind))
                 return true;
-    return !capable(request.actor);
+    return !capable(request.actor) || vital_kind(request.action_kind);
 }
 bool Root::protected_edit(const typed::CompositeTransaction& tx) const noexcept {
-    if (!capable(tx.actor))
+    if (!capable(tx.actor) || vital_kind(tx.action_kind))
         return true;
     for (const auto& effect : tx.effects) {
         if (const auto* edge = std::get_if<typed::ChangeRelation>(&effect);

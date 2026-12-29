@@ -1157,12 +1157,17 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const auto prevention = evolved ? preventing_control(request, cancellations_, revocations_, lookup) : 0;
         const bool timeout = evolved && expired(request);
         const bool eligible = !prevention && !timeout && !blocked;
-        const bool needs_authorization = !expiration && (control || change || step || request.lifecycle);
+        const bool vital = campaign && campaign->root->vital_action(request);
+        const auto origin = vital ? campaign->root->vital_intent(request) : std::nullopt;
+        const auto* operation = origin ? campaign->root->ledger.vital_operations.get(origin->subject.value()) : nullptr;
+        const bool valid_origin = !vital || (origin && operation && operation->id == key.id &&
+            campaign->root->vital_eligible(*origin));
+        const bool needs_authorization = !expiration && (control || change || step || request.lifecycle || vital);
         if (eligible && needs_authorization && !authorize)
             return pause(TimelineStatus::authorization_required);
         const auto target = control ? control->target : step ? step->operation.commitment : 0;
         const bool is_transfer = std::holds_alternative<AgendaTransfer>(request.payload);
-        const bool permitted = eligible && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
+        const bool permitted = eligible && valid_origin && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
         auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
@@ -1188,6 +1193,17 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             (is_transfer || logistics || (step && (step->batch() || step->effect()))) &&
             world.revision() >= UINT64_MAX-campaign->root->ledger.revisions)
             return pause(TimelineStatus::capacity_failure);
+        // Reserve the rejected path before applying any domain operation;
+        // success retains the hold until the independently sourced control.
+        std::optional<psych::detail::bonds::Ledger> released;
+        if (origin && operation && operation->id == key.id) {
+            try {
+                released.emplace(campaign->root->ledger);
+                released->finish_vital(origin->subject.value(), key.id);
+            } catch (const std::bad_alloc&) {
+                return pause(TimelineStatus::allocation_failure);
+            }
+        }
         if (prevention) {
             receipt.state = TimedState::cancelled;
             receipt.intervention = prevention;
@@ -1323,6 +1339,11 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                 }
             }
             ++effects;
+        }
+        if (released && receipt.state != TimedState::accepted) {
+            auto& ledger = campaign->root->ledger;
+            charged_bytes_ -= ledger.bytes - released->bytes;
+            ledger = std::move(*released);
         }
         if (evolved) {
             event_ids_.push_back(key.id);

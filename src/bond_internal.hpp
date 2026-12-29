@@ -42,14 +42,37 @@ struct Authority {
     virtual bool verifies(Lineage, AgendaKey, EntityId, const Vital&,
                           bool historical) const noexcept = 0;
 };
-// Opt-in terminal temporal source, separate from the historical pack fixture.
+// Exact pack-bound domain transaction to lifecycle consequence. The operation
+// must first execute successfully through Core's ordinary typed transaction.
+struct VitalRule {
+    U action{}, principal{}, authority{}, provenance{}, magnitude{};
+    std::string debit, credit;
+    bool subject_source{};
+    std::uint8_t cause{};
+    bool operator==(const VitalRule&) const = default;
+};
+struct VitalOrigin {
+    U ordinal{};
+    EntityId subject;
+    std::uint8_t cause{};
+    Life target() const noexcept {
+        return cause == 1 ? Life::deceased : cause == 2 ? Life::inactive : Life::active;
+    }
+};
+struct VitalOperation {
+    U id{};
+    std::uint8_t cause{};
+};
+// Opt-in sources, separate from the historical pack fixture.
 struct CoreVitalPolicy {
     EntityId service;
     std::uint32_t subsystem{};
     std::int64_t threshold{};
+    std::vector<VitalRule> rules;
     bool operator==(const CoreVitalPolicy&) const = default;
     Bytes binding() const;
 };
+bool supports_member(const CoreVitalPolicy&, const typed::detail::State&, EntityId) noexcept;
 struct Config {
     const typed::Profile& profile;
     const Policy& policy;
@@ -132,6 +155,9 @@ struct Ledger {
     Index<std::pair<U, U>, bool> invitations, declarations;
     Index<U, Document> claims, seats;
     Index<U, U> sources;
+    Index<U, VitalOperation> vital_operations;
+    void start_vital(U subject, U id, std::uint8_t cause);
+    void finish_vital(U subject, U id = 0);
     Index<std::pair<Plane, U>, Channel> channels;
     Index<U, Permission> permissions;
     Index<std::pair<Key, U>, bool> dependents;

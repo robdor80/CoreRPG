@@ -258,6 +258,11 @@ struct Root {
     std::optional<bonds::Preparation> pending_choice;
     mutable std::size_t vital_cursor{};
     bool vital_crossing(const AgendaRecord&) const noexcept;
+    bool vital_kind(U) const noexcept;
+    bool vital_action(const AgendaRequest&) const noexcept;
+    std::optional<bonds::VitalOrigin> vital_intent(const AgendaRequest&) const noexcept;
+    std::optional<bonds::VitalOrigin> vital_origin(const AgendaRecord&) const noexcept;
+    bool vital_eligible(const bonds::VitalOrigin&) const noexcept;
     const AgendaRecord* vital_pending_at(std::size_t&, std::size_t end) const noexcept;
     const AgendaRecord* vital_pending() const noexcept;
     bool vital_due() const noexcept;

@@ -61,20 +61,100 @@ void increment(Ledger& ledger, U id, Life life) {
 Bytes CoreVitalPolicy::binding() const {
     // Fixed-size canonical suffix; the adaptation descriptor already binds
     // all manifest bytes. No new archive field or tag is used.
-    Bytes out{'C','R','P','G','V','I','T',1};
+    Bytes out{'C','R','P','G','V','I','T',static_cast<std::uint8_t>(rules.empty() ? 1 : 2)};
     put(out, service.value(), 8);
     put(out, subsystem, 4);
     put(out, static_cast<U>(threshold), 8);
+    if (!rules.empty()) {
+        put(out, rules.size(), 4);
+        for (const auto& rule : rules) {
+            for (auto v : {rule.action, rule.principal, rule.authority, rule.provenance, rule.magnitude})
+                put(out, v, 8);
+            for (const auto* key : {&rule.debit, &rule.credit}) {
+                put(out, key->size(), 4);
+                out.insert(out.end(), key->begin(), key->end());
+            }
+            out.push_back(rule.subject_source ? 1 : 0);
+            out.push_back(rule.cause);
+        }
+    }
     return out;
 }
 namespace {
 bool bound(const CoreVitalPolicy& vital, View manifest) {
+    if (!vital.service.is_valid() || (vital.rules.empty() && !vital.subsystem) ||
+        (!vital.subsystem && vital.threshold) || vital.rules.size() > 32)
+        return false;
+    U previous{};
+    unsigned causes{};
+    for (const auto& r : vital.rules) {
+        const auto key = [](const std::string& k) {
+            return !k.empty() && k.size() <= 64 && std::ranges::all_of(k, [](unsigned char ch) {
+                return ch >= 33 && ch <= 126;
+            });
+        };
+        if (r.action <= previous || !r.principal || !r.authority || !r.provenance ||
+            !r.magnitude || !key(r.debit) || !key(r.credit) || r.cause < 1 || r.cause > 3)
+            return false;
+        previous = r.action;
+        causes |= 1U << r.cause;
+    }
+    if (!vital.rules.empty() && causes != 14U)
+        return false;
     const auto suffix = vital.binding();
-    return vital.service.is_valid() && vital.subsystem &&
+    return
            manifest.size() >= suffix.size() &&
            std::ranges::equal(manifest.last(suffix.size()), suffix);
 }
 } // namespace
+bool bonds::supports_member(const CoreVitalPolicy& policy, const typed::detail::State& state,
+                            EntityId subject) noexcept {
+    if (policy.rules.empty())
+        return true;
+    const auto* person = state.entity(subject);
+    const auto* service = state.entity(policy.service);
+    if (!person || !service)
+        return false;
+    unsigned covered{};
+    const auto& schema = state.profile.schema;
+    for (const auto& rule : policy.rules) {
+        const auto src = rule.subject_source ? person : service;
+        const auto dst = rule.subject_source ? service : person;
+        const typed::PropertyKey debit{src->type, typed::PropertyId{rule.debit}};
+        const typed::PropertyKey credit{dst->type, typed::PropertyId{rule.credit}};
+        const auto* a = schema.find_property(debit);
+        const auto* b = schema.find_property(credit);
+        if (!a || !b || a->presence != typed::Presence::required || b->presence != typed::Presence::required ||
+            a->mutability != typed::Mutability::effect_mutable || b->mutability != typed::Mutability::effect_mutable)
+            continue;
+        const auto* av = std::get_if<typed::ScalarSpec>(&a->value);
+        const auto* bv = std::get_if<typed::ScalarSpec>(&b->value);
+        if (!av || !bv)
+            continue;
+        const bool compatible = std::visit([&](const auto& v) {
+            using T = std::decay_t<decltype(v)>;
+            if constexpr (std::is_same_v<T, typed::SignedSpec> || std::is_same_v<T, typed::UnsignedSpec> ||
+                          std::is_same_v<T, typed::FixedSpec>) {
+                const auto* other = std::get_if<T>(bv);
+                if (!other || v.unit != other->unit)
+                    return false;
+                if constexpr (std::is_same_v<T, typed::FixedSpec>)
+                    return v.scale == other->scale;
+                return true;
+            }
+            return false;
+        }, *av);
+        if (!compatible)
+            continue;
+        if (std::ranges::any_of(schema.schema().conservation, [&](const auto& group) {
+            return std::ranges::binary_search(group.members, debit) != std::ranges::binary_search(group.members, credit);
+        }))
+            continue;
+        covered |= 1U << rule.cause;
+    }
+    return covered == 14U;
+}
+
 std::uint16_t Seal::ordinal(RelationKind kind) const noexcept {
     const auto it = std::ranges::lower_bound(modes, kind, {}, &Mode::kind);
     return it == modes.end() || it->kind != kind
@@ -233,6 +313,21 @@ void Ledger::vote(const Timeline& t, const Seal& seal, const AgendaRequest& r, c
     }
     }
 }
+void Ledger::start_vital(U subject, U id, std::uint8_t cause) {
+    require(!vital_operations.get(subject));
+    vital_operations.put(subject, {id, cause});
+    // A reversible control must never spend a member's terminal reserve.
+    if (cause != 1)
+        reserve(108, 1);
+}
+void Ledger::finish_vital(U subject, U id) {
+    const auto* op = vital_operations.get(subject);
+    if (!op || (id && op->id != id))
+        return;
+    if (op->cause != 1)
+        release(108, 1);
+    vital_operations.erase(subject);
+}
 void Ledger::transition(const AgendaRequest& r, const Vital& f, Changes& delta) {
     const auto id = r.key.id;
     require(!sources.get(f.serial) && !lives.get(r.actor.value()));
@@ -345,6 +440,8 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
             if (!s->authority->member(e.id, e.type))
                 continue;
             if (e.lifecycle != Life::deceased) {
+                if (vital)
+                    require(supports_member(*vital, root.state(), e.id));
                 quota(available >= 108);
                 available -= 108;
             }
@@ -372,14 +469,20 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
                         due && *due > c.now() && *due < UINT64_MAX - 1);
                 s->vital_anchors.emplace_back(slot, anchor);
             }
-            // This first source is a closed population at activation. An
-            // entity without an authenticated exit origin is not admitted
-            // to the opt-in profile. Dynamic enrollment belongs to P03/P05.
+            // V1 has only the initial immutable clocks. V2 also supplies
+            // authentic domain origins for later members.
             const auto living = std::ranges::count_if(s->members, [](const auto& member) {
                 return member.second != Life::deceased;
             });
-            require(living > 0 && s->vital_anchors.size() == static_cast<std::size_t>(living));
+            if (vital->rules.empty())
+                require(living > 0 && s->vital_anchors.size() == static_cast<std::size_t>(living));
+            for (const auto& rule : vital->rules)
+                require(!std::ranges::binary_search(cfg.policy.descriptor.kinds, rule.action) &&
+                        std::ranges::find(cfg.policy.autonomy_rules->catalog, rule.action,
+                                          &autonomy::Rule::action) == cfg.policy.autonomy_rules->catalog.end());
             for (const auto& [id, pending] : t.pending_) {
+                if (const auto* op = transfer(pending.request))
+                    require(std::ranges::find(vital->rules, op->action_kind, &VitalRule::action) == vital->rules.end());
                 (void)id;
                 if (const auto* edit = std::get_if<AgendaTemporalChange>(&pending.request.payload))
                     require(edit->identity.subsystem != vital->subsystem);
@@ -478,7 +581,7 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
     }
 }
 bool Root::vital_reserved(TemporalIdentity key) const noexcept {
-    return seal && seal->vital && key.subsystem == seal->vital->subsystem;
+    return seal && seal->vital && seal->vital->subsystem && key.subsystem == seal->vital->subsystem;
 }
 void Root::verify_vital_anchors() const {
     if (!seal->vital)
@@ -504,7 +607,7 @@ void Root::verify_vital_anchors() const {
     }
 }
 bool Root::vital_crossing(const AgendaRecord& event) const noexcept {
-    if (!seal || !seal->vital || event.receipt.state != TimedState::accepted ||
+    if (!seal || !seal->vital || !seal->vital->subsystem || event.receipt.state != TimedState::accepted ||
         event.request.key.id <= seal->migration.activation_id || event.request.key.due == UINT64_MAX)
         return false;
     const auto* wake = std::get_if<AgendaTemporalCrossing>(&event.request.payload);
@@ -516,17 +619,56 @@ bool Root::vital_crossing(const AgendaRecord& event) const noexcept {
     return where != seal->vital_anchors.end() && where->first == wake->slot &&
            where->second.definition.identity.owner == event.request.actor;
 }
+bool Root::vital_kind(U kind) const noexcept {
+    return seal && seal->vital &&
+        std::ranges::find(seal->vital->rules, kind, &VitalRule::action) != seal->vital->rules.end();
+}
+bool Root::vital_action(const AgendaRequest& r) const noexcept {
+    if (!seal || r.key.id <= seal->migration.activation_id)
+        return false;
+    const auto* op = std::get_if<AgendaTransfer>(&r.payload);
+    return op && vital_kind(op->action_kind);
+}
+std::optional<VitalOrigin> Root::vital_intent(const AgendaRequest& r) const noexcept {
+    if (!vital_action(r) || r.actor != seal->vital->service || r.key.due == UINT64_MAX ||
+        (r.lifecycle && (r.lifecycle->attempt || !r.lifecycle->recipients.empty())))
+        return {};
+    const auto& op = std::get<AgendaTransfer>(r.payload);
+    const auto& rules = seal->vital->rules;
+    const auto rule = std::ranges::find(rules, op.action_kind, &VitalRule::action);
+    const auto subject = rule->subject_source ? op.source : op.target;
+    if (op.principal != rule->principal || op.authority != rule->authority ||
+        op.provenance != rule->provenance || op.magnitude != rule->magnitude ||
+        op.debit != rule->debit || op.credit != rule->credit || op.read_dependency.is_valid() ||
+        (rule->subject_source ? op.target : op.source) != r.actor ||
+        !ledger.lives.get(subject.value()))
+        return {};
+    return VitalOrigin{static_cast<U>(rule - rules.begin()) + 2, subject, rule->cause};
+}
+std::optional<VitalOrigin> Root::vital_origin(const AgendaRecord& event) const noexcept {
+    if (vital_crossing(event))
+        return VitalOrigin{1, event.request.actor, 1};
+    if (event.receipt.state != TimedState::accepted ||
+        event.receipt.typed_status != typed::StateStatus::ok ||
+        event.receipt.revision_after <= event.receipt.revision_before ||
+        event.receipt.revision_after - event.receipt.revision_before != 1)
+        return {};
+    return vital_intent(event.request);
+}
+bool Root::vital_eligible(const VitalOrigin& origin) const noexcept {
+    const auto* life = ledger.lives.get(origin.subject.value());
+    return life && typed::detail::valid_lifecycle_transition(
+        *life, origin.target(), typed::detail::LifecycleTransitionMode::protected_fact);
+}
 const AgendaRecord* Root::vital_pending_at(std::size_t& pos, std::size_t end) const noexcept {
     if (!seal || !seal->vital)
         return nullptr;
     pos = std::max<std::size_t>(pos, seal->terminals);
     while (pos < end) {
         const auto* proof = timeline.find(timeline.event_ids_[pos]);
-        if (vital_crossing(*proof) && !ledger.sources.get(proof->request.key.id)) {
-            const auto* life = ledger.lives.get(proof->request.actor.value());
-            if (life && *life != Life::deceased)
-                return proof;
-        }
+        if (const auto origin = vital_origin(*proof); origin &&
+            !ledger.sources.get(proof->request.key.id) && vital_eligible(*origin))
+            return proof;
         ++pos;
     }
     return nullptr;
@@ -541,12 +683,14 @@ bool Root::vital_due() const noexcept {
 bool Root::verifies_vital(AgendaKey key, EntityId actor, const Vital& fact, bool historical) const noexcept {
     if (!seal->vital)
         return seal->authority->verifies(seal->lineage, key, actor, fact, historical);
-    if (actor != seal->vital->service || fact.cause != 1 || fact.authority != 1 ||
-        fact.subjects.size() != 1 || fact.serial != fact.evidence || key.id <= fact.evidence)
+    if (actor != seal->vital->service || fact.subjects.size() != 1 ||
+        fact.serial != fact.evidence || key.id <= fact.evidence)
         return false;
     const auto* proof = timeline.find(fact.evidence);
-    return proof && vital_crossing(*proof) && key.due == proof->request.key.due + 1 &&
-           key.priority == AgendaClass::control && fact.subjects[0] == proof->request.actor.value();
+    const auto origin = proof ? vital_origin(*proof) : std::nullopt;
+    return origin && fact.cause == origin->cause && fact.authority == origin->ordinal &&
+           key.due == proof->request.key.due + 1 && key.priority == AgendaClass::control &&
+           fact.subjects[0] == origin->subject.value();
 }
 void Root::seed_bonds() {
     require(timeline.now() >= seal->tick && timeline.last_id_ >= seal->migration.activation_id &&
@@ -561,7 +705,7 @@ void Root::seed_bonds() {
         if (e.id.value() <= seal->entities)
             require(person == bool(ledger.lives.get(e.id.value())));
         else if (person) {
-            require(!seal->vital);
+            require(!seal->vital || (!seal->vital->rules.empty() && supports_member(*seal->vital, state(), e.id)));
             increment(ledger, e.id.value(), Life::active);
         }
     }
@@ -734,6 +878,14 @@ Changes Root::change(Ledger& l, const Block& b, const AgendaRequest& r, bool rep
     result.tick = r.key.due;
     if (const auto* fact = std::get_if<Fact>(&ext->act)) {
         require(verifies_vital(r.key, r.actor, **fact, replay));
+        if (seal->vital && !seal->vital->rules.empty()) {
+            const auto subject = (*fact)->subjects.front();
+            if ((*fact)->authority != 1) {
+                const auto* op = l.vital_operations.get(subject);
+                require(op && op->id == (*fact)->evidence && op->cause == (*fact)->cause);
+            }
+            l.finish_vital(subject, (*fact)->cause == 1 ? 0 : (*fact)->evidence);
+        }
         l.transition(r, **fact, result);
     } else {
         const auto& value = std::get<Bond>(ext->act);

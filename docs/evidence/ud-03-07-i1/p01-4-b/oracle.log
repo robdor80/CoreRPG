@@ -1,0 +1,2 @@
+PASS independent raw anchors, 2 crossings, 2 terminal controls (108 B each), exact revision/life diff, 0 B free at activation / 18 B before death
+PASS independent V2 raw source receipts, 3 matching controls, rejected stale source, identity and typed state effects

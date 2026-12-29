@@ -731,9 +731,47 @@ void detail::Root::rebuild_organization(const Block &b) {
             require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
     }
     U ordinal{}, charged{}, admitted{}, last_control{};
+    // Immediate typed admissions are not agenda records. The final state is
+    // authoritative for identity, but its post-cut membership cannot be
+    // charged retroactively to a prefix before the entity was observable.
+    // Use the earliest journal reference as a conservative lower bound on
+    // its admission, and check the complete ledger against the final image.
+    std::set<U> future_members;
+    if (seal && seal->vital && !seal->vital->rules.empty())
+        ledger.lives.each([&](U id, bonds::Life) {
+            if (id > seal->entities)
+                future_members.insert(id);
+        });
+    const auto observe = [&](const AgendaRequest& request) {
+        if (future_members.empty()) return;
+        const auto mark = [&](EntityId e) { future_members.erase(e.value()); };
+        mark(request.actor);
+        if (const auto* op = transfer(request)) {
+            mark(op->source); mark(op->target); mark(op->read_dependency);
+        }
+        if (const auto* fact = corerpg::detail::i6::get<bonds::Fact>(timeline.find(request.key.id)))
+            for (auto id : (*fact)->subjects) future_members.erase(id);
+        if (const auto* bond = corerpg::detail::i6::get<bonds::Bond>(timeline.find(request.key.id))) {
+            future_members.erase(bond->key.low); future_members.erase(bond->key.high);
+        }
+        if (const auto* act = act_of(timeline.find(request.key.id))) {
+            mark(act->scope); mark(act->subject); mark(act->target);
+        }
+    };
     const auto account = [&](U through) {
-        while (admitted < through)
-            charged += corerpg::detail::request_size(timeline.find(++admitted)->request) + 36;
+        while (admitted < through) {
+            const auto& request = timeline.find(++admitted)->request;
+            charged += corerpg::detail::request_size(request) + 36;
+            observe(request);
+            if (seal && request.key.id > seal->migration.activation_id)
+                if (const auto* op = transfer(request); op && vital_kind(op->action_kind))
+                    require(vital_action(request));
+            if (vital_action(request)) {
+                const auto origin = vital_intent(request);
+                require(origin && vital_eligible(*origin));
+                ledger.start_vital(origin->subject.value(), admitted, origin->cause);
+            }
+        }
     };
     if (seal)
         account(seal->migration.activation_id);
@@ -761,6 +799,15 @@ void detail::Root::rebuild_organization(const Block &b) {
                 }
                 ledger.expire(key.due);
                 account(id);
+                if (vital_action(r.request)) {
+                    const auto origin = vital_intent(r.request);
+                    require(origin.has_value());
+                    const auto* op = ledger.vital_operations.get(origin->subject.value());
+                    if (r.receipt.state == TimedState::accepted)
+                        require(vital_origin(r) && op && op->id == id && vital_eligible(*origin));
+                    else
+                        ledger.finish_vital(origin->subject.value(), id);
+                }
                 if (r.receipt.state == TimedState::accepted && !capable(r.request.actor)) {
                     const auto* step = std::get_if<AgendaCommitmentStep>(&r.request.payload);
                     require((step && step->operation.operation == CommitmentOperation::expire) ||
@@ -786,9 +833,20 @@ void detail::Root::rebuild_organization(const Block &b) {
             ledger = std::move(permissions);
         }
         if (seal) {
-            if (!inherited || ordinal == seal->terminals)
-                if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
-                    throw CampaignArchiveStatus::limit_exceeded;
+            if (!inherited || ordinal == seal->terminals) {
+                if (future_members.empty()) {
+                    if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
+                        throw CampaignArchiveStatus::limit_exceeded;
+                } else {
+                    auto projected = ledger;
+                    const auto future = static_cast<U>(future_members.size());
+                    projected.bytes -= 108 * future;
+                    projected.slots -= future;
+                    projected.revisions -= future;
+                    if (!fits_bonds(projected, charged, admitted, r.receipt.revision_after))
+                        throw CampaignArchiveStatus::limit_exceeded;
+                }
+            }
         }
     }
     if (seal) {
@@ -799,6 +857,8 @@ void detail::Root::rebuild_organization(const Block &b) {
                      timeline.state_.frontier->priority == AgendaClass::control));
         }
         vital_cursor = source_pos;
+        if (seal->vital && !seal->vital->rules.empty())
+            account(timeline.last_id_);
         ledger.expire(timeline.now());
         timeline.charged_bytes_ += ledger.bytes;
     }
