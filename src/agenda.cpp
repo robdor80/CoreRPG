@@ -1056,13 +1056,14 @@ TimelineStatus psych::detail::Root::confirm_terminal(const AgendaRequest& r) {
         (!t.queue_.empty() && r.key >= t.queue_.front()) ||
         !seal->authority->available(seal->lineage) || !policy().authorize(world, r, nullptr))
         return authorization_required;
-    // Retire only the reversible obligation, not the queued request or its
-    // ordinary receipt charge. A confirmed or earlier action must run first.
+    // Supersede only a later, unconfirmed obligation (reversible or terminal).
+    // Preserve its queued request and receipt charge; finish_vital releases
+    // only a reversible hold. A confirmed or earlier action must run first.
     const auto subject = origin->subject.value();
     const auto* previous = ledger.vital_operations.get(subject);
     if (previous) {
         const auto* pending = t.find(previous->id);
-        if (previous->cause == 1 || !pending || pending->receipt.state != TimedState::pending ||
+        if (!pending || pending->receipt.state != TimedState::pending ||
             pending->request.key <= r.key)
             return authorization_required;
     }

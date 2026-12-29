@@ -334,3 +334,6 @@ assert chain == origin_chain(*sources)
 assert tail[136+4*165+97:] == b"".join(fact(i+5,last,1,4,i,subject,rev+i+3) for i,subject in enumerate((1,2,4,5),1))
 assert u(core,24) == rev+8
 print("PASS REV-03 TIME19/TIME20 same-subject priority, admission groups, quota/revision and maximum-time later-priority crossing")
+
+from terminal_priority_oracle import check_all
+check_all(root)

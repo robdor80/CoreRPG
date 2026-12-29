@@ -346,7 +346,106 @@ void same_subject(const Bytes& source, U base_charge, U reserve, const b::Config
         }
     }
 }
-void domain_sources(const std::filesystem::path& output) {
+// REV-04: an unconfirmed terminal request has the same priority rule
+// as any other unconfirmed vital obligation, without releasing its control.
+void terminal_priority(const Bytes& source, U base_charge, U reserve, const b::Config& settings,
+                       const b::CoreVitalPolicy& policy, const std::shared_ptr<Custodian>& authority,
+                       const AgendaRequest& probe, const std::filesystem::path& output, std::string prefix) {
+    const auto bytes = corerpg::detail::request_size(probe)+36;
+    for (bool inactive : {false,true}) {
+        auto image=source;
+        const auto capacity=base_charge+reserve+bytes+(inactive?bytes+108:0);
+        patch(image,96,capacity); patch(image,112,1); crc(image);
+        Campaign full, replay, negative;
+        std::shared_ptr<const b::Seal> cert;
+        check(Engine::activate(full,image,settings,{},authority,1,cert,&policy)==ok);
+        if (inactive) {
+            check(full.schedule(probe)==completed);
+            until(full,3);
+            check(life(full,helper)==Life::inactive);
+        }
+        auto future=probe;
+        future.key={full.now()+2,AgendaClass::autonomous,full.last_agenda_id()+1};
+        std::get<AgendaTransfer>(future.payload).action_kind=703;
+        // A pending request on the same tick with a smaller key retains
+        // precedence, even before its receipt has been confirmed.
+        Campaign same_day;
+        const auto prefix_image=full.serialize_once();
+        check(Engine::restore_bonds(same_day,prefix_image,settings,custody(full,prefix_image))==ok);
+        auto earlier=future; earlier.key.due=full.now();
+        check(same_day.schedule(earlier)==completed);
+        auto competing=earlier; ++competing.key.id;
+        const auto same_day_image=same_day.serialize_once();
+        check(Engine::confirm_terminal(same_day,competing,{}).status==authorization_required);
+        check(same_day.serialize_once()==same_day_image);
+        check(full.schedule(future)==completed);
+        check(full.usage().agenda_charge==capacity);
+        const auto incoming=full.serialize_once();
+        const auto incoming_cert=custody(full,incoming);
+        check(Engine::restore_bonds(replay,incoming,settings,incoming_cert)==ok);
+        check(Engine::restore_bonds(negative,incoming,settings,incoming_cert)==ok);
+        const auto name=prefix+(inactive?"_terminal_inactive":"_terminal_active");
+        auto evidence=[&](const std::string& stage, const Campaign& campaign) {
+            if (!output.empty()) {
+                const auto data=campaign.serialize_once();
+                save(output/(name+stage),data);
+                save_custody(output/(name+stage),*custody(campaign,data));
+            }
+        };
+        evidence("_queued",full);
+        auto loss=future;
+        loss.key={full.now(),AgendaClass::autonomous,full.last_agenda_id()+1};
+        const auto ledger_before=Engine::inspect(full).ledger.bytes;
+        const auto source_bytes=Engine::inspect(full).source_reserve();
+        const auto revision=full.revision();
+        const auto committed=Engine::confirm_terminal(full,loss,{});
+        check(committed.status==completed);
+        check(committed.charged.actions==1 && committed.charged.effects==1 && committed.charged.events==1);
+        check(full.revision()==revision+1 && full.usage().agenda_charge==capacity);
+        check(Engine::inspect(full).ledger.bytes==ledger_before-source_bytes);
+        const auto* pending=Engine::inspect(full).timeline.find(future.key.id);
+        check(pending && pending->receipt.state==TimedState::pending);
+        check(Engine::confirm_terminal(replay,loss,{}).status==completed);
+        const auto confirmed=full.serialize_once();
+        check(replay.serialize_once()==confirmed);
+        check(Engine::restore_bonds(replay,confirmed,settings,custody(full,confirmed))==ok);
+        check(Engine::confirm_terminal(replay,loss,{}).status==no_change);
+        auto duplicate=loss; ++duplicate.key.id;
+        check(Engine::confirm_terminal(replay,duplicate,{}).status==authorization_required);
+        check(replay.serialize_once()==confirmed);
+        evidence("_direct",full);
+        until(full,loss.key.due+1); until(replay,loss.key.due+1);
+        check(life(full,helper)==Life::deceased && full.serialize_once()==replay.serialize_once());
+        const auto controlled_revision=full.revision();
+        check(controlled_revision==revision+2);
+        until(full,future.key.due+1); until(replay,future.key.due+1);
+        check(full.revision()==controlled_revision && full.serialize_once()==replay.serialize_once());
+        const auto* rejected=Engine::inspect(full).timeline.find(future.key.id);
+        check(rejected && rejected->receipt.state==TimedState::rejected);
+        const auto final=full.serialize_once();
+        check(Engine::restore_bonds(replay,final,settings,custody(full,final))==ok);
+        check(replay.serialize_once()==final);
+        evidence("_final",full);
+        // Same-date earlier key must execute first; after authentic
+        // confirmation, even before its control, it cannot be displaced.
+        until(negative,future.key.due);
+        const auto* accepted=Engine::inspect(negative).timeline.find(future.key.id);
+        check(accepted && accepted->receipt.state==TimedState::accepted);
+        check(life(negative,helper)==(inactive?Life::inactive:Life::active));
+        const auto confirmed_ordinary=negative.serialize_once();
+        evidence("_ordinary",negative);
+        auto late=future;
+        ++late.key.id;
+        check(Engine::confirm_terminal(negative,late,{}).status==authorization_required);
+        check(negative.serialize_once()==confirmed_ordinary);
+        check(Engine::restore_bonds(replay,confirmed_ordinary,settings,custody(negative,confirmed_ordinary))==ok);
+        check(Engine::confirm_terminal(replay,late,{}).status==authorization_required);
+        check(replay.serialize_once()==confirmed_ordinary);
+        evidence("_ordinary_after",negative);
+        std::cout << "REV-04 " << name << ": PASS (queue=1, exact charge, replay, confirmed negative)\n";
+    }
+}
+void domain_sources(const std::filesystem::path& output, bool focal_only=false) {
     auto p = project_policy();
     auto profile = inventory_profile();
     auto catalog = two_sessions();
@@ -379,6 +478,8 @@ void domain_sources(const std::filesystem::path& output) {
         return r;
     };
     auto absent = request(2, 701, helper, true);
+    terminal_priority(source.serialize_once(),source.usage().agenda_charge,reserve,settings,policy,authority,absent,output,"domain");
+    if (focal_only) return;
     auto wrong = absent;
     std::get<AgendaTransfer>(wrong.payload).magnitude = 2;
     check(c.schedule(wrong) == authorization_required);
@@ -591,7 +692,7 @@ Bytes read_image(const std::filesystem::path& path) {
     check(in.good());
     return Bytes(std::istreambuf_iterator<char>(in), {});
 }
-void independent_sources(const std::filesystem::path& output, bool recovery = false) {
+void independent_sources(const std::filesystem::path& output, bool recovery = false, bool focal_only=false) {
     auto p = project_policy();
     p.organization_rules.reset();
     p.production_manifest.clear();
@@ -639,6 +740,12 @@ void independent_sources(const std::filesystem::path& output, bool recovery = fa
         std::cout << "Independent vital recovery in fresh process: PASS\n";
         return;
     }
+    AgendaRequest focal_probe;
+    focal_probe.key={2,AgendaClass::autonomous,1};
+    focal_probe.actor=market;
+    focal_probe.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,701,{},helper,market,{},"stock","stock",1};
+    terminal_priority(source,base.usage().agenda_charge,Engine::inspect(c).ledger.bytes,settings,policy,authority,focal_probe,output,"standalone");
+    if (focal_only) return;
     Campaign wrong_reader;
     check(wrong_reader.restore(initial, profile, p, branch, config().limits) != ok);
     auto wrong_settings = settings;
@@ -975,6 +1082,12 @@ void independent_sources(const std::filesystem::path& output, bool recovery = fa
 } // namespace
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--rev04") {
+            std::filesystem::create_directories(argv[2]);
+            domain_sources(argv[2],true);
+            independent_sources(argv[2],false,true);
+            return 0;
+        }
         if (argc == 3 && std::string_view(argv[1]) == "--recover-independent") {
             independent_sources(argv[2], true);
             return 0;

@@ -63,3 +63,7 @@ Ratificación de alcance técnico para REV-02: no cambia criterios C07/C08, no c
 ## Desglose REV-03 (vigente para la nueva revisión focal)
 
 La [matriz normalizada por caso](../evidence/ud-03-07-i1/p01-4-rev03/compatibility.csv) completa la especificación de cada ruta/version/perfil/flags (131 filas), separa catálogo/admisión, migración y el negativo identificable con mutación y lector. Distingue TIME19 externo, V1, V2 dominio, V2 mixto; TIME20 V1/V2 dominio/V2 mixto. La entrada standalone_source corresponde a TIME12/SAVE10, no es un TIME20. Cada fila tiene su fixture histórico/materializado con huella verificable, o ID/ruta y receta explícitas con PENDING_MATERIALIZATION/NOT_RUN donde aún no existe. No reutilizar un golden de otro perfil o flag. Los negativos y la tabla integral permanecen NOT_RUN_FULL_MATRIX hasta sus puertas; no se pretende acreditar aceptación por cabecera. Los requisitos D08 no se reducen y su ratificación prospectiva no corrige el orden histórico.
+
+## Corrigendum focal REV-04
+
+La [matriz REV-04](../evidence/ud-03-07-i1/p01-4-rev04/compatibility.csv) sustituye a la de REV-03 para consultas vigentes y conserva la evidencia histórica sin reescribirla. El golden `typed_v4_golden.hpp` contiene **TIME2/SAVE4**, no SAVE4 crudo: se vincula exclusivamente a `mx-2-s4-typed-no-admission-f--historical` con su SHA-256 verificada. La fila SAVE4 cruda queda PENDING_MATERIALIZATION/NOT_RUN. No se regeneran goldens ni se alteran los estados de las puertas de certificación. Las referencias al ZIP histórico apuntan al directorio REV-03.

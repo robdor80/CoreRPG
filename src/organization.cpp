@@ -756,7 +756,7 @@ void detail::Root::rebuild_organization(const Block &b) {
                 if (direct)
                     if (const auto* prior = ledger.vital_operations.get(subject)) {
                         const auto* pending = timeline.find(prior->id);
-                        require(prior->cause != 1 && pending && pending->request.key > request.key &&
+                        require(pending && pending->request.key > request.key &&
                                 pending->receipt.state != TimedState::accepted);
                         ledger.finish_vital(subject, prior->id);
                     }
