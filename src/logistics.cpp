@@ -173,7 +173,7 @@ TimelineStatus Campaign::provision(U id, U due, EntityId actor, const Act &act) 
 }
 
 TimelineStatus Campaign::provision_internal(U id, U due, EntityId actor, const Act &act, U context) {
-    if (!root || !root->policy().logistics_rules || (!context && root->blocked()) ||
+    if (!root || !root->policy().logistics_rules || (!context && (root->blocked() || root->vital_due())) ||
         (!root->capable(actor) && !root->timeline.find(id)) ||
         act.lines.size() > max_lines || act.route.size() > max_route) return invalid_request;
     try {

@@ -1,0 +1,8 @@
+g++ (Debian 14.2.0-19) 14.2.0
+Linux x86_64
+Python 3.12.16
+Core-owned terminal temporal source: PASS
+PASS independent raw anchors, 2 crossings, 2 terminal controls (108 B each), exact revision/life diff, 0 B free at activation / 18 B before death
+257795ce8b99ae86614bc4e4b19740a7fb6c80cb4b50f21ccfeee306de081bb6  initial
+c929dffdf3d3cc2a43855694c14575a1850d922e2a120b938a204c7f67d69058  crossing
+0a651fa54ab97ae0e12f1f0f7c69edee32b7eca7afbec2ce2b62a2898f071266  confirmed

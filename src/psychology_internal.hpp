@@ -256,10 +256,23 @@ struct Root {
     bonds::Ledger ledger;
     std::weak_ptr<const bonds::Prepared> preparing;
     std::optional<bonds::Preparation> pending_choice;
+    mutable std::size_t vital_cursor{};
+    bool vital_crossing(const AgendaRecord&) const noexcept;
+    const AgendaRecord* vital_pending_at(std::size_t&, std::size_t end) const noexcept;
+    const AgendaRecord* vital_pending() const noexcept;
+    bool vital_due() const noexcept;
+    bool verifies_vital(AgendaKey, EntityId, const bonds::Vital&, bool historical) const noexcept;
+    bool vital_reserved(TemporalIdentity) const noexcept;
+    void verify_vital_anchors() const;
+    TimelineStatus dispatch_vital(Campaign&, const AgendaRecord&, AgendaWorkBudget, TimelineResult&);
     static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,
                                           std::span<const bonds::Mode>,
                                           std::shared_ptr<const bonds::Authority>, U generation,
                                           std::shared_ptr<const bonds::Seal>&);
+    static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,
+                                          std::span<const bonds::Mode>,
+                                          std::shared_ptr<const bonds::Authority>, U generation,
+                                          std::shared_ptr<const bonds::Seal>&, const bonds::CoreVitalPolicy*);
     static CampaignArchiveStatus restore_bonds(Campaign&, View, const bonds::Config&,
                                                std::shared_ptr<const bonds::Seal>);
     static bonds::Result commit(Campaign&, AgendaKey, EntityId,

@@ -58,6 +58,23 @@ void increment(Ledger& ledger, U id, Life life) {
         ledger.reserve(108, 1);
 }
 } // namespace
+Bytes CoreVitalPolicy::binding() const {
+    // Fixed-size canonical suffix; the adaptation descriptor already binds
+    // all manifest bytes. No new archive field or tag is used.
+    Bytes out{'C','R','P','G','V','I','T',1};
+    put(out, service.value(), 8);
+    put(out, subsystem, 4);
+    put(out, static_cast<U>(threshold), 8);
+    return out;
+}
+namespace {
+bool bound(const CoreVitalPolicy& vital, View manifest) {
+    const auto suffix = vital.binding();
+    return vital.service.is_valid() && vital.subsystem &&
+           manifest.size() >= suffix.size() &&
+           std::ranges::equal(manifest.last(suffix.size()), suffix);
+}
+} // namespace
 std::uint16_t Seal::ordinal(RelationKind kind) const noexcept {
     const auto it = std::ranges::lower_bound(modes, kind, {}, &Mode::kind);
     return it == modes.end() || it->kind != kind
@@ -272,8 +289,14 @@ void Root::expire_bonds(U tick) {
 Status Root::activate(Campaign& dest, View original, const Config& cfg, std::span<const Mode> modes,
                       std::shared_ptr<const Authority> authority, U generation,
                       std::shared_ptr<const Seal>& report) {
+    return activate(dest, original, cfg, modes, std::move(authority), generation, report, nullptr);
+}
+Status Root::activate(Campaign& dest, View original, const Config& cfg, std::span<const Mode> modes,
+                      std::shared_ptr<const Authority> authority, U generation,
+                      std::shared_ptr<const Seal>& report, const CoreVitalPolicy* vital) {
     try {
-        if (!authority || !authority->available(cfg.lineage) || !generation || modes.empty() ||
+        if (!authority || !authority->available(cfg.lineage) || !generation || (modes.empty() && !vital) ||
+            (vital && !bound(*vital, cfg.manifest)) ||
             modes.size() > 32 || !cfg.policy.autonomy_rules || !cfg.policy.organization_rules ||
             (dest.root && dest.root->seal))
             return Status::profile_incompatible;
@@ -326,6 +349,41 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
                 available -= 108;
             }
             s->members.emplace_back(e.id.value(), e.lifecycle);
+        }
+        if (vital) {
+            s->vital = *vital;
+            const auto* service = root.state().entity(vital->service);
+            require(service && service->lifecycle == Life::active &&
+                    !s->authority->member(service->id, service->type));
+            for (std::uint32_t slot = 0; slot < t.state_.anchors.size(); ++slot) {
+                const auto& anchor = t.state_.anchors[slot];
+                const auto& row = anchor.definition;
+                if (row.identity.subsystem != vital->subsystem)
+                    continue;
+                const auto* person = root.state().entity(row.identity.owner);
+                const auto& rule = row.rule;
+                const auto due = t.temporal_frontier(row.identity);
+                require(person && person->lifecycle != Life::deceased &&
+                        s->authority->member(person->id, person->type) &&
+                        anchor.generation == 1 && !anchor.cause && !anchor.sides &&
+                        row.dependencies == TemporalDependencies{} && rule.enabled &&
+                        rule.version == 1 && rule.rate > 0 && rule.threshold_count == 1 &&
+                        rule.thresholds[0] == vital->threshold &&
+                        due && *due > c.now() && *due < UINT64_MAX - 1);
+                s->vital_anchors.emplace_back(slot, anchor);
+            }
+            // This first source is a closed population at activation. An
+            // entity without an authenticated exit origin is not admitted
+            // to the opt-in profile. Dynamic enrollment belongs to P03/P05.
+            const auto living = std::ranges::count_if(s->members, [](const auto& member) {
+                return member.second != Life::deceased;
+            });
+            require(living > 0 && s->vital_anchors.size() == static_cast<std::size_t>(living));
+            for (const auto& [id, pending] : t.pending_) {
+                (void)id;
+                if (const auto* edit = std::get_if<AgendaTemporalChange>(&pending.request.payload))
+                    require(edit->identity.subsystem != vital->subsystem);
+            }
         }
         const auto typed = archive_ceilings(ArchiveStorage::autonomy).typed_bytes;
         const auto cost = typed::detail::encoded_state_size(root.state()) + root.block().charge() +
@@ -392,6 +450,7 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
     try {
         if (!trusted || !trusted->authority || !trusted->authority->available(cfg.lineage) ||
             trusted->lineage != cfg.lineage || !i6::descriptor(cfg.initiatives) ||
+            (trusted->vital && !bound(*trusted->vital, cfg.manifest)) ||
             (dest.root && dest.root->seal && dest.root->seal->annex != trusted->annex))
             return Status::profile_incompatible;
         Campaign copy;
@@ -418,19 +477,93 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
         return Status::allocation_failure;
     }
 }
+bool Root::vital_reserved(TemporalIdentity key) const noexcept {
+    return seal && seal->vital && key.subsystem == seal->vital->subsystem;
+}
+void Root::verify_vital_anchors() const {
+    if (!seal->vital)
+        return;
+    const auto* service = state().entity(seal->vital->service);
+    require(service && service->lifecycle == Life::active &&
+            !seal->authority->member(service->id, service->type));
+    std::size_t found = 0;
+    for (std::uint32_t slot = 0; slot < timeline.state_.anchors.size(); ++slot) {
+        auto actual = timeline.state_.anchors[slot];
+        if (!vital_reserved(actual.definition.identity))
+            continue;
+        require(found < seal->vital_anchors.size());
+        const auto& [expected_slot, expected] = seal->vital_anchors[found++];
+        actual.sides = expected.sides;
+        require(slot == expected_slot && actual == expected);
+    }
+    require(found == seal->vital_anchors.size());
+    for (const auto& [id, pending] : timeline.pending_) {
+        (void)id;
+        if (const auto* edit = std::get_if<AgendaTemporalChange>(&pending.request.payload))
+            require(!vital_reserved(edit->identity));
+    }
+}
+bool Root::vital_crossing(const AgendaRecord& event) const noexcept {
+    if (!seal || !seal->vital || event.receipt.state != TimedState::accepted ||
+        event.request.key.id <= seal->migration.activation_id || event.request.key.due == UINT64_MAX)
+        return false;
+    const auto* wake = std::get_if<AgendaTemporalCrossing>(&event.request.payload);
+    if (!wake || wake->subsystem != seal->vital->subsystem || !wake->rising ||
+        wake->threshold != seal->vital->threshold || wake->generation != 1)
+        return false;
+    const auto where = std::ranges::lower_bound(seal->vital_anchors, wake->slot, {},
+        &std::pair<std::uint32_t, TemporalAnchor>::first);
+    return where != seal->vital_anchors.end() && where->first == wake->slot &&
+           where->second.definition.identity.owner == event.request.actor;
+}
+const AgendaRecord* Root::vital_pending_at(std::size_t& pos, std::size_t end) const noexcept {
+    if (!seal || !seal->vital)
+        return nullptr;
+    pos = std::max<std::size_t>(pos, seal->terminals);
+    while (pos < end) {
+        const auto* proof = timeline.find(timeline.event_ids_[pos]);
+        if (vital_crossing(*proof) && !ledger.sources.get(proof->request.key.id)) {
+            const auto* life = ledger.lives.get(proof->request.actor.value());
+            if (life && *life != Life::deceased)
+                return proof;
+        }
+        ++pos;
+    }
+    return nullptr;
+}
+const AgendaRecord* Root::vital_pending() const noexcept {
+    return vital_pending_at(vital_cursor, timeline.event_ids_.size());
+}
+bool Root::vital_due() const noexcept {
+    const auto* proof = vital_pending();
+    return proof && proof->request.key.due + 1 <= timeline.now();
+}
+bool Root::verifies_vital(AgendaKey key, EntityId actor, const Vital& fact, bool historical) const noexcept {
+    if (!seal->vital)
+        return seal->authority->verifies(seal->lineage, key, actor, fact, historical);
+    if (actor != seal->vital->service || fact.cause != 1 || fact.authority != 1 ||
+        fact.subjects.size() != 1 || fact.serial != fact.evidence || key.id <= fact.evidence)
+        return false;
+    const auto* proof = timeline.find(fact.evidence);
+    return proof && vital_crossing(*proof) && key.due == proof->request.key.due + 1 &&
+           key.priority == AgendaClass::control && fact.subjects[0] == proof->request.actor.value();
+}
 void Root::seed_bonds() {
     require(timeline.now() >= seal->tick && timeline.last_id_ >= seal->migration.activation_id &&
             seal->entities <= world.entity_count() &&
             seal->terminals <= timeline.event_ids_.size() &&
             identity(timeline, *seal) == seal->prefix);
+    verify_vital_anchors();
     for (const auto& [id, life] : seal->members)
         increment(ledger, id, life);
     for (const auto& e : state().entities) {
         const auto person = seal->authority->member(e.id, e.type);
         if (e.id.value() <= seal->entities)
             require(person == bool(ledger.lives.get(e.id.value())));
-        else if (person)
+        else if (person) {
+            require(!seal->vital);
             increment(ledger, e.id.value(), Life::active);
+        }
     }
     for (auto k : seal->inherited)
         ledger.insert(k, 0);
@@ -600,7 +733,7 @@ Changes Root::change(Ledger& l, const Block& b, const AgendaRequest& r, bool rep
     Changes result;
     result.tick = r.key.due;
     if (const auto* fact = std::get_if<Fact>(&ext->act)) {
-        require(seal->authority->verifies(b.lineage, r.key, r.actor, **fact, replay));
+        require(verifies_vital(r.key, r.actor, **fact, replay));
         l.transition(r, **fact, result);
     } else {
         const auto& value = std::get<Bond>(ext->act);
@@ -779,7 +912,7 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                 return {key_conflict};
             require(previous->receipt.state == TimedState::accepted);
             if (fact)
-                require(seal.authority->verifies(seal.lineage, key, actor, **fact, true));
+                require(root.verifies_vital(key, actor, **fact, true));
             if (value)
                 require(seal.authority->permits(seal.lineage, key, actor, *value, true));
             if (!fact && !value)
@@ -791,6 +924,9 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                 (t.queue_.empty() || key < t.queue_.front()) &&
                 corerpg::detail::request_valid(r, root.world.entity_count(), true, true, true, true,
                                                true, 2, true, true, true));
+        if (const auto* proof = root.vital_pending();
+            proof && proof->request.key.due + 1 <= key.due)
+            require(fact && (*fact)->evidence == proof->request.key.id);
         for (auto edge : r.causes) {
             const auto* cause = t.find(edge.id);
             require(cause && cause->receipt.state == TimedState::accepted &&
@@ -802,7 +938,7 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
         auto org = root.organization;
         Changes changed;
         if (held) {
-            require((fact && seal.authority->verifies(seal.lineage, key, actor, **fact, false)) ||
+            require((fact && root.verifies_vital(key, actor, **fact, false)) ||
                     (value && seal.authority->permits(seal.lineage, key, actor, *value, false)));
         } else if (value || fact) {
             l.expire(key.due);
@@ -933,7 +1069,7 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
         grow(t.event_ids_, t.required_event_ordinals(t.reserved_crossings_) + 1);
         require(seal.authority->available(seal.lineage));
         if (fact)
-            require(seal.authority->verifies(seal.lineage, key, actor, **fact, false));
+            require(root.verifies_vital(key, actor, **fact, false));
         if (value)
             require(seal.authority->permits(seal.lineage, key, actor, *value, false));
         if (!fact && !value)
@@ -978,7 +1114,7 @@ bool opportunity(const AgendaRecord& e) {
 // or role in the activity never counts as a vote. Only look at the adjacent
 // control frontier, which is reconstructible from the executed prefix.
 std::optional<AgendaKey> Root::social_boundary() const {
-    if (!seal || current() || !preparing.expired())
+    if (!seal || seal->modes.empty() || current() || !preparing.expired())
         return {};
     const auto& ids = timeline.event_ids_;
     const auto& frontier = timeline.state_.frontier;

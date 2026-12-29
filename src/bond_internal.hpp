@@ -42,6 +42,14 @@ struct Authority {
     virtual bool verifies(Lineage, AgendaKey, EntityId, const Vital&,
                           bool historical) const noexcept = 0;
 };
+// Opt-in terminal temporal source, separate from the historical pack fixture.
+struct CoreVitalPolicy {
+    EntityId service;
+    std::uint32_t subsystem{};
+    std::int64_t threshold{};
+    bool operator==(const CoreVitalPolicy&) const = default;
+    Bytes binding() const;
+};
 struct Config {
     const typed::Profile& profile;
     const Policy& policy;
@@ -55,6 +63,10 @@ struct Config {
 };
 struct Seal {
     std::shared_ptr<const Authority> authority;
+    std::optional<CoreVitalPolicy> vital;
+    // Exact trusted initial anchor definitions and slots. Only sides may
+    // change by executing the independently verified temporal crossing.
+    std::vector<std::pair<std::uint32_t, TemporalAnchor>> vital_anchors;
     std::vector<Mode> modes = std::vector<Mode>(0);
     std::vector<Key> inherited = std::vector<Key>(0);
     std::vector<std::pair<U, Life>> members = std::vector<std::pair<U, Life>>(0);

@@ -737,6 +737,7 @@ void detail::Root::rebuild_organization(const Block &b) {
     };
     if (seal)
         account(seal->migration.activation_id);
+    std::size_t source_pos = seal ? seal->terminals : 0;
     for (const auto id : timeline.event_ids_) {
         const auto &r = *timeline.find(id);
         const bool inherited = seal && ordinal++ < seal->terminals;
@@ -747,6 +748,17 @@ void detail::Root::rebuild_organization(const Block &b) {
                         key.due <= seal->tick && r.receipt.revision_after <= seal->revision);
             else {
                 require(key.due >= seal->tick && r.receipt.revision_before >= seal->revision);
+                if (seal->vital) {
+                    const auto* proof = vital_pending_at(source_pos, ordinal - 1);
+                    const auto* fact = corerpg::detail::i6::get<bonds::Fact>(&r);
+                    if (proof) {
+                        const auto due = proof->request.key.due + 1;
+                        require(key.due < due || (key.due == due && key.priority == AgendaClass::control));
+                        if (fact)
+                            require((*fact)->evidence == proof->request.key.id);
+                    } else
+                        require(!fact);
+                }
                 ledger.expire(key.due);
                 account(id);
                 if (r.receipt.state == TimedState::accepted && !capable(r.request.actor)) {
@@ -780,6 +792,13 @@ void detail::Root::rebuild_organization(const Block &b) {
         }
     }
     if (seal) {
+        if (const auto* proof = vital_pending_at(source_pos, timeline.event_ids_.size())) {
+            const auto due = proof->request.key.due + 1;
+            require(timeline.now() <= due &&
+                    (!timeline.state_.frontier || timeline.state_.frontier->due < due ||
+                     timeline.state_.frontier->priority == AgendaClass::control));
+        }
+        vital_cursor = source_pos;
         ledger.expire(timeline.now());
         timeline.charged_bytes_ += ledger.bytes;
     }
@@ -843,6 +862,8 @@ TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Ac
             std::ranges::sort(request.causes, {}, &AgendaCause::id);
         }
         if (root->seal && !root->timeline.find(id)) {
+            if (!initiative && root->vital_due())
+                return authorization_required;
             auto candidate = root->ledger;
             if (!root->capable(actor) || !rules.policy(root->world, actor, act, due) ||
                 !root->registry(candidate, root->block(), request, false))

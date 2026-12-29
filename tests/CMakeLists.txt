@@ -526,6 +526,14 @@ target_include_directories(corerpg_lifecycle_fences PRIVATE "${PROJECT_SOURCE_DI
 target_compile_features(corerpg_lifecycle_fences PRIVATE cxx_std_20)
 target_compile_definitions(corerpg_lifecycle_fences PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME Time19.LifecycleFences COMMAND corerpg_lifecycle_fences)
+add_executable(corerpg_core_vital time19/core_vital.cpp)
+target_link_libraries(corerpg_core_vital PRIVATE CoreRPG::CoreRPG)
+target_include_directories(corerpg_core_vital PRIVATE "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(corerpg_core_vital PRIVATE cxx_std_20)
+target_compile_definitions(corerpg_core_vital PRIVATE CORERPG_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+set(core_vital_dir "${CMAKE_CURRENT_BINARY_DIR}/core-vital")
+add_test(NAME Time19.CoreVitalSource COMMAND corerpg_core_vital "${core_vital_dir}")
+set_tests_properties(Time19.CoreVitalSource PROPERTIES FIXTURES_SETUP core_vital_image)
 
 add_executable(corerpg_initiative_process initiative_process.cpp)
 target_link_libraries(corerpg_initiative_process PRIVATE CoreRPG::CoreRPG)
@@ -574,5 +582,8 @@ endforeach()
 
 find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+    add_test(NAME Time19.CoreVitalOracle COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/time19/core_vital_oracle.py" "${core_vital_dir}")
+    set_tests_properties(Time19.CoreVitalOracle PROPERTIES FIXTURES_REQUIRED core_vital_image)
     add_test(NAME P42.Viability COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/p42_viability_test.py" -v)
 endif()
