@@ -1,5 +1,6 @@
 #pragma once
 #include "bond_wire.hpp"
+#include "development_internal.hpp"
 #include "personal_index.hpp"
 #include <corerpg/history.hpp>
 #include <corerpg/psychology.hpp>
@@ -33,6 +34,10 @@ struct Authority {
     // Current permission to consult a committed vital receipt, not permission
     // to repeat its material effect. Default denies disclosure.
     virtual bool read_vital_receipt(Lineage, const AgendaRequest&) const noexcept { return false; }
+    // Separate grants: approval of admission is not disclosure or a rate edit.
+    virtual bool admit_development(Lineage, const development::Admission&) const noexcept { return false; }
+    virtual bool read_development(Lineage, EntityId, EntityId) const noexcept { return false; }
+    virtual bool change_development(Lineage, const AgendaRequest&) const noexcept { return false; }
     virtual ~Authority() = default;
     virtual bool available(Lineage) const noexcept = 0;
     virtual bool member(EntityId, typed::TypeId) const noexcept = 0;

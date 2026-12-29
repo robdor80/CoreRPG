@@ -647,6 +647,7 @@ std::shared_ptr<const Seal> Root::checkpoint(const Campaign& c, Bytes& image) {
 }
 Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                            std::shared_ptr<const Seal> trusted) {
+    if (dest.root && dest.root->development_state) return Status::profile_incompatible;
     try {
         if (!trusted || !trusted->authority || !trusted->authority->available(cfg.lineage) ||
             trusted->lineage != cfg.lineage || trusted->independent_vital != cfg.independent_vital ||
@@ -1374,6 +1375,9 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
             root.world.swap_state(*candidate);
         root.ledger = std::move(l);
         root.organization = std::move(org);
+        if (fact && (*fact)->cause == 1)
+            for (const auto subject : (*fact)->subjects)
+                root.development_death(EntityId{subject}, key.due, key.id);
         p = {};
         return {completed, key.id, record.receipt, charged};
     } catch (Status) {

@@ -246,7 +246,7 @@ std::optional<body::Capacity> Campaign::project_capacity(EntityId principal, Ent
     if (!p)
         return {};
     return detail::task_capacity(root->block(), root->world, root->timeline, owner, key, now(),
-        decision && root->adaptation ? root.get() : nullptr);
+        root.get(), decision && bool(root->adaptation), decision ? EntityId{} : principal);
 }
 
 // Only the writer has a position within the tick. Its anchor already
@@ -262,7 +262,8 @@ std::optional<std::int64_t> detail::Root::temporal_at_key(TemporalIdentity key, 
 }
 
 std::optional<body::Capacity> detail::task_capacity(const Block &block, const WorldState &world,
-    const Timeline &timeline, EntityId owner, std::string_view key, U tick, const Root *writer) {
+    const Timeline &timeline, EntityId owner, std::string_view key, U tick, const Root *root,
+    bool writer, EntityId principal) {
     const auto *p = block.bodies.find(owner);
     if (!p || !block.policy->body_rules || !world.contains(owner))
         return {};
@@ -282,8 +283,11 @@ std::optional<body::Capacity> detail::task_capacity(const Block &block, const Wo
             total +=
                 I(it->weights[i]) * detail::projected(p->cells[i], b.measures[i], p->tick, tick);
     if (it->temporal_weight) {
-        const auto v = writer ? writer->temporal_at_key({owner, b.subsystem}, tick) :
-            timeline.temporal_value({owner, b.subsystem}, tick);
+        const TemporalIdentity identity{owner, b.subsystem};
+        const bool development = root && root->development_reserved(identity);
+        if (development && principal.is_valid() && !root->development_read_allowed(principal, owner)) return {};
+        const auto v = development ? root->development_measure(identity, tick, b.temporal_unit, b.temporal_scale) :
+            writer && root ? root->temporal_at_key(identity, tick) : timeline.temporal_value(identity, tick);
         if (!v || !std::in_range<std::int32_t>(*v))
             return {};
         total += *v * it->temporal_weight;
@@ -304,7 +308,11 @@ std::optional<body::Reading> Campaign::project_condition(EntityId principal, Ent
         return {};
     const auto& b = root->policy().body_rules->catalog[p->biology - 1];
     if (b.subsystem && key == b.temporal_key) {
-        const auto v = root->timeline.temporal_value({owner, b.subsystem}, now());
+        const TemporalIdentity identity{owner, b.subsystem};
+        const bool development = root->development_reserved(identity);
+        if (development && !decision && !root->development_read_allowed(principal, owner)) return {};
+        const auto v = development ? root->development_measure(identity, now(), b.temporal_unit, b.temporal_scale) :
+            root->timeline.temporal_value(identity, now());
         if (!v || !std::in_range<std::int32_t>(*v))
             return {};
         std::optional<body::Tick> cause;

@@ -200,7 +200,8 @@ autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32
         const auto *credential = rule.credential ? corerpg::detail::find_fact(facts, *rule.credential) : nullptr;
         const auto competence = value(*row, rule.competence, now());
         c.gates = {true, !rule.credential || (credential && credential->present),
-                   rule.capacity.empty() || (capacity && capacity->score >= rule.minimum_capacity),
+                   root->development_action_allowed(actor, rule.action) &&
+                   (rule.capacity.empty() || (capacity && capacity->score >= rule.minimum_capacity)),
                    !rule.competence || (competence && *competence >= rule.minimum_competence),
                    true, true, !busy || rule.during_commitment, true};
     }
@@ -210,7 +211,8 @@ autonomy::OperationalView Campaign::project_decision(EntityId actor, std::uint32
 std::optional<autonomy::OperationalView> Campaign::decision_view(EntityId principal, EntityId actor) const {
     if (!root || root->partial() || !actor.is_valid() || principal != actor ||
         !root->policy().autonomy_rules || !root->block().row(actor) ||
-        !root->policy().visible(root->world, actor, actor, Purpose::self))
+        !root->policy().visible(root->world, actor, actor, Purpose::self) ||
+        !root->development_read_allowed(principal, actor))
         return {};
     return project_decision(actor);
 }
@@ -246,7 +248,8 @@ TimelineStatus Campaign::wake_after(EntityId actor, const AgendaRecord &event, D
 namespace {
 bool effective(const Root &root, EntityId actor, const Rule &rule, const Key &key) noexcept {
     const auto profile = typed::TypedState::entity(root.world, actor);
-    if (!profile || profile->lifecycle != typed::Lifecycle::active)
+    if (!profile || profile->lifecycle != typed::Lifecycle::active ||
+        !root.development_action_allowed(actor, rule.action))
         return false;
     if (rule.quantity) {
         const auto *capacity = root.timeline.reservation_capacity(rule.resource);
@@ -258,7 +261,8 @@ bool effective(const Root &root, EntityId actor, const Rule &rule, const Key &ke
 } // namespace
 
 std::optional<autonomy::Intention> Campaign::intention(EntityId principal, EntityId actor) const {
-    if (!root || root->partial() || !actor.is_valid() || principal != actor || !root->policy().autonomy_rules)
+    if (!root || root->partial() || !actor.is_valid() || principal != actor || !root->policy().autonomy_rules ||
+        !root->development_read_allowed(principal, actor))
         return {};
     return current_intention(actor);
 }

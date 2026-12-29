@@ -1254,6 +1254,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             try {
                 const auto status = execute_crossing(world, key);
                 if (status != TimelineStatus::completed) return pause(status);
+                if (campaign) campaign->root->development_crossing(*find(last_id_));
             } catch (const std::bad_alloc&) {
                 return pause(TimelineStatus::allocation_failure);
             } catch (const std::length_error&) {
@@ -1295,7 +1296,9 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             return pause(TimelineStatus::authorization_required);
         const auto target = control ? control->target : step ? step->operation.commitment : 0;
         const bool is_transfer = std::holds_alternative<AgendaTransfer>(request.payload);
-        const bool permitted = eligible && valid_origin && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
+        const bool stage = !campaign || !is_transfer || vital ||
+            campaign->root->development_action_allowed(request.actor, std::get<AgendaTransfer>(request.payload).action_kind, key.due);
+        const bool permitted = eligible && valid_origin && stage && (!campaign || campaign->root->development_edit_allowed(request, true)) && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
         auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
@@ -1355,7 +1358,10 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             }
         } else if (permitted && change) {
             try {
+                const auto prior = campaign ? campaign->root->development_deadline(change->identity) : std::nullopt;
                 const auto status = apply_temporal_change(request, *change);
+                if (prior && status == TimelineStatus::completed)
+                    campaign->root->development_rekey(change->identity, *prior);
                 receipt.state = status == TimelineStatus::completed ? TimedState::accepted :
                     status == TimelineStatus::no_change ? TimedState::no_change : TimedState::rejected;
                 if (receipt.state == TimedState::rejected) receipt.rejection = ActionRejection::precondition_failed;
@@ -1495,6 +1501,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         // Transfer an already allocated node. Key comparison and publication cannot allocate.
         position->second.receipt = receipt;
         terminal_.insert(pending_.extract(position));
+        if (campaign && change) campaign->root->development_rate_finished(key.id);
         remove_queue_entry(heap_positions_[key.id - 1]);
         state_.frontier = key;
         state_.now = key.due;

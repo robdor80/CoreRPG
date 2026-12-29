@@ -275,8 +275,9 @@ bool Root::organization_available(const Block &b, EntityId actor, const Post &p,
         !qualified(timeline, organization, actor, p, tick) ||
         during(duty(timeline, get(organization.absences, actor)).window, tick) || (check_busy && busy(actor)))
         return false;
+    if (!development_action_allowed(actor, p.action, tick)) return false;
     if (p.capacity.empty()) return true;
-    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick, adaptation ? this : nullptr);
+    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick, this, bool(adaptation));
     return capacity && capacity->score >= p.minimum_capacity;
 }
 
@@ -1231,6 +1232,7 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
     if (principal != titular.person && principal != assignment.person &&
         !root->has_organization_authority(root->block(), ledger, principal, p->unit, OrgPermission::staffing, 0, now()))
         return {};
+    if (!root->development_read_allowed(principal, assignment.person)) return {};
     const bool present = during(assignment.window, now()) &&
         (root->organization_available(root->block(), assignment.person, *p, now(), false) ||
          supervised_available(*root, assignment.event, *p, now()));
@@ -1258,7 +1260,7 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
         if (policy->competence_dimension) result.competence = file.competence;
         if (!p->capacity.empty()) {
             const auto capacity = task_capacity(root->block(), root->world, root->timeline,
-                                                assignment.person, p->capacity, now());
+                                                assignment.person, p->capacity, now(), root.get(), false, principal);
             if (capacity) result.effective_capacity = capacity->score;
         }
         if (rules.expected_performance) result.expected_performance = rules.expected_performance(seat, file);

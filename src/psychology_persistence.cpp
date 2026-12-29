@@ -574,6 +574,7 @@ struct Snapshot::Core {
 Snapshot Campaign::capture() const {
     if (!root)
         throw std::logic_error("Campaign is closed");
+    if (root->development_state) return {}; // P02.5 must encode all vital state.
     Snapshot result;
     auto core = std::make_shared<Snapshot::Core>();
     // Freeze the validated structural frame and agenda while the writer is idle.
@@ -605,6 +606,7 @@ Snapshot Campaign::capture() const {
 Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (!root)
         throw std::logic_error("Campaign is closed");
+    if (root->development_state) return {}; // Never emit a lossy historical archive.
     const auto &t = root->timeline;
     const auto &block = root->block();
     if (block.schema() != 7 && !block.independent_vital)

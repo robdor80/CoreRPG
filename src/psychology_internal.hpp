@@ -210,7 +210,8 @@ struct Organization {
 };
 void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
-                                             EntityId, std::string_view, U tick, const Root *writer = nullptr);
+                                             EntityId, std::string_view, U tick, const Root *root = nullptr,
+                                             bool writer = false, EntityId principal = {});
 struct LogisticsRow {
     logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
         .location = {}, .cargo = std::vector<U>(0)};
@@ -280,6 +281,24 @@ struct Root {
     bool vital_due() const noexcept;
     bool verifies_vital(AgendaKey, EntityId, const bonds::Vital&, bool historical) const noexcept;
     bool vital_reserved(TemporalIdentity) const noexcept;
+    std::unique_ptr<development::State> development_state;
+    static TimelineStatus activate_development(Campaign&, std::span<const development::Profile>,
+                                               std::span<const development::Admission>);
+    bool development_reserved(TemporalIdentity) const noexcept;
+    bool development_edit_allowed(const AgendaRequest&, bool execution = false) const noexcept;
+    TimelineStatus schedule_development(const AgendaRequest&);
+    void development_rate_finished(U id) noexcept;
+    std::optional<U> development_deadline(TemporalIdentity) const noexcept;
+    void development_rekey(TemporalIdentity, U old) noexcept;
+    void development_crossing(const AgendaRecord&) noexcept;
+    void development_death(EntityId, U tick, U cause) noexcept;
+    bool development_allows_tick(U) const noexcept;
+    bool development_action_allowed(EntityId, U action) const noexcept;
+    bool development_action_allowed(EntityId, U action, U tick) const noexcept;
+    bool development_read_allowed(EntityId principal, EntityId owner) const noexcept;
+    std::optional<development::Reading> read_development(EntityId principal, EntityId owner) const noexcept;
+    std::optional<std::int64_t> development_measure(TemporalIdentity, U tick,
+        std::string_view unit, unsigned scale) const noexcept;
     void verify_vital_anchors() const;
     TimelineStatus dispatch_vital(Campaign&, const AgendaRecord&, AgendaWorkBudget, TimelineResult&);
     static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,

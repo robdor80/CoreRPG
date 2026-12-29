@@ -48,6 +48,7 @@ target_sources(
         src/psychology_persistence.cpp
         src/commitment.cpp
         src/temporal.cpp
+        src/development.cpp
         src/agenda_persistence.cpp
         src/typed_schema.cpp
         src/typed_state.cpp

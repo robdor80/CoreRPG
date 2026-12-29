@@ -56,6 +56,7 @@ bool course_ready(const Root &root, const Continuity &c, const Post &p, EntityId
     const auto &s = root.organization;
     const auto &t = root.timeline;
     return eligible(root, root.block(), p, candidate, window.begin) && candidate != c.instructor &&
+        root.development_action_allowed(candidate, c.training_action) &&
         !absent(t, s, candidate, window) && !encumbered(t, s, candidate, {}, window) &&
         !get(s.trainee_busy, candidate);
 }
@@ -101,8 +102,9 @@ U staffing_snapshot(const Root &root, const Block &b, const Organization &s, con
                 if (report) flags |= issue(StaffingIssue::conflicting_duty);
                 return false;
             }
+            if (!root.development_action_allowed(person, seat.action, tick)) return false;
             if (!seat.capacity.empty()) {
-                const auto capacity = task_capacity(b, root.world, t, person, seat.capacity, tick);
+                const auto capacity = task_capacity(b, root.world, t, person, seat.capacity, tick, &root);
                 if (!capacity || capacity->score < seat.minimum_capacity) return false;
             }
             return true;
@@ -298,7 +300,9 @@ bool detail::organizational::course_operational(const Root &root, const Act &a, 
             encumbered(root.timeline, root.organization, actor, {}, {tick, a.window.end}) ||
             (check_busy && root.busy(actor))) return false;
     const auto *c = continuity_for(rules, a.scope);
-    if (!c || a.target != c->instructor) return false;
+    if (!c || a.target != c->instructor ||
+        !root.development_action_allowed(a.subject, c->training_action, tick) ||
+        !root.development_action_allowed(a.target, c->training_action, tick)) return false;
     Post instructor;
     instructor.unit = seat->unit;
     instructor.qualification = c->instructor_qualification;
@@ -398,7 +402,9 @@ std::optional<U> Root::continuity_transition(const Block &b, Organization &state
         const auto *prior = state.courses.get(a.basis);
         if (!notice || !prior || notice->scope != a.scope || !during(notice->window, tick) ||
             get(state.closed, notice->basis) || !listed(*p, actor) || get(state.applications, Pair{a.basis, actor}) ||
-            (!replay && (!eligible(*this, b, *p, actor, tick) || absent(timeline, state, actor, notice->window)))) return {};
+            (!replay && (!eligible(*this, b, *p, actor, tick) ||
+                !development_action_allowed(actor, c.application_action, tick) ||
+                absent(timeline, state, actor, notice->window)))) return {};
         if (a.operation == Op::apply_course) {
             auto updated = *prior;
             ++updated.applications;
@@ -862,6 +868,19 @@ std::optional<StaffingReport> Campaign::staffing_report(EntityId principal, Enti
     const auto &s = root->organization;
     if (!p || !root->has_organization_authority(root->block(), s, principal, p->unit,
                                                 Power::staffing, grant, now())) return {};
+    // A staffing report can indirectly reveal vital eligibility even when no
+    // individual age is printed. The stable candidate rosters are bounded.
+    if (root->development_state) {
+        const auto permitted = [&](const Post& post) {
+            const auto titular = duty(root->timeline, get(s.appointments, post.id)).person;
+            return root->development_read_allowed(principal, titular) &&
+                std::ranges::all_of(post.candidates, [&](EntityId e) { return root->development_read_allowed(principal, e); });
+        };
+        if (!permitted(*p)) return {};
+        if (const auto* c = continuity_for(rules, seat))
+            for (const auto peer : c->competing_posts)
+                if (!permitted(*post(rules, peer))) return {};
+    }
     const auto audit = get(s.audits, seat);
     if (!audit) return {};
     const auto *r = root->timeline.find(audit);
