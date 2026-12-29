@@ -337,3 +337,6 @@ print("PASS REV-03 TIME19/TIME20 same-subject priority, admission groups, quota/
 
 from terminal_priority_oracle import check_all
 check_all(root)
+
+from p01_5_oracle import check_all as check_p01_5
+check_p01_5(root)

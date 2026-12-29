@@ -28,6 +28,12 @@ struct Custodian final : b::Authority {
     U first_new{};
     bool missing_member{};
     bool receipt_access{true};
+    bool dependent_registry{};
+    std::optional<b::Key> dependency(EntityId, const org::Act& act) const noexcept override {
+        if (dependent_registry && act.scope == market && act.subject == stranger &&
+            act.value == static_cast<U>(org::Permission::registry)) return ab;
+        return {};
+    }
     bool read_vital_receipt(Lineage l, const AgendaRequest& r) const noexcept override {
         return receipt_access && l == branch && r.actor == market;
     }
@@ -1079,9 +1085,172 @@ void independent_sources(const std::filesystem::path& output, bool recovery = fa
     if (!output.empty()) save(output / "standalone_clock", timed_image);
     std::cout << "Independent Core-owned vital carrier: PASS\n";
 }
+// P01.5 fixture family: real native domain origin in the integrated
+// carrier, crossing the H1 boundary with actual dependent permissions.
+// The custodian supplies membership/authorization, never a vital fact.
+void p015_integrated(const std::filesystem::path& output) {
+    auto p=project_policy();
+    auto profile=inventory_profile();
+    auto catalog=two_sessions();
+    auto authority=std::make_shared<Custodian>();
+    authority->dependent_registry=true;
+    const b::CoreVitalPolicy policy{market,0,0,{
+        {701,12,7,97,1,"stock","stock",true,2},
+        {702,12,7,97,1,"stock","stock",false,3},
+        {703,12,7,97,1,"stock","stock",true,1}}};
+    Bytes manifest(pack.begin(),pack.end());
+    const auto binding=policy.binding();
+    manifest.insert(manifest.end(),binding.begin(),binding.end());
+    b::Config settings{profile,p,catalog,branch,manifest,0,config().limits};
+    Campaign base,old,source;
+    Migration m{};
+    check(seed_inventory(base,p));
+    authority->first_new=Engine::inspect(base).world.entity_count()+1;
+    check(old.enable_initiative(base.serialize_once(),profile,p,catalog,branch,m,config().limits)==ok);
+    check(source.enable_adaptation(old.serialize_once(),profile,p,catalog,branch,manifest,m,config().limits)==ok);
+    for(auto actor:{learner,helper,stranger}) queue(source,1,buyer,{Op::affiliate,market,actor,{},0,0,1});
+    until(source,1);
+    const std::array<typed::EntityTarget,2> pair{helper,learner};
+    const std::array<typed::CompositeEffect,2> edges{
+        typed::ChangeRelation{helper,RelationKind{51},learner,typed::StructuralChange::add},
+        typed::ChangeRelation{learner,RelationKind{51},helper,typed::StructuralChange::add}};
+    check(source.apply({1,personal_fixture::campaign,103,12,learner,7,15,
+        source.revision(),8,pair,{},edges}).status==typed::StateStatus::ok);
+    const auto activation=source.serialize_once();
+    for(bool inactive:{false,true}) {
+        Campaign c,replay;
+        std::shared_ptr<const b::Seal> seal;
+        check(Engine::activate(c,activation,settings,modes,authority,1,seal,&policy)==ok);
+        const auto name=std::string("p015_h1_")+(inactive?"inactive":"active");
+        auto evidence=[&](const std::string& stage) {
+            const auto data=c.serialize_once();
+            const auto saved=custody(c,data);
+            if(!output.empty()) {
+                save(output/(name+stage),data);
+                save_custody(output/(name+stage),*saved);
+            }
+            return data;
+        };
+        const auto notice=issue(c,1,Bond{Verb::notice,4,ab,0,0,0,0,7});
+        check(notice.status==completed);
+        const auto claim=issue(c,2,Act{Op::declare_relationship,market,helper,{},0,0,1},0,notice.id);
+        check(claim.status==completed);
+        check(issue(c,1,Act{Op::consent,market,{}, {},claim.id,0,1}).status==completed);
+        const auto grant=queue(c,2,buyer,{Op::delegate,market,stranger,{},0,0,16,{2,50}});
+        const auto future=queue(c,10,buyer,{Op::register_relationship,market,{}, {},claim.id});
+        until(c,2);
+        const b::Key affected_pair{1,helper.value(),stranger.value()};
+        const b::Key independent_pair{1,std::min(stranger.value(),buyer.value()),std::max(stranger.value(),buyer.value())};
+        const auto affected=issue(c,helper.value(),Bond{Verb::offer,0,affected_pair,1,50});
+        const auto independent=issue(c,stranger.value(),Bond{Verb::offer,0,independent_pair,1,50});
+        check(affected.status==completed && independent.status==completed);
+        const auto vote_a=issue(c,helper.value(),Bond{Verb::yes,0,affected_pair,0,0,0,affected.id});
+        const auto vote_b=issue(c,stranger.value(),Bond{Verb::yes,0,affected_pair,0,0,0,affected.id});
+        check(vote_a.status==completed && vote_b.status==completed);
+        // Both a valid-but-hidden grant and an unknown grant are denied to
+        // outsiders. This is a narrow receipt/view check, not full C08.
+        auto visible=[&](const Campaign& a, EntityId viewer, U token) {
+            return Engine::inspect(a).page(viewer,b::Plane::registry,market,token,1).has_value();
+        };
+        auto connected=[&](const Campaign& a) {
+            const auto& r=Engine::inspect(a);
+            return r.ledger.live.get(ab) &&
+                   r.world.has_relation({helper,RelationKind{51},learner}) &&
+                   r.world.has_relation({learner,RelationKind{51},helper});
+        };
+        check(visible(c,stranger,grant) && !visible(c,outsider,grant) &&
+              !visible(c,outsider,UINT64_MAX) && connected(c));
+        const auto reserve=Engine::inspect(c).ledger.bytes;
+        // Four members with 108 B terminal + 165 B source, inherited
+        // interval 140, removable confirmation 129, two open offers 149.
+        check(reserve==4*(108+165)+140+129+2*149);
+        const auto initial=evidence("_initial");
+        auto request=[&](U tick,U action,bool from) {
+            AgendaRequest r;
+            r.key={tick,AgendaClass::autonomous,c.last_agenda_id()+1};
+            r.actor=market;
+            r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,action,{},
+                from?helper:market,from?market:helper,{},"stock","stock",1};
+            return r;
+        };
+        auto away=request(3,701,true);
+        check(c.schedule(away)==completed);
+        until(c,4);
+        check(life(c,helper)==Life::inactive && connected(c) && !visible(c,stranger,grant));
+        check(!visible(c,outsider,grant) && !visible(c,outsider,UINT64_MAX));
+        check(Engine::inspect(c).ledger.bytes==reserve);
+        check(Engine::inspect(c).ledger.offers.get(affected.id) && Engine::inspect(c).ledger.offers.get(independent.id));
+        const auto absent=evidence("_absent");
+        check(Engine::restore_bonds(c,absent,settings,custody(c,absent))==ok);
+        if(!inactive) {
+            check(c.schedule(request(5,702,false))==completed);
+            until(c,6);
+            check(life(c,helper)==Life::active && connected(c) && visible(c,stranger,grant));
+            check(Engine::inspect(c).ledger.bytes==reserve);
+            evidence("_returned");
+        }
+        check(c.schedule(request(7,703,true))==completed);
+        until(c,7);
+        const auto origin=c.last_agenda_id();
+        const auto proof=evidence("_proof");
+        check(life(c,helper)==(inactive?Life::inactive:Life::active) && connected(c));
+        const auto stopped=c.advance(8,{64,0,64,64});
+        check(stopped.status==effect_limit && stopped.more);
+        check(life(c,helper)==(inactive?Life::inactive:Life::active) && connected(c));
+        check(Engine::inspect(c).ledger.bytes==reserve);
+        const auto pause=evidence("_pause");
+        check(Engine::restore_bonds(replay,pause,settings,custody(c,pause))==ok);
+        until(c,8,1); until(replay,8);
+        check(c.serialize_once()==replay.serialize_once() && life(c,helper)==Life::deceased);
+        check(!connected(c) && !visible(c,stranger,grant) && !visible(c,outsider,grant) &&
+              !visible(c,outsider,UINT64_MAX));
+        const auto& root=Engine::inspect(c);
+        check(!root.ledger.live.get(ab) && !root.world.has_relation({helper,RelationKind{51},learner}) &&
+              !root.world.has_relation({learner,RelationKind{51},helper}));
+        check(!root.ledger.claims.get(claim.id) && root.ledger.invalid.get(grant));
+        check(!root.ledger.offers.get(affected.id) && root.ledger.offers.get(independent.id));
+        check(root.ledger.bytes==reserve-(108+165+140+129+149));
+        const auto* pending=root.timeline.find(future);
+        check(pending && pending->receipt.state==TimedState::pending);
+        const auto terminal=evidence("_terminal");
+        check(issue(c,stranger.value(),Bond{Verb::open,0,affected_pair,0,0,0,
+              affected.id,vote_a.id,vote_b.id}).status==invalid_request);
+        check(issue(c,learner.value(),Act{Op::consent,market,{}, {},claim.id,0,2}).status==invalid_request);
+        check(c.serialize_once()==terminal);
+        // Test a CRC-correct semantic mutation both with real custody and
+        // with only the checkpoint hash hypothetically refreshed. The latter
+        // is adversarial test data, never a production custody operation.
+        auto tampered=terminal;
+        const auto pos=tampered.size()-4-108;
+        check(tampered.at(pos+25)==13);
+        patch(tampered,pos+40,2); crc(tampered);
+        auto trusted=custody(c,terminal);
+        check(Engine::restore_bonds(replay,tampered,settings,trusted)!=ok && replay.serialize_once()==terminal);
+        auto wrong=std::make_shared<b::Seal>(*trusted);
+        wrong->checkpoint=HistoryPersistence::hash(tampered);
+        check(Engine::restore_bonds(replay,tampered,settings,wrong)!=ok && replay.serialize_once()==terminal);
+        if(!output.empty()) save(output/(name+"_bad_rule"),tampered);
+        until(c,10); until(replay,10,1);
+        check(c.serialize_once()==replay.serialize_once());
+        const auto* rejected=Engine::inspect(c).timeline.find(future);
+        check(rejected && rejected->receipt.state==TimedState::rejected &&
+              rejected->receipt.rejection==ActionRejection::precondition_failed);
+        check(!c.registration(buyer,future));
+        const auto final=evidence("_final");
+        check(Engine::restore_bonds(replay,final,settings,custody(c,final))==ok);
+        check(replay.serialize_once()==final && authority->calls==0);
+        std::cout << name << ": PASS (origin " << origin << ", queued " << future
+                  << ", grant " << grant << ", claim " << claim.id << ")\n";
+    }
+}
 } // namespace
 int main(int argc, char** argv) {
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--p01-5") {
+            std::filesystem::create_directories(argv[2]);
+            p015_integrated(argv[2]);
+            return 0;
+        }
         if (argc == 3 && std::string_view(argv[1]) == "--rev04") {
             std::filesystem::create_directories(argv[2]);
             domain_sources(argv[2],true);
@@ -1100,6 +1269,7 @@ int main(int argc, char** argv) {
         run(false, true, output);
         domain_sources(output);
         independent_sources(output);
+        p015_integrated(output);
         std::cout << "Core-owned terminal temporal source: PASS\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

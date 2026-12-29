@@ -1,0 +1,4 @@
+p015_h1_active: PASS (origin 17, queued 8, grant 7, claim 5)
+p015_h1_inactive: PASS (origin 15, queued 8, grant 7, claim 5)
+PASS independent P01.5 p015_h1_active full typed delta, exact H1 journal, pending rejection, semantic mutation and custody
+PASS independent P01.5 p015_h1_inactive full typed delta, exact H1 journal, pending rejection, semantic mutation and custody
