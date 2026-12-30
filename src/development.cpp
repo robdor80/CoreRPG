@@ -164,13 +164,16 @@ bool Root::development_allows_admission(const development::State& dev, U additio
         return tick != UINT64_MAX && dev.covers(tick + 1, additions);
     return dev.covers(tick, additions);
 }
+bool Root::development_activation_cut() const noexcept {
+    return preparing.expired() && !pending_choice && !vital_due() && !current() &&
+        !timeline.advancing_ && !timeline.state_.continuation &&
+        (timeline.queue_.empty() || timeline.queue_.front().due > timeline.now());
+}
 TimelineStatus Root::activate_development(Campaign& campaign, std::span<const development::Profile> profiles,
                                           std::span<const development::Admission> rows) {
     auto* r = campaign.root.get();
     if (!r || !r->seal || !r->seal->vital || !r->development_pending || r->development_state ||
-        !r->preparing.expired() || r->vital_due() || r->current() || r->timeline.advancing_ ||
-        r->timeline.state_.continuation ||
-        (!r->timeline.queue_.empty() && r->timeline.queue_.front().due == r->timeline.now()) ||
+        !r->development_activation_cut() ||
         r->timeline.now() != r->seal->tick || r->world.revision() != r->seal->revision ||
         r->timeline.last_id_ != r->seal->migration.activation_id ||
         !r->seal->authority->available(r->seal->lineage) || rows.empty())

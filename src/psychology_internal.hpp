@@ -283,6 +283,9 @@ struct Root {
     bool vital_reserved(TemporalIdentity) const noexcept;
     // A CRPGDEV-bound root is a sealed activation prefix, not a playable root.
     bool development_pending{};
+    // One cut predicate for sealing, reopening the activation prefix and
+    // publishing the staged development state; future unstarted work is legal.
+    bool development_activation_cut() const noexcept;
     std::unique_ptr<development::State> development_state;
     static TimelineStatus activate_development(Campaign&, std::span<const development::Profile>,
                                                std::span<const development::Admission>);

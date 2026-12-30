@@ -935,6 +935,204 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output, boo
     }
 }
 
+// Custody captured from the unmodified REV-04 engine. The test only uses
+// the two V2 carriers here (no sealed clocks, modes or inherited pairs).
+// Keep the report separate from the image, just as the real reader does.
+void legacy_activation_cut(bool parent, bool integrated, const Bytes& source,
+                           const Bytes& prefix, const b::Config& settings,
+                           const b::CoreVitalPolicy& policy, const std::shared_ptr<const Authority>& authority,
+                           const std::shared_ptr<const b::Seal>& report, Campaign& dest) {
+    const auto path=std::filesystem::path(CORERPG_SOURCE_DIR)/"tests/fixtures/development-h02"/
+        (integrated?"integrated.txt":"independent.txt");
+    auto hex=[](const auto& bytes) {
+        constexpr char digits[]="0123456789abcdef";
+        std::string text;
+        for (auto byte:bytes) { text+=digits[byte>>4]; text+=digits[byte&15]; }
+        return text;
+    };
+    if (parent) {
+        check(report && report->vital_anchors.empty() && report->modes.empty() && report->inherited.empty() &&
+            !report->checkpoint && !report->development_checkpoint && !report->development_admission &&
+            report->admissions.empty() && report->direct_origins.empty());
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream out(path);
+        out<<report->migration.source_size<<' '<<report->migration.target_size<<' '<<report->migration.activation_id<<' '
+           <<report->tick<<' '<<report->revision<<' '<<report->terminals<<' '<<report->entities<<' '<<report->generation<<'\n'
+           <<report->members.size()<<' '<<report->pending.size()<<'\n';
+        for(const auto& [id,life]:report->members) out<<id<<' '<<static_cast<unsigned>(life)<<'\n';
+        for(auto id:report->pending) out<<id<<'\n';
+        for (const auto& hash:{report->migration.source,report->migration.target,report->prefix,report->descriptor})
+            out<<hex(hash)<<'\n';
+        out<<hex(report->annex)<<'\n'<<hex(prefix)<<'\n';
+        check(out.good());
+    }
+    std::ifstream in(path);
+    check(in.good());
+    auto trust=std::make_shared<b::Seal>();
+    trust->vital=policy; trust->authority=authority; trust->lineage=branch;
+    trust->independent_vital=!integrated;
+    if (!integrated) trust->vital_manifest.assign(settings.manifest.begin(),settings.manifest.end());
+    auto& migration=trust->migration;
+    check(bool(in>>migration.source_size>>migration.target_size>>migration.activation_id>>
+        trust->tick>>trust->revision>>trust->terminals>>trust->entities>>trust->generation));
+    std::size_t members{},pending{};
+    check(bool(in>>members>>pending) && members==4 && pending==1);
+    for(std::size_t i=0;i<members;++i) {
+        U id{}; unsigned life{};
+        check(bool(in>>id>>life));
+        trust->members.emplace_back(id,static_cast<typed::Lifecycle>(life));
+    }
+    for(std::size_t i=0;i<pending;++i) {U id{};check(bool(in>>id));trust->pending.insert(id);}
+    auto bytes=[&] {
+        std::string value; check(bool(in>>value) && value.size()%2==0);
+        Bytes result;
+        for(std::size_t i=0;i<value.size();i+=2)
+            result.push_back(static_cast<std::uint8_t>(std::stoul(value.substr(i,2),nullptr,16)));
+        return result;
+    };
+    for(auto* hash:{&migration.source,&migration.target,&trust->prefix,&trust->descriptor}) {
+        auto value=bytes(); check(value.size()==hash->size()); std::ranges::copy(value,hash->begin());
+    }
+    trust->annex=bytes();
+    const auto image=bytes();
+    check(migration.source_size==source.size() && migration.source==HistoryPersistence::hash(source) &&
+        migration.target_size==image.size() && migration.target==HistoryPersistence::hash(image));
+    if(parent) check(image==prefix);
+    const auto before=dest.serialize_once();
+    const auto result=Engine::restore_bonds(dest,image,settings,trust);
+    if (parent) check(result==ok && dest.serialize_once()==image);
+    else check(result==CampaignArchiveStatus::core_rejected && dest.serialize_once()==before);
+    std::cout<<"H02 authentic REV04 sealed image "<<(parent?"accepted by parent":"rejected atomically")<<std::endl;
+}
+
+// H02: real public scheduling/propagation cuts, not edited timeline bytes.
+void activation_cut(bool parent=false) {
+    for (bool integrated : {false,true}) for (bool v2 : {false,true}) {
+        auto p=project_policy();
+        if (!integrated) {
+            p.organization_rules.reset(); p.production_manifest.clear();
+            p.logistics_rules.reset(); p.autonomy_rules.reset();
+        }
+        const auto profile=inventory_profile();
+        const auto catalog=integrated ? two_sessions() : corerpg::psych::initiative::Catalog{};
+        auto authority=std::make_shared<Authority>();
+        const b::CoreVitalPolicy policy=v2 ? b::CoreVitalPolicy{market,0,0,{
+            {701,12,7,97,1,"stock","stock",true,2},
+            {702,12,7,97,1,"stock","stock",false,3},
+            {703,12,7,97,1,"stock","stock",true,1}}} : vital;
+        const std::array profiles{model(1,3)};
+        const std::array rows{d::Admission{helper,1,d::Origin::known,7,0,{0,0,0}}};
+        const auto bind=d::binding(profiles), m=policy.binding();
+        for (unsigned scenario=0;scenario<6;++scenario) {
+            Bytes manifest(pack.begin(),pack.end());
+            if (scenario!=5) manifest.insert(manifest.end(),bind.begin(),bind.end());
+            manifest.insert(manifest.end(),m.begin(),m.end());
+            std::cout<<"H02 carrier="<<integrated<<" V2="<<v2<<" scenario="<<scenario<<std::endl;
+            Campaign base,old,source,dest;
+            check(seed_inventory(base,p));
+            if (!v2) for (auto actor:{helper,learner,stranger,buyer})
+                check(base.enroll_temporal({{actor,mortality},{1,0,1000,1,true,1,{30}},0,{}},consent)==completed);
+            Migration migration{};
+            Campaign* original=&base;
+            if (integrated) {
+                check(old.enable_initiative(base.serialize_once(),profile,p,catalog,branch,migration,config().limits)==ok);
+                check(source.enable_adaptation(old.serialize_once(),profile,p,catalog,branch,manifest,migration,config().limits)==ok);
+                original=&source;
+            }
+            auto event=personal_fixture::gift(original->last_agenda_id()+1,
+                (scenario==0 || scenario==5) ? original->now() : original->now()+1, scenario==3?777:1, buyer,false);
+            std::get<AgendaTransfer>(event.payload).provenance=97;
+            if (scenario<2 || scenario>=4) event.lifecycle.reset();
+            check(original->schedule(event)==completed);
+            if (scenario==1) {
+                check(original->advance(event.key.due,{0,64,64,64}).status==action_limit);
+                check(Engine::inspect(*original).timeline.continuation().has_value() && original->now()<event.key.due);
+                check(!Engine::inspect(*original).current());
+            } else if (scenario==2 || scenario==3) {
+                const auto paused=original->advance(event.key.due,{1,64,64,64});
+                check(paused.status==action_limit || (scenario==3 && paused.status==completed));
+                check(original->pending().has_value() && Engine::inspect(*original).current());
+                check(!Engine::inspect(*original).timeline.continuation());
+            }
+            const auto raw=original->serialize_once();
+            check(!raw.empty());
+            const auto cut=integrated?migration.activation_id:original->last_agenda_id();
+            b::Config settings{profile,p,catalog,branch,manifest,cut,config().limits,nullptr,nullptr,!integrated};
+            // Reopen the original source through its own authorized reader.
+            Campaign reopened;
+            const auto restore_source=[&](Campaign& target,const Bytes& bytes) {
+                return integrated ? target.restore_adaptation(bytes,profile,p,catalog,branch,manifest,migration.activation_id,config().limits)
+                                  : target.restore(bytes,profile,p,branch,config().limits);
+            };
+            check(restore_source(reopened,raw)==ok && reopened.serialize_once()==raw);
+            check(seed_inventory(dest,p));
+            const auto before=dest.serialize_once();
+            auto sentinel=std::make_shared<const b::Seal>();
+            std::shared_ptr<const b::Seal> seal=sentinel;
+            const auto result=Engine::activate(dest,raw,settings,{},authority,1,seal,&policy);
+            if (scenario==5) {
+                // P01 without CRPGDEV retains its existing scheduling contract.
+                check(result==ok && seal!=sentinel && !Engine::inspect(dest).development_pending);
+                until(dest,event.key.due);
+                check(Engine::inspect(dest).timeline.find(event.key.id)->receipt.state==TimedState::accepted);
+            } else if (scenario==4) {
+                check(result==ok && seal!=sentinel);
+                check(Engine::activate_development(dest,profiles,rows)==completed);
+                until(dest,event.key.due);
+                check(Engine::inspect(dest).timeline.find(event.key.id)->receipt.state==TimedState::accepted);
+            } else if (parent) {
+                std::cout<<"parent seal status="<<static_cast<unsigned>(result)<<std::endl;
+                check(result==ok);
+                {
+                    const auto prefix=dest.serialize_once();
+                    check(Engine::activate_development(dest,profiles,rows)==authorization_required);
+                    check(dest.advance(event.key.due,{}).status==authorization_required);
+                    Campaign reloaded;
+                    check(Engine::restore_bonds(reloaded,prefix,settings,seal)==ok);
+                    check(Engine::activate_development(reloaded,profiles,rows)==authorization_required);
+                    std::cout<<"parent deadlock reproduced"<<std::endl;
+                    if (v2 && scenario==0) {
+                        Campaign legacy; check(seed_inventory(legacy,p));
+                        legacy_activation_cut(true,integrated,raw,prefix,settings,policy,authority,seal,legacy);
+                    }
+                }
+                continue;
+            } else {
+                check(result==CampaignArchiveStatus::profile_incompatible && dest.serialize_once()==before && seal==sentinel);
+                if (v2 && scenario==0)
+                    legacy_activation_cut(false,integrated,raw,{},settings,policy,authority,seal,dest);
+                check(original->serialize_once()==raw && reopened.serialize_once()==raw);
+                Campaign empty;
+                check(Engine::activate(empty,raw,settings,{},authority,1,seal,&policy)==
+                    CampaignArchiveStatus::profile_incompatible && seal==sentinel);
+                // Repeated refusal must remain atomic.
+                check(Engine::activate(dest,raw,settings,{},authority,1,seal,&policy)!=ok &&
+                    dest.serialize_once()==before && seal==sentinel);
+                // Drain only the original authorized reader, never unfreeze a sealed prefix.
+                if (scenario==3) {
+                    const auto owed=reopened.pending(); check(owed.has_value());
+                    check(reopened.acknowledge(*owed)==completed);
+                }
+                until(reopened,event.key.due);
+                check(!reopened.pending() && !Engine::inspect(reopened).current() &&
+                    !Engine::inspect(reopened).timeline.continuation());
+                check(Engine::inspect(reopened).timeline.find(event.key.id)->receipt.state==TimedState::accepted);
+                const auto clean=reopened.serialize_once();
+                if (!integrated) settings.adaptation_cut=reopened.last_agenda_id();
+                check(Engine::activate(dest,clean,settings,{},authority,1,seal,&policy)==ok && seal!=sentinel);
+                pending_prefix(dest,settings,seal);
+                check(Engine::activate_development(dest,profiles,rows)==completed);
+            }
+            Bytes played;
+            const auto custody=Engine::checkpoint(dest,played);
+            Campaign restored;
+            check(custody && Engine::restore_bonds(restored,played,settings,custody)==ok &&
+                restored.serialize_once()==played);
+            std::cout<<"H02 PASS"<<std::endl;
+        }
+    }
+}
+
 void historical_frontier(const std::filesystem::path& directory, bool write_parent=false) {
     for (bool integrated : {false,true}) {
         auto p=project_policy();
@@ -1155,6 +1353,8 @@ void staffing_privacy() {
 }
 int main(int argc,char** argv) {
     try {
+        if(argc==2 && std::string_view(argv[1])=="h02-parent") { activation_cut(true); return 0; }
+        if(argc==2 && std::string_view(argv[1])=="h02") { activation_cut(); return 0; }
         if(argc==3 && std::string_view(argv[1])=="write-parent-h01-r1") {
             historical_frontier(argv[2],true); return 0;
         }
@@ -1166,6 +1366,7 @@ int main(int argc,char** argv) {
             for (bool integrated : {false,true}) boundary(integrated,true,argv[2],true);
             return 0;
         }
+        if(argc==1) activation_cut();
         arithmetic(); runtime(argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{}); integration(); domain_lifecycle();
         for (bool integrated : {false,true}) for (bool v2 : {false,true})
             boundary(integrated,v2,argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{});

@@ -1,0 +1,66 @@
+H02 carrier=0 V2=0 scenario=0
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=0 scenario=1
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=0 scenario=2
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=0 scenario=3
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=0 scenario=4
+H02 PASS
+H02 carrier=0 V2=0 scenario=5
+H02 PASS
+H02 carrier=0 V2=1 scenario=0
+parent seal status=0
+parent deadlock reproduced
+H02 authentic REV04 sealed image accepted by parent
+H02 carrier=0 V2=1 scenario=1
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=1 scenario=2
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=1 scenario=3
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=0 V2=1 scenario=4
+H02 PASS
+H02 carrier=0 V2=1 scenario=5
+H02 PASS
+H02 carrier=1 V2=0 scenario=0
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=0 scenario=1
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=0 scenario=2
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=0 scenario=3
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=0 scenario=4
+H02 PASS
+H02 carrier=1 V2=0 scenario=5
+H02 PASS
+H02 carrier=1 V2=1 scenario=0
+parent seal status=0
+parent deadlock reproduced
+H02 authentic REV04 sealed image accepted by parent
+H02 carrier=1 V2=1 scenario=1
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=1 scenario=2
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=1 scenario=3
+parent seal status=0
+parent deadlock reproduced
+H02 carrier=1 V2=1 scenario=4
+H02 PASS
+H02 carrier=1 V2=1 scenario=5
+H02 PASS

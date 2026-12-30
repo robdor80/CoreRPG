@@ -1,0 +1,9 @@
+Development fresh-process recovery: PASS
+H01 boundary carrier=0 V2=1 scenario=6
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=0 V2=1 scenario=9
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=1 V2=1 scenario=6
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=1 V2=1 scenario=9
+H01 fresh process without row, source/control and second exit PASS
