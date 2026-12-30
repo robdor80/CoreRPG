@@ -68,6 +68,25 @@ bool relationship_visible(const Root &root, EntityId principal, const Post &p, E
                                              root.organization, principal, p.unit)));
 }
 
+// Capture the changing part of the authorization set from the same
+// staged prefix as staffing_snapshot. Candidates and configured emergency
+// supervisors are bound by the policy. Do not select by eligibility, matching
+// outcome or presence of a development row, including during archive replay.
+Organization::StaffingEvent staffing_event(U id, const Timeline &t, const Organization &s,
+                                           const Rules &rules, const Post &p, const Continuity &c) {
+    std::vector<EntityId> extra;
+    const auto collect = [&](const Post &seat) {
+        const auto nominal = duty(t, get(s.appointments, seat.id)).person;
+        const auto assigned = duty(t, get(s.coverage, seat.id)).person;
+        if (nominal.is_valid() && !listed(seat, nominal)) extra.push_back(nominal);
+        if (assigned.is_valid() && assigned != nominal && !listed(seat, assigned)) extra.push_back(assigned);
+    };
+    collect(p);
+    for (auto peer : c.competing_posts) collect(*post(rules, peer));
+    if (extra.empty()) return {id, {}};
+    return {id, std::make_shared<const std::vector<EntityId>>(std::move(extra))};
+}
+
 U staffing_snapshot(const Root &root, const Block &b, const Organization &s, const Post &p,
                     const Continuity &c, U tick) {
     const auto &t = root.timeline;
@@ -352,8 +371,10 @@ std::optional<U> Root::continuity_transition(const Block &b, Organization &state
     }
     if (!p || !config) return {};
     const auto &c = *config;
-    const auto audit = get(state.audits, p->id);
-    const auto correction = get(state.corrections, p->id);
+    const auto *finding_event = state.audits.get(p->id);
+    const auto *order_event = state.corrections.get(p->id);
+    const auto audit = finding_event ? finding_event->id : 0;
+    const auto correction = order_event ? order_event->id : 0;
     switch (a.operation) {
     case Op::audit_staff: {
         if (!can(p->unit, Power::staffing)) return {};
@@ -363,18 +384,19 @@ std::optional<U> Root::continuity_transition(const Block &b, Organization &state
             })) count |= issue(StaffingIssue::revoked_credential) << 16;
         if ((count >> 16) > issues_mask || (count & 255) > p->candidates.size() + 1 ||
             ((count >> 8) & 255) > (count & 255)) return {};
-        state.audits.put(p->id, id);
+        state.audits.put(p->id, staffing_event(id, timeline, state, rules, *p, c));
         return count;
     }
     case Op::correct_staff: {
         const auto *finding = known(a.basis, Op::audit_staff);
         const auto measured = finding ? timeline.find(a.basis)->receipt.intervention & 255 : 0;
         const auto needed = measured < c.minimum_qualified ? c.minimum_qualified - measured : 1;
-        if (!finding || finding->scope != p->id || audit != a.basis || a.value != (needed << 16 | c.priority) ||
+        if (!finding || finding->scope != p->id || !finding_event || audit != a.basis || a.value != (needed << 16 | c.priority) ||
             a.subject != c.responsible || !can(p->unit, Power::staffing, a.subject) ||
             !shortage(timeline.find(a.basis)->receipt.intervention, c) ||
             (correction && !get(state.closed, correction))) return {};
-        state.corrections.put(p->id, id);
+        // The requested headcount derives from this specific finding.
+        state.corrections.put(p->id, {id, finding_event->unlisted});
         break;
     }
     case Op::publish_course: {
@@ -715,7 +737,8 @@ TimelineStatus Campaign::dispatch_continuity(const AgendaRecord &record) {
         case Op::audit_staff: {
             if (a.value == 1 && c.audit_interval && later(c.audit_interval) != UINT64_MAX)
                 emit(later(c.audit_interval), actor, {Op::audit_staff, p->id, {}, {}, 0, a.grant, 1, {}});
-            const auto correction = get(s.corrections, p->id);
+            const auto *current = s.corrections.get(p->id);
+            const auto correction = current ? current->id : 0;
             if (!c.automatic || actor != c.supervisor) break;
             if (!shortage(record.receipt.intervention, c)) {
                 if (correction && !get(s.closed, correction))
@@ -868,9 +891,18 @@ std::optional<StaffingReport> Campaign::staffing_report(EntityId principal, Enti
     const auto &s = root->organization;
     if (!p || !root->has_organization_authority(root->block(), s, principal, p->unit,
                                                 Power::staffing, grant, now())) return {};
-    // A staffing report can indirectly reveal vital eligibility even when no
-    // individual age is printed. The stable candidate rosters are bounded.
+    const auto *finding = s.audits.get(seat);
+    if (!finding) return {};
+    const auto *instruction = s.corrections.get(seat);
+    // Authorize both historical projections and the live roster. Public
+    // acceptance of an act does not publish its derived staffing figures.
     if (root->development_state) {
+        const auto readable = [&](const Organization::StaffingEvent &event) {
+            return !event.unlisted || std::ranges::all_of(*event.unlisted, [&](EntityId owner) {
+                return root->development_read_allowed(principal, owner);
+            });
+        };
+        if (!readable(*finding) || (instruction && !readable(*instruction))) return {};
         const auto permitted = [&](const Post& post) {
             const auto titular = duty(root->timeline, get(s.appointments, post.id)).person;
             const auto assignment = duty(root->timeline, get(s.coverage, post.id));
@@ -887,11 +919,10 @@ std::optional<StaffingReport> Campaign::staffing_report(EntityId principal, Enti
             for (const auto peer : c->competing_posts)
                 if (!permitted(*post(rules, peer))) return {};
     }
-    const auto audit = get(s.audits, seat);
-    if (!audit) return {};
+    const auto audit = finding->id;
     const auto *r = root->timeline.find(audit);
     const auto value = r->receipt.intervention;
-    const auto correction = get(s.corrections, seat);
+    const auto correction = instruction ? instruction->id : 0;
     const auto *order = accepted(root->timeline, correction, Op::correct_staff);
     return StaffingReport{audit, r->request.key.due, correction, get(s.current_course, correction),
         get(s.closed, correction), get(s.contingencies, seat), seat, r->request.actor,
@@ -958,7 +989,7 @@ TimelineStatus Campaign::staffing_changes(const AgendaRecord &event) {
         a.operation != Op::release) return completed;
     auto &t = root->timeline;
     for (const auto &c : rules.continuity) {
-        if (!get(root->organization.audits, c.post)) continue;
+        if (!root->organization.audits.get(c.post)) continue;
         const auto *seat = post(rules, c.post);
         const auto titular = duty(t, get(root->organization.appointments, seat->id)).person;
         if (a.scope != seat->id && !(inside(rules, seat->unit, a.scope) &&

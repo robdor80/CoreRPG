@@ -1238,7 +1238,10 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
     if (principal != titular.person && principal != assignment.person &&
         !root->has_organization_authority(root->block(), ledger, principal, p->unit, OrgPermission::staffing, 0, now()))
         return {};
-    if (!root->development_read_allowed(principal, assignment.person)) return {};
+    // A replacement may reveal the titular's unavailability even when
+    // the assignee and the supervisor are both readable.
+    if (!root->development_read_allowed(principal, titular.person) ||
+        !root->development_read_allowed(principal, assignment.person)) return {};
     // The supervisor's capability can determine whether coverage exists.
     // Check the assigned act before projecting the availability result.
     if (const auto* emergency = accepted(root->timeline, assignment.event, Op::emergency_coverage);

@@ -1405,7 +1405,7 @@ void historical_frontier(const std::filesystem::path& directory, bool write_pare
     }
 }
 
-void staffing_privacy() {
+void staffing_privacy(bool competing=false, bool parent=false, const std::filesystem::path& frames={}) {
     namespace cf=continuity_fixture;
     auto p=project_policy();
     auto& configuration=p.organization_rules->continuity.front();
@@ -1415,6 +1415,13 @@ void staffing_privacy() {
     configuration.supervised_action=6;
     configuration.minimum_qualified=1;
     configuration.automatic=false;
+    if (competing) {
+        // The helper is eligible by appointment alone, outside BOTH lists.
+        configuration.competing_posts={cf::support_post};
+        p.organization_rules->posts[1].action=6;
+        p.organization_rules->posts[0].candidates={learner};
+        p.organization_rules->posts[1].candidates={learner};
+    }
     const auto profile=inventory_profile();
     const auto catalog=two_sessions();
     auto authority=std::make_shared<Authority>();
@@ -1423,7 +1430,8 @@ void staffing_privacy() {
         {701,12,7,97,1,"stock","stock",true,2},
         {702,12,7,97,1,"stock","stock",false,3},
         {703,12,7,97,1,"stock","stock",true,1}}};
-    const std::array profiles{model(1,3)};
+    std::array profiles{model(1,3)};
+    if (competing) profiles.front().gates={{6,0,2}};
     Bytes manifest(pack.begin(),pack.end());
     const auto bind=d::binding(profiles), m=policy.binding();
     manifest.insert(manifest.end(),bind.begin(),bind.end());manifest.insert(manifest.end(),m.begin(),m.end());
@@ -1447,18 +1455,105 @@ void staffing_privacy() {
     check(Engine::activate(present,source.serialize_once(),settings,{},authority,1,seal,&policy)==ok);
     const auto prefix=present.serialize_once();
     check(Engine::restore_bonds(absent,prefix,settings,seal)==ok);
-    const std::array private_rows{d::Admission{helper,1,d::Origin::known,7,0,{30,0,0}},
+    // At tick 3 the unlisted nominal is eligible. At 4 maturity reaches
+    // 21, closing action 6 only in the world with the helper's row.
+    const std::array private_rows{d::Admission{helper,1,d::Origin::known,7,0,{30,competing?12:0,0}},
+                                  d::Admission{learner,1,d::Origin::known,9,0,{30,0,0}},
                                   d::Admission{cf::reserve_supervisor,1,d::Origin::known,8,0,{30,0,0}}};
     const std::array no_rows{d::Admission{stranger,1,d::Origin::known,7,0,{30,0,0}}};
     check(Engine::activate_development(present,profiles,private_rows)==completed);
-    check(Engine::activate_development(absent,profiles,no_rows)==completed);
+    if (competing)
+        check(Engine::activate_development(absent,profiles,std::span{private_rows}.subspan(1))==completed);
+    else check(Engine::activate_development(absent,profiles,no_rows)==completed);
     std::map<Campaign*,U> public_acts;
     for (Campaign* c:{&present,&absent}) {
         for (auto actor:{helper,learner,cf::reserve_supervisor}) {
             cf::queue(*c,2,buyer,{org::Operation::affiliate,cf::workshop_unit,actor,{},0,0,1});
             const auto evaluation=cf::queue(*c,2,buyer,{org::Operation::assess,cf::workshop_unit,actor,{},evidence.at(actor),0,8});
             cf::queue(*c,2,buyer,{org::Operation::certify,cf::workshop_unit,actor,{},evaluation,0,
-                                 actor==learner?cf::provisional:cf::qualification});
+                                 !competing && actor==learner?cf::provisional:cf::qualification});
+        }
+        if (competing) {
+            using Op=org::Operation;
+            const auto appointment=cf::queue(*c,3,buyer,{Op::appoint,cf::support_post,helper,{},0,0,0,{3,20}});
+            const auto first=cf::queue(*c,4,buyer,{Op::audit_staff,cf::lead_post});
+            const auto release=cf::queue(*c,5,buyer,{Op::release,cf::support_post,{},{},appointment});
+            const auto replacement=cf::queue(*c,5,buyer,{Op::appoint,cf::support_post,learner,{},0,0,0,{5,20}});
+            until(*c,5);
+            for (auto event:{appointment,first,release,replacement})
+                check(c->organization_result(buyer,event)==TimedState::accepted);
+            const auto old=c->staffing_report(buyer,cf::lead_post);
+            check(old && old->id==first && old->tick==4 && old->qualified==1 && old->available==unsigned(c==&absent));
+            const std::string world=c==&present?"profile":"no-profile";
+            // Optional cross-build check. Read the actual parent bytes with
+            // independently regenerated, identical scenario custody.
+            const auto compare_frame=[&](Bytes& bytes,const std::string& suffix) {
+                if (frames.empty()) return;
+                const auto file=frames/(world+"-"+suffix);
+                if (parent) save(file,bytes);
+                else {
+                    auto legacy=load(file);
+                    check(legacy==bytes);
+                    bytes=std::move(legacy);
+                }
+            };
+            // Two branches of the same authenticated state. One retains a
+            // correction whose requested count came from the earlier audit.
+            Bytes frame;
+            const auto trust=Engine::checkpoint(*c,frame);
+            check(trust && !frame.empty());
+            compare_frame(frame,"old");
+            for (bool retain_order:{false,true}) {
+                Campaign fork;
+                check(Engine::restore_bonds(fork,frame,settings,trust)==ok && fork.serialize_once()==frame);
+                auto report=[&] { return fork.staffing_report(buyer,cf::lead_post); };
+                auto check_visibility=[&](EntityId owner,bool visible) {
+                    authority->denied_owner=owner;
+                    check(report().has_value()==visible);
+                    check(fork.organization_result(buyer,first)==TimedState::accepted);
+                    authority->denied_owner={};
+                };
+                if (!retain_order) {
+                    authority->denied_owner=helper;
+                    const auto denied=c->staffing_report(buyer,cf::lead_post);
+                    check(denied.has_value()==parent);
+                    if (denied) check(denied->id==first && denied->available==old->available);
+                    check(c->serialize_once()==frame);
+                    authority->denied_owner={};
+                }
+                check_visibility(helper,parent);
+                check_visibility(learner,false);
+                check_visibility(stranger,true);
+                check(report() && report()->id==first && report()->available==old->available &&
+                      report()->issues==old->issues && fork.serialize_once()==frame);
+                U order=0;
+                if (retain_order) {
+                    order=cf::queue(fork,6,buyer,{Op::correct_staff,cf::lead_post,configuration.responsible,{},
+                        first,0,(U{1}<<16)|configuration.priority,{6,40}});
+                    until(fork,6);
+                    check(fork.organization_result(buyer,order)==TimedState::accepted);
+                }
+                const auto next=cf::queue(fork,7,buyer,{Op::audit_staff,cf::lead_post});
+                until(fork,7);
+                const auto fresh=report();
+                check(fresh && fresh->id==next && fresh->tick==7 && fresh->available==0 &&
+                      fresh->qualified==1 && fresh->correction==order && fresh->additional==unsigned(retain_order));
+                check_visibility(helper,!retain_order || parent);
+                check_visibility(learner,false);
+                Bytes saved;
+                const auto custody=Engine::checkpoint(fork,saved);
+                check(custody && !saved.empty());
+                compare_frame(saved,retain_order?"order":"fresh");
+                authority->denied_owner=helper;
+                check(Engine::restore_bonds(fork,saved,settings,custody)==ok &&
+                    fork.serialize_once()==saved && report().has_value()==(!retain_order || parent));
+                authority->denied_owner={};
+                check(report() && report()->id==next && report()->available==0 && report()->correction==order);
+                std::cout<<"H03 peer "<<world<<" correction="<<retain_order<<" available="<<old->available<<"->0"
+                         <<" revoked-old="<<(parent?"visible":"hidden")
+                         <<" refreshed="<<(retain_order && !parent?"hidden":"visible")<<" restore OK\n";
+            }
+            continue;
         }
         cf::queue(*c,3,buyer,{org::Operation::appoint,cf::lead_post,helper,{},0,0,0,{3,20}});
         cf::queue(*c,3,buyer,{org::Operation::review,cf::lead_post,{},{},0,0,0,{3,20}});
@@ -1469,6 +1564,7 @@ void staffing_privacy() {
         until(*c,4);
         check(c->staffing_report(buyer,cf::lead_post).has_value());
     }
+    if (competing) return;
     authority->denied_owner=helper;
     for (Campaign* c:{&present,&absent}) {
         check(!c->coverage(buyer,cf::lead_post) && !c->staffing_report(buyer,cf::lead_post));
@@ -1485,12 +1581,20 @@ void staffing_privacy() {
             result->on_duty==learner && result->supervisor==cf::reserve_supervisor);
         check(c->staffing_report(buyer,cf::lead_post).has_value());
     }
-    authority->denied_owner=cf::reserve_supervisor;
-    for (Campaign* c:{&present,&absent}) {
-        check(!c->coverage(buyer,cf::lead_post) && !c->staffing_report(buyer,cf::lead_post));
-        Bytes bytes;const auto trust=Engine::checkpoint(*c,bytes);
-        check(trust && Engine::restore_bonds(*c,bytes,settings,trust)==ok &&
-            !c->coverage(buyer,cf::lead_post) && !c->staffing_report(buyer,cf::lead_post));
+    for (const auto owner:{helper,learner,cf::reserve_supervisor}) {
+        authority->denied_owner=owner;
+        for (Campaign* c:{&present,&absent}) {
+            const bool exposed=parent && owner==helper;
+            check(c->coverage(buyer,cf::lead_post).has_value()==exposed && !c->staffing_report(buyer,cf::lead_post));
+            Bytes image;
+            const auto proof=Engine::checkpoint(*c,image);
+            check(proof && Engine::restore_bonds(*c,image,settings,proof)==ok && c->serialize_once()==image);
+            check(c->coverage(buyer,cf::lead_post).has_value()==exposed && !c->staffing_report(buyer,cf::lead_post));
+            check(c->organization_result(buyer,public_acts.at(c))==TimedState::accepted);
+            std::cout<<"H03 supervised "<<(c==&present?"profile":"no-profile")<<" denied="
+                     <<(owner==helper?"titular":owner==learner?"assignee":"supervisor")
+                     <<" coverage="<<(exposed?"visible":"hidden")<<" report=hidden restore OK\n";
+        }
     }
     authority->denied_owner={};
     for (Campaign* c:{&present,&absent}) {
@@ -1503,6 +1607,12 @@ void staffing_privacy() {
 }
 int main(int argc,char** argv) {
     try {
+        if((argc==2 || argc==3) && (std::string_view(argv[1])=="h03" || std::string_view(argv[1])=="h03-parent")) {
+            const bool parent=std::string_view(argv[1])=="h03-parent";
+            staffing_privacy(true,parent,argc==3 ? std::filesystem::path(argv[2]) : std::filesystem::path{});
+            staffing_privacy(false,parent);
+            return 0;
+        }
         if(argc==2 && std::string_view(argv[1])=="h02-r1-parent") { activation_edit_cut(true); return 0; }
         if(argc==2 && std::string_view(argv[1])=="h02-r1") { activation_edit_cut(); return 0; }
         if(argc==2 && std::string_view(argv[1])=="h02-parent") { activation_cut(true); return 0; }
@@ -1523,6 +1633,7 @@ int main(int argc,char** argv) {
         for (bool integrated : {false,true}) for (bool v2 : {false,true})
             boundary(integrated,v2,argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{});
         staffing_privacy();
+        if(argc==1) staffing_privacy(true);
         historical_frontier(std::filesystem::path(CORERPG_SOURCE_DIR)/"docs/evidence/ud-03-07-i1/p02-rev04-h01/parent");
         std::cout << "Development arithmetic, runtime, persistence and lifecycle: PASS\n";
     }

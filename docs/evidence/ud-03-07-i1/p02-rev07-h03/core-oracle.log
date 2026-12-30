@@ -1,0 +1,11 @@
+PASS independent raw anchors, 2 crossings, 2 terminal controls (108 B each), exact revision/life diff, 0 B free at activation / 18 B before death
+PASS independent V2 raw source receipts, 3 matching controls, rejected stale source, identity and typed state effects
+PASS TIME20/SAVE12 raw standalone carrier, unchanged typed source, single manifest binding, independent domain and temporal journal, lifecycle and revision
+PASS REV-02 independent custody chain, exact admission cut, simultaneous full queue/bytes and four terminal origins at maximum time
+PASS REV-03 TIME19/TIME20 same-subject priority, admission groups, quota/revision and maximum-time later-priority crossing
+PASS independent raw REV-04 domain_terminal_active exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 domain_terminal_inactive exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 standalone_terminal_active exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 standalone_terminal_inactive exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent P01.5 p015_h1_active full typed delta, exact H1 journal, pending rejection, semantic mutation and custody
+PASS independent P01.5 p015_h1_inactive full typed delta, exact H1 journal, pending rejection, semantic mutation and custody

@@ -1,0 +1,8 @@
+h03 PASS
+runtime PASS
+write PASS
+recovery PASS
+oracle PASS
+core PASS
+core-recovery PASS
+core-oracle PASS

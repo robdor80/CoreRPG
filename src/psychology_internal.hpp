@@ -198,7 +198,14 @@ struct Organization {
     Index<Certification, U> credentials;
     Index<EntityId, U> absences;
     Index<U, U> closed, consent, jobs;
-    Index<EntityId, U> audits, corrections, contingencies, designations, trainee_busy, deferred_posts;
+    // Derived in commit order, including on replay. A correction can outlive
+    // its source audit. Share only extra identities, never a permission.
+    struct StaffingEvent {
+        U id{};
+        std::shared_ptr<const std::vector<EntityId>> unlisted;
+    };
+    Index<EntityId, StaffingEvent> audits, corrections;
+    Index<EntityId, U> contingencies, designations, trainee_busy, deferred_posts;
     struct Course {
         U resolution{};
         std::uint16_t applications{}, voluntary{}, selected{}, passed{}, failed{};
