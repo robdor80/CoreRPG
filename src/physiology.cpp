@@ -285,7 +285,7 @@ std::optional<body::Capacity> detail::task_capacity(const Block &block, const Wo
     if (it->temporal_weight) {
         const TemporalIdentity identity{owner, b.subsystem};
         const bool development = root && root->development_reserved(identity);
-        if (development && principal.is_valid() && !root->development_read_allowed(principal, owner)) return {};
+        if (root && principal.is_valid() && !root->development_read_allowed(principal, owner)) return {};
         const auto v = development ? root->development_measure(identity, tick, b.temporal_unit, b.temporal_scale) :
             writer && root ? root->temporal_at_key(identity, tick) : timeline.temporal_value(identity, tick);
         if (!v || !std::in_range<std::int32_t>(*v))
@@ -310,7 +310,7 @@ std::optional<body::Reading> Campaign::project_condition(EntityId principal, Ent
     if (b.subsystem && key == b.temporal_key) {
         const TemporalIdentity identity{owner, b.subsystem};
         const bool development = root->development_reserved(identity);
-        if (development && !decision && !root->development_read_allowed(principal, owner)) return {};
+        if (!decision && !root->development_read_allowed(principal, owner)) return {};
         const auto v = development ? root->development_measure(identity, now(), b.temporal_unit, b.temporal_scale) :
             root->timeline.temporal_value(identity, now());
         if (!v || !std::in_range<std::int32_t>(*v))

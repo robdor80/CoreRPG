@@ -449,7 +449,7 @@ void Initiatives::closed(InitiativeKey key, std::uint32_t rule, U cooldown) {
 }
 
 TimelineStatus Campaign::append_initiative(const AgendaRequest& request) {
-    if (!root->initiative_rules) return invalid_request;
+    if (root->development_pending || !root->initiative_rules) return invalid_request;
     if (!root->capable(request.actor) && !root->timeline.find(request.key.id) &&
         !std::holds_alternative<i6::Close>(i6::extension(request)->act)) return authorization_required;
     return root->timeline.schedule_internal(root->world, request, true);

@@ -873,7 +873,13 @@ std::optional<StaffingReport> Campaign::staffing_report(EntityId principal, Enti
     if (root->development_state) {
         const auto permitted = [&](const Post& post) {
             const auto titular = duty(root->timeline, get(s.appointments, post.id)).person;
+            const auto assignment = duty(root->timeline, get(s.coverage, post.id));
+            const auto* emergency = accepted(root->timeline, assignment.event, Op::emergency_coverage);
+            const auto* continuity = continuity_for(rules, post.id);
             return root->development_read_allowed(principal, titular) &&
+                root->development_read_allowed(principal, assignment.person) &&
+                (!emergency || root->development_read_allowed(principal, emergency->target)) &&
+                (!continuity || root->development_read_allowed(principal, continuity->emergency_supervisor)) &&
                 std::ranges::all_of(post.candidates, [&](EntityId e) { return root->development_read_allowed(principal, e); });
         };
         if (!permitted(*p)) return {};

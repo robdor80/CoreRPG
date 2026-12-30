@@ -281,6 +281,8 @@ struct Root {
     bool vital_due() const noexcept;
     bool verifies_vital(AgendaKey, EntityId, const bonds::Vital&, bool historical) const noexcept;
     bool vital_reserved(TemporalIdentity) const noexcept;
+    // A CRPGDEV-bound root is a sealed activation prefix, not a playable root.
+    bool development_pending{};
     std::unique_ptr<development::State> development_state;
     static TimelineStatus activate_development(Campaign&, std::span<const development::Profile>,
                                                std::span<const development::Admission>);
@@ -294,6 +296,7 @@ struct Root {
     void development_crossing(const AgendaRecord&) noexcept;
     void development_death(EntityId, U tick, U cause) noexcept;
     bool development_allows_tick(U) const noexcept;
+    bool development_allows_origin(U tick, EntityId subject, bool terminal) const noexcept;
     bool development_action_allowed(EntityId, U action) const noexcept;
     bool development_action_allowed(EntityId, U action, U tick) const noexcept;
     bool development_read_allowed(EntityId principal, EntityId owner) const noexcept;

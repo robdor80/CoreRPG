@@ -711,6 +711,24 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
         if (dev) {
             require(r.restore_development(dev->state));
             r.development_state = std::make_unique<development::State>(std::move(dev->state));
+            // A paused H1 control can own the last exact tick of its
+            // dying subject. No other live coordinate may lose its margin.
+            if (!r.development_allows_tick(r.timeline.now())) {
+                const auto* proof = r.vital_pending();
+                require(proof && proof->request.key.due + 1 == r.timeline.now());
+                const auto origin = r.vital_origin(*proof);
+                require(origin && r.development_allows_origin(proof->request.key.due, origin->subject, origin->cause == 1));
+            }
+            // Even before its due tick, an authenticated origin must remain reachable.
+            std::size_t cursor = r.seal->terminals;
+            while (const auto* proof = r.vital_pending_at(cursor, r.timeline.event_ids_.size())) {
+                const auto origin = r.vital_origin(*proof);
+                require(origin && r.development_allows_origin(proof->request.key.due, origin->subject, origin->cause == 1));
+                ++cursor;
+            }
+        } else {
+            r.development_pending = r.seal->vital &&
+                development::bound_manifest(cfg.manifest, r.seal->vital->binding().size());
         }
         require(r.seal->authority->available(cfg.lineage));
         dest.root.swap(copy.root);
@@ -1171,7 +1189,7 @@ bonds::Result Root::commit(Campaign& c, AgendaKey key, EntityId actor,
                            AgendaWorkBudget budget, Preparation* progress, U notice, bool inspect_only) {
     using enum TimelineStatus;
     try {
-        require(c.root && c.root->seal && key.priority == AgendaClass::control);
+        require(c.root && c.root->seal && !c.root->development_pending && key.priority == AgendaClass::control);
         auto& root = *c.root;
         auto& t = root.timeline;
         const auto& seal = *root.seal;

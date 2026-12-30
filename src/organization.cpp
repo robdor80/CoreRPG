@@ -1234,6 +1234,10 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
         !root->has_organization_authority(root->block(), ledger, principal, p->unit, OrgPermission::staffing, 0, now()))
         return {};
     if (!root->development_read_allowed(principal, assignment.person)) return {};
+    // The supervisor's capability can determine whether coverage exists.
+    // Check the assigned act before projecting the availability result.
+    if (const auto* emergency = accepted(root->timeline, assignment.event, Op::emergency_coverage);
+        emergency && !root->development_read_allowed(principal, emergency->target)) return {};
     const bool present = during(assignment.window, now()) &&
         (root->organization_available(root->block(), assignment.person, *p, now(), false) ||
          supervised_available(*root, assignment.event, *p, now()));

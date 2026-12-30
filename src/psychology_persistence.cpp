@@ -579,7 +579,7 @@ Snapshot Campaign::capture() const {
         throw std::logic_error("Campaign is closed");
     Snapshot result;
     auto core = std::make_shared<Snapshot::Core>();
-    if (root->development_state) {
+    if (root->development_state || root->development_pending) {
         core->frame = serialize_once();
         if (core->frame.empty()) return {};
         core->development_image = true;
@@ -650,6 +650,8 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (root->development_state)
         return development::pack(std::move(image), *root->development_state,
             std::min(config.limits.max_bytes, archive_ceilings(config.storage).root_bytes));
+    if (root->development_pending && HistoryPersistence::hash(image) != root->seal->migration.target)
+        return {};
     return image;
 }
 Bytes Snapshot::serialize() const {

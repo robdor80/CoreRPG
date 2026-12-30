@@ -111,8 +111,10 @@ bool approve_anchor(const WorldState&, const TemporalEnrollment&) noexcept { ret
 TimelineStatus Root::activate_development(Campaign& campaign, std::span<const development::Profile> profiles,
                                           std::span<const development::Admission> rows) {
     auto* r = campaign.root.get();
-    if (!r || !r->seal || !r->seal->vital || r->development_state || r->partial() ||
-        r->current() || r->timeline.advancing_ || r->timeline.state_.continuation ||
+    if (!r || !r->seal || !r->seal->vital || !r->development_pending || r->development_state ||
+        !r->preparing.expired() || r->vital_due() || r->current() || r->timeline.advancing_ ||
+        r->timeline.state_.continuation ||
+        (!r->timeline.queue_.empty() && r->timeline.queue_.front().due == r->timeline.now()) ||
         r->timeline.now() != r->seal->tick || r->world.revision() != r->seal->revision ||
         r->timeline.last_id_ != r->seal->migration.activation_id ||
         !r->seal->authority->available(r->seal->lineage) || rows.empty())
@@ -170,7 +172,9 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
                 const auto status = staged.enroll_temporal(r->world, e, approve_anchor);
                 if (status != completed) return status;
                 row.slots[n] = slot;
-                state->deadlines.emplace(deadline(staged.state_.anchors[slot]), slot);
+                const auto last = deadline(staged.state_.anchors[slot]);
+                if (last < staged.now() || rows.size() > last - staged.now()) return limit_exceeded;
+                state->deadlines.emplace(last, slot);
             }
             state->rows.emplace(a.owner, row);
         }
@@ -179,9 +183,11 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
         if (crossings > UINT64_MAX - staged.last_id_ ||
             !r->fits_bonds(r->ledger, staged.charged_bytes_ - r->ledger.bytes + staged.reserved_crossings_,
                 staged.last_id_ + crossings, r->world.revision())) return limit_exceeded;
+        state->living_rows = state->rows.size();
         staged.state_.development_frozen.resize(staged.state_.anchors.size());
         r->timeline.swap(staged);
         r->development_state.swap(state);
+        r->development_pending = false;
         return completed;
     } catch (const std::bad_alloc&) { return allocation_failure; }
       catch (const std::length_error&) { return capacity_failure; }
@@ -206,6 +212,15 @@ bool Root::development_edit_allowed(const AgendaRequest& req, bool execution) co
             expected->second != timeline.state_.anchors[slot->second].generation ||
             !development_state->deadlines.contains({deadline(timeline.state_.anchors[slot->second]), slot->second}))
             return false;
+        const auto& anchor = timeline.state_.anchors[slot->second];
+        const auto value = development::project(anchor.definition.value, anchor.definition.rule.rate,
+            anchor.definition.rule.maximum, req.key.due - anchor.tick);
+        if (!value) return false;
+        const auto last = development::safe_until(*value, edit->rate, rule->maximum, req.key.due);
+        // Keep a full tick of headroom after any control already committed
+        // by a source at this tick. Never shorten a live anchor below it.
+        const U reserve = development_state->living_rows + ((domain_vital() || vital_pending()) ? 1 : 0);
+        if (last < req.key.due || reserve > last - req.key.due) return false;
     }
     // Chronology never stops; rate edits address one exact live segment.
     return !row.death_tick && rule != &p->axes[0] && !edit->dependency &&
@@ -277,6 +292,7 @@ void Root::development_death(EntityId actor, U tick, U cause) noexcept {
         timeline.state_.development_frozen[slot] = 1;
     }
     row.death_tick = tick;
+    --development_state->living_rows;
     row.last_transition = cause;
     if (timeline.state_.continuation) {
         if (timeline.queue_.empty() || timeline.queue_.front().due > timeline.state_.continuation->horizon)
@@ -285,8 +301,30 @@ void Root::development_death(EntityId actor, U tick, U cause) noexcept {
     }
 }
 bool Root::development_allows_tick(U tick) const noexcept {
-    return !development_state || development_state->deadlines.empty() ||
-        tick <= development_state->deadlines.begin()->first;
+    // Reserve one tick per live developmental row, not just one per
+    // campaign. Equal deadlines must not strand all subjects at the same
+    // instant. No iteration over NPCs on ordinary clock advancement.
+    if (!development_state || development_state->deadlines.empty()) return true;
+    const auto last = development_state->deadlines.begin()->first;
+    return tick <= last && development_state->living_rows <= last - tick;
+}
+bool Root::development_allows_origin(U tick, EntityId subject, bool terminal) const noexcept {
+    if (!development_state || development_state->deadlines.empty()) return true;
+    if (tick == UINT64_MAX) return false;
+    const auto control = tick + 1;
+    const auto row = development_state->rows.find(subject);
+    const bool freezes = terminal && row != development_state->rows.end() && !row->second.death_tick;
+    const U survivors = development_state->living_rows - static_cast<U>(freezes);
+    // All axes must be exactly representable at the control. Only the
+    // subject frozen by H1 may consume its own reserve; other axes retain
+    // all remaining independent terminal slots. Check only tight axes.
+    for (const auto& [last, slot] : development_state->deadlines) {
+        if (last < control) return false;
+        if (survivors <= last - control) break;
+        if (!freezes || timeline.state_.anchors[slot].definition.identity.owner != subject)
+            return false;
+    }
+    return true;
 }
 bool Root::development_action_allowed(EntityId actor, U action) const noexcept {
     return development_action_allowed(actor, action, timeline.now());
@@ -310,7 +348,9 @@ bool Root::development_action_allowed(EntityId actor, U action, U tick) const no
     return stage >= gate->first && stage <= gate->last;
 }
 bool Root::development_read_allowed(EntityId principal, EntityId owner) const noexcept {
-    return !development_state || !development_state->rows.contains(owner) ||
+    // The permission is independent of whether the private row exists.
+    // An empty institutional slot has no owner and exposes no profile.
+    return !development_state || !owner.is_valid() ||
         (seal->authority->available(seal->lineage) && seal->authority->read_development(seal->lineage, principal, owner));
 }
 std::optional<development::Reading> Root::read_development(EntityId principal, EntityId owner) const noexcept {
@@ -609,6 +649,7 @@ bool Root::restore_development(development::State& dev) {
     for(const auto& [owner,row]:dev.rows) {
         const auto& t=transitions.at(owner);
         if(t.first!=row.death_tick || t.second!=row.last_transition)return false;
+        if (!row.death_tick) ++dev.living_rows;
         for(auto slot:row.slots) {
             if(slot==UINT32_MAX)continue;
             const auto& a=anchors[slot];

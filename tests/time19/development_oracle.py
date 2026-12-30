@@ -29,7 +29,7 @@ def configuration():
         data += struct.pack("<QI", profile, 1) + str8(b"person")
         axes = [(901, 1, 1000, (), b"age"),
                 (902, 3, 1000, (2, 3, 21, 27), b"maturity"),
-                (903, 2, 1000 if profile == 1 else 26, (), b"biology")]
+                (903, 2, 1000 if profile == 1 else 28, (), b"biology")]
         for subsystem, rate, maximum, thresholds, unit in axes:
             data += struct.pack("<IIqqB4q", subsystem, denominator, rate, maximum,
                                 len(thresholds), *(thresholds + (0,) * (4-len(thresholds))))
@@ -97,7 +97,52 @@ def decode(name, tick, terminal):
     return inner
 
 pending=decode("pending",1,False)
-dead=decode("dead",12,True)
-final=decode("final",13,True)
+dead=decode("dead",11,True)
+final=decode("final",12,True)
 assert dead[224:]==final[224:] or dead[224:-4]==final[224:-4]
 print("PASS independent DVP1 layout, CRC32C, SHA256 custody, admission binding, exact rational coordinates, frozen frontier and generation")
+
+# REV-02 focal boundary images on all four carrier/domain combinations.
+# Read bytes independently of the engine. This is not a full TIME21/22
+# semantic oracle (the P01 source/receipt oracle remains separate).
+def focal_frame(name, time_version, tick, terminal):
+    data = (root/name).read_bytes()
+    digest = hashlib.sha256(data).digest()
+    assert digest == (root/(name+".trust")).read_bytes()
+    if name.endswith("pending-activation"):
+        assert data[:8] == b"CRPGTIME" and u(data,8,4)==time_version-2
+        assert u(data,32)==0
+        assert u(data,len(data)-4,4)==crc32c(data[:-4])
+        return
+    assert data[:8] == b"CRPGDVP1"
+    assert u(data,len(data)-4,4)==crc32c(data[:-4])
+    size,bsize,count,pending,reserved=struct.unpack_from("<QIIII",data,8)
+    assert (count,pending,reserved)==(1,0,0)
+    binding=data[32:32+bsize]
+    assert binding[:8]==b"CRPGDEV\x01"
+    row=struct.unpack_from("<QQQQQBIIIBQH3q",data,32+bsize)
+    owner,profile,source,precision,last,origin,s0,s1,s2,dead,death,zero,*initial=row
+    assert (owner,profile,source,precision,origin,zero,initial)==(1,1,7,0,1,0,[0,0,0])
+    assert (dead,death)==((1,tick) if terminal else (0,0))
+    admissions=binding+struct.pack("<IQQQQBIII3q",count,owner,profile,source,precision,origin,s0,s1,s2,*initial)
+    assert hashlib.sha256(admissions).digest()==(root/(name+".admission")).read_bytes()
+    inner=data[32+bsize+88:-4]
+    assert len(inner)==size and inner[:8]==b"CRPGTIME" and u(inner,8,4)==time_version
+    assert u(inner,32)==tick and u(inner,len(inner)-4,4)==crc32c(inner[:-4])
+    if "-v2-" in name:
+        assert digest==(root/(name+".p01-checkpoint")).read_bytes()
+        assert len((root/(name+".origin")).read_bytes())==32
+    if terminal:
+        assert last>0
+        start=224+u(inner,24)+136*s0
+        a=inner[start:start+136]
+        # Chronology is exactly representable at the protected control.
+        assert u(a,20)-(1<<63)+(tick-u(a,12))*(u(a,28)-(1<<63))==tick
+
+for carrier,time_version in (("integrated",21),("independent",22)):
+    for version,origin_tick in (("v1",10),("v2",0)):
+        stem=f"{carrier}-{version}-0"
+        focal_frame(stem+"-pending-activation",time_version,0,False)
+        focal_frame(stem+"-origin",time_version,origin_tick,False)
+        focal_frame(stem+"-terminal",time_version,origin_tick+1,True)
+print("PASS REV02 12 raw boundary frames; custody, CRC32C, immutable admission digest and exact control tick")

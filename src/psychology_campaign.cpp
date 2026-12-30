@@ -15,7 +15,7 @@ const AgendaRecord *Root::current() const noexcept {
     return c.event < timeline.event_ids_.size() ? timeline.find(timeline.event_ids_[c.event]) : nullptr;
 }
 bool Root::blocked() const noexcept {
-    if (!preparing.expired() || (seal && !seal->authority->available(seal->lineage))) return true;
+    if (development_pending || !preparing.expired() || (seal && !seal->authority->available(seal->lineage))) return true;
     const auto &ids = timeline.event_ids_;
     if (cursor().event == ids.size())
         return false;
@@ -212,6 +212,10 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
             root->ledger.vital_operations.get(origin->subject.value()) ||
             !root->policy().authorize(root->world, r, nullptr))
             return authorization_required;
+        // A scheduled source is checked again at execution: rates and other
+        // live subjects can alter the representable frontier in the interim.
+        if (!root->development_allows_origin(r.key.due, origin->subject, origin->cause == 1))
+            return limit_exceeded;
         try {
             auto staged = root->ledger;
             staged.start_vital(origin->subject.value(), r.key.id, origin->cause);
@@ -314,7 +318,7 @@ std::optional<Evidence> Campaign::pending() const {
                     root->timeline.poll_propagation(1).delivery};
 }
 TimelineStatus Campaign::acknowledge(const Evidence &e) {
-    if (!root || !root->matches(e) || !root->live(e) || root->block().selected(e.terminal.request))
+    if (!root || root->development_pending || !root->matches(e) || !root->live(e) || root->block().selected(e.terminal.request))
         return invalid_request;
     if (e.cursor < root->cursor())
         return no_change;
@@ -324,7 +328,7 @@ TimelineStatus Campaign::acknowledge(const Evidence &e) {
     return completed;
 }
 Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t budget) {
-    if (!root || !root->matches(e) || !root->block().selected(e.terminal.request))
+    if (!root || root->development_pending || !root->matches(e) || !root->block().selected(e.terminal.request))
         return {key_conflict};
     const auto &b = root->block();
     // A selected delivery can be consumed explicitly or by advance(). Both
@@ -405,13 +409,13 @@ TimelineStatus Root::dispatch_vital(Campaign& c, const AgendaRecord& proof, Agen
     const auto due = proof.request.key.due + 1;
     if (due < c.now())
         return invalid_request;
-    if (!development_allows_tick(due)) return limit_exceeded;
+    const auto origin = vital_origin(proof);
+    if (!origin) return invalid_request;
+    if (!development_allows_origin(proof.request.key.due, origin->subject, origin->cause == 1))
+        return limit_exceeded;
     const auto prior = c.now(), charge = timeline.charged_bytes_;
     const auto before = ledger;
     try {
-        const auto origin = vital_origin(proof);
-        if (!origin)
-            return invalid_request;
         auto fact = std::make_shared<const bonds::Vital>(bonds::Vital{
             origin->cause, origin->ordinal, proof.request.key.id, proof.request.key.id,
             {origin->subject.value()}});
@@ -473,7 +477,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                    root->current() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
         return out;
     };
-    if ((!root->pending_choice && !root->preparing.expired()) ||
+    if (root->development_pending || (!root->pending_choice && !root->preparing.expired()) ||
         (root->seal && !root->seal->authority->available(root->seal->lineage)))
         return finish(authorization_required);
     if (root->domain_vital() && horizon == UINT64_MAX && !root->last_tick_safe())
@@ -665,6 +669,15 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
         const auto* proof = root->vital_pending();
         const auto boundary = root->social_boundary();
+        const auto allows_frontier = [&](U tick) {
+            if (root->development_allows_tick(tick)) return true;
+            // P01 control IDs retain their existing priority order. Earlier
+            // control keys at the already authenticated H1 due tick may run
+            // without spending the survivor margin or stepping past H1.
+            if (!proof || proof->request.key.due + 1 != tick) return false;
+            const auto origin = root->vital_origin(*proof);
+            return origin && root->development_allows_origin(proof->request.key.due, origin->subject, origin->cause == 1);
+        };
         if (proof && proof->request.key.due + 1 <= horizon) {
             const AgendaKey vital_key{proof->request.key.due + 1, AgendaClass::control, t.last_id_ + 1};
             until = std::min(until, vital_key.due);
@@ -688,7 +701,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             auto next = t.queue_.empty() ? std::optional<AgendaKey>{} : std::optional<AgendaKey>{t.queue_.front()};
             if (boundary && (!next || *boundary < *next)) next = boundary;
             if (next && next->due == UINT64_MAX - 1 && next->priority > AgendaClass::autonomous) {
-                if (!root->development_allows_tick(next->due)) return finish(limit_exceeded);
+                if (!allows_frontier(next->due)) return finish(limit_exceeded);
                 try {
                     root->expire_bonds(next->due);
                 } catch (const std::bad_alloc&) {
@@ -705,9 +718,27 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 return finish(limit_exceeded);
             }
         }
+        if (root->domain_vital() && !proof && root->development_state &&
+            !t.queue_.empty() && t.queue_.front().due <= horizon &&
+            (!boundary || t.queue_.front() <= *boundary)) {
+            const auto next = t.queue_.front();
+            if (next.priority > AgendaClass::autonomous && next.due != UINT64_MAX &&
+                root->development_allows_tick(next.due) &&
+                !root->development_allows_tick(next.due + 1)) {
+                // Preserve the last legal key for the direct terminal source.
+                // Later priority keys wait until an authenticated death frees
+                // the appropriate temporal headroom.
+                try { root->expire_bonds(next.due); }
+                catch (const std::bad_alloc&) { return finish(allocation_failure); }
+                t.state_.now = next.due;
+                t.state_.continuation = AgendaContinuation{horizon, next};
+                projection.reset();
+                return finish(limit_exceeded);
+            }
+        }
         if (boundary && boundary->due <= horizon &&
             (t.queue_.empty() || *boundary < t.queue_.front())) {
-            if (!root->development_allows_tick(boundary->due)) return finish(limit_exceeded);
+            if (!allows_frontier(boundary->due)) return finish(limit_exceeded);
             if (!projection)
                 projection.emplace(now(), t.charged_bytes_, root->ledger);
             const auto prior = now();
@@ -741,7 +772,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             // A consumed opportunity from the preceding tick can coincide
             // with a fresh one. Do not jump past the latter's response key.
             if (now() < until && t.state_.frontier && t.state_.frontier->due == now()) {
-                if (!root->development_allows_tick(now() + 1)) return finish(limit_exceeded);
+                if (!allows_frontier(now() + 1)) return finish(limit_exceeded);
                 try {
                     root->expire_bonds(now() + 1);
                 } catch (const std::bad_alloc&) {
@@ -751,7 +782,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 continue;
             }
         }
-        if (!root->development_allows_tick(until)) return finish(limit_exceeded);
+        if (!allows_frontier(until)) return finish(limit_exceeded);
         const auto before_expiry = root->ledger.bytes;
         std::optional<bonds::Ledger> expired;
         if (root->seal) {

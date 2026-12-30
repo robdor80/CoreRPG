@@ -48,7 +48,7 @@ struct Exact {
 };
 struct Reading {
     Origin origin{};
-    U source{}, precision{}, cause{};
+    U source{}, precision{}, cause{}; // last confirmed stage crossing or terminal control, not a rate edit
     std::optional<Exact> chronology;
     Exact maturation, biology;
     std::uint8_t stage{};
@@ -62,7 +62,7 @@ U safe_until(I value, I rate, I maximum, U tick) noexcept;
 Exact split(I numerator, std::uint32_t denominator) noexcept;
 std::vector<std::uint8_t> binding(std::span<const Profile>);
 struct Row {
-    U profile{}, source{}, precision{}, last_transition{};
+    U profile{}, source{}, precision{}, last_transition{}; // stage/terminal only; rate cause belongs to anchor
     Origin origin{};
     std::array<std::uint32_t, 3> slots{UINT32_MAX, UINT32_MAX, UINT32_MAX};
     std::optional<U> death_tick;
@@ -77,6 +77,7 @@ struct State {
     std::vector<Profile> profiles;
     std::map<EntityId, Row> rows;
     std::set<std::pair<U, std::uint32_t>> deadlines;
+    U living_rows{}; // derived on activation/replay; no wire field
     std::map<U, U> pending_generations;
     const Profile* profile(U) const noexcept;
 };

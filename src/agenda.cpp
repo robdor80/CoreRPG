@@ -1063,6 +1063,7 @@ TimelineStatus psych::detail::Root::confirm_terminal(const AgendaRequest& r) {
         (!t.queue_.empty() && r.key >= t.queue_.front()) ||
         !seal->authority->available(seal->lineage) || !policy().authorize(world, r, nullptr))
         return authorization_required;
+    if (!development_allows_origin(r.key.due, origin->subject, true)) return limit_exceeded;
     // Supersede only a later, unconfirmed obligation (reversible or terminal).
     // Preserve its queued request and receipt charge; finish_vital releases
     // only a reversible hold. A confirmed or earlier action must run first.
@@ -1258,6 +1259,13 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         if (evolved && events == budget.events) return pause(TimelineStatus::event_limit);
         const auto key = queue_.front();
         if (key.priority == AgendaClass::temporal_crossing) {
+            if (campaign) {
+                const auto& root = *campaign->root;
+                const auto& anchor = state_.anchors[static_cast<std::uint32_t>(key.id - 1)];
+                if (root.vital_reserved(anchor.definition.identity) &&
+                    !root.development_allows_origin(key.due, anchor.definition.identity.owner, true))
+                    return pause(TimelineStatus::limit_exceeded);
+            }
             try {
                 const auto status = execute_crossing(world, key);
                 if (status != TimelineStatus::completed) return pause(status);
@@ -1297,7 +1305,8 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const auto origin = vital ? campaign->root->vital_intent(request) : std::nullopt;
         const auto* operation = origin ? campaign->root->ledger.vital_operations.get(origin->subject.value()) : nullptr;
         const bool valid_origin = !vital || (origin && operation && operation->id == key.id &&
-            campaign->root->vital_eligible(*origin));
+            campaign->root->vital_eligible(*origin) &&
+            campaign->root->development_allows_origin(key.due, origin->subject, origin->cause == 1));
         const bool needs_authorization = !expiration && (control || change || step || request.lifecycle || vital);
         if (eligible && needs_authorization && !authorize)
             return pause(TimelineStatus::authorization_required);

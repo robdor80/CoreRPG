@@ -1,0 +1,4 @@
+g++ (Debian 14.2.0-19) 14.2.0
+C++20 -O1 -DNDEBUG, compilación completa de CoreRPG y recompilación focal de los dos objetos finales.
+Sin Codex, MSI, G1, G3/G4, G7/G8 ni cambios de workflow.
+Preflight local: 13/13 blobs base comparados contra HEAD 058bb94fb3182cc4c21ad9a3b07fa20125de08be.
