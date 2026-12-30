@@ -49,6 +49,10 @@ target_sources(
         src/commitment.cpp
         src/temporal.cpp
         src/development.cpp
+        src/demography_catalog.cpp
+        src/demography_budget.cpp
+        src/demography_balance.cpp
+        src/demography_stage.cpp
         src/agenda_persistence.cpp
         src/typed_schema.cpp
         src/typed_state.cpp
