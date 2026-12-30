@@ -1,0 +1,2 @@
+independent.txt: PASS source TIME12 5004 bytes SHA256=0c4e0271a387c44e461926865bb74007ae8314263bb9f193294ca413a557804a, target TIME20 5524 bytes SHA256=de167c1218b4110771e25e13ad755d35fa3cc20b7310d140230e09703425a3d6, both CRC32C, captured seal IDs and source fingerprint
+integrated.txt: PASS source TIME18 7014 bytes SHA256=b033fd2a895ddab8e724d3a7eab2dbdc972eb30d4537b4bee1338c906603d35f, target TIME19 7072 bytes SHA256=e6097bad944bcd9b1f9dcedd541d5fec36733e0d0bfb16b86b7cf503d1c34c84, both CRC32C, captured seal IDs and source fingerprint

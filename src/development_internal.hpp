@@ -95,6 +95,8 @@ struct Image {
 };
 std::vector<std::uint8_t> admissions(const State&);
 bool wrapped(std::span<const std::uint8_t>) noexcept;
+// Decode the canonical CRPGDEV suffix before the mortality binding.
+std::vector<Profile> bound_profiles(std::span<const std::uint8_t>, std::size_t mortality_size);
 bool bound_manifest(std::span<const std::uint8_t>, std::size_t mortality_size);
 std::vector<std::uint8_t> pack(std::vector<std::uint8_t>, const State&, U limit);
 std::optional<Image> unpack(std::span<const std::uint8_t>, U limit);

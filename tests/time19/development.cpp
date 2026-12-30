@@ -2,6 +2,7 @@
 #include "fixtures/continuity_fixture.hpp"
 #include "development_internal.hpp"
 #include "persistence_internal.hpp"
+#include "agenda_internal.hpp"
 #include <iostream>
 #include <filesystem>
 #include <fstream>
@@ -935,14 +936,16 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output, boo
     }
 }
 
-// Custody captured from the unmodified REV-04 engine. The test only uses
-// the two V2 carriers here (no sealed clocks, modes or inherited pairs).
+// Custody captured from the unmodified REV-04 or REV-05 engine. Only
+// the two V2 carriers are used here (no sealed clocks, modes or inherited pairs).
 // Keep the report separate from the image, just as the real reader does.
 void legacy_activation_cut(bool parent, bool integrated, const Bytes& source,
                            const Bytes& prefix, const b::Config& settings,
                            const b::CoreVitalPolicy& policy, const std::shared_ptr<const Authority>& authority,
-                           const std::shared_ptr<const b::Seal>& report, Campaign& dest) {
-    const auto path=std::filesystem::path(CORERPG_SOURCE_DIR)/"tests/fixtures/development-h02"/
+                           const std::shared_ptr<const b::Seal>& report, Campaign& dest,
+                           bool residual=false) {
+    const auto path=std::filesystem::path(CORERPG_SOURCE_DIR)/
+        (residual?"tests/fixtures/development-h02-r1":"tests/fixtures/development-h02")/
         (integrated?"integrated.txt":"independent.txt");
     auto hex=[](const auto& bytes) {
         constexpr char digits[]="0123456789abcdef";
@@ -964,6 +967,7 @@ void legacy_activation_cut(bool parent, bool integrated, const Bytes& source,
         for (const auto& hash:{report->migration.source,report->migration.target,report->prefix,report->descriptor})
             out<<hex(hash)<<'\n';
         out<<hex(report->annex)<<'\n'<<hex(prefix)<<'\n';
+        if (residual) out<<hex(source)<<'\n';
         check(out.good());
     }
     std::ifstream in(path);
@@ -976,7 +980,7 @@ void legacy_activation_cut(bool parent, bool integrated, const Bytes& source,
     check(bool(in>>migration.source_size>>migration.target_size>>migration.activation_id>>
         trust->tick>>trust->revision>>trust->terminals>>trust->entities>>trust->generation));
     std::size_t members{},pending{};
-    check(bool(in>>members>>pending) && members==4 && pending==1);
+    check(bool(in>>members>>pending) && members==4 && pending==(residual?4:1));
     for(std::size_t i=0;i<members;++i) {
         U id{}; unsigned life{};
         check(bool(in>>id>>life));
@@ -995,14 +999,24 @@ void legacy_activation_cut(bool parent, bool integrated, const Bytes& source,
     }
     trust->annex=bytes();
     const auto image=bytes();
+    if (residual) check(bytes()==source);
     check(migration.source_size==source.size() && migration.source==HistoryPersistence::hash(source) &&
         migration.target_size==image.size() && migration.target==HistoryPersistence::hash(image));
     if(parent) check(image==prefix);
     const auto before=dest.serialize_once();
     const auto result=Engine::restore_bonds(dest,image,settings,trust);
     if (parent) check(result==ok && dest.serialize_once()==image);
-    else check(result==CampaignArchiveStatus::core_rejected && dest.serialize_once()==before);
-    std::cout<<"H02 authentic REV04 sealed image "<<(parent?"accepted by parent":"rejected atomically")<<std::endl;
+    else {
+        check(result==CampaignArchiveStatus::core_rejected && dest.serialize_once()==before);
+        if (residual) {
+            Campaign empty;
+            check(Engine::restore_bonds(empty,image,settings,trust)==CampaignArchiveStatus::core_rejected &&
+                empty.revision()==0 && empty.last_agenda_id()==0 && empty.usage().agenda_charge==0);
+            check(Engine::restore_bonds(dest,image,settings,trust)==CampaignArchiveStatus::core_rejected &&
+                dest.serialize_once()==before);
+        }
+    }
+    std::cout<<(residual?"H02-R1 authentic REV05":"H02 authentic REV04")<<" sealed image "<<(parent?"accepted by parent":"rejected atomically")<<std::endl;
 }
 
 // H02: real public scheduling/propagation cuts, not edited timeline bytes.
@@ -1129,6 +1143,142 @@ void activation_cut(bool parent=false) {
             check(custody && Engine::restore_bonds(restored,played,settings,custody)==ok &&
                 restored.serialize_once()==played);
             std::cout<<"H02 PASS"<<std::endl;
+        }
+    }
+}
+
+// H02-R1: a legal future direct edit can reserve the very identity
+// needed by development admission. Exercise both carriers and vital policies.
+void activation_edit_cut(bool parent=false) {
+    for (bool integrated : {false,true}) for (bool v2 : {false,true}) {
+        auto p=project_policy();
+        if (!integrated) {
+            p.organization_rules.reset(); p.production_manifest.clear();
+            p.logistics_rules.reset(); p.autonomy_rules.reset();
+        }
+        const auto profile=inventory_profile();
+        const auto catalog=integrated ? two_sessions() : corerpg::psych::initiative::Catalog{};
+        auto authority=std::make_shared<Authority>();
+        const b::CoreVitalPolicy policy=v2 ? b::CoreVitalPolicy{market,0,0,{
+            {701,12,7,97,1,"stock","stock",true,2},
+            {702,12,7,97,1,"stock","stock",false,3},
+            {703,12,7,97,1,"stock","stock",true,1}}} : vital;
+        const std::array profiles{model(1,3)};
+        const auto bind=d::binding(profiles), m=policy.binding();
+        for (unsigned scenario=0;scenario<5;++scenario) {
+            // Existing P01 V2 policy rejects dependency selectors (subsystem 0);
+            // that independent contract is not changed by H02-R1.
+            if (v2 && scenario==4) continue;
+            const bool conflict=scenario==0, p01=scenario==3;
+            Bytes manifest(pack.begin(),pack.end());
+            if (!p01) manifest.insert(manifest.end(),bind.begin(),bind.end());
+            manifest.insert(manifest.end(),m.begin(),m.end());
+            std::cout<<"H02-R1 carrier="<<integrated<<" V2="<<v2<<" scenario="<<scenario<<std::endl;
+            Campaign base,old,source,dest;
+            check(seed_inventory(base,p));
+            if (!v2) for (auto actor:{helper,learner,stranger,buyer})
+                check(base.enroll_temporal({{actor,mortality},{1,0,1000,1,true,1,{30}},0,{}},consent)==completed);
+            // Positive controls: an unrelated axis, a same-axis non-member,
+            // and the dependency selector of an unrelated pre-existing anchor.
+            if (scenario==1 || scenario==2 || scenario==4) {
+                const auto owner=scenario==2?seller:helper;
+                const auto axis=scenario==2?902U:904U;
+                check(base.enroll_temporal({{owner,axis},{1,0,1000,1,true,0,{}},0,
+                    scenario==4?TemporalDependencies{81}:TemporalDependencies{}},consent)==completed);
+            }
+            Migration migration{};
+            Campaign* original=&base;
+            if (integrated) {
+                check(old.enable_initiative(base.serialize_once(),profile,p,catalog,branch,migration,config().limits)==ok);
+                check(source.enable_adaptation(old.serialize_once(),profile,p,catalog,branch,manifest,migration,config().limits)==ok);
+                original=&source;
+            }
+            std::vector<AgendaRequest> edits;
+            auto queue=[&](EntityId owner, std::uint32_t axis, U dependency=0) {
+                auto event=physiology_fixture::effort(owner,original->last_agenda_id()+1,1,2,dependency);
+                if (!dependency) std::get<AgendaTemporalChange>(event.payload).identity={owner,axis};
+                check(original->schedule(event)==completed);
+                edits.push_back(event);
+            };
+            if (conflict || p01) for (auto owner:{helper,learner,stranger,buyer}) queue(owner,902);
+            else if (scenario==2) queue(seller,902);
+            else queue(helper,904,scenario==4?81:0);
+            check(original->now()==0 && !Engine::inspect(*original).current() &&
+                !Engine::inspect(*original).timeline.continuation());
+            const auto raw=original->serialize_once();
+            const auto cut=integrated?migration.activation_id:original->last_agenda_id();
+            b::Config settings{profile,p,catalog,branch,manifest,cut,config().limits,nullptr,nullptr,!integrated};
+            Campaign reopened;
+            const auto restore_source=[&](Campaign& target,const Bytes& bytes) {
+                return integrated ? target.restore_adaptation(bytes,profile,p,catalog,branch,manifest,migration.activation_id,config().limits)
+                                  : target.restore(bytes,profile,p,branch,config().limits);
+            };
+            check(!raw.empty() && restore_source(reopened,raw)==ok && reopened.serialize_once()==raw);
+            check(seed_inventory(dest,p));
+            const auto before=dest.serialize_once();
+            auto sentinel=std::make_shared<const b::Seal>();
+            std::shared_ptr<const b::Seal> seal=sentinel;
+            const auto result=Engine::activate(dest,raw,settings,{},authority,1,seal,&policy);
+            const std::array rows{d::Admission{helper,1,d::Origin::known,7,0,{0,0,0}}};
+            if (conflict && parent) {
+                check(result==ok && seal!=sentinel);
+                const auto prefix=dest.serialize_once();
+                pending_prefix(dest,settings,seal);
+                for (auto owner:{helper,learner,stranger,buyer}) {
+                    const std::array candidate{d::Admission{owner,1,d::Origin::known,7,0,{0,0,0}}};
+                    check(Engine::activate_development(dest,profiles,candidate)==key_conflict &&
+                          dest.serialize_once()==prefix);
+                }
+                check(Engine::activate_development(dest,profiles,{})==authorization_required &&
+                    dest.advance(1,{}).status==authorization_required && dest.serialize_once()==prefix);
+                if (v2) {
+                    Campaign legacy; check(seed_inventory(legacy,p));
+                    legacy_activation_cut(true,integrated,raw,prefix,settings,policy,authority,seal,legacy,true);
+                }
+                std::cout<<"H02-R1 parent: all four admissions blocked after restore"<<std::endl;
+                continue;
+            }
+            if (conflict) {
+                check(result==CampaignArchiveStatus::profile_incompatible && dest.serialize_once()==before && seal==sentinel);
+                if (v2) legacy_activation_cut(false,integrated,raw,{},settings,policy,authority,seal,dest,true);
+                Campaign empty;
+                check(Engine::activate(empty,raw,settings,{},authority,1,seal,&policy)==
+                    CampaignArchiveStatus::profile_incompatible && seal==sentinel &&
+                    empty.revision()==0 && empty.last_agenda_id()==0 && empty.usage().agenda_charge==0);
+                check(Engine::activate(dest,raw,settings,{},authority,1,seal,&policy)==
+                    CampaignArchiveStatus::profile_incompatible && dest.serialize_once()==before && seal==sentinel);
+                check(original->serialize_once()==raw && reopened.serialize_once()==raw);
+                // No anchor exists: execute the original edits under the
+                // original reader and preserve their genuine rejected receipts.
+                until(reopened,1);
+                for (const auto& event:edits) {
+                    const auto* receipt=Engine::inspect(reopened).timeline.find(event.key.id);
+                    check(receipt && corerpg::detail::same_request(receipt->request,event) && receipt->receipt.state==TimedState::rejected);
+                }
+                const auto clean=reopened.serialize_once();
+                if (!integrated) settings.adaptation_cut=reopened.last_agenda_id();
+                check(Engine::activate(dest,clean,settings,{},authority,1,seal,&policy)==ok && seal!=sentinel);
+                pending_prefix(dest,settings,seal);
+                check(Engine::activate_development(dest,profiles,rows)==completed);
+            } else {
+                check(result==ok && seal!=sentinel);
+                if (!p01) {
+                    pending_prefix(dest,settings,seal);
+                    check(Engine::activate_development(dest,profiles,rows)==completed);
+                } else check(!Engine::inspect(dest).development_pending);
+                until(dest,1);
+            }
+            for (const auto& event:edits) {
+                const auto* receipt=Engine::inspect(dest).timeline.find(event.key.id);
+                check(receipt && corerpg::detail::same_request(receipt->request,event) &&
+                    receipt->receipt.state==(conflict||p01?TimedState::rejected:TimedState::accepted));
+            }
+            Bytes played;
+            const auto custody=Engine::checkpoint(dest,played);
+            Campaign restored;
+            check(custody && Engine::restore_bonds(restored,played,settings,custody)==ok &&
+                restored.serialize_once()==played);
+            std::cout<<"H02-R1 PASS"<<std::endl;
         }
     }
 }
@@ -1353,6 +1503,8 @@ void staffing_privacy() {
 }
 int main(int argc,char** argv) {
     try {
+        if(argc==2 && std::string_view(argv[1])=="h02-r1-parent") { activation_edit_cut(true); return 0; }
+        if(argc==2 && std::string_view(argv[1])=="h02-r1") { activation_edit_cut(); return 0; }
         if(argc==2 && std::string_view(argv[1])=="h02-parent") { activation_cut(true); return 0; }
         if(argc==2 && std::string_view(argv[1])=="h02") { activation_cut(); return 0; }
         if(argc==3 && std::string_view(argv[1])=="write-parent-h01-r1") {
@@ -1366,7 +1518,7 @@ int main(int argc,char** argv) {
             for (bool integrated : {false,true}) boundary(integrated,true,argv[2],true);
             return 0;
         }
-        if(argc==1) activation_cut();
+        if(argc==1) { activation_cut(); activation_edit_cut(); }
         arithmetic(); runtime(argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{}); integration(); domain_lifecycle();
         for (bool integrated : {false,true}) for (bool v2 : {false,true})
             boundary(integrated,v2,argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{});

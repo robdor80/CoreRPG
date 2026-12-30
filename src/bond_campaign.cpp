@@ -462,9 +462,11 @@ Status Root::activate(Campaign& dest, View original, const Config& cfg, std::spa
         // CRPGDEV seals freeze the prefix until activation. Reject a cut
         // requiring work that the prefix cannot perform, before minting the
         // seal or swapping either destination or report. P01-only is unchanged.
-        if (vital && development::bound_manifest(cfg.manifest, vital->binding().size()) &&
-            !c.root->development_activation_cut())
-            return Status::profile_incompatible;
+        if (vital) {
+            const auto profiles = development::bound_profiles(cfg.manifest, vital->binding().size());
+            if (!profiles.empty() && !c.root->development_activation_cut(profiles, *authority))
+                return Status::profile_incompatible;
+        }
         // These three encodings have disjoint lifetimes. Keep the validated
         // source untouched and recycle the comparison buffer for the prefix
         // and migration. Inherited pairs can still require a larger frame.
@@ -741,11 +743,13 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                 ++cursor;
             }
         } else {
-            r.development_pending = r.seal->vital &&
-                development::bound_manifest(cfg.manifest, r.seal->vital->binding().size());
+            const auto profiles = r.seal->vital ?
+                development::bound_profiles(cfg.manifest, r.seal->vital->binding().size()) :
+                std::vector<development::Profile>{};
+            r.development_pending = !profiles.empty();
             // Older callers may have sealed an incompatible prefix. Even
             // authenticated custody cannot make it a completable activation.
-            require(!r.development_pending || r.development_activation_cut());
+            require(!r.development_pending || r.development_activation_cut(profiles, *r.seal->authority));
         }
         require(r.seal->authority->available(cfg.lineage));
         dest.root.swap(copy.root);

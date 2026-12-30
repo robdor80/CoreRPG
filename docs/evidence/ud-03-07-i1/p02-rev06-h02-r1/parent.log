@@ -1,0 +1,38 @@
+H02-R1 carrier=0 V2=0 scenario=0
+H02-R1 parent: all four admissions blocked after restore
+H02-R1 carrier=0 V2=0 scenario=1
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=2
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=3
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=4
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=0
+H02-R1 authentic REV05 sealed image accepted by parent
+H02-R1 parent: all four admissions blocked after restore
+H02-R1 carrier=0 V2=1 scenario=1
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=2
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=3
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=0
+H02-R1 parent: all four admissions blocked after restore
+H02-R1 carrier=1 V2=0 scenario=1
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=2
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=3
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=4
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=0
+H02-R1 authentic REV05 sealed image accepted by parent
+H02-R1 parent: all four admissions blocked after restore
+H02-R1 carrier=1 V2=1 scenario=1
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=2
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=3
+H02-R1 PASS

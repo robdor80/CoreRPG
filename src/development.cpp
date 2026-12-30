@@ -103,6 +103,10 @@ const development::AxisRule* axis_for(const development::Profile& p, std::uint32
     const auto at = std::ranges::find(p.axes, subsystem, &development::AxisRule::subsystem);
     return at == p.axes.end() ? nullptr : &*at;
 }
+const AgendaTemporalChange* direct_edit(const AgendaRequest& request) noexcept {
+    const auto* edit = std::get_if<AgendaTemporalChange>(&request.payload);
+    return edit && !edit->dependency ? edit : nullptr;
+}
 U deadline(const TemporalAnchor& a) noexcept {
     return development::safe_until(a.definition.value, a.definition.rule.rate, a.definition.rule.maximum, a.tick);
 }
@@ -164,16 +168,36 @@ bool Root::development_allows_admission(const development::State& dev, U additio
         return tick != UINT64_MAX && dev.covers(tick + 1, additions);
     return dev.covers(tick, additions);
 }
-bool Root::development_activation_cut() const noexcept {
-    return preparing.expired() && !pending_choice && !vital_due() && !current() &&
-        !timeline.advancing_ && !timeline.state_.continuation &&
-        (timeline.queue_.empty() || timeline.queue_.front().due > timeline.now());
+bool Root::development_activation_cut(std::span<const development::Profile> profiles,
+                                      const bonds::Authority& authority) const noexcept {
+    if (!preparing.expired() || pending_choice || vital_due() || current() ||
+        timeline.advancing_ || timeline.state_.continuation ||
+        (!timeline.queue_.empty() && timeline.queue_.front().due <= timeline.now()))
+        return false;
+    // The seal precedes individual admissions, so reserve the bound axes of
+    // every potential living member of the corresponding type, including
+    // unknown chronology. An ordinary edit already queued for one of those
+    // identities cannot acquire development's admission-time credentials.
+    // Do not guess individual permissions or consume/ignore pending work.
+    for (const auto& [id, record] : timeline.pending_) {
+        (void)id;
+        const auto* edit = direct_edit(record.request);
+        if (!edit) continue;
+        const auto owner = typed::TypedState::entity(world, edit->identity.owner);
+        if (!owner || owner->lifecycle == typed::Lifecycle::deceased ||
+            !authority.member(edit->identity.owner, owner->type))
+            continue;
+        if (std::ranges::any_of(profiles, [&](const auto& p) {
+                return owner->type.value() == p.type && axis_for(p, edit->identity.subsystem);
+            }))
+            return false;
+    }
+    return true;
 }
 TimelineStatus Root::activate_development(Campaign& campaign, std::span<const development::Profile> profiles,
                                           std::span<const development::Admission> rows) {
     auto* r = campaign.root.get();
     if (!r || !r->seal || !r->seal->vital || !r->development_pending || r->development_state ||
-        !r->development_activation_cut() ||
         r->timeline.now() != r->seal->tick || r->world.revision() != r->seal->revision ||
         r->timeline.last_id_ != r->seal->migration.activation_id ||
         !r->seal->authority->available(r->seal->lineage) || rows.empty())
@@ -185,6 +209,8 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
             r->adaptation ? View(*r->adaptation) : View{};
         if (bound.empty() || manifest.size() < bound.size() + mortality.size() ||
             !std::ranges::equal(manifest.subspan(manifest.size()-mortality.size()-bound.size(), bound.size()), bound))
+            return authorization_required;
+        if (!r->development_activation_cut(profiles, *r->seal->authority))
             return authorization_required;
         auto state = std::make_unique<development::State>();
         state->profiles.assign(profiles.begin(), profiles.end());
@@ -202,7 +228,7 @@ TimelineStatus Root::activate_development(Campaign& campaign, std::span<const de
         staged.state_.development_charge = overhead;
         std::set<TemporalIdentity> pending_edits;
         for (const auto& [id, record] : staged.pending_)
-            if (const auto* edit = std::get_if<AgendaTemporalChange>(&record.request.payload); edit && !edit->dependency)
+            if (const auto* edit = direct_edit(record.request))
                 pending_edits.insert(edit->identity);
         EntityId previous;
         for (const auto& a : rows) {
@@ -534,15 +560,19 @@ Bytes admissions(const State& state) {
     return out;
 }
 bool wrapped(View v) noexcept {return v.size()>=magic.size() && std::ranges::equal(v.first(magic.size()),magic);}
-bool bound_manifest(View v, std::size_t mortality_size) {
-    if(mortality_size>v.size())return false;
+std::vector<Profile> bound_profiles(View v, std::size_t mortality_size) {
+    if(mortality_size>v.size())return {};
     v=v.first(v.size()-mortality_size);
     for(auto at=std::ranges::search(v,profile_magic); !at.empty(); at=std::ranges::search(v,profile_magic)) {
         auto offset=static_cast<std::size_t>(at.begin()-v.begin());
-        if(!parse_binding(v.subspan(offset)).empty())return true;
+        auto profiles=parse_binding(v.subspan(offset));
+        if(!profiles.empty())return profiles;
         v=v.subspan(offset+1);
     }
-    return false;
+    return {};
+}
+bool bound_manifest(View v, std::size_t mortality_size) {
+    return !bound_profiles(v, mortality_size).empty();
 }
 Bytes pack(Bytes inner,const State& state,U limit) {
     auto bind=binding(state.profiles);
