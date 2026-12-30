@@ -1,0 +1,9 @@
+h03-r1 PASS
+runtime PASS
+write PASS
+recovery PASS
+oracle PASS
+core PASS
+core-recovery PASS
+core-oracle PASS
+Existing regression images identical and byte checks PASS

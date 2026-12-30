@@ -1,0 +1,9 @@
+REV-04 domain_terminal_active: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 domain_terminal_inactive: PASS (queue=1, exact charge, replay, confirmed negative)
+Core-owned domain vital sources: PASS
+REV-04 standalone_terminal_active: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 standalone_terminal_inactive: PASS (queue=1, exact charge, replay, confirmed negative)
+Independent Core-owned vital carrier: PASS
+p015_h1_active: PASS (origin 17, queued 8, grant 7, claim 5)
+p015_h1_inactive: PASS (origin 15, queued 8, grant 7, claim 5)
+Core-owned terminal temporal source: PASS

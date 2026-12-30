@@ -1604,9 +1604,133 @@ void staffing_privacy(bool competing=false, bool parent=false, const std::filesy
     }
 }
 
+// Unlike REV-07's already-supervised fixture, the selected outcome itself
+// differs. Each pair changes only one private admission; DVP stays active.
+void coverage_privacy_differential(bool parent=false) {
+    namespace cf=continuity_fixture;
+    using Op=org::Operation;
+    for (bool emergency:{false,true}) {
+        auto p=project_policy();
+        auto& seat=p.organization_rules->posts.front();
+        auto& c=p.organization_rules->continuity.front();
+        seat.candidates={learner};
+        c.provisional_qualification=emergency?cf::provisional:0;
+        c.emergency_supervisor=emergency?cf::reserve_supervisor:EntityId{};
+        c.emergency_ticks=emergency?2:0;
+        c.supervised_action=emergency?6:0;
+        c.secondary_post={};
+        c.minimum_qualified=1;
+        c.automatic=false;
+        const EntityId protected_owner=emergency?cf::reserve_supervisor:learner;
+        const auto profile=inventory_profile();
+        const auto catalog=two_sessions();
+        auto authority=std::make_shared<Authority>();
+        authority->institutional=true;
+        const b::CoreVitalPolicy policy{market,0,0,{
+            {701,12,7,97,1,"stock","stock",true,2},
+            {702,12,7,97,1,"stock","stock",false,3},
+            {703,12,7,97,1,"stock","stock",true,1}}};
+        std::array profiles{model(1,3)};
+        profiles.front().gates={{seat.action,0,2}};
+        Bytes manifest(pack.begin(),pack.end());
+        const auto bind=d::binding(profiles), m=policy.binding();
+        manifest.insert(manifest.end(),bind.begin(),bind.end());
+        manifest.insert(manifest.end(),m.begin(),m.end());
+        Campaign base,old,source;
+        check(seed_inventory(base,p));
+        const std::array actors{helper,learner,cf::reserve_supervisor};
+        std::map<EntityId,U> evidence;
+        for (auto actor:actors) {
+            auto event=personal_fixture::gift(base.last_agenda_id()+1,1,1,actor,false);
+            if (actor==helper) {event.actor=seller;std::get<AgendaTransfer>(event.payload).source=seller;}
+            std::get<AgendaTransfer>(event.payload).provenance=97;
+            check(base.schedule(event)==completed);
+            evidence.emplace(actor,event.key.id);
+        }
+        until(base,1);
+        Migration migration{};
+        check(old.enable_initiative(base.serialize_once(),profile,p,catalog,branch,migration,config().limits)==ok);
+        check(source.enable_adaptation(old.serialize_once(),profile,p,catalog,branch,manifest,migration,config().limits)==ok);
+        b::Config settings{profile,p,catalog,branch,manifest,migration.activation_id,config().limits};
+        Campaign sealed;
+        std::shared_ptr<const b::Seal> seal;
+        check(Engine::activate(sealed,source.serialize_once(),settings,{},authority,1,seal,&policy)==ok);
+        const auto prefix=sealed.serialize_once();
+        for (bool has_row:{false,true}) {
+            Campaign world;
+            check(Engine::restore_bonds(world,prefix,settings,seal)==ok);
+            std::vector<d::Admission> rows;
+            for (auto actor:actors) {
+                if (actor==protected_owner && !has_row) continue;
+                // At tick 5 only this owner's maturity reaches 21.
+                rows.push_back({actor,1,d::Origin::known,7,0,{30,actor==protected_owner?9:0,0}});
+            }
+            check(Engine::activate_development(world,profiles,rows)==completed);
+            for (auto actor:actors) {
+                cf::queue(world,2,buyer,{Op::affiliate,cf::workshop_unit,actor,{},0,0,1});
+                const auto assessment=cf::queue(world,2,buyer,{Op::assess,cf::workshop_unit,actor,{},evidence.at(actor),0,8});
+                cf::queue(world,2,buyer,{Op::certify,cf::workshop_unit,actor,{},assessment,0,
+                    emergency && actor==learner?cf::provisional:cf::qualification});
+            }
+            cf::queue(world,3,buyer,{Op::appoint,cf::lead_post,helper,{},0,0,0,{3,20}});
+            cf::queue(world,3,buyer,{Op::review,cf::lead_post,{},{},0,0,0,{3,20}});
+            until(world,3);
+            // The configured alternative matters even while the titular
+            // covers the seat. The unrelated stranger must never block it.
+            auto initial=world.coverage(buyer,cf::lead_post);
+            check(initial && initial->on_duty==helper);
+            authority->denied_owner=protected_owner;
+            check(world.coverage(buyer,cf::lead_post).has_value()==parent);
+            authority->denied_owner={};
+
+            cf::queue(world,5,helper,{Op::absence,cf::workshop_unit,helper,{},0,0,9,{5,10}});
+            const auto review=cf::queue(world,5,buyer,{Op::review,cf::lead_post,{},{},0,0,0,{5,20}});
+            until(world,5);
+            check(world.organization_result(buyer,review)==TimedState::accepted);
+            const auto visible=world.coverage(buyer,cf::lead_post);
+            check(visible && visible->titular==helper && visible->required);
+            check(visible->on_duty==(has_row?EntityId{}:learner));
+            if (!has_row && emergency)
+                check(visible->mode==org::CoverageMode::supervised && visible->supervisor==cf::reserve_supervisor);
+
+            Bytes image;
+            const auto proof=Engine::checkpoint(world,image);
+            check(proof && !image.empty());
+            const auto check_denied=[&] {
+                const auto denied=world.coverage(buyer,cf::lead_post);
+                check(denied.has_value()==(parent && has_row));
+                if (denied) check(!denied->on_duty.is_valid());
+                check(world.organization_result(buyer,review)==TimedState::accepted);
+                check(world.serialize_once()==image);
+            };
+            authority->denied_owner=protected_owner;
+            check_denied();
+            check(Engine::restore_bonds(world,image,settings,proof)==ok);
+            check_denied();
+            authority->denied_owner=stranger;
+            auto recovered=world.coverage(buyer,cf::lead_post);
+            check(recovered && recovered->on_duty==visible->on_duty &&
+                  recovered->mode==visible->mode && recovered->substitution==visible->substitution);
+            authority->denied_owner={};
+            recovered=world.coverage(buyer,cf::lead_post);
+            check(recovered && recovered->on_duty==visible->on_duty &&
+                  recovered->mode==visible->mode && recovered->substitution==visible->substitution);
+            check(world.serialize_once()==image);
+            std::cout<<"H03-R1 "<<(emergency?"supervisor":"candidate")
+                     <<" profile="<<has_row<<" selected="<<!has_row
+                     <<" revoked="<<(parent && has_row?"visible":"hidden")
+                     <<" restored; unrelated/regrant OK; review accepted\n";
+        }
+    }
+}
+
 }
 int main(int argc,char** argv) {
     try {
+        if(argc==2 && (std::string_view(argv[1])=="h03-r1" || std::string_view(argv[1])=="h03-r1-parent")) {
+            coverage_privacy_differential(std::string_view(argv[1])=="h03-r1-parent");
+            return 0;
+        }
         if((argc==2 || argc==3) && (std::string_view(argv[1])=="h03" || std::string_view(argv[1])=="h03-parent")) {
             const bool parent=std::string_view(argv[1])=="h03-parent";
             staffing_privacy(true,parent,argc==3 ? std::filesystem::path(argv[2]) : std::filesystem::path{});
@@ -1633,7 +1757,7 @@ int main(int argc,char** argv) {
         for (bool integrated : {false,true}) for (bool v2 : {false,true})
             boundary(integrated,v2,argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{});
         staffing_privacy();
-        if(argc==1) staffing_privacy(true);
+        if(argc==1) { staffing_privacy(true); coverage_privacy_differential(); }
         historical_frontier(std::filesystem::path(CORERPG_SOURCE_DIR)/"docs/evidence/ud-03-07-i1/p02-rev04-h01/parent");
         std::cout << "Development arithmetic, runtime, persistence and lifecycle: PASS\n";
     }

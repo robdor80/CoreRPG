@@ -1242,8 +1242,15 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
     // the assignee and the supervisor are both readable.
     if (!root->development_read_allowed(principal, titular.person) ||
         !root->development_read_allowed(principal, assignment.person)) return {};
-    // The supervisor's capability can determine whether coverage exists.
-    // Check the assigned act before projecting the availability result.
+    // Selection may itself depend on private eligibility. Authorize the
+    // policy's possible alternatives even when no replacement was selected.
+    const auto *policy = continuity_for(rules, seat);
+    if (root->development_state &&
+        ((policy && !root->development_read_allowed(principal, policy->emergency_supervisor)) ||
+         !std::ranges::all_of(p->candidates, [&](EntityId candidate) {
+             return root->development_read_allowed(principal, candidate);
+         }))) return {};
+    // Preserve the check on the actual assignment's supervisor as well.
     if (const auto* emergency = accepted(root->timeline, assignment.event, Op::emergency_coverage);
         emergency && !root->development_read_allowed(principal, emergency->target)) return {};
     const bool present = during(assignment.window, now()) &&
@@ -1260,13 +1267,11 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
     if (const auto *emergency = accepted(root->timeline, result.substitution, Op::emergency_coverage)) {
         result.mode = CoverageMode::supervised;
         result.supervisor = emergency->target;
-        const auto &policy = *continuity_for(rules, seat);
-        result.restricted_action = policy.supervised_action;
-        result.authorized_qualification = policy.provisional_qualification;
+        result.restricted_action = policy->supervised_action;
+        result.authorized_qualification = policy->provisional_qualification;
     } else if (accepted(root->timeline, result.substitution, Op::redeploy_staff))
         result.mode = CoverageMode::redeployed;
     else if (!present && result.required && get(ledger.contingencies, seat)) result.mode = CoverageMode::degraded;
-    const auto *policy = continuity_for(rules, seat);
     if (present && policy && (principal == assignment.person || root->has_organization_authority(
             root->block(), ledger, principal, p->unit, OrgPermission::staffing, 0, now(), assignment.person))) {
         const auto file = candidate_evidence(*root, *p, *policy, assignment.person, now());

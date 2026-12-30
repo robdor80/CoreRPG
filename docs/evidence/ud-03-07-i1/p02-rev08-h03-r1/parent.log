@@ -1,0 +1,4 @@
+H03-R1 candidate profile=0 selected=1 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 candidate profile=1 selected=0 revoked=visible restored; unrelated/regrant OK; review accepted
+H03-R1 supervisor profile=0 selected=1 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 supervisor profile=1 selected=0 revoked=visible restored; unrelated/regrant OK; review accepted
