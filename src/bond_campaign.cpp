@@ -705,25 +705,27 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                 std::ranges::max(cfg.initiatives.rules, {}, &initiative::Rule::window).window;
         }
         auto data = r.decode(image, cfg.profile, cfg.limits, cfg.publication, cfg.catalog);
-        auto b = r.rebuild(cfg.policy, cfg.lineage, data, dest.root ? &dest.root->block() : nullptr);
+        // Temporary replay context, indexed by post-seal terminal ordinal.
+        // Pointers borrow the immutable journal during this restore only.
+        std::vector<const AgendaRecord*> vital_prefixes;
+        if (dev) {
+            require(r.seal->terminals <= r.timeline.event_ids_.size());
+            vital_prefixes.reserve(r.timeline.event_ids_.size() - r.seal->terminals + 1);
+        }
+        auto b = r.rebuild(cfg.policy, cfg.lineage, data, dest.root ? &dest.root->block() : nullptr,
+                           dev ? &vital_prefixes : nullptr);
         r.verify_bond_image(*b, image);
         Campaign::attach(r, std::move(b));
         if (dev) {
-            require(r.restore_development(dev->state));
+            require(r.restore_development(dev->state, vital_prefixes));
             r.development_state = std::make_unique<development::State>(std::move(dev->state));
             // A paused H1 control can own the last exact tick of its
             // dying subject. No other live coordinate may lose its margin.
-            if (!r.development_allows_tick(r.timeline.now())) {
-                const auto* proof = r.vital_pending();
-                require(proof && proof->request.key.due + 1 == r.timeline.now());
-                const auto origin = r.vital_origin(*proof);
-                require(origin && r.development_allows_origin(proof->request.key.due, origin->subject, origin->cause == 1));
-            }
+            require(r.development_allows_frontier(r.development_state.get(), r.timeline.now(), r.vital_pending()));
             // At the last source tick a later priority is legal only if
             // an already confirmed source can advance the frontier.
             const auto& frontier = r.timeline.state_.frontier;
-            if (frontier && frontier->due == r.timeline.now() && frontier->priority > AgendaClass::autonomous &&
-                r.timeline.now() != UINT64_MAX && !r.development_allows_tick(r.timeline.now() + 1))
+            if (frontier && frontier->due == r.timeline.now() && r.development_state->blocks_late_key(*frontier))
                 require(r.vital_pending());
             // Even before its due tick, an authenticated origin must remain reachable.
             std::size_t cursor = r.seal->terminals;

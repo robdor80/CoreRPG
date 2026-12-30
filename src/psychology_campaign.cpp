@@ -670,13 +670,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         const auto* proof = root->vital_pending();
         const auto boundary = root->social_boundary();
         const auto allows_frontier = [&](U tick) {
-            if (root->development_allows_tick(tick)) return true;
-            // P01 control IDs retain their existing priority order. Earlier
-            // control keys at the already authenticated H1 due tick may run
-            // without spending the survivor margin or stepping past H1.
-            if (!proof || proof->request.key.due + 1 != tick) return false;
-            const auto origin = root->vital_origin(*proof);
-            return origin && root->development_allows_origin(proof->request.key.due, origin->subject, origin->cause == 1);
+            return root->development_allows_frontier(root->development_state.get(), tick, proof);
         };
         if (proof && proof->request.key.due + 1 <= horizon) {
             const AgendaKey vital_key{proof->request.key.due + 1, AgendaClass::control, t.last_id_ + 1};
@@ -722,9 +716,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             !t.queue_.empty() && t.queue_.front().due <= horizon &&
             (!boundary || t.queue_.front() <= *boundary)) {
             const auto next = t.queue_.front();
-            if (next.priority > AgendaClass::autonomous && next.due != UINT64_MAX &&
-                root->development_allows_tick(next.due) &&
-                !root->development_allows_tick(next.due + 1)) {
+            if (root->development_state->blocks_late_key(next)) {
                 // Preserve the last legal key for the direct terminal source.
                 // Later priority keys wait until an authenticated death frees
                 // the appropriate temporal headroom.

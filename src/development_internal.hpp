@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+namespace corerpg { struct AgendaKey; }
 namespace corerpg::psych::detail::development {
 using U = std::uint64_t;
 using I = std::int64_t;
@@ -81,6 +82,9 @@ struct State {
     std::set<std::pair<U, std::uint32_t>> deadlines; // axes without a sealed clock
     U unclocked{}, last_sealed_control{};
     bool covers(U tick, U additions = 0) const noexcept;
+    // At this key, consuming a later priority would take the last
+    // autonomous opportunity from an unclocked member.
+    bool blocks_late_key(AgendaKey) const noexcept;
     std::map<U, U> pending_generations;
     const Profile* profile(U) const noexcept;
 };

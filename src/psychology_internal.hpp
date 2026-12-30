@@ -286,7 +286,7 @@ struct Root {
     std::unique_ptr<development::State> development_state;
     static TimelineStatus activate_development(Campaign&, std::span<const development::Profile>,
                                                std::span<const development::Admission>);
-    bool restore_development(development::State&);
+    bool restore_development(development::State&, std::span<const AgendaRecord* const> vital_prefixes);
     bool development_reserved(TemporalIdentity) const noexcept;
     bool development_edit_allowed(const AgendaRequest&, bool execution = false) const noexcept;
     TimelineStatus schedule_development(const AgendaRequest&);
@@ -299,6 +299,8 @@ struct Root {
     bool development_allows_admission(const development::State&, U additions) const noexcept;
     bool development_allows_tick(U) const noexcept;
     bool development_allows_origin(U tick, EntityId subject, bool terminal) const noexcept;
+    bool development_origin_fits(const development::State&, U tick, EntityId subject, bool terminal) const noexcept;
+    bool development_allows_frontier(const development::State*, U tick, const AgendaRecord* proof) const noexcept;
     bool development_action_allowed(EntityId, U action) const noexcept;
     bool development_action_allowed(EntityId, U action, U tick) const noexcept;
     bool development_read_allowed(EntityId principal, EntityId owner) const noexcept;
@@ -367,7 +369,7 @@ struct Root {
     void replay_initiative(Block &, const AgendaRecord &);
     void rebuild_pending_initiatives(Block &);
     [[nodiscard]] TimelineStatus logistics_transition(const Block &, const AgendaRequest &, AgendaReceipt &, bool replay);
-    void rebuild_organization(const Block &);
+    void rebuild_organization(const Block &, std::vector<const AgendaRecord*>* vital_prefixes = nullptr);
     [[nodiscard]] std::optional<U> prepare_organization(const Block &, Organization &, bonds::Ledger &,
         const AgendaRequest &, std::optional<U> replay = {}, bool inherited = false,
         const Campaign *live = nullptr) const;
@@ -415,6 +417,8 @@ struct Root {
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View, const Block *prior);
+    std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View, const Block *prior,
+                                         std::vector<const AgendaRecord*>* vital_prefixes);
 };
 Bytes describe(const Policy &, const typed::Profile &);
 const AgendaTransfer *transfer(const AgendaRequest &) noexcept;

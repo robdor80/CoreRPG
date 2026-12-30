@@ -712,7 +712,7 @@ std::optional<U> Root::prepare_organization(const Block &b, Organization &staged
     return value;
 }
 
-void detail::Root::rebuild_organization(const Block &b) {
+void detail::Root::rebuild_organization(const Block &b, std::vector<const AgendaRecord*>* vital_prefixes) {
     if (!b.policy->organization_rules && !seal) return;
     if (b.policy->organization_rules) {
         const auto &rules = *b.policy->organization_rules;
@@ -858,6 +858,9 @@ void detail::Root::rebuild_organization(const Block &b) {
                 replay_tick = key.due;
                 if (seal->vital) {
                     const auto* proof = vital_pending_at(source_pos, ordinal - 1);
+                    // P02 recovery consumes the very same authenticated proof
+                    // (or absence) observed by P01 at this historical prefix.
+                    if (vital_prefixes) vital_prefixes->push_back(proof);
                     const auto* fact = corerpg::detail::i6::get<bonds::Fact>(&r);
                     if (proof) {
                         const auto due = proof->request.key.due + 1;
@@ -919,7 +922,9 @@ void detail::Root::rebuild_organization(const Block &b) {
     if (seal) {
         enroll_at(timeline.event_ids_.size(), world.revision(), timeline.now());
         require(next_cut == admission_cuts.size());
-        if (const auto* proof = vital_pending_at(source_pos, timeline.event_ids_.size())) {
+        const auto* proof = vital_pending_at(source_pos, timeline.event_ids_.size());
+        if (vital_prefixes) vital_prefixes->push_back(proof);
+        if (proof) {
             const auto due = proof->request.key.due + 1;
             require(timeline.now() <= due &&
                     (!timeline.state_.frontier || timeline.state_.frontier->due < due ||

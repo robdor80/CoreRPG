@@ -279,6 +279,10 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
 }
 std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data,
                                            const Block *prior) {
+    return rebuild(p, lineage, data, prior, nullptr);
+}
+std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data,
+                                           const Block *prior, std::vector<const AgendaRecord*>* vital_prefixes) {
     const bool expanded = state().profile.save_budget.storage == ArchiveStorage::autonomy;
     if ((expanded && !p.body_rules) || (p.organization_rules ? (p.organization_rules->continuity.empty() ? 1 : 2) : 0) !=
         timeline.state_.organizations ||
@@ -334,7 +338,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             b->bodies.activation = b->activation;
         if (!b->fits(state()))
             throw Status::limit_exceeded;
-        rebuild_organization(*b);
+        rebuild_organization(*b, vital_prefixes);
         rebuild_logistics(*b);
         return b;
     }
@@ -549,7 +553,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         require(slot.proposal && b->row(actor));
     Bytes scratch(0);
     b->append_to(scratch, data);
-    rebuild_organization(*b);
+    rebuild_organization(*b, vital_prefixes);
     if (seal) verify_bonds();
     return b;
 }

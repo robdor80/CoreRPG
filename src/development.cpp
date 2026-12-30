@@ -140,6 +140,10 @@ bool approve_anchor(const WorldState&, const TemporalEnrollment&) noexcept { ret
 bool development::State::covers(U tick, U additions) const noexcept {
     return deadlines.empty() || room(deadlines.begin()->first, tick, last_sealed_control, unclocked, additions);
 }
+bool development::State::blocks_late_key(AgendaKey key) const noexcept {
+    return key.priority > AgendaClass::autonomous && key.due != UINT64_MAX &&
+        covers(key.due) && !covers(key.due + 1);
+}
 std::optional<U> Root::development_control(EntityId owner) const noexcept {
     if (!seal->vital->subsystem) return {};
     const auto slot = timeline.temporal_slots_.find({owner, seal->vital->subsystem});
@@ -357,14 +361,24 @@ bool Root::development_allows_tick(U tick) const noexcept {
     return !development_state || development_state->covers(tick);
 }
 bool Root::development_allows_origin(U tick, EntityId subject, bool terminal) const noexcept {
-    if (!development_state) return true;
+    return !development_state || development_origin_fits(*development_state, tick, subject, terminal);
+}
+bool Root::development_origin_fits(const development::State& dev, U tick, EntityId subject, bool terminal) const noexcept {
     if (tick == UINT64_MAX) return false;
     // At t an independent terminal source may spend exactly its own tick:
     // D - t >= N implies D - (t + 1) >= N - 1. No other death is assumed.
     // Reversible sources do not release anything. Sealed controls already
     // fit through last_sealed_control, even in a mixed domain.
     const bool spends = terminal && !development_control(subject);
-    return development_state->covers(spends ? tick : tick + 1);
+    return dev.covers(spends ? tick : tick + 1);
+}
+bool Root::development_allows_frontier(const development::State* dev, U tick, const AgendaRecord* proof) const noexcept {
+    if (!dev || dev->covers(tick)) return true;
+    // Earlier control keys may run on an authenticated H1's due tick
+    // without borrowing the margin of another living member.
+    if (!proof || proof->request.key.due == UINT64_MAX || proof->request.key.due + 1 != tick) return false;
+    const auto origin = vital_origin(*proof);
+    return origin && development_origin_fits(*dev, proof->request.key.due, origin->subject, origin->cause == 1);
 }
 bool Root::development_action_allowed(EntityId actor, U action) const noexcept {
     return development_action_allowed(actor, action, timeline.now());
@@ -603,7 +617,7 @@ std::optional<Image> unpack(View bytes,U limit) {
 } // namespace corerpg::psych::detail::development
 
 namespace corerpg::psych::detail {
-bool Root::restore_development(development::State& dev) {
+bool Root::restore_development(development::State& dev, std::span<const AgendaRecord* const> vital_prefixes) {
     using namespace development;
     const auto bound=binding(dev.profiles);
     const auto mortality=seal->vital->binding();
@@ -641,21 +655,22 @@ bool Root::restore_development(development::State& dev) {
     }
     // Rebuild guarantees at the actual admission cuts, not from final
     // membership. Bond replay already checked the ordering and group sizes.
+    if (seal->terminals > timeline.event_ids_.size() ||
+        vital_prefixes.size() != timeline.event_ids_.size() - seal->terminals + 1) return false;
     std::size_t next_cut = 0, ordinal = 0;
     std::optional<AgendaKey> previous;
-    std::optional<U> source_tick;
-    const auto admit = [&](U tick, U added) {
+    const auto admit = [&](U tick, U added, const AgendaRecord* proof) {
         const bool late = (previous && previous->due == tick && previous->priority > AgendaClass::autonomous)
-                       || source_tick == tick;
+                       || proof;
         if ((late && tick == UINT64_MAX) || !dev.covers(tick + U(late), added)) return false;
         dev.unclocked += added;
         return true;
     };
-    const auto admissions_at = [&](std::size_t position) {
+    const auto admissions_at = [&](std::size_t position, const AgendaRecord* proof) {
         while (next_cut < admission_cuts.size() && admission_cuts[next_cut].terminals == position) {
             const auto& cut = admission_cuts[next_cut];
             if (!cut.group_count || cut.group_count > admission_cuts.size() - next_cut ||
-                !admit(cut.tick, cut.group_count)) return false;
+                !admit(cut.tick, cut.group_count, proof)) return false;
             next_cut += cut.group_count;
         }
         return true;
@@ -663,14 +678,23 @@ bool Root::restore_development(development::State& dev) {
     for(const auto id:timeline.event_ids_) {
         const auto& record=timeline.terminal_.find(id)->second;
         const auto& req=record.request;
-        if (ordinal == seal->terminals && !admit(seal->tick, 0)) return false;
-        if (!admissions_at(ordinal++)) return false;
+        if (ordinal < seal->terminals) {
+            ++ordinal;
+            previous = req.key;
+            continue;
+        }
+        const auto* proof = vital_prefixes[ordinal - seal->terminals];
+        if (ordinal == seal->terminals && !admit(seal->tick, 0, nullptr)) return false;
+        if (!admissions_at(ordinal++, proof)) return false;
+        // The global frontier is checked before consuming any terminal key,
+        // including rejected requests and keys scheduled before activation.
+        // A later edit cannot retroactively make this prefix reachable.
+        if (!development_allows_frontier(&dev, req.key.due, proof) ||
+            (domain_vital() && !proof && dev.blocks_late_key(req.key))) return false;
         previous = req.key;
         if(record.receipt.state!=TimedState::accepted || id<=seal->migration.activation_id)continue;
         if (const auto origin = vital_origin(record)) {
-            const bool spends = origin->cause == 1 && !development_control(origin->subject);
-            if (req.key.due == UINT64_MAX || !dev.covers(req.key.due + U(!spends))) return false;
-            source_tick = req.key.due;
+            if (!development_origin_fits(dev, req.key.due, origin->subject, origin->cause == 1)) return false;
         }
         if(const auto* cross=std::get_if<AgendaTemporalCrossing>(&req.payload)) {
             const auto it=reconstructed.find(cross->slot);
@@ -730,8 +754,8 @@ bool Root::restore_development(development::State& dev) {
             }
         }
     }
-    if (ordinal == seal->terminals && !admit(seal->tick, 0)) return false;
-    if (!admissions_at(ordinal) || next_cut != admission_cuts.size()) return false;
+    if (ordinal == seal->terminals && !admit(seal->tick, 0, nullptr)) return false;
+    if (!admissions_at(ordinal, vital_prefixes.back()) || next_cut != admission_cuts.size()) return false;
     U verified = 0;
     ledger.lives.each([&](U id, typed::Lifecycle life) {
         if (life != typed::Lifecycle::deceased && !development_control(EntityId{id})) ++verified;

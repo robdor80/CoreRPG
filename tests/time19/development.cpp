@@ -935,6 +935,128 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output, boo
     }
 }
 
+void historical_frontier(const std::filesystem::path& directory, bool write_parent=false) {
+    for (bool integrated : {false,true}) {
+        auto p=project_policy();
+        if (!integrated) {
+            p.organization_rules.reset(); p.production_manifest.clear();
+            p.logistics_rules.reset(); p.autonomy_rules.reset();
+        }
+        const auto profile=inventory_profile();
+        const auto catalog=integrated ? two_sessions() : corerpg::psych::initiative::Catalog{};
+        auto authority=std::make_shared<Authority>();
+        const b::CoreVitalPolicy policy{market,0,0,{
+            {701,12,7,97,1,"stock","stock",true,2},
+            {702,12,7,97,1,"stock","stock",false,3},
+            {703,12,7,97,1,"stock","stock",true,1}}};
+        auto profiles=std::array{model(1,3)};
+        profiles[0].axes[1].maximum=42;
+        profiles[0].axes[2].maximum=28;
+        Bytes manifest(pack.begin(),pack.end());
+        const auto bind=d::binding(profiles), m=policy.binding();
+        manifest.insert(manifest.end(),bind.begin(),bind.end());manifest.insert(manifest.end(),m.begin(),m.end());
+        Campaign base, old, source, c;
+        check(seed_inventory(base,p));
+        authority->first_new=Engine::inspect(base).world.entity_count()+1;
+        Migration migration{};
+        auto raw=base.serialize_once();
+        if (integrated) {
+            check(old.enable_initiative(raw,profile,p,catalog,branch,migration,config().limits)==ok);
+            check(source.enable_adaptation(old.serialize_once(),profile,p,catalog,branch,manifest,migration,config().limits)==ok);
+            raw=source.serialize_once();
+        }
+        const b::Config settings{profile,p,catalog,branch,manifest,migration.activation_id,config().limits,
+            nullptr,nullptr,!integrated};
+        std::shared_ptr<const b::Seal> seal;
+        check(Engine::activate(c,raw,settings,{},authority,1,seal,&policy)==ok);
+        const std::array rows{d::Admission{helper,1,d::Origin::known,7,0,{0,0,0}}};
+        check(Engine::activate_development(c,profiles,rows)==completed);
+        Bytes initial;
+        const auto initial_trust=Engine::checkpoint(c,initial);
+        check(bool(initial_trust));
+        const auto edits=[&](U tick) {
+            auto a=physiology_fixture::effort(helper,c.last_agenda_id()+1,tick,0,0,42);
+            std::get<AgendaTemporalChange>(a.payload).identity={helper,902};
+            auto b=physiology_fixture::effort(helper,a.key.id+1,tick,0,0,28);
+            std::get<AgendaTemporalChange>(b.payload).identity={helper,903};
+            check(c.schedule(a)==completed && c.schedule(b)==completed);
+            return std::array{a,b};
+        };
+        const auto accepted=[&](const auto& pair) {
+            for (const auto& r:pair)
+                check(Engine::inspect(c).timeline.find(r.key.id)->receipt.state==TimedState::accepted);
+        };
+        const auto reload=[&] {
+            Bytes bytes;
+            const auto trust=Engine::checkpoint(c,bytes);
+            Campaign other;
+            check(trust && Engine::restore_bonds(other,bytes,settings,trust)==ok &&
+                other.serialize_once()==bytes);
+        };
+        const auto stem=integrated?"integrated":"independent";
+        const auto image_path=directory/(std::string(stem)+".bin");
+        const auto custody_path=directory/(std::string(stem)+".custody");
+        if (write_parent) {
+            auto pair=edits(10);
+            until(c,10); accepted(pair);
+            until(c,12); reload();
+            Bytes image;
+            const auto trusted=Engine::checkpoint(c,image);
+            check(trusted && trusted->checkpoint && trusted->development_checkpoint &&
+                trusted->development_admission && trusted->admissions.empty() && trusted->direct_origins.empty());
+            Bytes custody;
+            for (const auto& digest:{*trusted->checkpoint,*trusted->development_checkpoint,
+                                      *trusted->development_admission,trusted->committed_origins})
+                custody.insert(custody.end(),digest.begin(),digest.end());
+            save(image_path,image); save(custody_path,custody);
+            std::cout<<"H01-R1 REV-02 genuine accepted double edit, checkpoint + restore PASS "<<stem<<std::endl;
+            continue;
+        }
+        // The previous writer confirmed both edits. A final image with both
+        // rates zero fits, but passing the first late key required an
+        // unavailable next source opportunity.
+        auto trusted=std::make_shared<b::Seal>(*seal);
+        const auto custody=load(custody_path);
+        check(custody.size()==4*HistoryHash{}.size());
+        auto digest=[&](std::size_t n) {
+            HistoryHash h{};
+            std::ranges::copy(std::span{custody}.subspan(n*h.size(),h.size()),h.begin());
+            return h;
+        };
+        trusted->checkpoint=digest(0);
+        trusted->development_checkpoint=digest(1);
+        trusted->development_admission=digest(2);
+        trusted->committed_origins=digest(3);
+        const auto image=load(image_path);
+        check(HistoryPersistence::hash(image)==digest(0) && digest(1)==digest(0));
+        const auto status=Engine::restore_bonds(c,image,settings,trusted);
+        std::cout<<"H01-R1 predecessor restore "<<stem<<" status="<<static_cast<unsigned>(status)<<std::endl;
+        check(status==CampaignArchiveStatus::core_rejected && c.serialize_once()==initial);
+
+        // One tick earlier both changes are valid and round-trip.
+        auto early=edits(9);
+        until(c,9); accepted(early); until(c,12); reload();
+        check(Engine::restore_bonds(c,initial,settings,initial_trust)==ok);
+        // At the exact frontier the first later key must wait. A real
+        // terminal proof at this tick makes both edits and control reachable.
+        auto late=edits(10);
+        check(c.advance(10,{}).status==limit_exceeded && c.now()==10);
+        for (const auto& r:late)
+            check(Engine::inspect(c).timeline.find(r.key.id)->receipt.state==TimedState::pending);
+        reload();
+        AgendaRequest terminal;
+        terminal.key={10,AgendaClass::autonomous,c.last_agenda_id()+1};terminal.actor=market;
+        terminal.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,703,{},learner,market,{},"stock","stock",1};
+        check(Engine::confirm_terminal(c,terminal,{}).status==completed);
+        reload();
+        until(c,10); accepted(late); reload();
+        until(c,11); reload();
+        check(Engine::inspect(c).state().entity(learner)->lifecycle==typed::Lifecycle::deceased);
+        until(c,12); reload();
+        std::cout<<"H01-R1 earlier + exact frontier with authentic proof PASS "<<stem<<std::endl;
+    }
+}
+
 void staffing_privacy() {
     namespace cf=continuity_fixture;
     auto p=project_policy();
@@ -1033,6 +1155,12 @@ void staffing_privacy() {
 }
 int main(int argc,char** argv) {
     try {
+        if(argc==3 && std::string_view(argv[1])=="write-parent-h01-r1") {
+            historical_frontier(argv[2],true); return 0;
+        }
+        if(argc==3 && std::string_view(argv[1])=="h01-r1") {
+            historical_frontier(argv[2]); return 0;
+        }
         if(argc==3 && std::string_view(argv[1])=="read") {
             runtime(argv[2],true);
             for (bool integrated : {false,true}) boundary(integrated,true,argv[2],true);
@@ -1042,6 +1170,7 @@ int main(int argc,char** argv) {
         for (bool integrated : {false,true}) for (bool v2 : {false,true})
             boundary(integrated,v2,argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{});
         staffing_privacy();
+        historical_frontier(std::filesystem::path(CORERPG_SOURCE_DIR)/"docs/evidence/ud-03-07-i1/p02-rev04-h01/parent");
         std::cout << "Development arithmetic, runtime, persistence and lifecycle: PASS\n";
     }
     catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
