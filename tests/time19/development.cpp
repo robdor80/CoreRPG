@@ -130,8 +130,11 @@ void runtime(const std::filesystem::path& output={},bool recovery=false) {
     b::Config settings{profile,p,no_initiatives,branch,manifest,0,config().limits,nullptr,nullptr,true};
     Campaign base,c;
     check(seed_inventory(base,p));
+    // Keep the biological maximum of 28. The two owners reach their
+    // own sealed control at 14. The member without a row reaches 31.
     for(auto actor:{helper,learner,stranger,buyer})
-        check(base.enroll_temporal({{actor,mortality},{actor==helper?3:1,0,1000,1,true,1,{30}},0,{}},consent)==completed);
+        check(base.enroll_temporal({{actor,mortality},{actor==helper?3:1,0,1000,1,true,1,{30}},
+            (actor==learner || actor==stranger)?17:0,{}},consent)==completed);
     std::shared_ptr<const b::Seal> seal;
     check(Engine::activate(c,base.serialize_once(),settings,{},authority,1,seal,&vital)==ok);
     pending_prefix(c,settings,seal);
@@ -331,12 +334,15 @@ void runtime(const std::filesystem::path& output={},bool recovery=false) {
     check(read(learner)->maturation==d::Exact{5,1,7});
     check(root.development_measure({learner,903},12,"biology",2)==342);
     check(!root.development_measure({learner,903},12,"unrelated",0));
-    emit("final"); // two live rows retain two ticks (13 and 14) for independent controls
-    const auto before=c.last_agenda_id(), rev=c.revision(), charge=c.usage().agenda_charge;
-    const auto stable=c.serialize_once();
-    check(c.advance(13,{}).status==limit_exceeded && c.now()==12 &&
-        c.last_agenda_id()==before && c.revision()==rev && c.usage().agenda_charge==charge);
-    check(c.serialize_once()==stable && c.advance(14,{}).status==limit_exceeded && c.serialize_once()==stable);
+    emit("final");
+    advance_pair(13); roundtrip(); advance_pair(14); roundtrip();
+    for (auto owner : {learner,stranger}) {
+        const auto frozen=read(owner);
+        check(frozen && frozen->terminal && frozen->biology==d::Exact{4,0,7});
+    }
+    advance_pair(31); roundtrip();
+    check(root.state().entity(buyer)->lifecycle==typed::Lifecycle::deceased);
+    check(read(learner)->biology==d::Exact{4,0,7});
 }
 void integration() {
     auto p=project_policy();
@@ -523,7 +529,7 @@ void domain_lifecycle() {
     check(Engine::inspect(c).read_development(market,helper)->chronology==end->chronology);
     restore();
 }
-void boundary(bool integrated, bool v2, const std::filesystem::path& output) {
+void boundary(bool integrated, bool v2, const std::filesystem::path& output, bool recovery=false) {
     auto p=project_policy();
     if (!integrated) {
         p.organization_rules.reset(); p.production_manifest.clear(); p.logistics_rules.reset(); p.autonomy_rules.reset();
@@ -532,12 +538,13 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output) {
     const auto profile=inventory_profile();
     const auto catalog=integrated ? two_sessions() : corerpg::psych::initiative::Catalog{};
     auto authority=std::make_shared<Authority>();
-    const b::CoreVitalPolicy policy=v2 ? b::CoreVitalPolicy{market,0,0,{
+    const b::CoreVitalPolicy original=v2 ? b::CoreVitalPolicy{market,0,0,{
         {701,12,7,97,1,"stock","stock",true,2},
         {702,12,7,97,1,"stock","stock",false,3},
         {703,12,7,97,1,"stock","stock",true,1}}} : vital;
     Campaign base, old, source;
     check(seed_inventory(base,p));
+    authority->first_new=Engine::inspect(base).world.entity_count()+1;
     if (!v2) for (auto actor:{helper,learner,stranger,buyer})
         check(base.enroll_temporal({{actor,mortality},{actor==helper?3:1,0,1000,1,true,1,{30}},0,{}},consent)==completed);
     // Keep an identical starting tick across the two carriers.
@@ -549,37 +556,61 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output) {
         r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,action,{},from?subject:market,from?market:subject,{},"stock","stock",1};
         return r;
     };
-    for (unsigned scenario=0;scenario<(v2?6U:3U);++scenario) {
-        std::cout << "REV02 boundary carrier=" << integrated << " V2=" << v2 << " scenario=" << scenario << std::endl;
+    // V1: exact control, -1, short secondary axis, +1, unsafe rate,
+    // and the original biological limit 28 with a control at 31.
+    constexpr std::array<U,6> sealed_edges{11,10,1000,12,1000,1000};
+    // V2: four unclocked members unless a mixed clock is specified.
+    constexpr std::array<U,16> open_edges{4,1,5,7,4,1000,4,5,6,4,7,1000,14,13,15,6};
+    for (unsigned scenario=0;scenario<(v2?open_edges.size():sealed_edges.size());++scenario) {
+        if (recovery && scenario!=6 && scenario!=9) continue;
+        std::cout << "H01 boundary carrier=" << integrated << " V2=" << v2 << " scenario=" << scenario << std::endl;
         auto profiles=models;
-        // V1 mortality at 10 -> control 11; V2 source at 0/1/3 -> next tick.
-        const U edge=v2 ? (scenario==5?1000:scenario==2?2:scenario==3?4:scenario==4?2:1) : (scenario==2?1000:scenario?10:11);
+        auto policy=original;
+        const bool mixed=v2 && scenario>=12 && scenario<=14;
+        Campaign mixed_base;
+        if (mixed) {
+            policy.subsystem=mortality; policy.threshold=30;
+            check(seed_inventory(mixed_base,p));
+            check(mixed_base.enroll_temporal({{helper,mortality},{3,0,1000,1,true,1,{30}},0,{}},consent)==completed);
+        }
+        const U edge=v2 ? open_edges[scenario] : sealed_edges[scenario];
         profiles[0].axes[0].maximum=static_cast<std::int64_t>(edge);
         profiles[1].axes[0].maximum=static_cast<std::int64_t>(edge);
-        if (!v2 && scenario==2) profiles[1].axes[2].maximum=26;
+        if (!v2 && (scenario==2 || scenario==5)) profiles[1].axes[2].maximum=scenario==2?26:28;
+        if (mixed) profiles[1].axes[0].maximum=11;
         Bytes manifest(pack.begin(),pack.end());
         const auto bind=d::binding(profiles), m=policy.binding();
         manifest.insert(manifest.end(),bind.begin(),bind.end());manifest.insert(manifest.end(),m.begin(),m.end());
         Migration migration{};
-        Bytes raw=base.serialize_once();
+        Bytes raw=mixed?mixed_base.serialize_once():base.serialize_once();
         if (integrated) {
             check(old.enable_initiative(raw,profile,p,catalog,branch,migration,config().limits)==ok);
             check(source.enable_adaptation(old.serialize_once(),profile,p,catalog,branch,manifest,migration,config().limits)==ok);
             raw=source.serialize_once();
         }
         b::Config settings{profile,p,catalog,branch,manifest,migration.activation_id,config().limits,nullptr,nullptr,!integrated};
-        std::vector<d::Admission> rows{{(v2 && scenario==1) ? stranger : helper,1,d::Origin::known,7,0,{0,0,0}}};
-        if (v2 && scenario==4) rows.push_back({stranger,2,d::Origin::known,8,0,{0,0,0}});
-        if (!v2 && scenario==2) {
+        const bool unprofiled=v2 && (scenario==1 || scenario==6 || scenario==9 || scenario==10);
+        std::vector<d::Admission> rows{{unprofiled ? stranger : helper,1,d::Origin::known,7,0,{0,0,0}}};
+        if (mixed) {
+            rows[0].profile=2;
+            rows.push_back({stranger,1,d::Origin::known,8,0,{0,0,0}});
+        }
+        if (v2 && (scenario==4 || scenario==7 || scenario==8))
+            rows.push_back({stranger,2,d::Origin::known,8,0,{0,0,0}});
+        if (!v2 && (scenario==2 || scenario==5)) {
             rows.push_back({learner,2,d::Origin::unknown,0,0,{0,0,0}});
             rows.push_back({stranger,2,d::Origin::known,8,0,{0,0,0}});
         }
         U cap{};
-        if (v2 && scenario==0) {
+        if (v2 && (scenario==0 || scenario==4 || scenario==6 || scenario==9)) {
             Campaign probe;std::shared_ptr<const b::Seal> probe_seal;
             check(Engine::activate(probe,raw,settings,{},authority,1,probe_seal,&policy)==ok);
             check(Engine::activate_development(probe,profiles,rows)==completed);
             cap=probe.usage().agenda_charge;
+            if (scenario==9) {
+                check(probe.schedule(make_request(probe,0,helper))==completed);
+                cap=probe.usage().agenda_charge;
+            }
             for (unsigned n=0;n<8;++n) raw[96+n]=static_cast<std::uint8_t>(cap>>(8*n));
             repair_crc(raw);
         }
@@ -597,96 +628,270 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output) {
             if(trust->development_admission)save(output/(name+".admission"),*trust->development_admission);
             if(trust->checkpoint)save(output/(name+".p01-checkpoint"),*trust->checkpoint);
             if(v2)save(output/(name+".origin"),trust->committed_origins);
+            if (v2 && (scenario==6 || scenario==9)) {
+                std::ofstream ids(output/(name+".direct"));
+                for (auto id : trust->direct_origins) ids<<id<<'\n';
+                check(ids.good() && trust->admissions.empty());
+            }
         };
+        if (recovery) {
+            const auto name=tag+"-origin";
+            auto trust=std::make_shared<b::Seal>(*seal);
+            auto hash=[&](const char* suffix) {
+                HistoryHash result{};
+                const auto bytes=load(output/(name+suffix));
+                check(bytes.size()==result.size());
+                std::ranges::copy(bytes,result.begin());
+                return result;
+            };
+            trust->checkpoint=hash(".p01-checkpoint");
+            trust->development_checkpoint=hash(".trust");
+            trust->development_admission=hash(".admission");
+            trust->committed_origins=hash(".origin");
+            std::ifstream ids(output/(name+".direct"));
+            check(ids.good());
+            U id{};
+            while (ids>>id) trust->direct_origins.push_back(id);
+            check(ids.eof() && trust->direct_origins.size()==U(scenario==6));
+            const auto bytes=load(output/name);
+            check(Engine::restore_bonds(c,bytes,settings,trust)==ok && c.serialize_once()==bytes);
+            check(c.advance(1,{}).status==limit_exceeded && c.serialize_once()==load(output/(tag+"-terminal")));
+            check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::deceased);
+            check(Engine::confirm_terminal(c,make_request(c,1,stranger),{}).status==completed);
+            until(c,2,1);
+            check(c.serialize_once()==load(output/(tag+"-second")));
+            std::cout<<"H01 fresh process without row, source/control and second exit PASS\n";
+            continue;
+        }
         if (scenario==0) emit("pending-activation");
         if (v2) {
             const auto direct=make_request(c,c.now(),helper);
             check(Engine::confirm_terminal(c,direct,{}).status!=completed && c.serialize_once()==prefix);
         }
         // Admission exactly at its limit is not a playable activation.
-        auto bad=rows;bad[0].initial[0]=static_cast<std::int64_t>(edge);
+        auto bad=rows;bad[0].initial[0]=profiles[rows[0].profile-1].axes[0].maximum;
         check(Engine::activate_development(c,profiles,bad)==limit_exceeded && c.serialize_once()==prefix);
+        if (scenario==1 || (!v2 && (scenario==2 || scenario==5)) || (mixed && scenario==13)) {
+            // REV-02 accepted these configurations, then blocked a legal
+            // source (V2 without a row, or V1 at 10/30). Reject before swap.
+            const auto used=c.usage().agenda_charge, last=c.last_agenda_id(), rev=c.revision();
+            check(Engine::activate_development(c,profiles,rows)==limit_exceeded);
+            check(c.serialize_once()==prefix && c.usage().agenda_charge==used &&
+                c.last_agenda_id()==last && c.revision()==rev && Engine::inspect(c).development_pending);
+            pending_prefix(c,settings,seal);
+            check(Engine::activate_development(c,profiles,rows)==limit_exceeded && c.serialize_once()==prefix);
+            continue;
+        }
         if (scenario==4 && v2) {
-            auto tied=rows;tied[0].initial[0]=1;tied[1].initial[0]=1;
-            check(Engine::activate_development(c,profiles,tied)==limit_exceeded && c.serialize_once()==prefix);
+            for (auto used : {1,2,3}) {
+                auto tied=rows;tied[0].initial[0]=used;tied[1].initial[0]=used;
+                check(Engine::activate_development(c,profiles,tied)==limit_exceeded && c.serialize_once()==prefix);
+            }
         }
         check(Engine::activate_development(c,profiles,rows)==completed);
-        if (cap) check(c.usage().agenda_charge==cap);
+        if (cap && scenario!=9) check(c.usage().agenda_charge==cap);
         auto roundtrip=[&](Campaign& target) {
             Bytes bytes; auto trust=Engine::checkpoint(target,bytes);
             check(trust && Engine::restore_bonds(target,bytes,settings,trust)==ok && target.serialize_once()==bytes);
         };
         roundtrip(c);
+        if (scenario==0) {
+            // A correctly re-framed checkpoint with one tick less headroom
+            // must also fail semantic replay, even with matching custody.
+            Bytes stable;
+            auto trusted=Engine::checkpoint(c,stable);
+            auto decoded=d::unpack(stable,stable.size());
+            check(trusted && decoded.has_value());
+            auto& row=decoded->state.rows.at(helper);
+            row.initial[0]=1;
+            auto& inner=decoded->inner;
+            U save_size{};
+            for (unsigned i=0;i<8;++i) save_size|=U(inner.at(24+i))<<(8*i);
+            auto& low=inner.at(224+save_size+136*row.slots[0]+20);
+            check(low==0);
+            low=1;
+            repair_crc(inner);
+            const auto short_image=d::pack(inner,decoded->state,stable.size());
+            check(short_image.size()==stable.size() && d::unpack(short_image,stable.size()));
+            auto forged=std::make_shared<b::Seal>(*trusted);
+            forged->development_checkpoint=HistoryPersistence::hash(short_image);
+            forged->development_admission=HistoryPersistence::hash(d::admissions(decoded->state));
+            if (v2) forged->checkpoint=forged->development_checkpoint;
+            check(Engine::restore_bonds(c,short_image,settings,forged)!=ok && c.serialize_once()==stable);
+        }
         if (!v2) {
-            if (scenario==2) {
-                until(c,10);roundtrip(c);until(c,11);
-                auto stable=c.serialize_once();
-                check(c.advance(12,{}).status==limit_exceeded && c.serialize_once()==stable);
+            if (scenario==4) {
+                const auto edit=change(c,1,300);
+                check(c.schedule(edit)==completed); until(c,2);
+                check(Engine::inspect(c).timeline.find(edit.key.id)->receipt.state==TimedState::rejected);
                 roundtrip(c);
-                continue;
             }
-            if (scenario) {
-                until(c,9);
-                auto stable=c.serialize_once();
-                check(c.advance(10,{}).status==limit_exceeded && c.serialize_once()==stable);
-                roundtrip(c);
-                check(c.advance(11,{}).status==limit_exceeded && c.serialize_once()==stable);
+            until(c,10); // authentic temporal source, not a synthetic death
+            check(Engine::inspect(c).vital_pending());
+            roundtrip(c); if (!scenario) emit("origin");
+            check(c.advance(11,{0,64,64,64}).status==action_limit);
+            until(c,11,1);
+            const auto death=Engine::inspect(c).read_development(market,helper);
+            check(death && death->terminal && death->chronology==d::Exact{3,2,3});
+            roundtrip(c); if (!scenario) emit("terminal");
+            until(c,31,1); roundtrip(c);
+            for (auto actor : {helper,learner,stranger,buyer})
+                check(Engine::inspect(c).state().entity(actor)->lifecycle==typed::Lifecycle::deceased);
+            continue;
+        }
+        if (scenario==6 || scenario==9) {
+            // Same helper/stranger as the failing REV-02 example. Neither
+            // direct nor scheduled sources need the other subject to die.
+            const auto request=make_request(c,0,helper);
+            if (scenario==6) {
+                check(Engine::confirm_terminal(c,request,{}).status==completed);
             } else {
-                until(c,10); // authentic temporal source, not a synthetic death
-                check(Engine::inspect(c).vital_pending());
-                roundtrip(c);emit("origin");
-                check(c.advance(11,{0,64,64,64}).status==action_limit);
-                until(c,11,1);
-                const auto death=Engine::inspect(c).read_development(market,helper);
-                check(death && death->terminal && death->chronology==d::Exact{3,2,3});
-                roundtrip(c);emit("terminal"); until(c,12,1);
+                check(c.schedule(request)==completed && c.usage().agenda_charge==cap);
+                until(c,0);
             }
+            check(c.usage().agenda_charge==cap && Engine::inspect(c).vital_pending());
+            emit("origin"); roundtrip(c);
+            check(c.advance(1,{}).status==limit_exceeded && c.now()==1);
+            const auto& root=Engine::inspect(c);
+            check(root.state().entity(helper)->lifecycle==typed::Lifecycle::deceased &&
+                root.state().entity(stranger)->lifecycle==typed::Lifecycle::active &&
+                root.development_state->rows.size()==1 && !root.development_state->rows.contains(helper));
+            emit("terminal"); roundtrip(c);
+            check(Engine::confirm_terminal(c,make_request(c,1,stranger),{}).status==completed);
+            until(c,2,1); emit("second"); roundtrip(c);
+            check(Engine::inspect(c).read_development(market,stranger)->terminal);
+            continue;
+        }
+        if (scenario==7 || scenario==8 || scenario==15) {
+            const typed::LocalEntity first{1}, second{2};
+            const std::array<typed::EntityTarget,3> scope{helper,first,second};
+            const std::array props{typed::CompositeProperty{personal_fixture::stock,
+                typed::CompositeScalar{personal_fixture::amount(1000)}}};
+            const std::array<typed::CompositeEffect,2> effects{
+                typed::CreateEntity{first,person,typed::Lifecycle::active,props},
+                typed::CreateEntity{second,person,typed::Lifecycle::active,props}};
+            const auto add=[&](std::size_t n) {
+                const typed::CompositeTransaction tx{1,personal_fixture::campaign,103,12,helper,7,15,
+                    c.revision(),8,std::span{scope}.first(n+1),{},std::span{effects}.first(n)};
+                return c.apply(tx).status;
+            };
+            if (scenario==15) until(c,1); // later than autonomous, one key already gone
+            const auto stable=c.serialize_once();
+            const auto rev=c.revision(), last=c.last_agenda_id(), used=c.usage().agenda_charge;
+            if (scenario!=8) {
+                check(add(scenario==15?1:2)==typed::StateStatus::limit_exceeded);
+                check(c.serialize_once()==stable && c.revision()==rev && c.last_agenda_id()==last &&
+                    c.usage().agenda_charge==used && Engine::inspect(c).admission_cuts.empty());
+                roundtrip(c);
+                if (scenario==15) continue;
+            }
+            const unsigned n=scenario==7?1:2;
+            check(add(n)==typed::StateStatus::ok);
+            check(Engine::inspect(c).development_state->unclocked==4+n);
+            roundtrip(c);
+            const EntityId member{authority->first_new+n-1};
+            check(!Engine::inspect(c).development_state->rows.contains(member));
+            check(Engine::confirm_terminal(c,make_request(c,0,member),{}).status==completed);
+            roundtrip(c);
+            check(c.advance(1,{}).status==limit_exceeded);
+            check(Engine::inspect(c).state().entity(member)->lifecycle==typed::Lifecycle::deceased);
+            roundtrip(c);
+            check(Engine::confirm_terminal(c,make_request(c,1,stranger),{}).status==completed);
+            check(c.advance(2,{}).status==completed);
+            roundtrip(c);
+            continue;
+        }
+        if (scenario==10) {
+            check(c.schedule(make_request(c,1,helper,701))==completed); until(c,2); roundtrip(c);
+            check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::inactive &&
+                Engine::inspect(c).development_state->unclocked==4);
+            until(c,3);
+            const auto stable=c.serialize_once();
+            check(c.schedule(make_request(c,3,helper,702))==limit_exceeded && c.serialize_once()==stable);
+            check(Engine::confirm_terminal(c,make_request(c,3,helper),{}).status==completed);
+            roundtrip(c); until(c,4); roundtrip(c);
+            check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::deceased);
+            continue;
+        }
+        if (scenario==11) {
+            // Edit fits exactly at source tick 2. A previously admitted
+            // reversible operation must be rejected when it no longer fits.
+            const auto reversible=make_request(c,2,stranger,701);
+            check(c.schedule(reversible)==completed);
+            const auto edit=change(c,1,180);
+            check(c.schedule(edit)==completed); until(c,1);
+            check(Engine::inspect(c).timeline.find(edit.key.id)->receipt.state==TimedState::accepted);
+            roundtrip(c);
+            check(c.advance(2,{}).status==limit_exceeded && c.now()==2);
+            check(Engine::inspect(c).timeline.find(reversible.key.id)->receipt.state==TimedState::rejected &&
+                  !Engine::inspect(c).vital_pending());
+            check(Engine::confirm_terminal(c,make_request(c,2,stranger),{}).status==completed);
+            roundtrip(c); until(c,3); roundtrip(c);
+            continue;
+        }
+        if (mixed) {
+            check(Engine::inspect(c).development_state->unclocked==3);
+            until(c,10); roundtrip(c); until(c,11); roundtrip(c);
+            check(Engine::inspect(c).state().entity(helper)->lifecycle==typed::Lifecycle::deceased);
+            check(Engine::confirm_terminal(c,make_request(c,11,buyer),{}).status==completed);
+            until(c,12,1); roundtrip(c);
+            check(Engine::inspect(c).state().entity(buyer)->lifecycle==typed::Lifecycle::deceased);
             continue;
         }
         if (scenario==5) {
-            auto future=make_request(c,3,stranger);
+            // The original rate 300 would take the last key from three
+            // members. Rejection preserves the previously scheduled source.
+            const auto future=make_request(c,3,stranger);
             check(c.schedule(future)==completed);
             const auto edit=change(c,1,300);
             check(c.schedule(edit)==completed);
             until(c,2);
-            check(Engine::inspect(c).timeline.find(edit.key.id)->receipt.state==TimedState::accepted);
-            until(c,3);
-            check(Engine::inspect(c).timeline.find(future.key.id)->receipt.state==TimedState::rejected &&
-                  !Engine::inspect(c).vital_pending());
-            roundtrip(c);
-            const auto source=make_request(c,3,helper);
-            check(Engine::confirm_terminal(c,source,{}).status==completed);
-            until(c,4);roundtrip(c);
-            check(Engine::inspect(c).read_development(market,helper)->terminal);
+            check(Engine::inspect(c).timeline.find(edit.key.id)->receipt.state==TimedState::rejected);
+            roundtrip(c); until(c,3);
+            check(Engine::inspect(c).timeline.find(future.key.id)->receipt.state==TimedState::accepted);
+            roundtrip(c); until(c,4); roundtrip(c);
+            check(Engine::inspect(c).state().entity(stranger)->lifecycle==typed::Lifecycle::deceased);
             continue;
         }
         if (scenario==4) {
-            // Two coincident deadlines require two independent terminal slots.
-            // A one-tick activation was rejected above. With two ticks they
-            // can be spent in either order, without manufacturing group death.
+            // Two coincident axes and two further living members. At zero
+            // ordinary capacity each permutation can begin with any member.
             const auto stable=c.serialize_once();
             check(c.advance(1,{}).status==limit_exceeded && c.serialize_once()==stable);
-            for (auto subject:{helper,stranger}) {
-                const auto request=make_request(c,c.now(),subject);
-                check(Engine::confirm_terminal(c,request,{}).status==completed);
-                roundtrip(c);
-                const auto next=c.now()+1;
-                // The first H1 lands at the last ordinary key of the
-                // survivor. The later crossing must wait for his source.
-                const auto step=c.advance(next,{64,64,64,64});
-                check((step.status==completed || step.status==limit_exceeded) && c.now()==next &&
-                    Engine::inspect(c).state().entity(subject)->lifecycle==typed::Lifecycle::deceased);
-                roundtrip(c);
-            }
-            until(c,3);
+            Bytes first; const auto trust=Engine::checkpoint(c,first);
+            std::array order{helper,learner,stranger,buyer};
+            unsigned permutations=0;
+            do {
+                Campaign copy;
+                check(Engine::restore_bonds(copy,first,settings,trust)==ok && copy.usage().agenda_charge==cap);
+                for (auto subject:order) {
+                    const auto tick=copy.now();
+                    const auto request=make_request(copy,tick,subject);
+                    check(Engine::confirm_terminal(copy,request,{}).status==completed);
+                    roundtrip(copy);
+                    check(Engine::confirm_terminal(copy,request,{}).status==no_change);
+                    check(copy.advance(tick+1,{0,64,64,64}).status==action_limit);
+                    const auto step=copy.advance(tick+1,{64,64,64,64});
+                    const auto& root=Engine::inspect(copy);
+                    check((step.status==completed || step.status==limit_exceeded) && copy.now()==tick+1 &&
+                          root.state().entity(subject)->lifecycle==typed::Lifecycle::deceased);
+                    check(root.development_state->unclocked==3-tick);
+                    if (subject==helper || subject==stranger)
+                        check(root.development_state->rows.at(subject).death_tick==tick+1);
+                    roundtrip(copy);
+                }
+                check(copy.now()==4);
+                until(copy,5,1);
+                for (auto subject : {helper,stranger}) {
+                    const auto value=Engine::inspect(copy).read_development(market,subject);
+                    const auto due=std::ranges::find(order,subject)-order.begin()+1;
+                    check(value && value->terminal && value->chronology==d::split(due,subject==helper?3:7));
+                }
+                ++permutations;
+            } while (std::next_permutation(order.begin(),order.end()));
+            check(permutations==24);
+            std::cout<<"H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS\n";
             continue;
-        }
-        if (scenario==1) {
-            // A second subject's private axis blocks this origin, but his own
-            // authentic terminal source can still consume its guarantee.
-            const auto stable=c.serialize_once();
-            check(Engine::confirm_terminal(c,make_request(c,0,helper),{}).status==limit_exceeded);
-            check(c.schedule(make_request(c,0,helper))==limit_exceeded && c.serialize_once()==stable);
         }
         if (scenario==3) {
             check(c.schedule(make_request(c,1,helper,701))==completed);until(c,2);
@@ -706,7 +911,7 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output) {
             check(c.schedule(make_request(c,1,helper))==completed);
             until(c,1);
         } else {
-            const auto subject=scenario==1?stranger:helper;
+            const auto subject=helper;
             const auto stable=c.serialize_once();
             check(c.advance(edge,{}).status==limit_exceeded && c.now()<edge && c.serialize_once()==stable);
             const auto request=make_request(c,c.now(),subject);
@@ -719,7 +924,7 @@ void boundary(bool integrated, bool v2, const std::filesystem::path& output) {
             if(scenario==0)emit("origin");
             check(Engine::confirm_terminal(c,request,{}).status==no_change);
         }
-        const auto subject=scenario==1?stranger:helper;
+        const auto subject=helper;
         const auto due=Engine::inspect(c).vital_pending()->request.key.due+1;
         check(c.advance(due,{0,64,64,64}).status==action_limit);
         until(c,due,1);
@@ -828,7 +1033,11 @@ void staffing_privacy() {
 }
 int main(int argc,char** argv) {
     try {
-        if(argc==3 && std::string_view(argv[1])=="read") {runtime(argv[2],true); return 0;}
+        if(argc==3 && std::string_view(argv[1])=="read") {
+            runtime(argv[2],true);
+            for (bool integrated : {false,true}) boundary(integrated,true,argv[2],true);
+            return 0;
+        }
         arithmetic(); runtime(argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{}); integration(); domain_lifecycle();
         for (bool integrated : {false,true}) for (bool v2 : {false,true})
             boundary(integrated,v2,argc==3 ? std::filesystem::path(argv[2]):std::filesystem::path{});

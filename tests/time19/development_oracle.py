@@ -23,13 +23,13 @@ def crc32c(b):
 def str8(s):
     return bytes([len(s)]) + s
 
-def configuration():
+def configuration(age_max=1000, second_biology=28):
     data = b"CRPGDEV\x01" + struct.pack("<H", 2)
     for profile, denominator in ((1, 3), (2, 7)):
         data += struct.pack("<QI", profile, 1) + str8(b"person")
-        axes = [(901, 1, 1000, (), b"age"),
+        axes = [(901, 1, age_max, (), b"age"),
                 (902, 3, 1000, (2, 3, 21, 27), b"maturity"),
-                (903, 2, 1000 if profile == 1 else 28, (), b"biology")]
+                (903, 2, 1000 if profile == 1 else second_biology, (), b"biology")]
         for subsystem, rate, maximum, thresholds, unit in axes:
             data += struct.pack("<IIqqB4q", subsystem, denominator, rate, maximum,
                                 len(thresholds), *(thresholds + (0,) * (4-len(thresholds))))
@@ -146,3 +146,61 @@ for carrier,time_version in (("integrated",21),("independent",22)):
         focal_frame(stem+"-origin",time_version,origin_tick,False)
         focal_frame(stem+"-terminal",time_version,origin_tick+1,True)
 print("PASS REV02 12 raw boundary frames; custody, CRC32C, immutable admission digest and exact control tick")
+
+# H01. Build the expected journal independently, including both accepted
+# transfers, intervening maturity crossings and the two exact H1 controls.
+def receipt(before, after):
+    return bytes((1, 0, 0, 0)) + struct.pack("<QQ", before, after) + bytes(16)
+
+def transfer(number, due, subject, revision):
+    return (struct.pack("<QQQ4B", number, due, 7, 2, 2, 0, 0) + b"\x01" + bytes(15) +
+            struct.pack("<9Q3B", 12, 7, 97, 703, 0, subject, 7, 0, 1, 0, 5, 5) +
+            b"stockstock" + receipt(revision, revision+1))
+
+def control(number, due, source, subject, revision):
+    return (struct.pack("<QQQ4BI4BI4Q", number, due, 7, 0, 13, 0, 0, 40,
+                        1, 1, 3, 0, 1, 4, source, source, subject) + receipt(revision, revision+1))
+
+def crossing(number, threshold):
+    return (struct.pack("<QQQ4BIIQQQB", number, 1, 4, 3, 5, 0, 0, 1, 902,
+                        1, (1 << 63) + threshold, (1 << 63) + 3, 1) + receipt(27, 27))
+
+def unprofiled(name, version, scheduled, tick):
+    data = (root/name).read_bytes()
+    digest = hashlib.sha256(data).digest()
+    assert data[:8] == b"CRPGDVP1"
+    assert u(data,len(data)-4,4) == crc32c(data[:-4])
+    for suffix in (".trust", ".p01-checkpoint"):
+        assert digest == (root/(name+suffix)).read_bytes()
+    size, bsize, count, pending, reserved = struct.unpack_from("<QIIII",data,8)
+    binding = data[32:32+bsize]
+    assert (count,pending,reserved) == (1,0,0) and binding == configuration(4,1000)
+    row = struct.unpack_from("<QQQQQBIIIBQH3q",data,32+bsize)
+    assert row == (4,1,7,0,6 if tick==2 else 0,1,0,1,2,int(tick==2),2 if tick==2 else 0,0,0,0,0)
+    admission = binding + struct.pack("<IQQQQBIII3q",1,4,1,7,0,1,0,1,2,0,0,0)
+    assert hashlib.sha256(admission).digest() == (root/(name+".admission")).read_bytes()
+    inner = data[32+bsize+88:-4]
+    assert len(inner)==size and inner[:8]==b"CRPGTIME" and u(inner,8,4)==version
+    assert u(inner,len(inner)-4,4)==crc32c(inner[:-4]) and u(inner,32)==tick
+    assert u(inner,96) == 36+bsize+88+3*136+4*106+4*(108+165)+165*scheduled
+    assert u(inner,220,4)==3 and u(inner,224+24)==(25,26,28)[tick]
+    first = transfer(1,0,1,24)
+    second = transfer(3,1,4,26)
+    journal = first
+    if tick:
+        journal += control(2,1,1,1,25)
+    if tick==2:
+        journal += second + crossing(4,2) + crossing(5,3) + control(6,2,3,4,27)
+    assert inner[224+u(inner,24)+3*136:-4] == journal
+    direct = ([] if scheduled else [1]) + ([3] if tick==2 else [])
+    assert list(map(int,(root/(name+".direct")).read_text().split())) == direct
+    chain = bytes(32)
+    for tx in ([first,second] if tick==2 else [first]):
+        chain = hashlib.sha256(b"VIT-ORIGIN-2"+chain+tx).digest()
+    assert chain == (root/(name+".origin")).read_bytes()
+
+for carrier,version in (("independent",22),("integrated",21)):
+    for case in (6,9):
+        for tick,stage in enumerate(("origin","terminal","second")):
+            unprofiled(f"{carrier}-v2-{case}-{stage}",version,case==9,tick)
+print("PASS H01 12 raw frames, exact quotas, origin chains, direct IDs, two H1 controls and intervening journal")

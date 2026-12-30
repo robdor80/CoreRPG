@@ -1,0 +1,106 @@
+H01 boundary carrier=0 V2=0 scenario=0
+H01 boundary carrier=0 V2=0 scenario=1
+H01 boundary carrier=0 V2=0 scenario=2
+H01 boundary carrier=0 V2=0 scenario=3
+H01 boundary carrier=0 V2=0 scenario=4
+H01 boundary carrier=0 V2=0 scenario=5
+H01 boundary carrier=0 V2=1 scenario=0
+H01 boundary carrier=0 V2=1 scenario=1
+H01 boundary carrier=0 V2=1 scenario=2
+H01 boundary carrier=0 V2=1 scenario=3
+H01 boundary carrier=0 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=0 V2=1 scenario=5
+H01 boundary carrier=0 V2=1 scenario=6
+H01 boundary carrier=0 V2=1 scenario=7
+H01 boundary carrier=0 V2=1 scenario=8
+H01 boundary carrier=0 V2=1 scenario=9
+H01 boundary carrier=0 V2=1 scenario=10
+H01 boundary carrier=0 V2=1 scenario=11
+H01 boundary carrier=0 V2=1 scenario=12
+H01 boundary carrier=0 V2=1 scenario=13
+H01 boundary carrier=0 V2=1 scenario=14
+H01 boundary carrier=0 V2=1 scenario=15
+H01 boundary carrier=1 V2=0 scenario=0
+H01 boundary carrier=1 V2=0 scenario=1
+H01 boundary carrier=1 V2=0 scenario=2
+H01 boundary carrier=1 V2=0 scenario=3
+H01 boundary carrier=1 V2=0 scenario=4
+H01 boundary carrier=1 V2=0 scenario=5
+H01 boundary carrier=1 V2=1 scenario=0
+H01 boundary carrier=1 V2=1 scenario=1
+H01 boundary carrier=1 V2=1 scenario=2
+H01 boundary carrier=1 V2=1 scenario=3
+H01 boundary carrier=1 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=1 V2=1 scenario=5
+H01 boundary carrier=1 V2=1 scenario=6
+H01 boundary carrier=1 V2=1 scenario=7
+H01 boundary carrier=1 V2=1 scenario=8
+H01 boundary carrier=1 V2=1 scenario=9
+H01 boundary carrier=1 V2=1 scenario=10
+H01 boundary carrier=1 V2=1 scenario=11
+H01 boundary carrier=1 V2=1 scenario=12
+H01 boundary carrier=1 V2=1 scenario=13
+H01 boundary carrier=1 V2=1 scenario=14
+H01 boundary carrier=1 V2=1 scenario=15
+Development arithmetic, runtime, persistence and lifecycle: PASS
+H01 boundary carrier=0 V2=0 scenario=0
+H01 boundary carrier=0 V2=0 scenario=1
+H01 boundary carrier=0 V2=0 scenario=2
+H01 boundary carrier=0 V2=0 scenario=3
+H01 boundary carrier=0 V2=0 scenario=4
+H01 boundary carrier=0 V2=0 scenario=5
+H01 boundary carrier=0 V2=1 scenario=0
+H01 boundary carrier=0 V2=1 scenario=1
+H01 boundary carrier=0 V2=1 scenario=2
+H01 boundary carrier=0 V2=1 scenario=3
+H01 boundary carrier=0 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=0 V2=1 scenario=5
+H01 boundary carrier=0 V2=1 scenario=6
+H01 boundary carrier=0 V2=1 scenario=7
+H01 boundary carrier=0 V2=1 scenario=8
+H01 boundary carrier=0 V2=1 scenario=9
+H01 boundary carrier=0 V2=1 scenario=10
+H01 boundary carrier=0 V2=1 scenario=11
+H01 boundary carrier=0 V2=1 scenario=12
+H01 boundary carrier=0 V2=1 scenario=13
+H01 boundary carrier=0 V2=1 scenario=14
+H01 boundary carrier=0 V2=1 scenario=15
+H01 boundary carrier=1 V2=0 scenario=0
+H01 boundary carrier=1 V2=0 scenario=1
+H01 boundary carrier=1 V2=0 scenario=2
+H01 boundary carrier=1 V2=0 scenario=3
+H01 boundary carrier=1 V2=0 scenario=4
+H01 boundary carrier=1 V2=0 scenario=5
+H01 boundary carrier=1 V2=1 scenario=0
+H01 boundary carrier=1 V2=1 scenario=1
+H01 boundary carrier=1 V2=1 scenario=2
+H01 boundary carrier=1 V2=1 scenario=3
+H01 boundary carrier=1 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=1 V2=1 scenario=5
+H01 boundary carrier=1 V2=1 scenario=6
+H01 boundary carrier=1 V2=1 scenario=7
+H01 boundary carrier=1 V2=1 scenario=8
+H01 boundary carrier=1 V2=1 scenario=9
+H01 boundary carrier=1 V2=1 scenario=10
+H01 boundary carrier=1 V2=1 scenario=11
+H01 boundary carrier=1 V2=1 scenario=12
+H01 boundary carrier=1 V2=1 scenario=13
+H01 boundary carrier=1 V2=1 scenario=14
+H01 boundary carrier=1 V2=1 scenario=15
+Development arithmetic, runtime, persistence and lifecycle: PASS
+Development fresh-process recovery: PASS
+H01 boundary carrier=0 V2=1 scenario=6
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=0 V2=1 scenario=9
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=1 V2=1 scenario=6
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=1 V2=1 scenario=9
+H01 fresh process without row, source/control and second exit PASS
+PASS independent DVP1 layout, CRC32C, SHA256 custody, admission binding, exact rational coordinates, frozen frontier and generation
+PASS REV02 12 raw boundary frames; custody, CRC32C, immutable admission digest and exact control tick
+PASS H01 12 raw frames, exact quotas, origin chains, direct IDs, two H1 controls and intervening journal

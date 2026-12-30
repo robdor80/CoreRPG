@@ -295,6 +295,8 @@ struct Root {
     void development_rekey(TemporalIdentity, U old) noexcept;
     void development_crossing(const AgendaRecord&) noexcept;
     void development_death(EntityId, U tick, U cause) noexcept;
+    std::optional<U> development_control(EntityId) const noexcept;
+    bool development_allows_admission(const development::State&, U additions) const noexcept;
     bool development_allows_tick(U) const noexcept;
     bool development_allows_origin(U tick, EntityId subject, bool terminal) const noexcept;
     bool development_action_allowed(EntityId, U action) const noexcept;

@@ -912,6 +912,11 @@ template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
                     timeline.reserved_crossings_, cuts.size(), 0, timeline.state_.development_charge});
             }
         }
+        // Each post-seal member is a V2 domain admission without a sealed
+        // mortality clock. Validate the entire batch before publishing IDs.
+        if (development_state && !cuts.empty() &&
+            !development_allows_admission(*development_state, cuts.size()))
+            return {{typed::StateStatus::limit_exceeded, before, before}};
         const auto used = timeline.charged_bytes_ - ledger.bytes;
         if (!fits_bonds(l, used + timeline.reserved_crossings_, timeline.last_id_,
                         candidate.revision()))
@@ -922,6 +927,7 @@ template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
         world.swap_state(candidate);
         timeline.charged_bytes_ = used + l.bytes;
         ledger = std::move(l);
+        if (development_state) development_state->unclocked += cuts.size();
         for (const auto& cut : cuts) admission_cuts.push_back(cut);
         return result;
     } catch (const std::bad_alloc&) {

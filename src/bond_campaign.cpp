@@ -719,6 +719,12 @@ Status Root::restore_bonds(Campaign& dest, View image, const Config& cfg,
                 const auto origin = r.vital_origin(*proof);
                 require(origin && r.development_allows_origin(proof->request.key.due, origin->subject, origin->cause == 1));
             }
+            // At the last source tick a later priority is legal only if
+            // an already confirmed source can advance the frontier.
+            const auto& frontier = r.timeline.state_.frontier;
+            if (frontier && frontier->due == r.timeline.now() && frontier->priority > AgendaClass::autonomous &&
+                r.timeline.now() != UINT64_MAX && !r.development_allows_tick(r.timeline.now() + 1))
+                require(r.vital_pending());
             // Even before its due tick, an authenticated origin must remain reachable.
             std::size_t cursor = r.seal->terminals;
             while (const auto* proof = r.vital_pending_at(cursor, r.timeline.event_ids_.size())) {

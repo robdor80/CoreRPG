@@ -76,8 +76,11 @@ inline constexpr U request_charge = 16;
 struct State {
     std::vector<Profile> profiles;
     std::map<EntityId, Row> rows;
-    std::set<std::pair<U, std::uint32_t>> deadlines;
-    U living_rows{}; // derived on activation/replay; no wire field
+    // Derived only. Sealed clocks have a fixed control, all other living
+    // members (also those without a row) need independent headroom.
+    std::set<std::pair<U, std::uint32_t>> deadlines; // axes without a sealed clock
+    U unclocked{}, last_sealed_control{};
+    bool covers(U tick, U additions = 0) const noexcept;
     std::map<U, U> pending_generations;
     const Profile* profile(U) const noexcept;
 };

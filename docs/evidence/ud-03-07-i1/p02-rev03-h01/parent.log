@@ -1,0 +1,16 @@
+REV02 boundary carrier=0 V2=0 scenario=0
+REV02 boundary carrier=0 V2=0 scenario=1
+RED: activation accepted, authentic V1 crossing blocked=1
+development invariant, line 623
+REV02 boundary carrier=0 V2=1 scenario=0
+REV02 boundary carrier=0 V2=1 scenario=1
+RED: activation accepted, helper direct rejected=1, scheduled rejected=1
+development invariant, line 623
+REV02 boundary carrier=1 V2=0 scenario=0
+REV02 boundary carrier=1 V2=0 scenario=1
+RED: activation accepted, authentic V1 crossing blocked=1
+development invariant, line 623
+REV02 boundary carrier=1 V2=1 scenario=0
+REV02 boundary carrier=1 V2=1 scenario=1
+RED: activation accepted, helper direct rejected=1, scheduled rejected=1
+development invariant, line 623
