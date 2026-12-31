@@ -6,15 +6,25 @@
 namespace corerpg::psych::detail::demography {
 // Unsigned fixed-width integral account fixture. Other kinds/validators must
 // have an audited adapter and cannot enter this private stage by default.
-struct Account { U id{}; std::string property,unit; U value{},min{},max{}; };
+struct Account { U id{}; std::string property,unit; U value{},min{},max{}; bool operator==(const Account&)const=default; };
 struct StockKey { U id{};std::string property,unit;auto operator<=>(const StockKey&)const=default; };
-struct StockRight { StockKey debit,credit;U amount{}; };
+struct StockRight { StockKey debit,credit;U amount{};bool operator==(const StockRight&)const=default; };
 class StockBook {
-    struct Row {Account account;U debit{},credit{};};
+    struct Row {Account account;U debit{},credit{};bool operator==(const Row&)const=default;};
+    struct Future {
+        StockKey credit;
+        U initial{},type{},debit_value{},count{};
+        bool operator==(const Future&)const=default;
+    };
+    std::map<Owner,Future> future_;
     std::map<StockKey,Row> rows_;
     std::map<Owner,StockRight> rights_;
 public:
-    void swap(StockBook& b) noexcept { rows_.swap(b.rows_); rights_.swap(b.rights_); }
+    void swap(StockBook& b) noexcept { rows_.swap(b.rows_); rights_.swap(b.rights_);future_.swap(b.future_); }
+    bool operator==(const StockBook&)const=default;
+    bool reserve_future(Owner,const Catalog&,const Rule&,U count);
+    bool settle_future(Owner,const Catalog&,const Rule&,U count);
+    U reserved_credit(const StockKey& k)const {return rows_.at(k).credit;}
     bool insert(Account);
     bool reserve(Owner,const StockRight&);
     bool hold(const StockKey&,U,bool credit); // dry-run on a disposable copy
@@ -38,10 +48,13 @@ class ClosedAuthority final : public bonds::Authority {
     U binding_bytes_{};
     std::vector<RateBinding> rates_;
     Hash physiology_{};
+    std::vector<CapacityGate> gates_;
 public:
     ClosedAuthority(Catalog,Lineage,U generation,std::vector<TypeBinding>,const typed::detail::State&,
                     std::span<const B> prefix,const bonds::CoreVitalPolicy&,
-                    std::vector<development::Profile> profiles={}, std::vector<RateBinding> rates={}, Hash physiology={});
+                    std::vector<development::Profile> profiles={}, std::vector<RateBinding> rates={}, Hash physiology={},
+                    std::vector<CapacityGate> gates={});
+    std::span<const CapacityGate> gates()const noexcept{return gates_;}
     const Bytes& manifest()const noexcept{return manifest_;}
     U binding_bytes()const noexcept{return binding_bytes_;}
     const Hash& physiology()const noexcept{return physiology_;}
@@ -74,6 +87,8 @@ struct Approval {
 struct ConsentRegistry {
     virtual ~ConsentRegistry()=default;
     virtual const Approval* lookup(U principal,U serial)const noexcept=0;
+    // Current right to the exact private receipt, independent of consent.
+    virtual bool read_receipt(const ProcessCommand&,const Hash&)const noexcept{return false;}
     virtual const ProcessApproval* process(U,U)const noexcept{return nullptr;}
 };
 [[nodiscard]] bool clean_cut(const TimelineSnapshot&) noexcept;
@@ -82,7 +97,12 @@ struct ConsentRegistry {
 // Use Core's actual V2 source and control on a disposable candidate. This
 // private stage is never reachable from Campaign's public API and cannot be
 // saved/restored as P03. The phase-gated production entry remains disabled.
+// Upper bounds for one closed material care session (including expiry).
+struct CareCost {
+    static constexpr U semantic=8, physical=14, work=22, revisions=2, pending=2;
+};
 class Stage {
+    friend struct ProcessProbe;
     std::unique_ptr<Campaign> core_;
     std::shared_ptr<const ClosedAuthority> authority_;
     std::shared_ptr<const ConsentRegistry> registry_;
@@ -99,6 +119,8 @@ class Stage {
     ProcessState cycle_;
     bool process_mode_{};
     bool process_authorized(const ProcessCommand&)const;
+    bool capacity(const Campaign&,U rule,W role,U person,bool completion)const;
+    bool index_attempt(ProcessState&,Budget&,const Proposal&,U attempt,U process,bool insert)const;
     bool process_roles(const Proposal&,const Balance&)const;
     bool process_care(Campaign&,Budget&,StockBook&,ProcessState&,Process&,Attempt&,const ProcessCommand&,U& completion)const;
     bool process_horizon(const Campaign&,const ProcessState&,U tick,U additional=0,U prospective=0)const;
@@ -114,6 +136,7 @@ public:
     static std::unique_ptr<Stage> open(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,
        const bonds::Config&,std::span<const Member>,Vector caps,Vector used,U authentication_bytes,
        std::shared_ptr<const ConsentRegistry> registry={});
+    const StockBook& stock()const noexcept{return stock_;}
     const Balance& balance()const noexcept{return balance_;}
     const Budget& budget()const noexcept{return budget_;}
     U now()const{return core_->now();}
@@ -132,6 +155,7 @@ public:
 
     [[nodiscard]] AdmissionDecision assess(std::span<const Proposal>)const;
     bool move(U person,U unit);
+    bool reversible(const AgendaRequest&);
     bool fatal_source(const AgendaRequest&);
     bool fatal_control(U person);
     bool ack(const AgendaRequest&)const;

@@ -1,0 +1,9 @@
+2026-12-31 Europe/Madrid | CoreRPG UD-03.07 I1.P03.3 REV-02 | Linux x86_64
+GCC 14.2.0 (Debian 14.2.0-19), C++20 -O0 -g0 -DNDEBUG -pthread
+REV-01 9e13c38dfa0b49f09bd7089990b9e5c59f31e468
+Parent counterexamples: same base archive and agenda/process/stage objects as REV-01, test patch only.
+Parent cost trace: independent diagnostic patch on original process adapter, baseline cycle 7 only.
+REV-02: local direct link with rebuilt Core translation units and private demography units.
+Optional ContentJson unavailable locally (missing jsoncons headers). No local MSVC/CMake or MSI claim.
+Tests run with CORERPG_SOURCE_DIR set to repository root. See phase report for commands.
+Legacy byte comparison uses REV-08 DEV/vital output trees. No private P03 serialization.

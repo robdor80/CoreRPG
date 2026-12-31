@@ -65,6 +65,34 @@ bool StockBook::insert(Account a){
 const Account* StockBook::account(const StockKey& k)const noexcept{
     const auto i=rows_.find(k);return i==rows_.end()?nullptr:&i->second.account;
 }
+// A potential child has no identity or account yet. Its own debit is
+// certified by the immutable template and schema. Only the service credit
+// competes with already live accounts, other processes and material care.
+bool StockBook::reserve_future(Owner owner,const Catalog& c,const Rule& rule,U count) {
+    if(rule.modality>2||!count)return true;
+    const auto* t=c.initial(rule.initial);
+    if(!owner.id||!t||t->type!=rule.output||t->properties.size()!=1||future_.contains(owner))return false;
+    const auto& x=t->properties.front();
+    const StockKey key{c.source,x.name,x.unit};
+    if(x.name!="stock"||x.scale||x.value.tag!=1||!x.value.bits||!hold(key,count,true))return false;
+    return future_.emplace(owner,Future{key,t->id,t->type,x.value.bits,count}).second;
+}
+bool StockBook::settle_future(Owner owner,const Catalog& c,const Rule& rule,U count) {
+    if(rule.modality>2)return true;
+    auto i=future_.find(owner);
+    if(i==future_.end())return !count&&std::ranges::none_of(rule.outcomes,[](const Outcome& o){return o.max!=0;});
+    auto& f=i->second;
+    const auto* t=c.initial(rule.initial);
+    if(!t||t->id!=f.initial||t->type!=f.type||t->properties.size()!=1||f.count<count)return false;
+    const auto& x=t->properties.front();
+    if(x.value.bits!=f.debit_value||f.credit!=StockKey{c.source,x.name,x.unit})return false;
+    auto& held=rows_.at(f.credit).credit;
+    if(held<f.count)return false;
+    held-=f.count-count;
+    if(count)f.count=count;
+    else future_.erase(i);
+    return true;
+}
 bool StockBook::reserve(Owner owner,const StockRight& r){
     if(!owner.kind||!owner.id||!r.amount||r.debit==r.credit||rights_.contains(owner))return false;
     auto a=rows_.find(r.debit),b=rows_.find(r.credit);
@@ -93,9 +121,9 @@ bool StockBook::edit(const StockKey& k,U value){
 }
 ClosedAuthority::ClosedAuthority(Catalog c,Lineage l,U generation,std::vector<TypeBinding> types,
     const typed::detail::State& state,std::span<const B> prefix,const bonds::CoreVitalPolicy& vital,
-    std::vector<development::Profile> profiles,std::vector<RateBinding> rates,Hash physiology)
+    std::vector<development::Profile> profiles,std::vector<RateBinding> rates,Hash physiology,std::vector<CapacityGate> gates)
     :catalog_(std::move(c)),lineage_(l),types_(std::move(types)),generation_(generation),
-     descriptor_(*state.descriptor),profiles_(std::move(profiles)),rates_(std::move(rates)),physiology_(physiology){
+     descriptor_(*state.descriptor),profiles_(std::move(profiles)),rates_(std::move(rates)),physiology_(physiology),gates_(std::move(gates)){
     const auto require=[](bool pass){if(!pass)throw std::invalid_argument("unbound demography fixture");};
     const auto block=manifest_block(catalog_);
     const auto& schema=state.profile.schema;
@@ -144,6 +172,16 @@ ClosedAuthority::ClosedAuthority(Catalog c,Lineage l,U generation,std::vector<Ty
     const bool care_bound=std::ranges::any_of(catalog_.rules,[](const Rule& r){return !r.care.empty();});
     require(care_bound==(physiology_!=Hash{}));
     if(care_bound)proof.insert(proof.end(),physiology_.begin(),physiology_.end());
+    require(gates_.empty()||care_bound);
+    if(!gates_.empty()){put(0x47415445);put(gates_.size());}
+    std::set<std::pair<U,W>> bound;
+    for(const auto& g:gates_){
+        const auto* r=catalog_.rule(g.rule);
+        require(r&&g.measure==1&&!g.key.empty()&&g.key.size()<=128&&bound.emplace(g.rule,g.role).second&&
+            (!g.role||std::ranges::find(r->roles,g.role,&Role::id)!=r->roles.end()));
+        put(g.rule);put(g.role);put(g.measure);put(static_cast<U>(g.admission));put(static_cast<U>(g.completion));
+        put(g.key.size());proof.insert(proof.end(),g.key.begin(),g.key.end());
+    }
     // Closed test pack: cohort 1 at stage 1 or identified output, person roles,
     // exact rate bindings. Unsupported care/cost routes fail closed.
     for(const auto& r:catalog_.rules){
@@ -157,15 +195,16 @@ ClosedAuthority::ClosedAuthority(Catalog c,Lineage l,U generation,std::vector<Ty
         const bool care=!r.care.empty()||!r.obligations_spec.empty()||r.obligations||r.care_max;
         if(care){
             require(r.modality%2&&r.care.size()==1&&r.obligations_spec.size()==1&&r.obligations==1&&
-                r.changes>=1&&r.resources.size()==2&&r.physical>=2&&r.semantic>=6&&r.steps>=12);
+                r.changes>=1&&r.resources.size()==2&&r.physical>=CareCost::physical&&
+                r.semantic>=CareCost::semantic&&r.steps>=CareCost::work);
             const auto& effect=r.care.front();const auto& ob=r.obligations_spec.front();
             require(effect.moment==4&&effect.role==ob.role&&effect.denominator==1&&effect.measure&&
-              ob.mandatory&&ob.activity=="care"&&ob.effective&&ob.effective<r.duration_min&&ob.delay>=ob.effective&&
+              ob.mandatory&&ob.activity=="care"&&ob.effective&&ob.effective<r.duration_min&&ob.delay>ob.effective&&
               ob.delay<=r.duration_max&&effect.delay==ob.delay&&r.care_max>=ob.delay&&
               r.resources[0].operation==2&&r.resources[1].operation==2&&
               r.resources[0].direction==1&&r.resources[1].direction==2&&
               r.resources[0].amount==1&&r.resources[1].amount==1&&r.resources[1].account==catalog_.source&&
-              r.resources[0].account!=catalog_.source&&r.resources[0].role==ob.role);
+              r.resources[0].account==0&&r.resources[0].role==ob.role);
         }
         if(r.modality%2){
             require((care||r.resources.empty())&&!r.rates.empty());
@@ -236,6 +275,13 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     std::span<const Member> members,Vector cap,Vector used,U auth,std::shared_ptr<const ConsentRegistry> registry){
     if(!core||!a||auth!=64||!cfg.independent_vital||cfg.publication||cfg.catalog||cfg.adaptation_cut||core->last_agenda_id())return {};
     const auto& root=Root::inspect(*core);const auto& cat=a->catalog();
+    // A clean agenda does not imply a clean RNG prefix. Exclude both
+    // purposes of every reachable event ID, retaining unrelated streams.
+    const auto snapshot=root.timeline.snapshot();
+    const auto& agenda=snapshot.agenda;
+    if(!agenda||agenda->entry_bytes>16*MiB)return {};
+    if(!cat.rules.empty()&&!Root::demography_streams_free(*core,process_stream_base+2,
+            process_stream_base+2*(agenda->entry_bytes/81)+1))return {};
     const bool care=std::ranges::any_of(cat.rules,[](const Rule& r){return !r.care.empty();});
     const auto authorize=care?care_authorize:vital_authorize;
     if(care){
@@ -245,10 +291,16 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
         const auto& catalog=root.policy().body_rules->catalog;
         Bytes physiology;describe_body(physiology,root.policy());
         if(catalog.size()!=1||catalog.front().measures.size()!=1||sha256(physiology)!=a->physiology())return {};
+        const auto& measure=catalog.front().measures.front();
+        for(const auto& g:a->gates()){
+            if(g.key!=measure.key||measure.rate||measure.max_rate||measure.scale||
+                g.admission<measure.minimum||g.admission>measure.maximum||
+                g.completion<measure.minimum||g.completion>measure.maximum)return {};
+        }
         for(const auto& r:cat.rules)for(const auto& x:r.care){
             if(x.measure>catalog.front().measures.size())return {};
             const auto& m=catalog.front().measures[x.measure-1];
-            if(x.cause!=m.key||m.scale||x.amount>static_cast<I>(m.maximum)-m.minimum)return {};
+            if(x.cause!=m.key||m.scale||m.rate||m.max_rate||x.amount>static_cast<I>(m.maximum)-m.minimum)return {};
         }
     }
     // Only the closed fixture subset is supported here. Arbitrary callbacks,
@@ -271,8 +323,7 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     const auto& schema=root.state().profile.schema.schema();
     if(schema.types.size()!=cat.types.size())return {};
     for(const auto& type:schema.types)if(!a->classify(type.id))return {};
-    const auto snapshot=root.timeline.snapshot();
-    if(!snapshot.agenda||core->usage().crossing_reserve||snapshot.agenda->entry_bytes>16*MiB)return {};
+    if(core->usage().crossing_reserve)return {};
     if(!root.development_state){
         if(!clean_cut(snapshot))return {};
     }else{
@@ -300,7 +351,7 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
         if(slots.size()!=snapshot.anchors.size()||!root.development_state->covers(core->now()))return {};
     }
     auto effective=caps(cat,*snapshot.agenda,core->last_agenda_id(),root.world.revision());
-    if(care){
+    if(care||(cat.features&64)){
         U debits=0,live=0;
         for(const auto& m:members)if(m.life!=3&&m.id!=cat.source){
             auto row=stock_account_for(root.state(),m.id,"stock");
@@ -391,7 +442,7 @@ namespace { Vector literal_cuts(U); }
 bool Stage::move(U person,U unit) {
     // Private membership only. The physical exit remains prepaid even
     // outside; the accrued demographic D reserve follows current membership.
-    if(cycle_.total_pending||epoch_==infinite||Root::inspect(*core_).vital_pending())return false;
+    if(cycle_.total_pending||cycle_.affected.contains(person)||epoch_==infinite||Root::inspect(*core_).vital_pending())return false;
     auto candidate=balance_;if(!candidate.move(person,unit))return false;
     const auto s=sources_.find(person),h=controls_.find(person);
     if(s==sources_.end()||h==controls_.end())return false;
@@ -404,6 +455,64 @@ bool Stage::move(U person,U unit) {
     if(!budget.reserve(op,write)||!budget.consume(op,write,{})||
        !budget.recount(candidate.counts(0)->i))return false;
     balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;++epoch_;return true;
+}
+// Ordinary, reversible vital operations always buy their own source and
+// control. Neither the physical transfer nor the held H1 budget is borrowed.
+// Only a one-subject Core source and the actual following control are exposed.
+bool Stage::reversible(const AgendaRequest& req) {
+    const auto& root=Root::inspect(*core_);
+    const auto origin=root.vital_intent(req);
+    if(!origin||(origin->cause!=2&&origin->cause!=3)||epoch_==infinite||
+       root.vital_pending()||!root.vital_eligible(*origin)||req.key.due!=now()||
+       req.key.priority!=AgendaClass::autonomous||req.key.id!=last()+1||now()>=infinite-1||
+       !req.causes.empty()||req.lifecycle||!process_horizon(*core_,cycle_,now()+1)||
+       (!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now()))return false;
+    const U person=origin->subject.value(),service=authority_->catalog().source;
+    const bool away=origin->cause==2;
+    const auto* m=balance_.member(person);
+    if(!m||m->life!=(away?1:2)||!sources_.contains(person)||!controls_.contains(person))return false;
+    try{
+        const auto subject=stock_account_for(root.state(),person,"stock");
+        const auto svc=stock_account_for(root.state(),service,"stock");
+        if(!subject||!svc)return false;
+        auto candidate=clone();if(!candidate)return false;
+        auto b=balance_;auto budget=budget_;auto stock=stock_;auto cycle=cycle_;
+        const Owner op{7,req.key.id,person};
+        auto cost=literal_cuts(2);
+        cost[Dim::source]=165;cost[Dim::control]=108;cost[Dim::agenda]=273;
+        cost[Dim::pending]=1;cost[Dim::ids]=cost[Dim::terminal]=cost[Dim::revisions]=2;
+        cost[Dim::work]=4;cost[Dim::physical]=1;cost[Dim::semantic]=controls_.at(person)[Dim::semantic];
+        if(!budget.reserve(op,cost))return false;
+        const StockRight outgoing{stock_key(*subject),stock_key(*svc),1};
+        const StockRight incoming{outgoing.credit,outgoing.debit,1};
+        if(!stock.reserve(op,away?outgoing:incoming)||!stock.spend(op))return false;
+        if(candidate->schedule(req)!=TimelineStatus::completed||
+           candidate->advance(now(),{}).status!=TimelineStatus::completed)return false;
+        const auto& next=Root::inspect(*candidate);
+        const auto* source=next.vital_pending();
+        if(!source||source->request.key!=req.key||!next.vital_origin(*source)||
+           candidate->advance(now()+1,{}).status!=TimelineStatus::completed)return false;
+        const auto* control=next.timeline.find(req.key.id+1);
+        if(!control)return false;
+        const auto* fact=corerpg::detail::i6::get<bonds::Fact>(control);
+        const auto* entity=next.state().entity(EntityId{person});
+        if(!fact||!(*fact)||control->receipt.state!=TimedState::accepted||
+           !next.verifies_vital(control->request.key,control->request.actor,**fact,false)||
+           (*fact)->cause!=origin->cause||(*fact)->evidence!=req.key.id||next.vital_pending()||
+           !entity||entity->lifecycle!=origin->target()||candidate->revision()!=revision()+2||
+           !b.reversible(person,static_cast<B>(origin->target())))return false;
+        for(U id:{person,service}){
+            const auto row=stock_account_for(next.state(),id,"stock");
+            if(!row||!stock.account(stock_key(*row))||*stock.account(stock_key(*row))!=*row)return false;
+        }
+        cost[Dim::pending]=0;
+        if(!budget.consume(op,cost,{})||
+           (away&&!process_loss(*candidate,b,budget,stock,cycle,person,req.key.id+1))||
+           !process_expire(*candidate,budget,stock,cycle,candidate->now(),{})||
+           !process_due(*candidate,b,budget,stock,cycle,candidate->now()))return false;
+        core_.swap(candidate);balance_.swap_same_catalog(b);budget_.swap(budget);
+        stock_.swap(stock);cycle_.swap(cycle);process_mode_=true;++epoch_;return true;
+    }catch(const std::bad_alloc&){return false;}catch(const std::length_error&){return false;}
 }
 bool Stage::fatal_source(const AgendaRequest& req) {
     const auto& root=Root::inspect(*core_);const auto origin=root.vital_intent(req);
@@ -442,7 +551,8 @@ bool Stage::fatal_control(U person) {
         event->request.key.due!=core_->now()+1)return false;
     auto cycle=cycle_;auto stock=stock_;
     if(process_mode_&&(!process_loss(*candidate,b,budget,stock,cycle,person,member->source+1)||
-       !process_due(*candidate,b,budget,stock,cycle,candidate->now())))return false;
+       !process_expire(*candidate,budget,stock,cycle,candidate->now(),{})||
+           !process_due(*candidate,b,budget,stock,cycle,candidate->now())))return false;
     core_.swap(candidate);balance_.swap_same_catalog(b);budget_.swap(budget);stock_.swap(stock);cycle_.swap(cycle);controls_.erase(h);return true;
 }
 bool Stage::ack(const AgendaRequest& req)const{

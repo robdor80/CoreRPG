@@ -281,7 +281,8 @@ struct Root {
                                            U cause, EntityId actor, U bytes);
     static std::optional<std::uint32_t> demography_enroll(Campaign&, const TemporalEnrollment&);
     static bool demography_rekey(Campaign&, std::uint32_t slot, U cause, std::int64_t rate, bool freeze);
-    static std::optional<U> demography_draw(Campaign&, U stream);
+    static bool demography_streams_free(const Campaign&, U first, U last) noexcept;
+    static std::optional<U> demography_draw(Campaign&, U stream, std::optional<U> previous);
 
     std::weak_ptr<const bonds::Prepared> preparing;
     std::optional<bonds::Preparation> pending_choice;

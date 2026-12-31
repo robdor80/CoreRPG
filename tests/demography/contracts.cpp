@@ -1,11 +1,19 @@
 #include "demography_stage.hpp"
 #include "fixtures/bonds.hpp"
+#include "agenda_internal.hpp"
 #include "persistence_internal.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <source_location>
 #include <stdexcept>
+namespace corerpg::psych::detail::demography {
+struct ProcessProbe {
+    static const Root& root(const Stage& s){return Root::inspect(*s.core_);}
+    static void stale(Stage& s,Wake w){s.cycle_.wakes.insert(w);}
+    static auto owners(const Stage& s){return std::pair{s.controls_,s.sources_};}
+};
+}
 namespace {
 namespace dm=corerpg::psych::detail::demography;
 using namespace dm;
@@ -160,6 +168,19 @@ void balances(){
 }
 struct Registry final : ConsentRegistry {
     std::map<std::pair<U,U>,Approval> grants;
+    bool visible=true;
+    std::map<std::pair<U,U>,std::pair<ProcessCommand,Hash>> receipts;
+    bool read_receipt(const ProcessCommand& q,const Hash& auth)const noexcept override{
+        const auto i=receipts.find({q.intent.principal,q.intent.serial});
+        return visible&&i!=receipts.end()&&i->second.first==q&&i->second.second==auth;
+    }
+    void approve(const Stage& s,const ProcessCommand& q,const Hash& auth){
+        std::vector<U> persons;
+        if(q.verb!=ProcessVerb::cancel)for(const auto& r:q.intent.roles)persons.push_back(r.person);
+        const auto key=std::pair{q.intent.principal,q.intent.serial};
+        process_grants[key]={q,persons,s.now(),s.revision(),s.epoch(),auth};
+        receipts.try_emplace(key,q,auth);
+    }
     std::map<std::pair<U,U>,ProcessApproval> process_grants;
     const ProcessApproval* process(U id,U serial)const noexcept override{
         const auto i=process_grants.find({id,serial});return i==process_grants.end()?nullptr:&i->second;
@@ -168,9 +189,226 @@ struct Registry final : ConsentRegistry {
         auto i=grants.find({id,serial});return i==grants.end()?nullptr:&i->second;
     }
 };
-void real_source(U count=2,bool proposals=false,int cycle=0){
+enum class Probe {
+    baseline,credit_zero,credit_short,credit,credit_loss,two_credit,care_credit,care_short,
+    low6,low7,low_work,low_physical,low_delay,exact_care,bad_hook,
+    fan,fan_short,fan_work,mixed,split,fan_continue,many,away,back,absent_fatal,
+    capability,waiting,high_gate,rng1,rng2,foreign,ack,stale,double_care,no_care_right
+};
+// Capture real world, streams, private ownership and all agenda receipts.
+// A rejection must leave the published root in place, even on hook failure.
+struct Image {
+    const Engine* root;
+    CampaignSnapshot world;
+    TimelineSnapshot time;
+    ProcessState cycle;
+    StockBook stock;
+    Budget budget;
+    Balance balance;
+    std::pair<std::map<U,Vector>,std::map<U,Vector>> owners;
+    U epoch;
+    explicit Image(const Stage& s):root(&ProcessProbe::root(s)),world(Persistence::capture(root->world,root->rng)),
+        time(root->timeline.snapshot()),cycle(s.processes()),stock(s.stock()),budget(s.budget()),
+        balance(s.balance()),owners(ProcessProbe::owners(s)),epoch(s.epoch()){}
+    void verify(const Stage& s,bool unchanged=true)const{
+        const auto& r=ProcessProbe::root(s);
+        if(unchanged)check(root==&r);
+        check(epoch==s.epoch());
+        check(world==Persistence::capture(r.world,r.rng)&&cycle==s.processes()&&stock==s.stock()&&
+              budget==s.budget()&&owners==ProcessProbe::owners(s));
+        for(U i:{0,1,2})check(*balance.counts(i)==*s.balance().counts(i));
+        for(U i=1;i<=world.last_entity_id;++i)check(*balance.member(i)==*s.balance().member(i));
+        const auto snap=r.timeline.snapshot();
+        check(time.now==snap.now&&time.anchors==snap.anchors&&time.frontier==snap.frontier&&
+              time.continuation==snap.continuation&&time.evolution==snap.evolution&&
+              time.development_charge==snap.development_charge&&time.development_frozen==snap.development_frozen);
+        auto records=[](const auto& a,const auto& b){
+            check(a.size()==b.size());
+            for(std::size_t n=0;n<a.size();++n)
+                check(corerpg::detail::same_request(a[n].request,b[n].request)&&a[n].receipt==b[n].receipt);
+        };
+        records(time.pending,snap.pending);records(time.terminal,snap.terminal);
+    }
+};
+template<class Reset>
+void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset reset){
+    using enum Probe;
+    const StockKey service{1,"stock","unit"};
+    auto credit_of=[&]{return stage.stock().reserved_credit(service);};
+    auto issue=[&](Stage& s,const ProcessCommand& q){
+        reg.approve(s,q,auth);return s.process(q);
+    };
+    auto propose=[](U serial,U participant=3,U rule=10){
+        return ProcessCommand{ProcessVerb::propose,{rule,1,rule==11?14U:13U,rule==11?3U:2U,7,97,{{1,0,participant}},serial}};
+    };
+    auto begin=[&](Stage& s,ProcessCommand cmd,U rate=1){
+        auto first=issue(s,cmd);check(bool(first));
+        cmd.verb=ProcessVerb::start;cmd.attempt=first->event;++cmd.intent.serial;cmd.rate=rate;
+        const auto started=issue(s,cmd);check(bool(started));return cmd;
+    };
+    auto deny=[&](Stage& s,const ProcessCommand& q){
+        const Image prefix(s);check(!issue(s,q));prefix.verify(s);
+    };
+    auto request=[](const Stage& s,U person,U kind){
+        AgendaRequest r;r.key={s.now(),AgendaClass::autonomous,s.last()+1};r.actor=EntityId{1};
+        r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,kind,{},EntityId{kind==702?1:person},
+            EntityId{kind==702?person:1},{},"stock","stock",1};
+        return r;
+    };
+    auto kill=[&](Stage& s,U person){
+        auto r=request(s,person,703);
+        check(s.fatal_source(r)&&s.ack(r)&&s.fatal_control(person)&&s.ack(r));
+        check(s.balance().member(person)->life==3&&s.balance().counts(0)->d==1);
+    };
+    if(mode==credit_zero||mode==credit_short||mode==care_short){
+        check(credit_of()==2);deny(stage,propose(1,mode==care_short?2:3));return;
+    }
+    if(mode==credit||mode==two_credit||mode==credit_loss){
+        auto cmd=propose(1);const auto first=issue(stage,cmd);
+        check(first&&credit_of()==4);
+        auto cancel=cmd;cancel.verb=ProcessVerb::cancel;cancel.attempt=first->event;cancel.intent.serial=2;
+        check(issue(stage,cancel)&&credit_of()==2);
+        check(issue(stage,propose(3))&&stage.advance_process(2)&&credit_of()==2);
+        begin(stage,propose(4));const U id=stage.last();
+        if(mode==credit_loss){
+            kill(stage,3);
+            check(credit_of()==1&&stage.processes().total_pending==0&&stage.process_row(id)->phase==ProcessPhase::resolved_none);
+            return;
+        }
+        if(mode==two_credit){begin(stage,propose(6));check(credit_of()==6);}
+        else deny(stage,propose(6));
+        check(stage.advance_process(8));
+        U births=0;
+        for(const auto& [_,p]:stage.processes().processes){check(p.count&&p.capacity==p.count);births+=p.count;}
+        check(stage.processes().total_pending==births&&credit_of()==2+births&&stage.budget().held()[Dim::credit]==births);
+        return;
+    }
+    if(mode==ack||mode==foreign){
+        const auto cmd=begin(stage,propose(1),0);
+        const auto receipt=stage.processes().dedup.at({13,2}).second;
+        const Image saved(stage);check(stage.process(cmd)==receipt);
+        reg.process_grants.clear();check(stage.process(cmd)==receipt);
+        reg.visible=false;check(!stage.process(cmd));reg.visible=true;
+        auto conflict=cmd;conflict.intent.roles[0].person=2;
+        check(!issue(stage,conflict)&&stage.process(cmd)==receipt);
+        saved.verify(stage);
+        if(mode==foreign){
+            RandomStreams reference(3505);(void)reference.stream(42).next();
+            check(ProcessProbe::root(stage).rng.find_stream(42)->state()==reference.stream(42).state());
+        }
+        return;
+    }
+    if(mode==away||mode==back||mode==absent_fatal){
+        begin(stage,propose(1));check(stage.advance_process(4));
+        auto absent=request(stage,3,701);
+        auto invalid=absent;std::get<AgendaTransfer>(invalid.payload).authority=8;
+        const Image before(stage);check(!stage.reversible(invalid));before.verify(stage);
+        check(stage.reversible(absent)&&stage.now()==5&&stage.balance().member(3)->life==2);
+        const auto& row=*stage.process_row(2);
+        check(row.generation==2&&row.continued&&row.due==8&&row.draws.size()==1);
+        deny(stage,propose(3));
+        if(mode==back){
+            check(stage.reversible(request(stage,3,702))&&stage.balance().member(3)->life==1);
+            check(stage.advance_process(8)&&stage.process_row(2)->phase==ProcessPhase::resolved_alive);
+        }else if(mode==absent_fatal){
+            check(stage.advance_process(7));kill(stage,3);
+            check(stage.process_row(2)->losses==2&&stage.advance_process(11));
+            check(stage.process_row(2)->phase==ProcessPhase::resolved_alive);
+        }else{
+            check(stage.advance_process(8)&&stage.process_row(2)->trigger==3&&
+                  stage.process_row(2)->phase==ProcessPhase::resolved_none);
+        }
+        return;
+    }
+    if(mode==many){
+        for(U i=1;i<=63;++i)begin(stage,propose(2*i-1));
+        check(stage.budget().held()[Dim::semantic]==64);
+        deny(stage,propose(127));deny(stage,propose(129));
+        kill(stage,2);
+        check(stage.last()==191&&stage.processes().affected.empty()&&stage.processes().total_pending==0);
+        return;
+    }
+    if(mode==fan||mode==fan_short||mode==fan_work||mode==mixed||mode==split||mode==fan_continue){
+        auto second=propose(3,4,11);second.intent.actor=2;second.intent.principal=13;
+        begin(stage,propose(1));
+        if(mode==fan_short||mode==fan_work){deny(stage,second);return;}
+        if(mode==mixed){
+            check(bool(issue(stage,second)));kill(stage,2);
+            check(stage.processes().attempts.at(3).cancelled&&stage.processes().affected.empty());return;
+        }
+        begin(stage,second);
+        const auto limit=sequential(stage.budget().used(),stage.budget().held());check(bool(limit));
+        auto tight=reset(mode==split?full():*limit);check(bool(tight));
+        begin(*tight,propose(1));begin(*tight,second);
+        if(mode==split){
+            check(stage.advance_process(7)&&tight->advance_process(3)&&tight->advance_process(6)&&tight->advance_process(7));
+            Image(stage).verify(*tight,false);
+            check(stage.process_row(2)->draws[0].stream!=stage.process_row(4)->draws[0].stream);
+            return;
+        }
+        check(tight->advance_process(6));
+        kill(*tight,2);
+        if(mode==fan_continue)check(tight->advance_process(10));
+        check(tight->processes().affected.empty());
+        const auto& a=*tight->process_row(2);const auto& b=*tight->process_row(4);
+        check(a.terminal+1==b.terminal&&a.losses==1&&b.losses==1);
+        if(mode==fan)check(a.terminal==7&&b.terminal==8&&tight->processes().total_pending==0);
+        return;
+    }
+    if(mode==stale){
+        auto cmd=begin(stage,propose(1));
+        cmd.verb=ProcessVerb::change;cmd.intent.serial=3;cmd.process=2;cmd.generation=1;cmd.rate=3;
+        check(bool(issue(stage,cmd)));
+        ProcessProbe::stale(stage,{7,2,1});
+        check(stage.advance_process(7)&&stage.last()==3&&stage.process_row(2)->draws.empty());
+        check(stage.advance_process(13)&&stage.last()==4&&stage.process_row(2)->draws.size()==1);
+        return;
+    }
+    if(mode==no_care_right){deny(stage,propose(1,2));return;}
+    if(mode==double_care){
+        auto first=begin(stage,propose(1,2)),second=begin(stage,propose(4,2));
+        for(auto* q:{&first,&second}){
+            q->verb=ProcessVerb::change;q->process=q->attempt+1;q->generation=1;
+            q->rate=0;q->care=true;++q->intent.serial;
+            check(bool(issue(stage,*q)));
+        }
+        check(stage.now()==5&&stage.advance_process(7)&&stage.process_row(2)->count&&stage.process_row(4)->count);
+        return;
+    }
+    if(mode==high_gate){deny(stage,propose(1,2,11));return;}
+    if(mode==waiting||mode==capability)begin(stage,propose(1,2,11));
+    if(mode==waiting){
+        check(stage.advance_process(7)&&stage.process_row(2)->trigger==3&&stage.process_row(2)->count==0);return;
+    }
+    const auto q=propose(5,2);
+    auto cmd=begin(stage,q);const U id=stage.last();
+    if(mode==exact_care){
+        auto limit=sequential(stage.budget().used(),stage.budget().held());check(bool(limit));
+        auto exact=reset(*limit);check(bool(exact));
+        auto care=begin(*exact,q);
+        care.verb=ProcessVerb::change;care.process=id;care.generation=1;care.rate=0;care.care=true;++care.intent.serial;
+        check(issue(*exact,care)&&exact->advance_process(7)&&exact->process_row(id)->count);
+        for(auto d:{Dim::physical,Dim::semantic,Dim::work,Dim::pending,Dim::revisions,Dim::ids,
+                    Dim::agenda,Dim::journal,Dim::proof,Dim::debit,Dim::credit,Dim::terminal}){
+            auto smaller=*limit;check(smaller[d]);--smaller[d];
+            auto trial=reset(smaller);if(trial)deny(*trial,q);
+        }
+    }
+    if(mode==care_credit)check(credit_of()==5);
+    cmd.verb=ProcessVerb::change;cmd.process=id;cmd.generation=1;cmd.rate=0;cmd.care=true;++cmd.intent.serial;
+    if(mode==bad_hook){deny(stage,cmd);check(stage.advance_process(7)&&stage.process_row(id)->trigger==3);return;}
+    check(bool(issue(stage,cmd)));
+    check(stage.process_row(id)->care_units==2&&stage.advance_process(7));
+    check(stage.process_row(id)->phase==ProcessPhase::resolved_alive);
+    if(mode==care_credit)check(credit_of()==2+stage.process_row(id)->count);
+    if(mode==capability)check(stage.process_row(2)->phase==ProcessPhase::resolved_alive);
+}
+
+void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::baseline){
     using namespace bond_fixture;
-    auto c=sample((cycle==5||cycle==6)?30:proposals||cycle?21:17);
+    const bool care=(cycle>=7&&cycle<=9);
+    const bool individual=cycle==5||cycle==6||probe==Probe::care_credit||probe==Probe::care_short;
+    auto c=sample(individual?30:proposals||cycle?21:17);
     if(proposals&&!cycle)c.rules[0].resources.push_back({1,1,2,0,"stock","unit",1,1,0});
     std::vector<RateBinding> rates;
     std::vector<corerpg::psych::detail::development::Profile> dev_profiles;
@@ -178,12 +416,12 @@ void real_source(U count=2,bool proposals=false,int cycle=0){
         c.writes[1].mask=23;
         c.rules[0].concurrent=2;
         if(cycle!=1&&cycle!=5&&cycle!=10){
-            auto& r=c.rules[0];r.modality=cycle==6?1:3;r.duration_min=2;r.duration_max=12;r.loss_max=3;
+            auto& r=c.rules[0];r.modality=individual?1:3;r.duration_min=2;r.duration_max=12;r.loss_max=3;
             r.rate_min=0;r.rate_max=2;r.threshold=6;r.changes=3;r.rates={1,2,3,4};
             rates={{1,1,1},{2,2,1},{3,0,1},{4,1,2}};
             if(cycle==3)r.outcomes[1]={2,1,3,0,0,1,3};
         }
-        if(cycle==5||cycle==6){
+        if(individual){
             using namespace corerpg::psych::detail::development;
             dev_profiles={{1,1,"person",{
                 AxisRule{901,1,1,100000,{},0,"age"},
@@ -197,6 +435,44 @@ void real_source(U count=2,bool proposals=false,int cycle=0){
             r.obligations_spec={{1,1,"care","test.care",2,5,1}};
             r.resources={{1,2,0,1,"stock","unit",1,1,0},{2,2,1,0,"stock","unit",2,1,0}};
             c.writes[1].mask|=256;
+        }
+    }
+    std::vector<CapacityGate> gates;
+    U service_value=2;
+    if(probe!=Probe::baseline){
+        auto& r=c.rules.front();
+        if(individual){
+            const U margin=probe==Probe::credit_zero?2:probe==Probe::credit_short?3:
+                probe==Probe::care_credit?5:probe==Probe::two_credit?6:4;
+            service_value=100000-margin;
+        }
+        if(care){
+            r.physical=14;r.semantic=8;r.steps=22;
+            gates={{10,0,1,10,30,"test.pack:condition"},{10,1,1,10,30,"test.pack:condition"}};
+            if(probe==Probe::no_care_right)c.writes[1].mask=23;
+            if(probe==Probe::double_care)c.dedup=128;
+            if(probe==Probe::low6||probe==Probe::low7){r.physical=32;r.steps=64;}
+            if(probe==Probe::low6)r.semantic=6;
+            if(probe==Probe::low7)r.semantic=7;
+            if(probe==Probe::low_work)--r.steps;
+            if(probe==Probe::low_physical)--r.physical;
+            if(probe==Probe::low_delay)r.care[0].delay=r.obligations_spec[0].delay=2;
+            if(probe==Probe::capability||probe==Probe::waiting||probe==Probe::high_gate){
+                c.dedup=128;
+                Rule other=r;other.id=11;other.care.clear();other.obligations_spec.clear();other.resources.clear();
+                other.care_max=other.obligations=0;
+                c.rules.push_back(other);c.writes.push_back({14,3,7,97,23,1,11,0,1});
+                gates.push_back({11,1,1,probe==Probe::high_gate?11:10,30,"test.pack:condition"});
+            }
+        }
+        if(probe==Probe::split||probe==Probe::fan||probe==Probe::fan_short||probe==Probe::fan_work||
+           probe==Probe::fan_continue||probe==Probe::mixed){
+            c.dedup=128;
+            auto other=r;other.id=11;c.rules.push_back(other);
+            c.writes.push_back({13,2,7,97,23,1,11,0,1});
+        }
+        if(probe==Probe::many){
+            c.segments=c.open=c.processes=72;c.dedup=2048;r.concurrent=72;
         }
     }
     constexpr typed::TypeId service{"service"},resident{"person"};
@@ -227,7 +503,11 @@ void real_source(U count=2,bool proposals=false,int cycle=0){
         body.manifest={'D','M','C',static_cast<B>(cycle==9)};
         body.catalog={{"test.pack:bio",1,1,{{"test.pack:condition","test.pack:unit",0,0,100,10,0,0}},{{"test.pack:care-task",5,0,1,{1,0,0,0,0},0,1}},0,"","",0}};
         body.enroll=[](const AgendaRequest& req,EntityId)noexcept->body::Key{
-            const auto* t=corerpg::psych::detail::transfer(req);return t&&t->action_kind==704?1:0;
+            const auto* t=corerpg::psych::detail::transfer(req);// Only the first checkpoint enrolls. Later checkpoints require
+            // the previously accepted body event as a causal predecessor.
+            return t&&t->action_kind==704&&std::ranges::none_of(req.causes,[](const auto& c){
+                return c.kind==CauseKind::requires_success;
+            })?1:0;
         };
         body.apply=[](const AgendaRecord& event,EntityId,body::Key,body::Effects& effects)noexcept{
             const auto* t=corerpg::psych::detail::transfer(event.request);
@@ -241,23 +521,31 @@ void real_source(U count=2,bool proposals=false,int cycle=0){
     const b::CoreVitalPolicy vital{EntityId{1},0,0,{
         {701,12,7,97,1,"stock","stock",true,2},{702,12,7,97,1,"stock","stock",false,3},{703,12,7,97,1,"stock","stock",true,1}}};
     const corerpg::psych::initiative::Catalog no_initiatives{};
-    auto cfg=config();cfg.entry_bytes=cycle?262144:proposals?65536:count*273;
+    auto cfg=config();cfg.entry_bytes=probe==Probe::many?4*MiB:cycle?262144:proposals?65536:count*273;
     WorldState world;Timeline timeline;RandomStreams rng{3505};
-    const std::array initial{typed::InitialProperty{prop,typed::ScalarValue{typed::UnsignedValue{typed::UnsignedInteger{U(2)},unit}}}};
+    const std::array initial{typed::InitialProperty{prop,typed::ScalarValue{typed::UnsignedValue{typed::UnsignedInteger{probe==Probe::double_care?U(3):U(2)},unit}}}};
+    const std::array svc{typed::InitialProperty{prop,typed::ScalarValue{typed::UnsignedValue{typed::UnsignedInteger{service_value},unit}}}};
+    if(probe==Probe::rng1||probe==Probe::rng2||probe==Probe::foreign)
+        (void)rng.stream(probe==Probe::foreign?42:process_stream_base+4+(probe==Probe::rng2)).next();
     std::vector<typed::EntityEnrollment> residents;
-    for(U i=1;i<=count+1;++i)residents.push_back({world.create_entity(),i==1?service:resident,typed::Lifecycle::active,initial});
+    for(U i=1;i<=count+1;++i)residents.push_back({world.create_entity(),i==1?service:resident,typed::Lifecycle::active,i==1?svc:initial});
     check(typed::TypedState::activate(world,timeline,profile,residents)==typed::StateStatus::ok);
     Campaign base;check(base.create(Persistence::capture(world,rng),cfg,profile,policy,branch)==CampaignArchiveStatus::success);
     const std::vector<TypeBinding> keys{{1,"service"},{2,"person"}};
     const auto& state=Engine::inspect(base).state();
     dm::Bytes physiology;if(cycle>=7&&cycle<=9)corerpg::psych::detail::describe_body(physiology,Engine::inspect(base).policy());
-    const auto authority=std::make_shared<ClosedAuthority>(c,branch,1,keys,state,pack,vital,dev_profiles,rates,physiology.empty()?Hash{}:sha256(physiology));
+    const bool invalid=probe==Probe::low6||probe==Probe::low7||probe==Probe::low_physical||probe==Probe::low_work||probe==Probe::low_delay;
+    std::shared_ptr<ClosedAuthority> authority;
+    try{authority=std::make_shared<ClosedAuthority>(c,branch,1,keys,state,pack,vital,dev_profiles,rates,
+        physiology.empty()?Hash{}:sha256(physiology),gates);}
+    catch(const std::invalid_argument&){check(invalid&&valid(c));return;}
+    check(!invalid);
     b::Config settings{profile,policy,no_initiatives,branch,authority->manifest(),0,cfg.limits,nullptr,nullptr,true};
     check(!authority->member(EntityId{1},resident)&&!authority->member(EntityId{1},service));
     check(authority->member(EntityId{65536},resident)&&!authority->member(EntityId{65537},resident));
     auto core=std::make_unique<Campaign>();std::shared_ptr<const b::Seal> seal;
     check(Engine::activate(*core,base.serialize_once(),settings,{},authority,1,seal,&vital)==CampaignArchiveStatus::success);
-    if(cycle==5||cycle==6){
+    if(individual){
         using namespace corerpg::psych::detail::development;
         const std::array dev_rows{Admission{EntityId{2},1,Origin::known,7,0,{20,20,20}},
                                   Admission{EntityId{3},1,Origin::known,8,0,{21,20,20}}};
@@ -275,18 +563,23 @@ void real_source(U count=2,bool proposals=false,int cycle=0){
         return other;
     };
     auto registry=std::make_shared<Registry>();
-    auto stage=Stage::open(std::move(core),authority,settings,rows,cap,used,64,registry);check(bool(stage));
+    if(probe==Probe::fan_short)cap[Dim::semantic]=2;
+    if(probe==Probe::fan_work)cap[Dim::work]=8;
+    if(probe==Probe::fan){cap[Dim::semantic]=3;cap[Dim::work]=9;}
+    auto stage=Stage::open(std::move(core),authority,settings,rows,cap,used,64,registry);
+    if(probe==Probe::rng1||probe==Probe::rng2){check(!stage);return;}
+    check(bool(stage));
+    if(probe!=Probe::baseline){
+        auto reset=[&](Vector limit){return Stage::open(rebuild(),authority,settings,rows,limit,used,64,registry);};
+        revision_cases(probe,*stage,*registry,authority->digest(),reset);
+        return;
+    }
     if(cycle){
-        auto grant=[&](const ProcessCommand& cmd){
-            std::vector<U> persons;
-            if(cmd.verb!=ProcessVerb::cancel)for(const auto& r:cmd.intent.roles)persons.push_back(r.person);
-            registry->process_grants[{cmd.intent.principal,cmd.intent.serial}]={cmd,persons,stage->now(),
-                stage->revision(),stage->epoch(),authority->digest()};
-        };
+        auto grant=[&](const ProcessCommand& cmd){registry->approve(*stage,cmd,authority->digest());};
         auto cmd=ProcessCommand{ProcessVerb::propose,{10,1,13,2,7,97,{{1,0,(cycle>=7&&cycle<=9)?2U:3U}},1}};
         const auto initial=stage->core_digest();check(!stage->process(cmd)&&stage->core_digest()==initial);
         grant(cmd);auto proposal=stage->process(cmd);check(bool(proposal)&&proposal->event==1&&stage->last()==1);
-        grant(cmd);check(stage->process(cmd)==proposal&&stage->last()==1);
+        check(stage->process(cmd)==proposal&&stage->last()==1);
         auto conflict=cmd;conflict.intent.roles[0].person=(cycle>=7&&cycle<=9)?3:2;grant(conflict);check(!stage->process(conflict)&&stage->last()==1);
         cmd.verb=ProcessVerb::start;cmd.attempt=proposal->event;cmd.intent.serial=2;cmd.rate=(cycle==1||cycle==5||cycle==10)?0:cycle==11?3:1;
         const auto before=stage->core_digest();check(!stage->process(cmd)&&stage->core_digest()==before);
@@ -532,7 +825,33 @@ void real_source(U count=2,bool proposals=false,int cycle=0){
     std::cout<<"real Core H1 source/control, counted + outside, zero free agenda, ACK: PASS\n";
 }
 }
+namespace {
+void run_revision(){
+    using enum Probe;
+    auto run=[](Probe p,int cycle,U n=2){
+        static constexpr const char* labels[]={
+            "baseline","credit_zero","credit_short","credit","credit_loss","two_credit",
+            "care_credit","care_short","low6","low7","low_work","low_physical",
+            "low_delay","exact_care","bad_hook","fan","fan_short","fan_work",
+            "mixed","split","fan_continue","many","away","back",
+            "absent_fatal","capability","waiting","high_gate","rng1","rng2",
+            "foreign","ack","stale","double_care","no_care_right",
+        };
+        real_source(n,false,cycle,p);
+        std::cout<<"REV-02 case "<<int(p)<<" "<<labels[int(p)]<<" PASS\n";
+    };
+    for(auto p:{credit_zero,credit_short,credit,credit_loss,two_credit})run(p,6);
+    for(auto p:{care_credit,care_short,low6,low7,low_work,low_physical,low_delay,exact_care})run(p,7);
+    run(bad_hook,9);
+    for(auto p:{fan,fan_short,fan_work,mixed,split})run(p,2,3);
+    run(fan_continue,3,3);run(many,2);
+    for(auto p:{away,back,absent_fatal})run(p,3);
+    for(auto p:{capability,waiting,high_gate})run(p,7);
+    for(auto p:{rng1,rng2,foreign,ack})run(p,1);
+    run(stale,2);run(double_care,7);run(no_care_right,7);
+}
+}
 int main(int argc,char** argv){
-    try{if(argc==2){real_source(2,false,std::stoi(argv[1]));return 0;}catalogs();sizing();balances();real_source();real_source(64);real_source(65);real_source(2,true);for(int cycle=1;cycle<=11;++cycle)real_source(2,false,cycle);real_source(10002);return 0;}
+    try{if(argc==2&&std::string(argv[1])=="rev02"){run_revision();return 0;}if(argc==2){real_source(2,false,std::stoi(argv[1]));return 0;}catalogs();sizing();balances();real_source();real_source(64);real_source(65);real_source(2,true);for(int cycle=1;cycle<=11;++cycle)real_source(2,false,cycle);real_source(10002);run_revision();return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

@@ -122,6 +122,7 @@ class Budget {
     Vector without(Owner) const noexcept;
 public:
     explicit Budget(Vector cap,Vector used={});
+    bool operator==(const Budget&)const=default;
     void swap(Budget& b) noexcept { std::swap(cap_,b.cap_); std::swap(used_,b.used_); std::swap(held_,b.held_); owners_.swap(b.owners_); }
     [[nodiscard]] bool reserve(Owner,const Vector&);
     [[nodiscard]] bool consume(Owner,const Vector& spent,const Vector& still_held);
