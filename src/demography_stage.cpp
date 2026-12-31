@@ -442,7 +442,7 @@ namespace { Vector literal_cuts(U); }
 bool Stage::move(U person,U unit) {
     // Private membership only. The physical exit remains prepaid even
     // outside; the accrued demographic D reserve follows current membership.
-    if(cycle_.total_pending||cycle_.affected.contains(person)||epoch_==infinite||Root::inspect(*core_).vital_pending())return false;
+    if(process_pending()||cycle_.total_pending||cycle_.affected.contains(person)||epoch_==infinite||Root::inspect(*core_).vital_pending())return false;
     auto candidate=balance_;if(!candidate.move(person,unit))return false;
     const auto s=sources_.find(person),h=controls_.find(person);
     if(s==sources_.end()||h==controls_.end())return false;
@@ -466,7 +466,7 @@ bool Stage::reversible(const AgendaRequest& req) {
        root.vital_pending()||!root.vital_eligible(*origin)||req.key.due!=now()||
        req.key.priority!=AgendaClass::autonomous||req.key.id!=last()+1||now()>=infinite-1||
        !req.causes.empty()||req.lifecycle||!process_horizon(*core_,cycle_,now()+1)||
-       (!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now()))return false;
+       process_pending())return false;
     const U person=origin->subject.value(),service=authority_->catalog().source;
     const bool away=origin->cause==2;
     const auto* m=balance_.member(person);
@@ -482,6 +482,16 @@ bool Stage::reversible(const AgendaRequest& req) {
         cost[Dim::source]=165;cost[Dim::control]=108;cost[Dim::agenda]=273;
         cost[Dim::pending]=1;cost[Dim::ids]=cost[Dim::terminal]=cost[Dim::revisions]=2;
         cost[Dim::work]=4;cost[Dim::physical]=1;cost[Dim::semantic]=controls_.at(person)[Dim::semantic];
+        // The voluntary 701 transaction has a larger work cost than
+        // a bare H1 control. Include the same subject's losses as well.
+        cost[Dim::participants]=2;
+        if(away)if(const auto* joint=budget.reservation({6,person,0})){
+            const U control_work=controls_.at(person)[Dim::work];
+            if((*joint)[Dim::work]<control_work||
+               (*joint)[Dim::work]-control_work>infinite-cost[Dim::work])return false;
+            cost[Dim::work]+=(*joint)[Dim::work]-control_work;
+            for(auto d:{Dim::semantic,Dim::participants,Dim::dependencies})cost[d]=(*joint)[d];
+        }
         if(!budget.reserve(op,cost))return false;
         const StockRight outgoing{stock_key(*subject),stock_key(*svc),1};
         const StockRight incoming{outgoing.credit,outgoing.debit,1};
@@ -508,15 +518,14 @@ bool Stage::reversible(const AgendaRequest& req) {
         cost[Dim::pending]=0;
         if(!budget.consume(op,cost,{})||
            (away&&!process_loss(*candidate,b,budget,stock,cycle,person,req.key.id+1))||
-           !process_expire(*candidate,budget,stock,cycle,candidate->now(),{})||
-           !process_due(*candidate,b,budget,stock,cycle,candidate->now()))return false;
+           !refresh_care_peak(cycle,budget))return false;
         core_.swap(candidate);balance_.swap_same_catalog(b);budget_.swap(budget);
         stock_.swap(stock);cycle_.swap(cycle);process_mode_=true;++epoch_;return true;
     }catch(const std::bad_alloc&){return false;}catch(const std::length_error&){return false;}
 }
 bool Stage::fatal_source(const AgendaRequest& req) {
     const auto& root=Root::inspect(*core_);const auto origin=root.vital_intent(req);
-    if(process_mode_&&!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now())return false;
+    if(process_pending())return false;
     if(root.vital_pending()||!origin||origin->cause!=1||req.key.due!=core_->now()||req.key.id!=last()+1||!req.causes.empty()||req.lifecycle)return false;
     const U id=origin->subject.value();auto s=sources_.find(id),h=controls_.find(id);
     if(s==sources_.end()||h==controls_.end())return false;
@@ -549,10 +558,11 @@ bool Stage::fatal_control(U person) {
     if(!unit||unit->lifecycle!=typed::Lifecycle::deceased||!fact||!(*fact)||(*fact)->serial!=member->source||
         (*fact)->evidence!=member->source||(*fact)->authority!=4||(*fact)->cause!=1||(*fact)->subjects!=std::vector<U>{person}||event->request.key.priority!=AgendaClass::control||
         event->request.key.due!=core_->now()+1)return false;
+    // Publish control and this subject's prepaid consequences together.
+    // Unrelated deadlines cannot veto H1 or consume its execution window.
     auto cycle=cycle_;auto stock=stock_;
     if(process_mode_&&(!process_loss(*candidate,b,budget,stock,cycle,person,member->source+1)||
-       !process_expire(*candidate,budget,stock,cycle,candidate->now(),{})||
-           !process_due(*candidate,b,budget,stock,cycle,candidate->now())))return false;
+       !refresh_care_peak(cycle,budget)))return false;
     core_.swap(candidate);balance_.swap_same_catalog(b);budget_.swap(budget);stock_.swap(stock);cycle_.swap(cycle);controls_.erase(h);return true;
 }
 bool Stage::ack(const AgendaRequest& req)const{
@@ -688,7 +698,7 @@ std::optional<Vector> proposal_cost(const Rule& r,U roles){
 }
 AdmissionDecision Stage::assess(std::span<const Proposal> batch)const{
     const auto& cat=authority_->catalog();
-    if(!registry_||batch.empty()||batch.size()>cat.open)return {};
+    if(process_pending()||!registry_||batch.empty()||batch.size()>cat.open)return {};
     // First gate the entire batch on the trusted registry. Neither life nor
     // stock is queried for unauthorized intents.
     for(const auto& p:batch){

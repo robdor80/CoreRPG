@@ -118,6 +118,7 @@ class Stage {
     std::map<U,Vector> sources_;
     ProcessState cycle_;
     bool process_mode_{};
+    bool refresh_care_peak(const ProcessState&,Budget&)const;
     bool process_authorized(const ProcessCommand&)const;
     bool capacity(const Campaign&,U rule,W role,U person,bool completion)const;
     bool index_attempt(ProcessState&,Budget&,const Proposal&,U attempt,U process,bool insert)const;
@@ -126,7 +127,7 @@ class Stage {
     bool process_horizon(const Campaign&,const ProcessState&,U tick,U additional=0,U prospective=0)const;
     bool process_loss(Campaign&,Balance&,Budget&,StockBook&,ProcessState&,U person,U control)const;
     bool process_due(Campaign&,const Balance&,Budget&,StockBook&,ProcessState&,U tick)const;
-    bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,U through,std::optional<U> lost)const;
+    bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,const std::set<U>& targets)const;
     bool process_resolve(Campaign&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause)const;
 
     Stage(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,const bonds::Config&,Balance,Budget,StockBook,
@@ -146,6 +147,9 @@ public:
     // This is a digest of the *legacy Core candidate*, not a DMP proof.
     Hash core_digest()const;
     [[nodiscard]] std::optional<ProcessReceipt> process(const ProcessCommand&);
+    // After an indivisible vital control, independent priority-2 work
+    // stays queued at now(). Only advance_process may drain that prefix.
+    [[nodiscard]] bool process_pending()const;
     [[nodiscard]] bool advance_process(U tick);
     const Process* process_row(U id)const noexcept {
         auto i=cycle_.processes.find(id);return i==cycle_.processes.end()?nullptr:&i->second;

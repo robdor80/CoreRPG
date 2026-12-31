@@ -253,9 +253,12 @@ bool Stage::process_authorized(const ProcessCommand& cmd)const{
        (cmd.care&&(cmd.verb!=ProcessVerb::change||!permits(cat,p.principal,p.actor,p.authority,p.provenance,256,p.unit,p.rule,true,false))))return false;
     const auto* proof=registry_->process(p.principal,p.serial);
     if(!proof||proof->command!=cmd||proof->tick!=now()||proof->epoch!=epoch_||
-       proof->revision!=revision()||proof->authority!=authority_->digest()||
-       proof->consenting.size()!=(cmd.verb==ProcessVerb::cancel?0:p.roles.size()))return false;
-    if(cmd.verb==ProcessVerb::cancel)return true;
+       proof->revision!=revision()||proof->authority!=authority_->digest())return false;
+    if(cmd.verb==ProcessVerb::cancel)return proof->consenting.empty();
+    // In the sealed 704 adapter the actor is the sole material caregiver.
+    // The full historical roster remains part of the signed command.
+    if(cmd.care)return proof->consenting.size()==1&&proof->consenting.front()==p.actor;
+    if(proof->consenting.size()!=p.roles.size())return false;
     for(std::size_t n=0;n<p.roles.size();++n)if(proof->consenting[n]!=p.roles[n].person)return false;
     return true;
 }
@@ -407,9 +410,9 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
     if(!actor||actor->life!=1||actor->source||!Root::inspect(*core_).capable(EntityId{cmd.intent.actor}))return {};
     try{
         const auto& cat=authority_->catalog();const auto* rule=cat.rule(cmd.intent.rule);
-        if(!rule||(cmd.verb!=ProcessVerb::cancel&&!process_roles(cmd.intent,balance_))||
+        if(!rule||(cmd.verb!=ProcessVerb::cancel&&!cmd.care&&!process_roles(cmd.intent,balance_))||
            cycle_.dedup.size()>=cat.dedup||
-           (!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now()))return {};
+           process_pending())return {};
         // Individual plans require DEV. Only the closed care adapter can transfer stock.
         if((rule->modality<=2&&!Root::inspect(*core_).development_state)||(!rule->resources.empty()&&rule->care.empty()))return {};
         auto core=clone();if(!core)return {};
@@ -502,6 +505,13 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
                 if(p.phase!=ProcessPhase::running||p.generation!=cmd.generation||!p.subsystem||
                    p.changes>=rule->changes||(p.continued&&!cmd.care)||now()>=p.due)return {};
                 if(cmd.care){
+                    // The attempt terms, live process and generation must all
+                    // match before narrowing eligibility to the current act.
+                    if(p.rule!=rule->id||p.actor!=cmd.intent.actor||p.roles!=cmd.intent.roles||
+                       p.principal!=cmd.intent.principal||actor->unit!=rule->unit||
+                       !sources_.contains(p.actor)||rule->obligations_spec.size()!=1||
+                       !capacity(*core,p.rule,0,p.actor,false)||
+                       !capacity(*core,p.rule,rule->obligations_spec.front().role,p.actor,false))return {};
                     U completion{};
                     if(cmd.rate||!process_care(*core,b,stock,s,p,a,cmd,completion))return {};
                     receipt.event=completion;receipt.process=p.id;receipt.generation=p.generation;receipt.phase=p.phase;
@@ -525,7 +535,7 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
             }else return {};
         }
         const auto* proof=registry_->process(key.first,key.second);
-        if(!proof||!process_authorized(cmd)||!s.history.emplace(key,*proof).second||
+        if(!proof||!process_authorized(cmd)||!refresh_care_peak(s,b)||!s.history.emplace(key,*proof).second||
            !s.dedup.emplace(key,std::pair{cmd,receipt}).second)return {};
         core_.swap(core);budget_.swap(b);stock_.swap(stock);cycle_.swap(s);process_mode_=true;++epoch_;
         return receipt;
@@ -607,16 +617,16 @@ bool Stage::process_resolve(Campaign& core,Budget& budget,StockBook& stock,Proce
 }
 bool Stage::process_due(Campaign& core,const Balance& balance,Budget& budget,StockBook& stock,ProcessState& s,U tick)const{
     if(core.now()!=tick)return false;
-    while(!s.wakes.empty()&&s.wakes.begin()->due<=tick){
+    if(!s.wakes.empty()&&s.wakes.begin()->due<=tick){
         const auto w=*s.wakes.begin();s.wakes.erase(s.wakes.begin());
         if(w.due!=tick)return false;
         auto at=s.processes.find(w.process);if(at==s.processes.end())return false;
         auto& p=at->second;
-        if(p.phase!=ProcessPhase::running||p.generation!=w.generation)continue; // obsolete wake, no RNG
+        if(p.phase!=ProcessPhase::running||p.generation!=w.generation)return true; // obsolete wake, no RNG
         if(w.kind==2){
             if(p.care_deadline!=tick)return false;
             if(!p.care_completed&&!process_resolve(core,budget,stock,s,p,3,0))return false;
-            continue;
+            return true;
         }
         if(p.due!=tick)return false;
         B trigger=1;
@@ -647,7 +657,8 @@ bool Stage::process_loss(Campaign& core,Balance& balance,Budget& budget,StockBoo
     const auto index=s.affected.find(person);
     if(index==s.affected.end())return true;
     const auto targets=index->second.running;
-    if(!process_expire(core,budget,stock,s,core.now(),person))return false;
+    const auto proposals=index->second.proposals;
+    if(!process_expire(core,budget,stock,s,proposals))return false;
     for(U id:targets){
         auto& p=s.processes.at(id);
         if(p.phase!=ProcessPhase::running)return false;
@@ -657,14 +668,8 @@ bool Stage::process_loss(Campaign& core,Balance& balance,Budget& budget,StockBoo
     if(m->life==3&&s.affected.erase(person)&&!budget.consume({6,person,0},{},{}))return false;
     return true;
 }
-bool Stage::process_expire(Campaign& core,Budget& budget,StockBook& stock,ProcessState& s,U through,std::optional<U> lost)const{
+bool Stage::process_expire(Campaign& core,Budget& budget,StockBook& stock,ProcessState& s,const std::set<U>& targets)const{
     const auto& cat=authority_->catalog();
-    std::set<U> targets;
-    if(lost){
-        auto i=s.affected.find(*lost);
-        if(i!=s.affected.end())targets=i->second.proposals;
-    }else for(const auto& [id,a]:s.attempts)
-        if(!a.started&&!a.cancelled&&a.latest<through)targets.insert(id);
     for(U id:targets){
         auto& a=s.attempts.at(id);
         const auto* r=cat.rule(a.terms.rule);if(!r)return false;
@@ -676,25 +681,69 @@ bool Stage::process_expire(Campaign& core,Budget& budget,StockBook& stock,Proces
     }
     return true;
 }
+namespace {
+auto first_expiry(const ProcessState& s,U through){
+    return std::ranges::find_if(s.attempts,[through](const auto& entry){
+        const auto& a=entry.second;
+        return !a.started&&!a.cancelled&&a.latest<through;
+    });
+}
+}
+bool Stage::process_pending()const{
+    return (!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now())||
+        first_expiry(cycle_,now())!=cycle_.attempts.end();
+}
 bool Stage::advance_process(U tick){
     if(tick<now()||Root::inspect(*core_).vital_pending()||epoch_==infinite||
        !process_horizon(*core_,cycle_,tick))return false;
     try{
-        auto core=clone();if(!core)return false;
-        auto s=cycle_;auto b=budget_;auto stock=stock_;
-        if(!process_expire(*core,b,stock,s,tick,{}))return false;
-        while(!s.wakes.empty()&&s.wakes.begin()->due<=tick){
-            const U due=s.wakes.begin()->due;
-            if(due<core->now()||core->advance(due,{}).status!=TimelineStatus::completed||
-               !process_due(*core,balance_,b,stock,s,due))return false;
+        // Each unrelated expiry or wake is a separate, already funded act.
+        // On failure the published prefix (including H1) survives. Retry
+        // starts at the same earliest outstanding key, never a later one.
+        for(;;){
+            const auto expiry=first_expiry(cycle_,tick);
+            const bool expire=expiry!=cycle_.attempts.end();
+            const bool wake=!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=tick;
+            if(!expire&&!wake&&tick==now())return true;
+            auto core=clone();if(!core)return false;
+            auto s=cycle_;auto b=budget_;auto stock=stock_;
+            if(expire){
+                if(!process_expire(*core,b,stock,s,{expiry->first}))return false;
+            }else{
+                const U due=wake?s.wakes.begin()->due:tick;
+                if(due<now()||core->advance(due,{}).status!=TimelineStatus::completed||
+                   (wake&&!process_due(*core,balance_,b,stock,s,due)))return false;
+            }
+            const U added=core->last_agenda_id()-last();
+            if(added>infinite-epoch_||!refresh_care_peak(s,b))return false;
+            core_.swap(core);budget_.swap(b);stock_.swap(stock);cycle_.swap(s);epoch_+=added;
         }
-        if(core->advance(tick,{}).status!=TimelineStatus::completed)return false;
-        // Bind grants to confirmed events and time, never to how the
-        // caller partitioned the same advance into API calls.
-        const U added=core->last_agenda_id()-last();
-        if(added>infinite-epoch_)return false;
-        core_.swap(core);budget_.swap(b);stock_.swap(stock);cycle_.swap(s);epoch_+=added;return true;
     }catch(const std::bad_alloc&){return false;}catch(const std::length_error&){return false;}
+}
+// A material care session is indivisible. Open proposals expire before
+// its checkpoint. Fund their joint peak on admission, without pooling
+// their persistent charges or spending any subject's H1 reserve.
+bool Stage::refresh_care_peak(const ProcessState& s,Budget& budget)const{
+    const Owner joint{8,1,0};
+    Vector expiries,peak;
+    constexpr Dim dims[]={Dim::semantic,Dim::work,Dim::participants,Dim::dependencies};
+    for(const auto& [_,a]:s.attempts)if(!a.started&&!a.cancelled){
+        const auto cost=cuts(1,a.terms.roles.size());if(!cost)return false;
+        for(auto d:dims)if(!plus(expiries[d],(*cost)[d],expiries[d]))return false;
+    }
+    for(const auto& [_,a]:s.attempts)if(a.stock_held){
+        const auto cost=cuts(1,a.terms.roles.size());if(!cost)return false;
+        auto session=*cost;
+        session[Dim::semantic]=CareCost::semantic;session[Dim::work]=CareCost::work;
+        for(auto d:dims){
+            // A proposed session replaces its own expiry on start.
+            U amount=expiries[d]-(a.started?0:(*cost)[d]);
+            if(!plus(amount,session[d],amount))return false;
+            peak[d]=std::max(peak[d],amount);
+        }
+    }
+    if(!peak[Dim::semantic])return !budget.reservation(joint)||budget.consume(joint,{},{});
+    return budget.reservation(joint)?budget.replace(joint,peak):budget.reserve(joint,peak);
 }
 bool Stage::process_care(Campaign& core,Budget& budget,StockBook& stock,ProcessState& state,
                          Process& p,Attempt& a,const ProcessCommand& cmd,U& completion)const {
@@ -721,7 +770,10 @@ bool Stage::process_care(Campaign& core,Budget& budget,StockBook& stock,ProcessS
     }
     const I delta=effect.direction==1?-effect.amount:effect.amount;
     if(before+delta<measure.minimum||before+delta>measure.maximum)return false;
-    if(!process_expire(core,budget,stock,state,end,{}))return false;
+    std::set<U> expiring;
+    for(const auto& [id,other]:state.attempts)
+        if(!other.started&&!other.cancelled&&other.latest<end)expiring.insert(id);
+    if(!budget.reservation({8,1,0})||!process_expire(core,budget,stock,state,expiring))return false;
     auto consent=Root::demography_cut(core,static_cast<B>(ProcessVerb::change),p.id,p.generation+1,p.id,actor,cut_bytes(p.roles.size()));
     if(!consent)return false;
     U commitment=0,checkpoint_id=0,start_id=0,effects=0,work=0;
