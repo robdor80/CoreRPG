@@ -20,6 +20,10 @@ bool success(TimedState state) noexcept {
 bool equal(const AgendaRequest& a, const AgendaRequest& b) noexcept {
     if (a.key != b.key || a.actor != b.actor || a.causes != b.causes ||
         a.lifecycle != b.lifecycle || a.payload.index() != b.payload.index()) return false;
+    if (const auto* cut=detail::i6::demography_cut(a)) {
+        const auto* other=detail::i6::demography_cut(b);return other&&*cut==*other;
+    }
+    if(detail::i6::demography_cut(b))return false;
     if (const auto* legacy = std::get_if<ActionOperation>(&a.payload))
         return detail::timed_operation(*legacy) == detail::timed_operation(std::get<ActionOperation>(b.payload));
     if (const auto* transfer = std::get_if<AgendaTransfer>(&a.payload))
@@ -538,6 +542,7 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
 }
 
 bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool independent_vital) noexcept {
+    if(i6::demography_cut(request))return false;
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;

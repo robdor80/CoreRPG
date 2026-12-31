@@ -1,5 +1,6 @@
 #pragma once
 #include "demography_internal.hpp"
+#include "demography_process.hpp"
 #include "psychology_internal.hpp"
 
 namespace corerpg::psych::detail::demography {
@@ -17,6 +18,7 @@ public:
     bool insert(Account);
     bool reserve(Owner,const StockRight&);
     bool hold(const StockKey&,U,bool credit); // dry-run on a disposable copy
+    bool release(Owner);
     bool spend(Owner); // committed source only; deterministic no borrowing
     bool edit(const StockKey&,U value); // cannot spend the reserved extremes
     const Account* account(const StockKey&)const noexcept;
@@ -24,6 +26,7 @@ public:
 // A closed authority for the private fixture. No per-ID callbacks, mutable
 // grant or disclosure can alter eligibility for the immutable type table.
 AgendaAuthorization closed_fixture_authorize() noexcept;
+AgendaAuthorization closed_care_authorize() noexcept;
 typed::CompositeValidator closed_fixture_validator() noexcept;
 struct TypeBinding { U ordinal{};std::string key; };
 class ClosedAuthority final : public bonds::Authority {
@@ -33,12 +36,19 @@ class ClosedAuthority final : public bonds::Authority {
     std::map<U,U> owners_;
     std::vector<development::Profile> profiles_;
     U binding_bytes_{};
+    std::vector<RateBinding> rates_;
+    Hash physiology_{};
 public:
     ClosedAuthority(Catalog,Lineage,U generation,std::vector<TypeBinding>,const typed::detail::State&,
                     std::span<const B> prefix,const bonds::CoreVitalPolicy&,
-                    std::vector<development::Profile> profiles={});
+                    std::vector<development::Profile> profiles={}, std::vector<RateBinding> rates={}, Hash physiology={});
     const Bytes& manifest()const noexcept{return manifest_;}
     U binding_bytes()const noexcept{return binding_bytes_;}
+    const Hash& physiology()const noexcept{return physiology_;}
+    std::span<const development::Profile> profiles()const noexcept{return profiles_;}
+    [[nodiscard]] const RateBinding* rate(U key)const noexcept;
+    [[nodiscard]] std::optional<std::pair<I,I>> progress(const Rule&, U key)const noexcept;
+
     bool matches(const typed::detail::State&)const noexcept;
     const Catalog& catalog()const noexcept{return catalog_;}
     const Hash& digest()const noexcept{return digest_;}
@@ -52,13 +62,6 @@ public:
     bool admit_development(Lineage,const development::Admission&)const noexcept override;
     bool read_vital_receipt(Lineage l,const AgendaRequest& r)const noexcept override{return available(l)&&r.actor.value()==catalog_.source;}
 };
-struct RoleInput { W role{},ordinal{}; U person{}; bool operator==(const RoleInput&)const=default; };
-struct Proposal {
-    U rule{},unit{},principal{},actor{},authority{},provenance{};
-    std::vector<RoleInput> roles;
-    U serial{};
-    bool operator==(const Proposal&)const=default;
-};
 struct AdmissionDecision { bool eligible{}; bool may_start{}; Vector maximum{}; };
 struct Approval {
     Proposal intent;
@@ -71,6 +74,7 @@ struct Approval {
 struct ConsentRegistry {
     virtual ~ConsentRegistry()=default;
     virtual const Approval* lookup(U principal,U serial)const noexcept=0;
+    virtual const ProcessApproval* process(U,U)const noexcept{return nullptr;}
 };
 [[nodiscard]] bool clean_cut(const TimelineSnapshot&) noexcept;
 [[nodiscard]] std::optional<Vector> exit_cost(U unit_bytes,U auth,bool counted,bool crossing=false) noexcept;
@@ -92,6 +96,17 @@ class Stage {
     StockBook stock_;
     std::map<U,Vector> controls_;
     std::map<U,Vector> sources_;
+    ProcessState cycle_;
+    bool process_mode_{};
+    bool process_authorized(const ProcessCommand&)const;
+    bool process_roles(const Proposal&,const Balance&)const;
+    bool process_care(Campaign&,Budget&,StockBook&,ProcessState&,Process&,Attempt&,const ProcessCommand&,U& completion)const;
+    bool process_horizon(const Campaign&,const ProcessState&,U tick,U additional=0,U prospective=0)const;
+    bool process_loss(Campaign&,Balance&,Budget&,StockBook&,ProcessState&,U person,U control)const;
+    bool process_due(Campaign&,const Balance&,Budget&,StockBook&,ProcessState&,U tick)const;
+    bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,U through,std::optional<U> lost)const;
+    bool process_resolve(Campaign&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause)const;
+
     Stage(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,const bonds::Config&,Balance,Budget,StockBook,
           std::map<U,Vector>,std::map<U,Vector>);
     [[nodiscard]] std::unique_ptr<Campaign> clone()const;
@@ -106,7 +121,15 @@ public:
     U revision()const{return Root::inspect(*core_).world.revision();}
     U last()const{return core_->last_agenda_id();}
     // This is a digest of the *legacy Core candidate*, not a DMP proof.
-    Hash core_digest()const{return sha256(core_->serialize_once());}
+    Hash core_digest()const;
+    [[nodiscard]] std::optional<ProcessReceipt> process(const ProcessCommand&);
+    [[nodiscard]] bool advance_process(U tick);
+    const Process* process_row(U id)const noexcept {
+        auto i=cycle_.processes.find(id);return i==cycle_.processes.end()?nullptr:&i->second;
+    }
+    const ProcessState& processes()const noexcept{return cycle_;}
+    const Timeline& process_timeline()const noexcept{return Root::inspect(*core_).timeline;}
+
     [[nodiscard]] AdmissionDecision assess(std::span<const Proposal>)const;
     bool move(U person,U unit);
     bool fatal_source(const AgendaRequest&);

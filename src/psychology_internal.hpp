@@ -274,6 +274,15 @@ struct Root {
     TimelineStatus confirm_terminal(const AgendaRequest&);
     static bonds::Result confirm_terminal(Campaign&, const AgendaRequest&, AgendaWorkBudget);
     static std::shared_ptr<const bonds::Seal> checkpoint(const Campaign&, Bytes&);
+    // Private P03.3 candidate only. No public dispatch, serialization, or
+    // save/restore of these cuts until P03.6.
+    static std::unique_ptr<Campaign> demography_fork(const Campaign&);
+    static std::optional<U> demography_cut(Campaign&, std::uint8_t kind, U process, U generation,
+                                           U cause, EntityId actor, U bytes);
+    static std::optional<std::uint32_t> demography_enroll(Campaign&, const TemporalEnrollment&);
+    static bool demography_rekey(Campaign&, std::uint32_t slot, U cause, std::int64_t rate, bool freeze);
+    static std::optional<U> demography_draw(Campaign&, U stream);
+
     std::weak_ptr<const bonds::Prepared> preparing;
     std::optional<bonds::Preparation> pending_choice;
     mutable std::size_t vital_cursor{};

@@ -1,0 +1,3 @@
+16 independent catalog and manifest goldens: PASS
+10000+2 contractual A F Q OR root G: 12996064 11881404 16000158 29048528 60571572 60571572 PASS
+B3/B4 compact independent physical lengths: PASS (synthetic fields, not proof)

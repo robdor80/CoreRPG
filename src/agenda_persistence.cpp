@@ -3,6 +3,7 @@
 #include "persistence_internal.hpp"
 #include "timeline_internal.hpp"
 #include <ranges>
+#include <stdexcept>
 
 namespace corerpg::detail {
 namespace {
@@ -46,6 +47,7 @@ struct Writer {
     }
 
     void request(const AgendaRequest& request) {
+        if (i6::demography_cut(request)) throw std::invalid_argument("private demography cut has no historical codec");
         put(request.key.id);
         put(request.key.due);
         put(request.actor.value());

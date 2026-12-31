@@ -53,6 +53,7 @@ target_sources(
         src/demography_budget.cpp
         src/demography_balance.cpp
         src/demography_stage.cpp
+        src/demography_process.cpp
         src/agenda_persistence.cpp
         src/typed_schema.cpp
         src/typed_state.cpp
