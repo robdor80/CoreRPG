@@ -35,7 +35,7 @@ def golden():
         cat += records([p("QBBHQIQIQQ", 1, 0, 16, 0, 0, 0, 0, 0, 0, 0),
                         p("QBBHQIQIQQ", 2, cls, admits, 0, int(dev), int(dev), 4, 1, 1, 1)])
         cat += records([p("QQ", 1, 2) + key("person") +
-                        vec([key("stock") + key("unit") + p("BBQ", 0, 2, 2)])])
+                        vec([key("stock") + key("unit") + p("BBQ", 0, 1, 2)])])
         rules = []
         if repro:
             individual = bool(feat & 64)

@@ -118,7 +118,7 @@ bool sum(U& a,U b){if(b>infinite-a)return false;a+=b;return true;}
 bool property(const Property& p) {
     if(!key(p.name)||!key(p.unit)||p.scale>2)return false;
     const auto& n=p.value;
-    if(!in(n.tag,1,6)|| (n.tag==3&&n.bits>1)||(n.tag==4&&!rational(std::bit_cast<I>(n.bits),n.denominator))||
+    if((n.tag!=4&&n.denominator)||(n.tag!=5&&!n.key.empty())||(n.tag==5&&n.bits)||!in(n.tag,1,6)|| (n.tag==3&&n.bits>1)||(n.tag==4&&!rational(std::bit_cast<I>(n.bits),n.denominator))||
        (n.tag==5&&!key(n.key))||(n.tag==6&&!n.bits))return false;
     return p.scale!=2||n.tag==4;
 }
@@ -202,10 +202,12 @@ bool valid(const Catalog& c) noexcept {
        !sorted(c.rules,[](auto& x){return x.id;})||
        !sorted(c.writes,[](auto& x){return std::tuple{x.principal,x.actor,x.authority,x.provenance,x.scope,x.type_rule};})||
        !sorted(c.reads,[](auto& x){return std::pair{x.principal,x.scope};}))return false;
-    for(const auto& u:c.units)if(!u.id||u.l>c.max_latent||u.i>u.living||u.l>u.living||u.living>c.max_living)return false;
+    Unit total{};
+    for(const auto& u:c.units)if(!u.id||u.l>c.max_latent||u.i>u.living||u.l>u.living||u.living>c.max_living||
+        !sum(total.births,u.births)||!sum(total.deaths,u.deaths)||!sum(total.entries,u.entries)||!sum(total.exits,u.exits))return false;
     for(const auto& t:c.types){
         if(!t.id||t.cls>2||!t.admits||(t.admits&~31U)||t.reserved|| (t.unit&&!c.unit(t.unit)))return false;
-        if(!t.cls){if(t.dev||t.dev_version||t.vital||t.vital_version||t.unit||t.admits!=16)return false;}
+        if(!t.cls){if(t.initial||t.dev||t.dev_version||t.vital||t.vital_version||t.unit||t.admits!=16)return false;}
         else {
             if(!t.vital||!t.vital_version||!t.initial||!c.initial(t.initial)||c.initial(t.initial)->type!=t.id)return false;
             if(t.cls==1){if((c.flags&3)!=1||t.dev||t.dev_version||(t.admits&8))return false;}
@@ -222,7 +224,7 @@ bool valid(const Catalog& c) noexcept {
     for(const auto& r:c.rules)if(!rule_valid(c,r))return false;
     bool structural=false;
     for(const auto& g:c.writes){
-        if(!g.principal||!g.actor||!g.authority||!g.provenance||!g.mask||(g.mask&~1023U)||
+        if(!g.principal||!g.actor||g.actor>c.max_id||!g.authority||!g.provenance||!g.mask||(g.mask&~1023U)||
            !bools(g.structural)||!bools(g.consent)||(g.scope&&!c.unit(g.scope))||
            (g.type_rule&&!c.type(g.type_rule)&&!c.rule(g.type_rule)))return false;
         if(g.structural){if(g.mask!=512||g.actor!=c.source||g.scope||g.type_rule||g.consent)return false;structural=true;}

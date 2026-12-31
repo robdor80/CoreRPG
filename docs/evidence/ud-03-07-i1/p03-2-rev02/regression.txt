@@ -1,0 +1,272 @@
+h03-r1 PASS
+runtime PASS
+write PASS
+recovery PASS
+oracle PASS
+core PASS
+core-recovery PASS
+core-oracle PASS
+legacy fixed-HASH byte identity PASS
+
+--- h03-r1 ---
+H03-R1 candidate profile=0 selected=1 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 candidate profile=1 selected=0 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 supervisor profile=0 selected=1 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 supervisor profile=1 selected=0 revoked=hidden restored; unrelated/regrant OK; review accepted
+
+--- runtime ---
+H02 carrier=0 V2=0 scenario=0
+H02 PASS
+H02 carrier=0 V2=0 scenario=1
+H02 PASS
+H02 carrier=0 V2=0 scenario=2
+H02 PASS
+H02 carrier=0 V2=0 scenario=3
+H02 PASS
+H02 carrier=0 V2=0 scenario=4
+H02 PASS
+H02 carrier=0 V2=0 scenario=5
+H02 PASS
+H02 carrier=0 V2=1 scenario=0
+H02 authentic REV04 sealed image rejected atomically
+H02 PASS
+H02 carrier=0 V2=1 scenario=1
+H02 PASS
+H02 carrier=0 V2=1 scenario=2
+H02 PASS
+H02 carrier=0 V2=1 scenario=3
+H02 PASS
+H02 carrier=0 V2=1 scenario=4
+H02 PASS
+H02 carrier=0 V2=1 scenario=5
+H02 PASS
+H02 carrier=1 V2=0 scenario=0
+H02 PASS
+H02 carrier=1 V2=0 scenario=1
+H02 PASS
+H02 carrier=1 V2=0 scenario=2
+H02 PASS
+H02 carrier=1 V2=0 scenario=3
+H02 PASS
+H02 carrier=1 V2=0 scenario=4
+H02 PASS
+H02 carrier=1 V2=0 scenario=5
+H02 PASS
+H02 carrier=1 V2=1 scenario=0
+H02 authentic REV04 sealed image rejected atomically
+H02 PASS
+H02 carrier=1 V2=1 scenario=1
+H02 PASS
+H02 carrier=1 V2=1 scenario=2
+H02 PASS
+H02 carrier=1 V2=1 scenario=3
+H02 PASS
+H02 carrier=1 V2=1 scenario=4
+H02 PASS
+H02 carrier=1 V2=1 scenario=5
+H02 PASS
+H02-R1 carrier=0 V2=0 scenario=0
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=1
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=2
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=3
+H02-R1 PASS
+H02-R1 carrier=0 V2=0 scenario=4
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=0
+H02-R1 authentic REV05 sealed image rejected atomically
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=1
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=2
+H02-R1 PASS
+H02-R1 carrier=0 V2=1 scenario=3
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=0
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=1
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=2
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=3
+H02-R1 PASS
+H02-R1 carrier=1 V2=0 scenario=4
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=0
+H02-R1 authentic REV05 sealed image rejected atomically
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=1
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=2
+H02-R1 PASS
+H02-R1 carrier=1 V2=1 scenario=3
+H02-R1 PASS
+H01 boundary carrier=0 V2=0 scenario=0
+H01 boundary carrier=0 V2=0 scenario=1
+H01 boundary carrier=0 V2=0 scenario=2
+H01 boundary carrier=0 V2=0 scenario=3
+H01 boundary carrier=0 V2=0 scenario=4
+H01 boundary carrier=0 V2=0 scenario=5
+H01 boundary carrier=0 V2=1 scenario=0
+H01 boundary carrier=0 V2=1 scenario=1
+H01 boundary carrier=0 V2=1 scenario=2
+H01 boundary carrier=0 V2=1 scenario=3
+H01 boundary carrier=0 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=0 V2=1 scenario=5
+H01 boundary carrier=0 V2=1 scenario=6
+H01 boundary carrier=0 V2=1 scenario=7
+H01 boundary carrier=0 V2=1 scenario=8
+H01 boundary carrier=0 V2=1 scenario=9
+H01 boundary carrier=0 V2=1 scenario=10
+H01 boundary carrier=0 V2=1 scenario=11
+H01 boundary carrier=0 V2=1 scenario=12
+H01 boundary carrier=0 V2=1 scenario=13
+H01 boundary carrier=0 V2=1 scenario=14
+H01 boundary carrier=0 V2=1 scenario=15
+H01 boundary carrier=1 V2=0 scenario=0
+H01 boundary carrier=1 V2=0 scenario=1
+H01 boundary carrier=1 V2=0 scenario=2
+H01 boundary carrier=1 V2=0 scenario=3
+H01 boundary carrier=1 V2=0 scenario=4
+H01 boundary carrier=1 V2=0 scenario=5
+H01 boundary carrier=1 V2=1 scenario=0
+H01 boundary carrier=1 V2=1 scenario=1
+H01 boundary carrier=1 V2=1 scenario=2
+H01 boundary carrier=1 V2=1 scenario=3
+H01 boundary carrier=1 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=1 V2=1 scenario=5
+H01 boundary carrier=1 V2=1 scenario=6
+H01 boundary carrier=1 V2=1 scenario=7
+H01 boundary carrier=1 V2=1 scenario=8
+H01 boundary carrier=1 V2=1 scenario=9
+H01 boundary carrier=1 V2=1 scenario=10
+H01 boundary carrier=1 V2=1 scenario=11
+H01 boundary carrier=1 V2=1 scenario=12
+H01 boundary carrier=1 V2=1 scenario=13
+H01 boundary carrier=1 V2=1 scenario=14
+H01 boundary carrier=1 V2=1 scenario=15
+H03 supervised profile denied=titular coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=titular coverage=hidden report=hidden restore OK
+H03 supervised profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised profile denied=supervisor coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=supervisor coverage=hidden report=hidden restore OK
+H03 peer profile correction=0 available=0->0 revoked-old=hidden refreshed=visible restore OK
+H03 peer profile correction=1 available=0->0 revoked-old=hidden refreshed=hidden restore OK
+H03 peer no-profile correction=0 available=1->0 revoked-old=hidden refreshed=visible restore OK
+H03 peer no-profile correction=1 available=1->0 revoked-old=hidden refreshed=hidden restore OK
+H03-R1 candidate profile=0 selected=1 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 candidate profile=1 selected=0 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 supervisor profile=0 selected=1 revoked=hidden restored; unrelated/regrant OK; review accepted
+H03-R1 supervisor profile=1 selected=0 revoked=hidden restored; unrelated/regrant OK; review accepted
+H01-R1 predecessor restore independent status=7
+H01-R1 earlier + exact frontier with authentic proof PASS independent
+H01-R1 predecessor restore integrated status=7
+H01-R1 earlier + exact frontier with authentic proof PASS integrated
+Development arithmetic, runtime, persistence and lifecycle: PASS
+
+--- write ---
+H01 boundary carrier=0 V2=0 scenario=0
+H01 boundary carrier=0 V2=0 scenario=1
+H01 boundary carrier=0 V2=0 scenario=2
+H01 boundary carrier=0 V2=0 scenario=3
+H01 boundary carrier=0 V2=0 scenario=4
+H01 boundary carrier=0 V2=0 scenario=5
+H01 boundary carrier=0 V2=1 scenario=0
+H01 boundary carrier=0 V2=1 scenario=1
+H01 boundary carrier=0 V2=1 scenario=2
+H01 boundary carrier=0 V2=1 scenario=3
+H01 boundary carrier=0 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=0 V2=1 scenario=5
+H01 boundary carrier=0 V2=1 scenario=6
+H01 boundary carrier=0 V2=1 scenario=7
+H01 boundary carrier=0 V2=1 scenario=8
+H01 boundary carrier=0 V2=1 scenario=9
+H01 boundary carrier=0 V2=1 scenario=10
+H01 boundary carrier=0 V2=1 scenario=11
+H01 boundary carrier=0 V2=1 scenario=12
+H01 boundary carrier=0 V2=1 scenario=13
+H01 boundary carrier=0 V2=1 scenario=14
+H01 boundary carrier=0 V2=1 scenario=15
+H01 boundary carrier=1 V2=0 scenario=0
+H01 boundary carrier=1 V2=0 scenario=1
+H01 boundary carrier=1 V2=0 scenario=2
+H01 boundary carrier=1 V2=0 scenario=3
+H01 boundary carrier=1 V2=0 scenario=4
+H01 boundary carrier=1 V2=0 scenario=5
+H01 boundary carrier=1 V2=1 scenario=0
+H01 boundary carrier=1 V2=1 scenario=1
+H01 boundary carrier=1 V2=1 scenario=2
+H01 boundary carrier=1 V2=1 scenario=3
+H01 boundary carrier=1 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=1 V2=1 scenario=5
+H01 boundary carrier=1 V2=1 scenario=6
+H01 boundary carrier=1 V2=1 scenario=7
+H01 boundary carrier=1 V2=1 scenario=8
+H01 boundary carrier=1 V2=1 scenario=9
+H01 boundary carrier=1 V2=1 scenario=10
+H01 boundary carrier=1 V2=1 scenario=11
+H01 boundary carrier=1 V2=1 scenario=12
+H01 boundary carrier=1 V2=1 scenario=13
+H01 boundary carrier=1 V2=1 scenario=14
+H01 boundary carrier=1 V2=1 scenario=15
+H03 supervised profile denied=titular coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=titular coverage=hidden report=hidden restore OK
+H03 supervised profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised profile denied=supervisor coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=supervisor coverage=hidden report=hidden restore OK
+H01-R1 predecessor restore independent status=7
+H01-R1 earlier + exact frontier with authentic proof PASS independent
+H01-R1 predecessor restore integrated status=7
+H01-R1 earlier + exact frontier with authentic proof PASS integrated
+Development arithmetic, runtime, persistence and lifecycle: PASS
+
+--- recovery ---
+Development fresh-process recovery: PASS
+H01 boundary carrier=0 V2=1 scenario=6
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=0 V2=1 scenario=9
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=1 V2=1 scenario=6
+H01 fresh process without row, source/control and second exit PASS
+H01 boundary carrier=1 V2=1 scenario=9
+H01 fresh process without row, source/control and second exit PASS
+
+--- oracle ---
+PASS independent DVP1 layout, CRC32C, SHA256 custody, admission binding, exact rational coordinates, frozen frontier and generation
+PASS REV02 12 raw boundary frames; custody, CRC32C, immutable admission digest and exact control tick
+PASS H01 12 raw frames, exact quotas, origin chains, direct IDs, two H1 controls and intervening journal
+
+--- core ---
+REV-04 domain_terminal_active: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 domain_terminal_inactive: PASS (queue=1, exact charge, replay, confirmed negative)
+Core-owned domain vital sources: PASS
+REV-04 standalone_terminal_active: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 standalone_terminal_inactive: PASS (queue=1, exact charge, replay, confirmed negative)
+Independent Core-owned vital carrier: PASS
+p015_h1_active: PASS (origin 17, queued 8, grant 7, claim 5)
+p015_h1_inactive: PASS (origin 15, queued 8, grant 7, claim 5)
+Core-owned terminal temporal source: PASS
+
+--- core-recovery ---
+Independent vital recovery in fresh process: PASS
+
+--- core-oracle ---
+PASS independent raw anchors, 2 crossings, 2 terminal controls (108 B each), exact revision/life diff, 0 B free at activation / 18 B before death
+PASS independent V2 raw source receipts, 3 matching controls, rejected stale source, identity and typed state effects
+PASS TIME20/SAVE12 raw standalone carrier, unchanged typed source, single manifest binding, independent domain and temporal journal, lifecycle and revision
+PASS REV-02 independent custody chain, exact admission cut, simultaneous full queue/bytes and four terminal origins at maximum time
+PASS REV-03 TIME19/TIME20 same-subject priority, admission groups, quota/revision and maximum-time later-priority crossing
+PASS independent raw REV-04 domain_terminal_active exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 domain_terminal_inactive exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 standalone_terminal_active exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 standalone_terminal_inactive exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent P01.5 p015_h1_active full typed delta, exact H1 journal, pending rejection, semantic mutation and custody
+PASS independent P01.5 p015_h1_inactive full typed delta, exact H1 journal, pending rejection, semantic mutation and custody

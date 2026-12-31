@@ -24,7 +24,7 @@ Catalog sample(W flags){
     for(U i:{1,2})c.units.push_back({i,c.max_latent,10002,10002,10002,10002,10002,10002});
     const B dev=bool(flags&8),adm=static_cast<B>(17|(c.features&2?6:0)|(c.features&64?8:0));
     c.types={{1,0,16,0,0,0,0,0,0,0},{2,static_cast<B>(dev?2:1),adm,0,dev,dev,4,1,1,1}};
-    c.templates={{1,2,"person",{{"stock","unit",0,{2,2,0,{}}}}}};
+    c.templates={{1,2,"person",{{"stock","unit",0,{1,2,0,{}}}}}};
     if(flags&4){
         const bool ind=c.features&64;Rule r{};
         r.id=10;r.version=1;r.modality=ind?2:4;r.output=2;r.initial=1;r.unit=1;r.cohort=ind?0:1;r.stage=ind?0:1;
@@ -55,6 +55,7 @@ void catalogs(){
         dirty=expected;dirty[11]^=1;check(!decode(dirty));
         dirty=expected;dirty[15]|=128;check(!decode(dirty));
         auto invalid=c;invalid.types[1].reserved=1;check(!encode(invalid));
+        invalid=c;invalid.types[0].initial=999;check(!encode(invalid));
         invalid=c;invalid.units.push_back(c.units.back());check(!encode(invalid));
         invalid=c;invalid.writes.front().consent=1;check(!encode(invalid));
         check(permits(c,12,1,7,97,512,0,0,false,true));
@@ -73,17 +74,27 @@ void catalogs(){
 }
 Vector full(){Vector v;v.values.fill(infinite);return v;}
 void sizing(){
-    Leg s{};s.selector=1;s.agenda=165;s.witness_bytes=148;s.authentication=64;s.direct=8;s.work=s.physical=s.revisions=s.terminal=s.ids=1;
-    Leg h{};h.selector=2;h.agenda=108;h.authentication=64;h.work=h.semantic=h.revisions=h.terminal=h.ids=h.deaths=1;
-    Leg x=h;x.selector=3;x.agenda=106;x.revisions=x.deaths=0;
+    Leg s{};s.act=Act::source;s.selector=1;s.agenda=165;s.witness_bytes=148;s.authentication=64;s.direct=8;s.work=s.physical=s.revisions=s.terminal=s.ids=1;
+    Leg h{};h.act=Act::control;h.selector=2;h.agenda=108;h.authentication=64;h.work=h.semantic=h.revisions=h.terminal=h.ids=h.deaths=1;
+    Leg x=h;x.act=Act::crossing;x.selector=3;x.agenda=106;x.revisions=x.deaths=0;
     auto a=charge(s),b=charge(h),d=charge(x);check(a&&b&&d);
     check((*a)[Dim::extension]==390&&(*a)[Dim::custody]==269&&(*a)[Dim::origin_bytes]==659);
     check((*b)[Dim::extension]==242&&(*b)[Dim::custody]==261&&(*b)[Dim::origin_bytes]==503);
     check((*d)[Dim::origin_bytes]==503&&(*d)[Dim::revisions]==0);
     Leg literal=h;literal.selector=0;Shape v{};v.request=100;v.receipt=77;v.authority=108;v.authentication=64;v.vector_bytes[0]=72;
     literal.literal=v;auto l=charge(literal);check(l&&(*l)[Dim::extension]==473&&(*l)[Dim::custody]==646);
-    auto merged=add(*a,*b);check(merged.has_value());
-    const std::array<Branch,2> branches{{{a,b},{d,l}}};auto max=maximum(branches);check(max&&fits(*merged,*max)&&fits(*add(*d,*l),*max));
+    check((*l)[Dim::control]==108);
+    Leg ls=s;ls.selector=0;v.direct=8;v.vector_bytes[3]=v.witnesses=148;ls.literal=v;
+    auto expanded=charge(ls);check(expanded&&(*expanded)[Dim::source]==165&&(*expanded)[Dim::direct]==1);
+    auto bad=ls;bad.direct=0;check(!charge(bad));bad=ls;bad.literal->direct=0;check(!charge(bad));
+    bad=ls;bad.literal->vector_bytes[3]=0;check(!charge(bad));bad=s;bad.revisions=0;check(!charge(bad));
+    bad=s;bad.ids=0;check(!charge(bad));bad=s;bad.terminal=0;check(!charge(bad));
+    bad=s;bad.physical=65;check(!charge(bad));bad=s;bad.pending=1;check(!charge(bad));
+    Budget no_space(*a);check(no_space.reserve({1,1,1},*a)&&!no_space.replace({1,1,1},*expanded));
+    Budget covered(*expanded);check(covered.reserve({1,1,1},*a)&&covered.replace({1,1,1},*expanded));
+    auto narrow=*expanded;--narrow[Dim::direct];check(!Budget(narrow).reserve({1,1,1},*expanded));
+    auto merged=sequential(*a,*b);check(merged.has_value());
+    const std::array<Branch,2> branches{{{a,b},{d,l}}};auto max=maximum(branches);check(max&&fits(*merged,*max)&&fits(*sequential(*d,*l),*max));
     auto unknown=branches;unknown[0].push_back({});check(!maximum(unknown));
     const auto owner=Owner{1,2,0};
     for(std::size_t i=0;i<dimensions;++i)if(merged->values[i]){
@@ -91,8 +102,31 @@ void sizing(){
     }
     Budget budget(*merged);check(budget.reserve(owner,*merged));check(!budget.reserve({1,3,0},*merged));
     check(!budget.consume(owner,*b,*merged));
-    check(budget.consume(owner,*a,*b));check(budget.held()==*b&&budget.used()==*a);
-    check(budget.consume(owner,*b,{}));check(budget.held()==Vector{}&&budget.used()==*merged);
+    check(budget.consume(owner,*a,*b));auto paid=*a;paid[Dim::physical]=paid[Dim::work]=0;check(budget.held()==*b&&budget.used()==paid);
+    check(budget.consume(owner,*b,{}));paid=*merged;paid[Dim::physical]=paid[Dim::semantic]=paid[Dim::work]=0;check(budget.held()==Vector{}&&budget.used()==paid);
+    Vector exec=full();exec[Dim::physical]=exec[Dim::semantic]=64;exec[Dim::work]=1;
+    Budget series(exec);
+    for(U i=1;i<=65;++i)check(series.reserve({1,i,0},*merged));
+    check(!fits(*multiply(*merged,65),exec));
+    for(U i=1;i<=65;++i)check(series.consume({1,i,0},*a,*b)&&series.consume({1,i,0},*b,{}));
+    check(series.used()[Dim::agenda]==17745&&series.used()[Dim::ids]==130&&
+          !series.used()[Dim::work]&&!series.used()[Dim::physical]&&series.held()==Vector{});
+    auto contrast=sample(30);contrast.units.resize(1);contrast.templates[0].definition="human";contrast.templates[0].properties[0].unit="u";
+    AgendaConfig config;const auto plan=scale_plan(contrast,config,10000,2,1,207);
+    check(plan&&(*plan)[Dim::agenda]==12996064&&(*plan)[Dim::envelope]==11881404&&
+          (*plan)[Dim::custody]==16000158&&(*plan)[Dim::origin_bytes]==29048528&&
+          (*plan)[Dim::root]==60571572&&(*plan)[Dim::generation]==60571572&&
+          (*plan)[Dim::births]==2&&(*plan)[Dim::deaths]==10002);
+    std::cout<<"10000+2 contractual A F Q OR root G:";
+    for(auto dim:{Dim::agenda,Dim::envelope,Dim::custody,Dim::origin_bytes,Dim::root,Dim::generation})
+        std::cout<<" "<<(*plan)[dim];
+    std::cout<<" PASS\n";
+    contrast.custody=16000157;check(!scale_plan(contrast,config,10000,2,1,207));
+    contrast.custody++;check(scale_plan(contrast,config,10000,2,1,207).has_value());
+    contrast.units[0].deaths--;check(!scale_plan(contrast,config,10000,2,1,207));
+    config.reserved_streams=0;contrast.dedup=contrast.segments=0;
+    const auto zero=caps(contrast,config,config.entry_bytes/81,infinite);
+    for(auto dim:{Dim::streams,Dim::ids,Dim::terminal,Dim::dedup,Dim::segments,Dim::revisions})check(!zero[dim]);
     check(!add(full(),*merged)&&!multiply(full(),2));
     check(horizon(10,9,10,12,1,1)&&!horizon(10,9,10,11,1,1));
     Layout base{100,1000,20,10,1,1,0,20,1,1000,true};
@@ -122,59 +156,189 @@ void balances(){
     auto broken=legacy;broken[0].excluded=2;check(!Balance::seal(c,rows,segments,broken));
     auto narrow=c;narrow.units[0].deaths=2;check(!Balance::seal(narrow,rows,segments,legacy));
     auto fresh=Balance::seal(c,rows,{},{});check(fresh.has_value());
-    dm::Proposal p{10,1,13,2,7,97,{{1,0,2,true}}};const std::array<Branch,1> branch{{{Vector{}}}};
-    auto d=assess(c,*fresh,p,{},{},full(),branch,0,0,100,1,0);check(d.eligible&&!d.may_start);
-    p.roles[0].consent=false;check(!assess(c,*fresh,p,{},{},full(),branch,0,0,100,1,0).eligible);
-    p.roles[0].consent=true;p.roles[0].person=3;check(!assess(c,*fresh,p,{},{},full(),branch,0,0,100,1,0).eligible);
     std::cout<<"balance, outside, transfer reserve, legacy bridge, proposal gate: PASS\n";
 }
-void real_source(){
+struct Registry final : ConsentRegistry {
+    std::map<std::pair<U,U>,Approval> grants;
+    const Approval* lookup(U id,U serial)const noexcept override{
+        auto i=grants.find({id,serial});return i==grants.end()?nullptr:&i->second;
+    }
+};
+void real_source(U count=2,bool proposals=false){
     using namespace bond_fixture;
-    auto c=sample(17);
+    auto c=sample(proposals?21:17);
+    if(proposals)c.rules[0].resources.push_back({1,1,2,0,"stock","unit",1,1,0});
     constexpr typed::TypeId service{"service"},resident{"person"};
     constexpr typed::UnitId unit{"unit"};
     constexpr typed::PropertyId prop{"stock"};
-    const std::array props{typed::PropertySpec{prop,typed::ScalarSpec{typed::UnsignedSpec{typed::UnsignedInteger{U(0)},typed::UnsignedInteger{U(100)},unit}},typed::Presence::required,typed::Mutability::effect_mutable}};
+    const std::array props{typed::PropertySpec{prop,typed::ScalarSpec{typed::UnsignedSpec{typed::UnsignedInteger{U(0)},typed::UnsignedInteger{U(100000)},unit}},typed::Presence::required,typed::Mutability::effect_mutable}};
     const std::array types{typed::TypeSpec{resident,props},typed::TypeSpec{service,props}};
     const auto built=typed::SchemaRegistry::build({typed::NamespaceId{"demography"},1,types,{}});
     check(built.registry.has_value());
     typed::Profile profile{personal_fixture::campaign,*built.registry};profile.save_budget=inventory_profile().save_budget;profile.validator_id=77;profile.validator_version=1;profile.composite_validator=closed_fixture_validator();
     auto policy=project_policy();policy.organization_rules.reset();policy.production_manifest.clear();policy.logistics_rules.reset();policy.autonomy_rules.reset();
     policy.authorize=closed_fixture_authorize();policy.descriptor.profiles.front().eligible_type="person"; // exact resident type
-    const auto authority=std::make_shared<ClosedAuthority>(c,branch,1,std::vector<TypeBinding>{{1,"service"},{2,"person"}});
+
     const b::CoreVitalPolicy vital{EntityId{1},0,0,{
         {701,12,7,97,1,"stock","stock",true,2},{702,12,7,97,1,"stock","stock",false,3},{703,12,7,97,1,"stock","stock",true,1}}};
-    dm::Bytes manifest(pack.begin(),pack.end());const auto binding=vital.binding();manifest.insert(manifest.end(),binding.begin(),binding.end());
     const corerpg::psych::initiative::Catalog no_initiatives{};
-    auto cfg=config();cfg.entry_bytes=2*273;
-    b::Config settings{profile,policy,no_initiatives,branch,manifest,0,cfg.limits,nullptr,nullptr,true};
+    auto cfg=config();cfg.entry_bytes=proposals?65536:count*273;
     WorldState world;Timeline timeline;RandomStreams rng{3505};
     const std::array initial{typed::InitialProperty{prop,typed::ScalarValue{typed::UnsignedValue{typed::UnsignedInteger{U(2)},unit}}}};
     std::vector<typed::EntityEnrollment> residents;
-    for(unsigned i=1;i<=3;++i)residents.push_back({world.create_entity(),i==1?service:resident,typed::Lifecycle::active,initial});
+    for(U i=1;i<=count+1;++i)residents.push_back({world.create_entity(),i==1?service:resident,typed::Lifecycle::active,initial});
     check(typed::TypedState::activate(world,timeline,profile,residents)==typed::StateStatus::ok);
     Campaign base;check(base.create(Persistence::capture(world,rng),cfg,profile,policy,branch)==CampaignArchiveStatus::success);
+    const std::vector<TypeBinding> keys{{1,"service"},{2,"person"}};
+    const auto& state=Engine::inspect(base).state();
+    const auto authority=std::make_shared<ClosedAuthority>(c,branch,1,keys,state,pack,vital);
+    b::Config settings{profile,policy,no_initiatives,branch,authority->manifest(),0,cfg.limits,nullptr,nullptr,true};
+    check(!authority->member(EntityId{1},resident)&&!authority->member(EntityId{1},service));
+    check(authority->member(EntityId{65536},resident)&&!authority->member(EntityId{65537},resident));
     auto core=std::make_unique<Campaign>();std::shared_ptr<const b::Seal> seal;
     check(Engine::activate(*core,base.serialize_once(),settings,{},authority,1,seal,&vital)==CampaignArchiveStatus::success);
     check(core->advance(1,{}).status==TimelineStatus::completed);
-    const std::array<dm::Member,3> rows{{{1,1,0,1,0},{2,2,1,1,0},{3,2,0,1,0}}};
+    std::vector<dm::Member> rows{{1,1,0,1,0}};
+    for(U i=2;i<=count+1;++i)rows.push_back({i,2,i==3&&!proposals?0U:1U,1,0});
     auto cap=full();cap[Dim::agenda]=cfg.entry_bytes;cap[Dim::origin_bytes]=32*MiB;cap[Dim::custody]=16*MiB;cap[Dim::typed_bytes]=64*MiB;cap[Dim::root]=cfg.limits.max_bytes;cap[Dim::generation]=128*MiB;
-    Vector used;used[Dim::agenda]=core->usage().agenda_charge-2*273;
+    Vector used;used[Dim::agenda]=core->usage().agenda_charge-count*273;
     dm::Bytes checkpoint;const auto cert=Engine::checkpoint(*core,checkpoint);check(bool(cert));
     auto rebuild=[&]{
         auto other=std::make_unique<Campaign>();
         check(Engine::restore_bonds(*other,checkpoint,settings,cert)==CampaignArchiveStatus::success);
         return other;
     };
-    auto stage=Stage::open(std::move(core),authority,settings,rows,cap,used,64);check(bool(stage));
+    auto registry=std::make_shared<Registry>();
+    auto stage=Stage::open(std::move(core),authority,settings,rows,cap,used,64,registry);check(bool(stage));
+    if(count>2){
+        check(stage->budget().held()[Dim::physical]==1&&stage->budget().held()[Dim::semantic]==1);
+        check(stage->budget().held()[Dim::agenda]==count*273);
+        std::cout<<count<<" real owners, independent prepayment: PASS\n";
+        if(count==65){
+            for(U id=2;id<=count+1;++id){
+                AgendaRequest request;request.actor=EntityId{1};
+                request.key={stage->now(),AgendaClass::autonomous,stage->last()+1};
+                request.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,703,{},EntityId{id},EntityId{1},{},"stock","stock",1};
+                check(stage->fatal_source(request)&&stage->fatal_control(id));
+            }
+            check(stage->budget().held()==Vector{}&&stage->last()==130&&
+                  stage->budget().used()[Dim::agenda]==17745&&stage->balance().counts(0)->d==64);
+            std::cout<<"65 sequential Core exits, 130 agenda IDs, 64 counted and one outside: PASS\n";
+        }
+        return;
+    }
+    if(proposals){
+        auto rejects=[&](Catalog candidate,const std::vector<TypeBinding>& table){
+            try{ClosedAuthority invalid(candidate,branch,1,table,state,pack,vital);}
+            catch(const std::invalid_argument&){return true;}
+            return false;
+        };
+        auto invalid=c;invalid.templates[0].properties[0].value.tag=2;
+        check(encode(invalid).has_value()&&rejects(invalid,keys));
+        invalid=c;invalid.templates[0].properties[0].value.bits=100001;check(rejects(invalid,keys));
+        invalid=c;invalid.templates[0].properties[0].scale=1;check(rejects(invalid,keys));
+        invalid=c;invalid.templates[0].properties[0].unit="other";check(rejects(invalid,keys));
+        invalid=c;invalid.templates[0].definition="service";check(rejects(invalid,keys));
+        invalid=c;invalid.rules[0].cohort=9;check(rejects(invalid,keys));
+        invalid=c;invalid.rules[0].resources[0].account=4;check(rejects(invalid,keys));
+        invalid=c;invalid.rules[0].roles[0].kind=2;check(rejects(invalid,keys));
+        invalid=c;invalid.rules[0].outcomes.pop_back();check(!encode(invalid));
+        invalid=c;invalid.rules[0].rates={77};check(!encode(invalid));
+        invalid=c;invalid.rules[0].care={{1,1,1,42,1,1,1,0,"care"}};check(rejects(invalid,keys));
+        check(rejects(c,{{1,"person"},{2,"service"}}));
+        check(!authority->member(EntityId{2},service)&&!authority->member(EntityId{2},typed::TypeId{"other"}));
+        auto other=branch;other.bytes[0]^=1;
+        check(!authority->available(other)&&ClosedAuthority(c,other,1,keys,state,pack,vital).digest()!=authority->digest());
+        check(ClosedAuthority(c,branch,2,keys,state,pack,vital).digest()!=authority->digest());
+        const dm::Bytes changed{'n','e','w'};
+        check(ClosedAuthority(c,branch,1,keys,state,changed,vital).digest()!=authority->digest());
+        namespace dev=corerpg::psych::detail::development;
+        const std::vector<dev::Profile> profiles{{1,1,"person",{
+            dev::AxisRule{901,3,1,100000,{},0,"age"},
+            dev::AxisRule{902,3,3,100000,{2,3,21,27},4,"maturity"},
+            dev::AxisRule{903,3,2,100000,{},0,"biology"}},{{42,2,4}}}};
+        auto da=std::make_shared<ClosedAuthority>(sample(26),branch,1,keys,state,pack,vital,profiles);
+        const std::array admissions{dev::Admission{EntityId{2},1,dev::Origin::known,7,0,{0,0,0}},
+            dev::Admission{EntityId{3},1,dev::Origin::known,7,0,{0,0,0}}};
+        check(da->admit_development(branch,admissions[0])&&!da->admit_development(other,admissions[0]));
+        auto denied=admissions[0];denied.profile=2;check(!da->admit_development(branch,denied));
+        denied=admissions[0];denied.owner=EntityId{1};check(!da->admit_development(branch,denied));
+        denied.owner=EntityId{4};check(!da->admit_development(branch,denied));
+        auto dc=std::make_unique<Campaign>();auto ds=settings;ds.manifest=da->manifest();
+        std::shared_ptr<const b::Seal> devseal;
+        check(Engine::activate(*dc,base.serialize_once(),ds,{},da,1,devseal,&vital)==CampaignArchiveStatus::success);
+        check(Engine::activate_development(*dc,profiles,admissions)==TimelineStatus::completed);
+        check(!Stage::open(std::move(dc),da,ds,rows,cap,used,64));
+        std::cout<<"service, schema, DEV activation and exact owner, closed pack: PASS\n";
+        auto integrated=settings;integrated.independent_vital=false;
+        check(!Stage::open(rebuild(),authority,integrated,rows,cap,used,64));
+        check(!Stage::open(rebuild(),authority,ds,rows,cap,used,64));
+        auto queued=rebuild();
+        auto shot=Engine::inspect(*queued).timeline.snapshot();check(clean_cut(shot));
+        auto dirty=shot;dirty.frontier.emplace();check(!clean_cut(dirty));
+        dirty=shot;dirty.continuation.emplace();check(!clean_cut(dirty));
+        dirty=shot;dirty.terminal.emplace_back();check(!clean_cut(dirty));
+        dirty=shot;dirty.evolution->inherited_terminals=1;check(!clean_cut(dirty));
+        dirty=shot;dirty.evolution->propagation.event=1;check(!clean_cut(dirty));
+        dirty=shot;dirty.independent_vital=false;check(!clean_cut(dirty));
+        AgendaRequest r;r.key={4,AgendaClass::autonomous,1};r.actor=EntityId{1};
+        r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,701,{},EntityId{2},EntityId{1},{},"stock","stock",1};
+        check(queued->schedule(r)==TimelineStatus::completed);
+        check(!queued->usage().pending&&!clean_cut(Engine::inspect(*queued).timeline.snapshot()));
+        check(!Stage::open(std::move(queued),authority,settings,rows,cap,used,64));
+        auto wake=rebuild();
+        check(wake->enroll_temporal({{EntityId{3},707},{3,0,1000,1,true,1,{3}},0,{}},
+            [](const WorldState&,const TemporalEnrollment&)noexcept{return true;})==TimelineStatus::completed);
+        check(!clean_cut(Engine::inspect(*wake).timeline.snapshot()));
+        check(!Stage::open(std::move(wake),authority,settings,rows,cap,used,64));
+        std::cout<<"future request with usage.pending=0, ordinary wake, continuation and prefix rejected: PASS\n";
+        auto grant=[&](const dm::Proposal& p){
+            std::vector<U> persons;for(const auto& part:p.roles)persons.push_back(part.person);
+            registry->grants[{p.principal,p.serial}]={p,persons,stage->now(),stage->revision(),stage->epoch(),authority->digest()};
+        };
+        const dm::Proposal p{10,1,13,2,7,97,{{1,0,3}},1};
+        auto decide=[&](const dm::Proposal& intent){return stage->assess(std::span(&intent,1));};
+        check(!decide(p).eligible);grant(p);
+        auto ok=decide(p);check(ok.eligible&&!ok.may_start&&ok.maximum[Dim::births]==2&&ok.maximum[Dim::journal]==3);
+        check(ok.maximum[Dim::custody]&&ok.maximum[Dim::processes]&&ok.maximum[Dim::deaths]==2);
+        const auto coverage=sequential(*sequential(stage->budget().used(),stage->budget().held()),ok.maximum);
+        check(bool(coverage));
+        auto exact_stage=Stage::open(rebuild(),authority,settings,rows,*coverage,used,64,registry);
+        check(exact_stage&&exact_stage->assess(std::span(&p,1)).eligible);
+        for(auto dim:{Dim::dedup,Dim::processes,Dim::segments,Dim::custody,Dim::agenda,Dim::deaths,Dim::latent,Dim::streams}){
+            auto tight=*coverage;--tight[dim];
+            auto attempt=Stage::open(rebuild(),authority,settings,rows,tight,used,64,registry);
+            check(attempt&&!attempt->assess(std::span(&p,1)).eligible);
+        }
+        registry->grants.clear();check(!decide(p).eligible);grant(p);
+        auto q=p;q.roles[0].person=2;check(!decide(q).eligible);
+        q=p;q.serial=2;grant(q);check(!stage->assess(std::array{p,q}).eligible); // concurrency
+        q.roles[0].person=2;grant(q);check(decide(q).eligible&&!stage->assess(std::array{p,q}).eligible); // shared debit
+        q.roles[0].ordinal=2;grant(q);check(!decide(q).eligible);
+        q=p;q.authority=8;grant(q);check(!decide(q).eligible);
+        grant(p);check(stage->move(3,2));check(!decide(p).eligible);grant(p);check(!decide(p).eligible);
+        check(stage->move(3,1));check(!decide(p).eligible);grant(p);check(decide(p).eligible);
+        r.key={stage->now(),AgendaClass::autonomous,1};std::get<AgendaTransfer>(r.payload).action_kind=703;
+        check(stage->fatal_source(r));grant(p);check(!decide(p).eligible&&!stage->move(3,2));
+        check(stage->fatal_control(2));grant(p);check(!decide(p).eligible&&stage->balance().member(3)->life==1);
+        std::cout<<"actor distinct from role, revocation, contention, branch cost and terminal actor: PASS\n";
+        return;
+    }
+    const U photo=118+31+8+4+5+4+4+1+9+6;
+    const U baseline_q=4096+4+64+32+authority->binding_bytes()+encode(c)->size()+authority->manifest().size()+3*photo;
+    check(stage->budget().used()[Dim::extension]==212+3*76+253+45+3*116&&
+          stage->budget().used()[Dim::custody]==baseline_q&&stage->budget().held()[Dim::custody]==2*(269+261)&&
+          stage->budget().held()[Dim::extension]==2*(396+242));
     const auto exact=add(stage->budget().used(),stage->budget().held());check(bool(exact));
     for(std::size_t i=0;i<dimensions;++i)if(exact->values[i]){
         auto smaller=*exact;--smaller.values[i];
         check(!Stage::open(rebuild(),authority,settings,rows,smaller,used,64));
     }
     stage=Stage::open(rebuild(),authority,settings,rows,*exact,used,64);check(bool(stage));
-    check(stage->budget().held()[Dim::agenda]==546);check(stage->move(2,2));
-    check(stage->move(2,0));check(stage->move(2,2));check(!stage->move(3,1)); // D capacity fully reserved
+    check(stage->budget().held()[Dim::agenda]==546);check(!stage->move(2,2));
+    auto moves=Stage::open(rebuild(),authority,settings,rows,cap,used,64);
+    check(moves&&moves->move(2,2));
+    check(moves->move(2,0));check(moves->move(2,2));check(moves->budget().used()[Dim::journal]==3);
     for(U subject:{2,3}){
         AgendaRequest r;r.key={stage->now(),AgendaClass::autonomous,stage->last()+1};r.actor=EntityId{1};
         r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,703,{},EntityId{subject},EntityId{1},{},"stock","stock",1};
@@ -190,6 +354,6 @@ void real_source(){
 }
 }
 int main(){
-    try{catalogs();sizing();balances();real_source();return 0;}
+    try{catalogs();sizing();balances();real_source();real_source(64);real_source(65);real_source(2,true);real_source(10002);return 0;}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

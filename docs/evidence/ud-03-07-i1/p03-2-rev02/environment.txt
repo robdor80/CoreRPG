@@ -1,0 +1,4 @@
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+GCC C++20 -O0 -g0 -DNDEBUG, linked local CoreRPG archive
+Parent 173739cc2f70826ab2e5ca2540c9dc495dc47d1f

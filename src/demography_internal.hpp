@@ -80,6 +80,9 @@ struct Vector {
 };
 [[nodiscard]] std::optional<Vector> add(const Vector&,const Vector&) noexcept;
 [[nodiscard]] std::optional<Vector> multiply(const Vector&,U) noexcept;
+// add/multiply compose a single simultaneous operation. Sequential acts
+// retain bytes and IDs but reuse their per-act execution envelope.
+[[nodiscard]] std::optional<Vector> sequential(const Vector&,const Vector&) noexcept;
 [[nodiscard]] bool fits(const Vector&,const Vector&) noexcept;
 [[nodiscard]] bool admissible(const Vector&,const Vector&,const Vector&,const Vector&) noexcept;
 // Compute all derived byte checks with E fixed. S already includes Oleg.
@@ -93,7 +96,9 @@ struct Shape { // Sized from actual encoded vectors and provider lengths.
     U request{},receipt{},authority{},authentication{},external_framing{},direct{};
     U proof_before{},proof_after{},witnesses{},linked{}; // actual bytes, excluding vector headers
 };
+enum class Act : B { source=1,control,crossing };
 struct Leg {
+    Act act{};
     B selector{}; U agenda{},witness_bytes{},authentication{},direct{};
     // Full literal shape is mandatory for selector 0.
     std::optional<Shape> literal;
@@ -106,8 +111,15 @@ using Branch=std::vector<std::optional<Vector>>;
 [[nodiscard]] std::optional<Vector> maximum(std::span<const Branch>) noexcept;
 struct Owner { B kind{}; U id{},scope{}; auto operator<=>(const Owner&) const = default; };
 class Budget {
+    friend class Stage;
     Vector cap_,used_,held_;
+    bool recount(U identified) noexcept {
+        Vector next=used_;next[Dim::living]=next[Dim::identified]=identified;
+        if(!admissible(next,held_,{},cap_))return false;
+        used_=next;return true;
+    }
     std::map<Owner,Vector> owners_;
+    Vector without(Owner) const noexcept;
 public:
     explicit Budget(Vector cap,Vector used={});
     void swap(Budget& b) noexcept { std::swap(cap_,b.cap_); std::swap(used_,b.used_); std::swap(held_,b.held_); owners_.swap(b.owners_); }
