@@ -158,6 +158,11 @@ std::optional<Vector> reservation(const ClosedAuthority& c,const Rule& r,U roles
     auto children=future(c,r);
     if(!v||!children)return {};
     (*v)[Dim::processes]=1;(*v)[Dim::streams]=2;(*v)[Dim::anchors]=r.modality%2;
+    // A generation replaces the previous wake, never appends to it.
+    // The logical due slot and optional care alarm are held by this
+    // attempt until resolution or cancellation. Core 704 schedules use
+    // separate pending entries. Neither is historical wake consumption.
+    (*v)[Dim::wakes]=r.modality%2+U(!r.care.empty());
     (*v)[Dim::pending]=r.modality%2?1+r.changes:0;(*v)[Dim::work]=r.steps;
     (*v)[Dim::semantic]=std::max<U>(1,r.semantic);
     (*v)[Dim::physical]=r.physical;
@@ -185,6 +190,15 @@ bool spend(Budget& budget,Attempt& a,const Vector& spent,const std::optional<Vec
     if(final){if(!fits(*final,hold))return false;hold=*final;}
     if(!budget.consume(owner(a),spent,hold))return false;
     a.held=hold;return true;
+}
+// Only gestated profiles can require care. Once the alarm is retired
+// the only possible successor is the resolution slot, even on a second
+// continuation after the deadline. Rekeying never spends historical slots.
+bool spend_after_care(Budget& budget,Attempt& a,const Vector& spent){
+    auto remaining=a.held;
+    if(!subtract(remaining,spent)||!remaining[Dim::wakes])return false;
+    remaining[Dim::wakes]=1;
+    return spend(budget,a,spent,remaining);
 }
 bool room(const Catalog& cat,const Balance& b,const ProcessState& s,U unit,U count,bool cohort){
     const auto* u=cat.unit(unit);const auto* x=b.counts(unit);
@@ -264,6 +278,51 @@ bool Stage::capacity(const Campaign& core,U rule,W role,U person,bool completion
     }
     return true;
 }
+// H1 reserves the worst reachable loss even before start. A voluntary
+// absence buys its own complete peak. Unstarted proposals only cancel
+// at that cut, so they cannot generate children in the 701 transaction.
+std::optional<Vector> Stage::loss_peak(const ProcessState& s,U person,bool voluntary)const{
+    const auto h=controls_.find(person);
+    const auto found=s.affected.find(person);
+    if(h==controls_.end()||found==s.affected.end())return {};
+    Vector peak;
+    peak[Dim::work]=voluntary?4:h->second[Dim::work];
+    peak[Dim::semantic]=h->second[Dim::semantic];
+    peak[Dim::participants]=2;
+    std::map<U,U> concurrent;
+    auto include=[&](const Proposal& q,bool running){
+        const auto* rule=authority_->catalog().rule(q.rule);
+        if(!rule||++concurrent[q.rule]>rule->concurrent)return false;
+        auto cut=cuts(1,q.roles.size());
+        if(rule->modality<=2&&(running||!voluntary)){
+            U worst=0;
+            const bool can_continue=std::ranges::any_of(rule->outcomes,[](const Outcome& o){
+                return o.trigger==2&&o.kind==3;
+            });
+            for(const auto& o:rule->outcomes)
+                if(o.trigger==2||(can_continue&&o.trigger==4))worst=std::max<U>(worst,o.max);
+            if(worst){
+                const auto plan=birth_plan(*authority_,*rule,worst);if(!plan)return false;
+                // The shared terminal includes the service and children.
+                // Keep the participants and dependencies of the input roles.
+                cut=plan->paid;
+                if(!plus((*cut)[Dim::participants],q.roles.size(),(*cut)[Dim::participants]))return false;
+                (*cut)[Dim::dependencies]=q.roles.size();
+            }
+        }
+        if(!cut)return false;
+        for(auto d:{Dim::work,Dim::semantic,Dim::physical,Dim::participants,Dim::dependencies,Dim::candidates})
+            if(!plus(peak[d],(*cut)[d],peak[d]))return false;
+        peak[Dim::origin_record]=std::max(peak[Dim::origin_record],(*cut)[Dim::origin_record]);
+        return peak[Dim::semantic]<=64&&peak[Dim::physical]<=64-peak[Dim::semantic];
+    };
+    for(U a:found->second.proposals)if(!include(s.attempts.at(a).terms,false))return {};
+    for(U q:found->second.running)if(!include(s.attempts.at(s.processes.at(q).attempt).terms,true))return {};
+    // The source is outside the resolution writer but publishes in the
+    // same transaction. Its transfer counts against the physical cap.
+    if(voluntary&&!plus(peak[Dim::physical],1,peak[Dim::physical]))return {};
+    return peak;
+}
 // A loss is one control followed by all affected cuts. Persistent costs
 // remain with their individual owners. Reserve only the *simultaneous*
 // execution peaks here, so independent subjects can reuse the same window.
@@ -286,33 +345,8 @@ bool Stage::index_attempt(ProcessState& s,Budget& b,const Proposal& terms,U inte
             if(!b.consume(joint,{},{}))return false;
             continue;
         }
-        const auto h=controls_.find(id);
-        if(h==controls_.end())return false;
-        Vector peak;
-        peak[Dim::work]=h->second[Dim::work];
-        peak[Dim::semantic]=h->second[Dim::semantic];
-        peak[Dim::participants]=2;
-        std::map<U,U> concurrent;
-        auto include=[&](const Proposal& q){
-            const auto* rule=authority_->catalog().rule(q.rule);
-            if(!rule||++concurrent[q.rule]>rule->concurrent)return false;
-            auto cut=cuts(1,q.roles.size());
-            if(rule->modality<=2){
-                U worst=0;
-                for(const auto& o:rule->outcomes)if(o.trigger==2||o.trigger==4)worst=std::max<U>(worst,o.max);
-                if(worst){
-                    auto plan=birth_plan(*authority_,*rule,worst);if(!plan)return false;
-                    cut=plan->paid;
-                }
-            }
-            if(!cut)return false;
-            for(auto d:{Dim::work,Dim::semantic,Dim::physical,Dim::participants,Dim::dependencies,Dim::candidates})
-                if(!plus(peak[d],(*cut)[d],peak[d]))return false;
-            return peak[Dim::semantic]+peak[Dim::physical]<=64;
-        };
-        for(U a:index.proposals)if(!include(s.attempts.at(a).terms))return false;
-        for(U q:index.running)if(!include(s.attempts.at(s.processes.at(q).attempt).terms))return false;
-        if(b.reservation(joint)?!b.replace(joint,peak):!b.reserve(joint,peak))return false;
+        const auto peak=loss_peak(s,id,false);
+        if(!peak||!(b.reservation(joint)?b.replace(joint,*peak):b.reserve(joint,*peak)))return false;
     }
     return true;
 }
@@ -635,6 +669,8 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
         s.wakes.emplace(Wake{p.due,p.id,p.generation});
         if(p.care_deadline>core.now()&&!p.care_completed&&p.care_deadline<p.due)
             s.wakes.emplace(Wake{p.care_deadline,p.id,p.generation,2});
+        if(p.care_deadline&&!p.care_completed&&p.care_deadline<=core.now())
+            return spend_after_care(budget,a->second,*spent);
         return spend(budget,a->second,*spent);
     }
     if(p.slot!=UINT32_MAX&&!Root::demography_rekey(core,p.slot,id,0,true))return false;
@@ -728,7 +764,8 @@ auto first_expiry(const ProcessState& s,U through){
 }
 }
 bool Stage::process_pending()const{
-    return (!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now())||
+    return Root::inspect(*core_).timeline.continuation().has_value()||
+        (!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=now())||
         first_expiry(cycle_,now())!=cycle_.attempts.end();
 }
 bool Stage::advance_process(U tick){
@@ -742,10 +779,18 @@ bool Stage::advance_process(U tick){
             const auto expiry=first_expiry(cycle_,tick);
             const bool expire=expiry!=cycle_.attempts.end();
             const bool wake=!cycle_.wakes.empty()&&cycle_.wakes.begin()->due<=tick;
-            if(!expire&&!wake&&tick==now())return true;
+            const auto resume=Root::inspect(*core_).timeline.continuation();
+            if(!expire&&!wake&&!resume&&tick==now())return true;
             auto core=clone();if(!core)return false;
             Population pop(*this);auto s=cycle_;auto b=budget_;auto stock=stock_;
-            if(expire){
+            if(resume){
+                // Resume the actual queue at the published control tick.
+                // Never include a later horizon in this confirmation.
+                if(resume->horizon!=now()||resume->next.due!=now()||
+                   resume->next.priority!=AgendaClass::temporal_crossing||
+                   core->advance(now(),{}).status!=TimelineStatus::completed||
+                   core->last_agenda_id()<=last()||!settle_crossings(*core,b,last()))return false;
+            }else if(expire){
                 if(!process_expire(*core,b,stock,s,{expiry->first}))return false;
             }else{
                 const U due=wake?s.wakes.begin()->due:tick;
@@ -883,7 +928,8 @@ bool Stage::process_care(Campaign& core,Budget& budget,StockBook& stock,ProcessS
     (*spent)[Dim::physical]=CareCost::physical;(*spent)[Dim::semantic]=CareCost::semantic;
     (*spent)[Dim::work]=CareCost::work;
     (*spent)[Dim::debit]=(*spent)[Dim::credit]=1;
-    if(!spend(budget,a,*spent))return false;
+    // The private care alarm has no successor after successful 704.
+    if(!spend_after_care(budget,a,*spent))return false;
     state.wakes.erase(Wake{p.due,p.id,p.generation});
     state.nonterminal_publications+=7; // six schedules plus deadline
     state.wakes.erase(Wake{p.care_deadline,p.id,p.generation,2});

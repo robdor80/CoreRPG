@@ -138,6 +138,7 @@ class Stage {
     bool refresh_care_peak(const ProcessState&,Budget&)const;
     bool process_authorized(const ProcessCommand&)const;
     bool capacity(const Campaign&,U rule,W role,U person,bool completion)const;
+    std::optional<Vector> loss_peak(const ProcessState&,U person,bool voluntary)const;
     bool index_attempt(ProcessState&,Budget&,const Proposal&,U attempt,U process,bool insert)const;
     bool process_roles(const Proposal&,const Balance&)const;
     bool process_care(Campaign&,Budget&,StockBook&,ProcessState&,Process&,Attempt&,const ProcessCommand&,U& completion)const;
@@ -164,7 +165,7 @@ public:
     // This is a digest of the *legacy Core candidate*, not a DMP proof.
     Hash core_digest()const;
     [[nodiscard]] std::optional<ProcessReceipt> process(const ProcessCommand&);
-    // After an indivisible vital control, independent priority-2 work
+    // After an indivisible vital control, independent priority-2/3 work
     // stays queued at now(). Only advance_process may drain that prefix.
     [[nodiscard]] bool process_pending()const;
     [[nodiscard]] bool advance_process(U tick);

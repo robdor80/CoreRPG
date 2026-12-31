@@ -1,0 +1,14 @@
+aff94c28c3ec05947c95131da213e6043dda778167a151babfa62967d927deb6  src/demography_birth.cpp
+82b680de440363795e2248358ea9bbe54b08bfa41a3403e8e2b0166b1ef3dbe0  src/demography_process.cpp
+adf7edfbf8f88e70f712fea74902e9fdd268513b81e6990ddda151a14bc5158e  src/demography_stage.cpp
+b4b2236e563744a2c2386ccb0e860cd4c0039c198aa0a00cdc2ea559ff79a562  src/demography_stage.hpp
+f3426eb2d3b388068d86e925f7baa7739a91aa438fa82955d8fbff86413fb8e7  tests/demography/contracts.cpp
+585b26b1d51932780df8bd6fa57c25de9c8dc5959c0388de68bd3ec3420acd8c  docs/phases/ud-03-07-i1-p03-4-rev02.md
+7708596ad2e7ab9ca194d80b17969bda8c1aa619139870a80a57225d4b0ffbc7  docs/evidence/ud-03-07-i1/p03-4-rev02/birth-rev02.txt
+845d5a8ae70d2f4210a985045fe281d08322da8dd118dc646622043b7078290c  docs/evidence/ud-03-07-i1/p03-4-rev02/birth-scale.txt
+7d54c90f536a83409c6f912a1c02501922c7121e34c3a041968f6b78d3dca638  docs/evidence/ud-03-07-i1/p03-4-rev02/birth.txt
+0d2f24fd520e3e3266051ecd58676ef2575868f7e5b923dd90eb737ad1a86893  docs/evidence/ud-03-07-i1/p03-4-rev02/contracts.txt
+ea32b3eda50a358d1d24a547f3f8b0c24fb8a3fcb708fa7f932c5266d817feae  docs/evidence/ud-03-07-i1/p03-4-rev02/environment.txt
+81de24b787b5f58f28cd55dc4bae1e269362deb02a5ee4c294653a3c44b5209a  docs/evidence/ud-03-07-i1/p03-4-rev02/oracles.txt
+300589c3184e5a926d84bd215382517c83ea791cdee49a67c1e4a0b8d883d9b9  docs/evidence/ud-03-07-i1/p03-4-rev02/parent.patch.txt
+118efbe6b1c2e874d571867e7663aee9339b9fd4e42bd6245c2d6cc898341a0c  docs/evidence/ud-03-07-i1/p03-4-rev02/parent.txt

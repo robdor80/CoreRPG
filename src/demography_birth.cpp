@@ -109,7 +109,7 @@ std::optional<BirthPlan> birth_plan(const ClosedAuthority& authority,const Rule&
         Leg x{};x.act=Act::crossing;x.selector=3;x.agenda=corerpg::detail::crossing_charge;
         x.authentication=64;x.work=x.semantic=x.ids=x.terminal=1;
         const auto cost=charge(x);if(!cost)return {};
-        crossing=*cost;crossing[Dim::crosses]=crossing[Dim::pending]=1;
+        crossing=*cost;crossing[Dim::wakes]=crossing[Dim::crosses]=crossing[Dim::pending]=1;
     }
     const auto* init=c.initial(rule.initial);
     if(!n||n>32||n>rule.children||!init||init->properties.size()!=1||rule.modality>2||
@@ -161,10 +161,11 @@ bool settle_crossings(const Campaign& core,Budget& budget,U previous){
         const auto& req=event->request;
         const Owner owner{10,req.actor.value(),0};
         const auto* held=budget.reservation(owner);
-        if(!held||!req.causes.empty()||event->receipt.state!=TimedState::accepted||
+        if(!held||(*held)[Dim::wakes]!=1||(*held)[Dim::crosses]!=1||(*held)[Dim::pending]!=1||
+           !req.causes.empty()||event->receipt.state!=TimedState::accepted||
            !std::holds_alternative<AgendaTemporalCrossing>(req.payload))return false;
         auto paid=*held;
-        paid[Dim::pending]=paid[Dim::crosses]=0;
+        paid[Dim::wakes]=paid[Dim::pending]=paid[Dim::crosses]=0;
         paid[Dim::agenda]=corerpg::detail::request_size(req)+corerpg::detail::agenda_receipt_size(true);
         if(!budget.consume(owner,paid,{}))return false;
     }

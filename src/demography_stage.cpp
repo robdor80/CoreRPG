@@ -469,7 +469,25 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     if(!result->clone())return {};
     return result;
 }
-namespace { Vector literal_cuts(U); }
+namespace {
+Vector literal_cuts(U);
+// A sealed control commits one Core action, including its propagation.
+// Bound the step before any provisioned DEV key can execute. A pause is
+// valid only at the exact next crossing, never inside the control itself.
+bool control_prefix(Campaign& c,U due,U id){
+    const bool bounded=c.usage().crossing_reserve!=0;
+    AgendaWorkBudget step;
+    if(bounded)step.actions=1;
+    const auto result=c.advance(due,step);
+    const auto& root=Root::inspect(c);
+    if(c.now()!=due||c.last_agenda_id()!=id||root.current()||root.vital_pending()||root.pending_choice)return false;
+    const auto pending=root.timeline.continuation();
+    if(result.status==TimelineStatus::completed)return !result.more&&!pending;
+    return bounded&&result.status==TimelineStatus::action_limit&&result.processed==1&&
+        result.more&&pending&&pending==result.continuation&&pending->horizon==due&&
+        pending->next.due==due&&pending->next.priority==AgendaClass::temporal_crossing;
+}
+}
 bool Stage::move(U person,U unit) {
     // Private membership only. The physical exit remains prepaid even
     // outside; the accrued demographic D reserve follows current membership.
@@ -513,15 +531,12 @@ bool Stage::reversible(const AgendaRequest& req) {
         cost[Dim::source]=165;cost[Dim::control]=108;cost[Dim::agenda]=273;
         cost[Dim::pending]=1;cost[Dim::ids]=cost[Dim::terminal]=cost[Dim::revisions]=2;
         cost[Dim::work]=4;cost[Dim::physical]=1;cost[Dim::semantic]=controls_.at(person)[Dim::semantic];
-        // The voluntary 701 transaction has a larger work cost than
-        // a bare H1 control. Include the same subject's losses as well.
         cost[Dim::participants]=2;
-        if(away)if(const auto* joint=budget.reservation({6,person,0})){
-            const U control_work=controls_.at(person)[Dim::work];
-            if((*joint)[Dim::work]<control_work||
-               (*joint)[Dim::work]-control_work>infinite-cost[Dim::work])return false;
-            cost[Dim::work]+=(*joint)[Dim::work]-control_work;
-            for(auto d:{Dim::semantic,Dim::participants,Dim::dependencies})cost[d]=(*joint)[d];
+        if(away&&cycle.affected.contains(person)){
+            if(!budget.reservation({6,person,0}))return false;
+            const auto peak=loss_peak(cycle,person,true);if(!peak)return false;
+            for(auto d:{Dim::physical,Dim::semantic,Dim::work,Dim::participants,
+                        Dim::dependencies,Dim::candidates,Dim::origin_record})cost[d]=(*peak)[d];
         }
         if(!budget.reserve(op,cost))return false;
         const StockRight outgoing{stock_key(*subject),stock_key(*svc),1};
@@ -532,7 +547,7 @@ bool Stage::reversible(const AgendaRequest& req) {
         const auto& next=Root::inspect(*candidate);
         const auto* source=next.vital_pending();
         if(!source||source->request.key!=req.key||!next.vital_origin(*source)||
-           candidate->advance(now()+1,{}).status!=TimelineStatus::completed)return false;
+           !control_prefix(*candidate,now()+1,req.key.id+1))return false;
         const auto* control=next.timeline.find(req.key.id+1);
         if(!control)return false;
         const auto* fact=corerpg::detail::i6::get<bonds::Fact>(control);
@@ -548,7 +563,7 @@ bool Stage::reversible(const AgendaRequest& req) {
         }
         cost[Dim::pending]=0;
         ++cycle.nonterminal_publications; // ordinary source scheduling
-        if(!settle_crossings(*candidate,budget,req.key.id+1)||!budget.consume(op,cost,{})||
+        if(!budget.consume(op,cost,{})||
            (away&&!process_loss(*candidate,pop,budget,stock,cycle,person,req.key.id+1))||
            !refresh_care_peak(cycle,budget))return false;
         core_.swap(candidate);pop.publish(*this);budget_.swap(budget);
@@ -580,14 +595,12 @@ bool Stage::fatal_control(U person) {
     if(!candidate||!b.control(person,member->source)||!budget.consume(holder(person),h->second,{})||!budget.recount(b.counts(0)->i))return false;
     // The source is already confirmed; no second authorization or ordinary
     // agenda budget is consumed. Check the real control in the resulting root.
-    if(candidate->advance(core_->now()+1,{}).status!=TimelineStatus::completed)return false;
+    if(!control_prefix(*candidate,now()+1,member->source+1))return false;
     const auto& next=Root::inspect(*candidate);
     const auto* unit=next.state().entity(EntityId{person});
-    if(candidate->last_agenda_id()<member->source+1||next.vital_pending()||
-       !settle_crossings(*candidate,budget,member->source+1))return false;
     if(budget.reservation({10,person,0})&&!budget.consume({10,person,0},{},{}))return false;
     const auto* event=next.timeline.find(member->source+1);
-    if(!event||event->request.actor.value()!=authority_->catalog().source)return false;
+    if(!event||event->receipt.state!=TimedState::accepted||event->request.actor.value()!=authority_->catalog().source)return false;
     const auto* fact=corerpg::detail::i6::get<bonds::Fact>(event);
     if(!unit||unit->lifecycle!=typed::Lifecycle::deceased||!fact||!(*fact)||(*fact)->serial!=member->source||
         (*fact)->evidence!=member->source||(*fact)->authority!=4||(*fact)->cause!=1||(*fact)->subjects!=std::vector<U>{person}||event->request.key.priority!=AgendaClass::control||
@@ -657,7 +670,7 @@ std::optional<Vector> scale_plan(const Catalog& c,const AgendaConfig& cfg,U popu
     v[Dim::metadata]=v[Dim::extension]+v[Dim::custody];
     v[Dim::members]=v[Dim::entities]=v[Dim::properties]=1; // service
     v[Dim::ids]=v[Dim::terminal]=v[Dim::revisions]=4096;
-    v[Dim::anchors]=v[Dim::crosses]=4096;
+    v[Dim::anchors]=v[Dim::crosses]=v[Dim::wakes]=4096;
     v[Dim::canonical]=cat->size();v[Dim::journal]=v[Dim::proof]=8;
     v[Dim::processes]=1;v[Dim::dedup]=3;v[Dim::work]=rule.steps;
     if(!fits(v,cap))return {};
@@ -675,7 +688,7 @@ std::optional<Vector> scale_plan(const Catalog& c,const AgendaConfig& cfg,U popu
         row[Dim::extension]=row[Dim::metadata]=row[Dim::origin_bytes]=116;
         row[Dim::envelope]=row[Dim::root]=row[Dim::generation]=116;
         row[Dim::entities]=row[Dim::members]=row[Dim::properties]=1;
-        row[Dim::identified]=row[Dim::living]=row[Dim::crosses]=1;
+        row[Dim::identified]=row[Dim::living]=row[Dim::crosses]=row[Dim::wakes]=1;
         row[Dim::anchors]=3;row[Dim::births]=n>=population;
         const auto cost=sequential(row,*exit);
         if(!cost||!budget.reserve(holder(n+2),*cost))return {};
@@ -712,7 +725,7 @@ std::optional<Vector> proposal_cost(const Rule& r,U roles){
     auto fixed=literal_cuts(3);
     fixed[Dim::agenda]=3*4096+136+106;
     fixed[Dim::ids]=fixed[Dim::terminal]=fixed[Dim::revisions]=3;
-    fixed[Dim::pending]=fixed[Dim::anchors]=fixed[Dim::crosses]=1;
+    fixed[Dim::pending]=fixed[Dim::anchors]=fixed[Dim::crosses]=fixed[Dim::wakes]=1;
     fixed[Dim::streams]=2;fixed[Dim::processes]=1;
     fixed[Dim::physical]=r.physical;fixed[Dim::semantic]=r.semantic;
     fixed[Dim::work]=r.steps;fixed[Dim::participants]=roles+1;

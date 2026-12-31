@@ -10,6 +10,17 @@
 namespace corerpg::psych::detail::demography {
 struct ProcessProbe {
     static const Root& root(const Stage& s){return Root::inspect(*s.core_);}
+    // Make only the selected owner's settlement fail. The real Timeline
+    // and all production code paths remain untouched by the probe.
+    static Vector fault(Stage& s,Owner id){
+        const auto* v=s.budget_.reservation(id);
+        if(!v)throw std::runtime_error("missing owner");
+        auto saved=*v,bad=saved;bad[Dim::agenda]=0;
+        repair(s,id,bad);return saved;
+    }
+    static void repair(Stage& s,Owner id,const Vector& v){
+        if(!s.budget_.replace(id,v))throw std::runtime_error("owner repair failed");
+    }
     static void stale(Stage& s,Wake w){s.cycle_.wakes.insert(w);}
     static void remove_fault(Stage& s,Wake w){s.cycle_.wakes.erase(w);}
     static bool collision(Stage& s,U id){return s.stock_.insert({id,"stock","unit",2,0,100000});}
@@ -132,7 +143,8 @@ void sizing(){
     check(plan&&(*plan)[Dim::agenda]==12996064&&(*plan)[Dim::envelope]==11881404&&
           (*plan)[Dim::custody]==16000158&&(*plan)[Dim::origin_bytes]==29048528&&
           (*plan)[Dim::root]==60571572&&(*plan)[Dim::generation]==60571572&&
-          (*plan)[Dim::births]==2&&(*plan)[Dim::deaths]==10002);
+          (*plan)[Dim::births]==2&&(*plan)[Dim::deaths]==10002&&
+          (*plan)[Dim::wakes]==14098&&(*plan)[Dim::crosses]==14098);
     std::cout<<"10000+2 contractual A F Q OR root G:";
     for(auto dim:{Dim::agenda,Dim::envelope,Dim::custody,Dim::origin_bytes,Dim::root,Dim::generation})
         std::cout<<" "<<(*plan)[dim];
@@ -505,8 +517,11 @@ void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset
         auto exact=reset(*limit);check(bool(exact));
         auto care=begin(*exact,q);
         care.verb=ProcessVerb::change;care.process=id;care.generation=1;care.rate=0;care.care=true;++care.intent.serial;
-        check(issue(*exact,care)&&exact->advance_process(7)&&exact->process_row(id)->count);
-        for(auto d:{Dim::physical,Dim::semantic,Dim::work,Dim::pending,Dim::revisions,Dim::ids,
+        check((*limit)[Dim::wakes]==2&&exact->processes().wakes.size()==2);
+        check(issue(*exact,care)&&exact->budget().held()[Dim::wakes]==1&&exact->processes().wakes.size()==1);
+        check(exact->advance_process(7)&&exact->process_row(id)->count&&
+              !exact->budget().held()[Dim::wakes]&&!exact->budget().used()[Dim::wakes]);
+        for(auto d:{Dim::physical,Dim::semantic,Dim::work,Dim::wakes,Dim::pending,Dim::revisions,Dim::ids,
                     Dim::agenda,Dim::journal,Dim::proof,Dim::debit,Dim::credit,Dim::terminal}){
             auto smaller=*limit;check(smaller[d]);--smaller[d];
             auto trial=reset(smaller);if(trial)deny(*trial,q);
@@ -523,7 +538,8 @@ void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset
 }
 
 enum class BirthTest { none,single,twins,limit,over,permission,admission,unit,work,physical,window,
-                       loss,crossing,role,freeze,none_alive,delayed,scale,outside,parallel };
+                       loss,crossing,role,freeze,none_alive,delayed,scale,outside,parallel,
+                       boundary,compound,dual,empty_loss,continued,wake_dev,wake_process,away_cross };
 template<class Reset>
 void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Reset reset,bool gestated){
     using enum BirthTest;
@@ -534,11 +550,176 @@ void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Re
     ProcessCommand propose{ProcessVerb::propose,{10,1,13,2,7,97,{{1,0,3}},1}};
     if(mode==role)propose.intent.roles.push_back({1,1,2});
     const U first=ProcessProbe::root(initial).world.entity_count()+1;
-    const auto request=[](const Stage& s,U person){
+    const auto request=[](const Stage& s,U person,U kind=703){
         AgendaRequest r;r.key={s.now(),AgendaClass::autonomous,s.last()+1};r.actor=EntityId{1};
-        r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,703,{},EntityId{person},EntityId{1},{},"stock","stock",1};
+        r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,kind,{},EntityId{kind==702?1:person},
+            EntityId{kind==702?person:1},{},"stock","stock",1};
         return r;
     };
+    if(mode>=boundary){
+        auto begin=[&](Stage& s,U serial){
+            auto q=propose;q.intent.serial=serial;
+            auto receipt=issue(s,q);check(bool(receipt));
+            q.verb=ProcessVerb::start;q.attempt=receipt->event;++q.intent.serial;q.rate=gestated;
+            check(bool(issue(s,q)));return q;
+        };
+        auto limited=[&](Dim d,U n){
+            auto cap=full();cap[d]=n;
+            auto s=reset(cap);check(bool(s));return s;
+        };
+        if(mode==wake_dev||mode==wake_process){
+            const U need=gestated?1:2;
+            for(U n=0;n<need;++n){
+                auto low=limited(Dim::wakes,n);const Image before(*low);
+                const auto admitted=issue(*low,propose);
+                if(admitted)std::cerr<<" unexpected admission with wakes cap="<<n
+                    <<" held="<<low->budget().held()[Dim::wakes]<<" required="<<need<<"\n";
+                check(!admitted);before.verify(*low);
+            }
+            auto expire=limited(Dim::wakes,need);
+            check(issue(*expire,propose)&&expire->advance_process(2)&&expire->processes().attempts.at(1).cancelled&&
+                  !expire->budget().held()[Dim::wakes]&&!expire->budget().used()[Dim::wakes]);
+            auto exact=limited(Dim::wakes,need);
+            auto& s=*exact;
+            check(bool(issue(s,propose)));
+            const auto& held=s.processes().attempts.at(1).held;
+            check(held[Dim::wakes]==need&&held[Dim::pending]>=need&&held[Dim::crosses]==(gestated?0:2));
+            auto q=propose;q.verb=ProcessVerb::start;q.attempt=1;q.intent.serial=2;q.rate=gestated;
+            check(bool(issue(s,q))&&s.budget().held()[Dim::wakes]==need);
+            auto competing=propose;competing.intent.serial=3;
+            const Image full_slots(s);check(!issue(s,competing));full_slots.verify(s);
+            if(gestated){
+                check(s.processes().wakes.size()==1&&s.processes().wakes.contains({7,2,1}));
+                q.verb=ProcessVerb::change;q.intent.serial=3;q.process=2;q.generation=1;q.rate=3;
+                check(bool(issue(s,q))&&s.processes().wakes.size()==1&&s.processes().wakes.contains({13,2,2}));
+                check(s.advance_process(7)&&s.process_row(2)->draws.empty()&&s.budget().held()[Dim::wakes]==1);
+                check(s.advance_process(13)&&s.processes().wakes.empty()&&s.process_row(2)->draws.size()==1);
+            }else{
+                for(U id:{first,first+1}){
+                    const auto* v=s.budget().reservation({10,id,0});
+                    check(v&&(*v)[Dim::wakes]==1&&(*v)[Dim::pending]==1&&(*v)[Dim::crosses]==1);
+                }
+                check(s.advance_process(5)&&s.last()==4);
+            }
+            check(!s.budget().held()[Dim::wakes]&&!s.budget().used()[Dim::wakes]);
+            return;
+        }
+        if(mode==boundary||mode==away_cross){
+            check(bool(issue(initial,propose)));
+            const auto initial_limit=sequential(initial.budget().used(),initial.budget().held()).value();
+            auto target=reset(mode==boundary?initial_limit:full());check(bool(target));
+            auto& s=*target;
+            auto cmd=begin(s,1);check(s.advance_process(4));
+            const bool fatal=mode==boundary;
+            const auto r=request(s,first,fatal?703:701);
+            if(fatal){
+                ProcessProbe::saturate(s,initial_limit);
+                check(s.fatal_source(r));
+                auto own=ProcessProbe::fault(s,{1,first,0});
+                const Image failed(s);check(!s.fatal_control(first));failed.verify(s);
+                ProcessProbe::repair(s,{1,first,0},own);
+            }
+            const auto stock=s.stock();
+            const Owner sibling{10,first+1,0};
+            const auto saved=ProcessProbe::fault(s,sibling);
+            const bool published=fatal?s.fatal_control(first):s.reversible(r);
+            if(!published)std::cerr<<" control unpublished after sibling fault, tick="<<s.now()
+                <<" D="<<s.balance().counts(0)->d<<" last="<<s.last()<<" expected="<<r.key.id+1<<"\n";
+            check(published);
+            const auto& root=ProcessProbe::root(s);
+            const auto control=r.key.id+1;
+            const auto next=s.process_timeline().continuation();
+            const auto& rows=root.development_state->rows;
+            check(s.now()==5&&s.last()==control&&next&&next->horizon==5&&
+                  next->next==AgendaKey{5,AgendaClass::temporal_crossing,rows.at(EntityId{first+U(fatal)}).slots[1]+1ULL});
+            check(s.balance().member(first)->life==(fatal?3:2)&&s.balance().counts(0)->d==U(fatal)&&
+                  s.balance().counts(0)->i==4-U(fatal)&&s.balance().counts(0)->b==2);
+            if(fatal)check(s.stock()==stock&&rows.at(EntityId{first}).last_transition==control&&
+                !s.budget().reservation({10,first,0})&&!s.budget().reservation({1,first,0}));
+            check(rows.at(EntityId{first+1}).last_transition!=control+1&&s.budget().reservation(sibling));
+            const Image prefix(s);
+            check(!s.advance_process(5)&&!s.advance_process(6)&&!s.fatal_source(request(s,3))&&
+                  !s.reversible(request(s,3,701))&&!s.fatal_control(first));
+            auto fresh=propose;fresh.intent.serial=3;
+            check(!issue(s,fresh)&&s.process(cmd).has_value()&&s.ack(r)==fatal);prefix.verify(s);
+            ProcessProbe::repair(s,sibling,saved);
+            check(s.budget().held()[Dim::wakes]==2-U(fatal));
+            check(s.advance_process(5)&&s.last()==control+2-U(fatal)&&!s.process_timeline().continuation());
+            check(!s.budget().reservation(sibling)&&!s.budget().held()[Dim::wakes]&&!s.budget().used()[Dim::wakes]&&
+                  ProcessProbe::root(s).development_state->rows.at(EntityId{first+1}).last_transition==s.last());
+            const Image drained(s);check(s.advance_process(5)&&s.ack(r)==fatal&&s.process(cmd).has_value());drained.verify(s);
+            check(s.advance_process(6));return;
+        }
+        const bool two=mode==dual;
+        const U kids=mode==empty_loss||mode==continued?0:2;
+        if(mode==compound){
+            auto open=limited(Dim::physical,2);
+            check(issue(*open,propose)&&open->reversible(request(*open,3,701))&&
+                  open->processes().attempts.at(1).cancelled&&!open->balance().counts(0)->b);
+        }
+        if(two){
+            // Two simultaneous W15 groups, one role and one child each.
+            for(auto [dim,n]:{std::pair{Dim::participants,8U},{Dim::dependencies,2U},
+                              {Dim::candidates,2U},{Dim::wakes,2U}}){
+                auto low=limited(dim,n-1);
+                if(dim==Dim::candidates){
+                    const Image before(*low);check(!issue(*low,propose));before.verify(*low);
+                }else{
+                    begin(*low,1);
+                    auto other=propose;other.intent.serial=3;
+                    const Image one(*low);check(!issue(*low,other));one.verify(*low);
+                }
+            }
+        }
+        for(bool fatal:{true,false}){
+            auto cap=full();cap[Dim::physical]=kids?2+U(!fatal):2;
+            if(two){
+                cap[Dim::participants]=8;cap[Dim::dependencies]=2;
+                cap[Dim::candidates]=2;cap[Dim::wakes]=2;
+            }
+            auto exact=reset(cap);check(bool(exact));
+            auto& s=*exact;begin(s,1);if(two)begin(s,3);
+            check(s.advance_process(4));
+            const auto rev=s.revision();
+            if(fatal&&kids){
+                const Image before(s);
+                const bool published=s.reversible(request(s,3,701));
+                if(published)std::cerr<<" 701 published with physical cap=2 B="<<s.balance().counts(0)->b
+                    <<" delta-revision="<<s.revision()-rev<<"\n";
+                check(!published);before.verify(s);
+            }
+            if(kids){
+                const auto* joint=s.budget().reservation({6,3,0});
+                check(joint&&(*joint)[Dim::physical]==2&&(*joint)[Dim::candidates]==2&&
+                      (*joint)[Dim::participants]==(two?8:6)&&(*joint)[Dim::dependencies]==(two?2:1));
+            }
+            if(fatal){
+                auto death=request(s,3);
+                check(s.fatal_source(death));
+                if(kids){
+                    // Force a failure in the last child of the *own* loss
+                    // after the control. Only the source may survive here.
+                    auto stock=s.stock();check(ProcessProbe::collision(s,first+1));
+                    const Image source(s);check(!s.fatal_control(3));source.verify(s);
+                    ProcessProbe::restore(s,stock);
+                }
+                check(s.fatal_control(3)&&s.ack(death));
+            }else check(s.reversible(request(s,3,701)));
+            check(s.revision()==rev+2+kids&&s.balance().counts(0)->b==kids&&s.balance().counts(0)->d==U(fatal));
+            check(s.balance().member(3)->life==(fatal?3:2)&&s.processes().births.size()==(two?2:U(kids!=0)));
+            for(U id=2;id<=(two?4U:2U);id+=2){
+                const auto& p=*s.process_row(id);
+                check(p.trigger==2&&p.losses==1&&p.draws.size()==1&&p.count==(two?1:kids));
+            }
+            if(!fatal)check(s.reversible(request(s,3,702))&&s.balance().member(3)->life==1);
+            if(mode==continued){
+                check(s.process_row(2)->continued&&s.budget().held()[Dim::wakes]==1);
+                check(s.advance_process(8)&&s.process_row(2)->count==2);
+            }
+            check(!s.processes().total_pending&&!s.budget().held()[Dim::wakes]);
+        }
+        return;
+    }
     const Image before(initial);
     check(!initial.fatal_source(request(initial,first)));
     auto forged=propose;forged.intent.roles[0].person=first;
@@ -566,6 +747,15 @@ void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Re
     }
     const auto exact=sequential(initial.budget().used(),initial.budget().held());check(bool(exact));
     if(mode==twins||mode==crossing){
+        // Independent expected mask for this closed fixture. A missing
+        // positive charge must fail even before iterating the reductions.
+        for(std::size_t k=0;k<dimensions;++k){
+            const auto d=static_cast<Dim>(k);
+            const bool absent=d==Dim::collections||d==Dim::entries||d==Dim::exits||d==Dim::latent||
+                d==Dim::debit||d==Dim::segments||(d==Dim::crosses&&mode!=crossing)||
+                ((d==Dim::wakes||d==Dim::pending)&&!gestated&&mode!=crossing);
+            check(bool(exact->values[k])!=absent);
+        }
         unsigned tested=0;
         for(std::size_t k=0;k<dimensions;++k)if(exact->values[k]){
             auto cap=*exact;--cap.values[k];
@@ -573,7 +763,7 @@ void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Re
             if(small){const Image image(*small);check(!issue(*small,propose));image.verify(*small);}
             ++tested;
         }
-        check(tested>=25);
+        check(tested==(gestated?39U:mode==crossing?40U:37U));
         std::cout<<" cap-minus-one="<<tested;
     }
     auto attempt=propose;attempt.verb=ProcessVerb::start;attempt.attempt=1;attempt.intent.serial=2;attempt.rate=gestated;
@@ -663,7 +853,9 @@ void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Re
         if(mode==freeze){
             const auto r=request(s,first);
             check(tight->fatal_source(r)&&tight->fatal_control(first)&&tight->now()==5);
-            check(s.balance().member(first)->life==3&&s.budget().held()[Dim::crosses]==0);
+            check(s.balance().member(first)->life==3&&s.budget().held()[Dim::crosses]==1&&
+                  s.last()==r.key.id+1&&s.budget().held()[Dim::wakes]==1);
+            check(tight->advance_process(5)&&!s.budget().held()[Dim::crosses]&&!s.budget().held()[Dim::wakes]);
             const auto& after=ProcessProbe::root(s);
             check(after.development_state->rows.at(EntityId{first}).last_transition==r.key.id+1);
             check(after.development_state->rows.at(EntityId{first+1}).last_transition==r.key.id+2);
@@ -737,13 +929,19 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
         const W n=test==single?1:test==limit?4:test==over?5:2;
         r.children=n;r.outcomes[0].min=r.outcomes[0].max=n;
         if(test==none_alive)r.outcomes[0]={1,1,2,0,0,1,0};
+        if(test>=compound&&test<=continued){
+            r.physical=2;
+            if(test==compound)r.outcomes[1]={2,1,1,2,2,1,0};
+            if(test==dual)r.outcomes[1]={2,1,1,1,1,1,0};
+            if(test==continued)r.outcomes[1]={2,1,3,0,0,1,3};
+        }
         if(test==loss)r.outcomes[1]={2,1,1,2,2,1,0};
         if(test==permission)c.writes[1].mask=32;
         if(test==admission)c.writes[1].mask=8;
         if(test==unit)c.units[0].deaths=3;
         if(test==physical)r.physical=1;
         if(test==work)r.steps=64;
-        if(test==crossing||test==freeze){
+        if(test==crossing||test==freeze||test==boundary||test==wake_dev||test==away_cross){
             auto& profile=dev_profiles[0];
             profile.axes[1].thresholds[0]=4;profile.axes[1].count=1;
             profile.axes[2].rate=3;profile.axes[2].denominator=2;
@@ -1224,6 +1422,19 @@ void run_residuals(){
     run(care_low,"H03-R1 care and expiry semantic minus one",7,3);
     run(care_work,"H03-R1 care and expiry work minus one",7,3);
 }
+void birth_revision(std::string_view focus={}){
+    using enum BirthTest;
+    for(auto [test,label]:{std::pair{boundary,"H01"}, {compound,"H02"}, {wake_dev,"H03-dev"},
+            {wake_process,"H03-process"}, {dual,"dual"}, {empty_loss,"empty-loss"},
+            {continued,"continued"}, {away_cross,"away-cross"}}){
+        if(!focus.empty()&&focus!=label)continue;
+        for(bool integrated:{false,true})for(bool mixed:{false,true}){
+            std::cout<<"P03.4 REV-02 "<<label<<(integrated?" integrated":" independent")<<(mixed?" M":" I")<<std::flush;
+            real_source(2,false,test==boundary||test==away_cross||test==wake_dev?5:6,Probe::baseline,integrated,mixed,test);
+            std::cout<<" PASS\n";
+        }
+    }
+}
 void run_births(){
     using enum BirthTest;
     unsigned cases=0;
@@ -1273,6 +1484,8 @@ int main(int argc,char** argv){
             const std::string mode(argv[1]);
             if(mode=="birth-scale")real_source(10000,false,5,Probe::baseline,false,false,BirthTest::scale);
             else if(mode=="birth")run_births();
+            else if(mode=="birth-rev02")birth_revision();
+            else if(mode=="H01"||mode=="H02"||mode=="H03-dev"||mode=="H03-process")birth_revision(mode);
             else if(mode=="rev03")run_residuals();
             else if(mode=="rev02")run_revision();
             else real_source(2,false,std::stoi(mode));
@@ -1281,6 +1494,6 @@ int main(int argc,char** argv){
         catalogs();sizing();balances();
         real_source();real_source(64);real_source(65);real_source(2,true);
         for(int cycle=1;cycle<=11;++cycle)real_source(2,false,cycle);
-        real_source(10002);run_revision();run_residuals();run_births();return 0;
+        real_source(10002);run_revision();run_residuals();run_births();birth_revision();return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
