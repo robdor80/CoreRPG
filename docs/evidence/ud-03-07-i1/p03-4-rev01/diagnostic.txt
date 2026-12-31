@@ -1,0 +1,5 @@
+Linux x86_64 GCC 14.2 -O0 -DNDEBUG, fresh process, birth-scale including setup and two H1 closures
+Second run matched first run byte for byte
+wall_seconds=8.024
+maxrss_KiB=84204
+Whole standalone process. No baseline subtraction, percentiles or certification.

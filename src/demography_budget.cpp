@@ -166,7 +166,7 @@ bool horizon(U e,U h,U z,U d,U n,U p) noexcept {
 }
 bool fixture_writer(Writer w) noexcept {
     switch(w){
-    case Writer::activate:case Writer::vital:case Writer::membership:case Writer::ack: return true;
+    case Writer::activate:case Writer::vital:case Writer::birth:case Writer::membership:case Writer::ack: return true;
     default:return false;
     }
 }

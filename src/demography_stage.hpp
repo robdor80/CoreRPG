@@ -23,6 +23,7 @@ public:
     void swap(StockBook& b) noexcept { rows_.swap(b.rows_); rights_.swap(b.rights_);future_.swap(b.future_); }
     bool operator==(const StockBook&)const=default;
     bool reserve_future(Owner,const Catalog&,const Rule&,U count);
+    bool convert(Owner,const Catalog&,const Rule&,std::span<const Account>);
     bool settle_future(Owner,const Catalog&,const Rule&,U count);
     U reserved_credit(const StockKey& k)const {return rows_.at(k).credit;}
     bool insert(Account);
@@ -101,6 +102,12 @@ struct ConsentRegistry {
 struct CareCost {
     static constexpr U semantic=8, physical=14, work=22, revisions=2, pending=2;
 };
+struct BirthPlan {
+    Vector paid,source,control,crossing,total;
+};
+std::optional<BirthPlan> birth_plan(const ClosedAuthority&,const Rule&,U count);
+bool settle_crossings(const Campaign&,Budget&,U previous);
+std::optional<Account> stock_account_for(const typed::detail::State&,U,std::string_view);
 class Stage {
     friend struct ProcessProbe;
     std::unique_ptr<Campaign> core_;
@@ -118,6 +125,16 @@ class Stage {
     std::map<U,Vector> sources_;
     ProcessState cycle_;
     bool process_mode_{};
+    struct Population {
+        Balance balance;
+        std::map<U,Vector> sources,controls;
+        explicit Population(const Stage& s):balance(s.balance_),sources(s.sources_),controls(s.controls_){}
+        void publish(Stage& s)noexcept{
+            balance.swap_same_catalog(s.balance_);sources.swap(s.sources_);controls.swap(s.controls_);
+        }
+    };
+    bool admit_birth(Campaign&,Population&,Budget&,StockBook&,ProcessState&,Process&,Attempt&,
+                     const Rule&,BirthCut)const;
     bool refresh_care_peak(const ProcessState&,Budget&)const;
     bool process_authorized(const ProcessCommand&)const;
     bool capacity(const Campaign&,U rule,W role,U person,bool completion)const;
@@ -125,10 +142,10 @@ class Stage {
     bool process_roles(const Proposal&,const Balance&)const;
     bool process_care(Campaign&,Budget&,StockBook&,ProcessState&,Process&,Attempt&,const ProcessCommand&,U& completion)const;
     bool process_horizon(const Campaign&,const ProcessState&,U tick,U additional=0,U prospective=0)const;
-    bool process_loss(Campaign&,Balance&,Budget&,StockBook&,ProcessState&,U person,U control)const;
-    bool process_due(Campaign&,const Balance&,Budget&,StockBook&,ProcessState&,U tick)const;
+    bool process_loss(Campaign&,Population&,Budget&,StockBook&,ProcessState&,U person,U control)const;
+    bool process_due(Campaign&,Population&,Budget&,StockBook&,ProcessState&,U tick)const;
     bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,const std::set<U>& targets)const;
-    bool process_resolve(Campaign&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause)const;
+    bool process_resolve(Campaign&,Population&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause)const;
 
     Stage(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,const bonds::Config&,Balance,Budget,StockBook,
           std::map<U,Vector>,std::map<U,Vector>);

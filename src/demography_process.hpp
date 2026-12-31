@@ -60,10 +60,39 @@ struct Process {
     std::vector<Draw> draws;
     bool operator==(const Process&)const=default;
 };
+struct ParentSlot {
+    W role{},ordinal{};
+    U person{}; // zero is an explicit unknown, never an entity
+    bool operator==(const ParentSlot&)const=default;
+};
+struct Newborn {
+    U id{},type{},initial{},unit{},profile{},source{},tick{};
+    W ordinal{},version{};
+    std::array<W,3> slots{};
+    std::array<I,3> axes{};
+    std::vector<ParentSlot> parents;
+    Hash proof{};
+    bool operator==(const Newborn&)const=default;
+};
+// Retained, private publication witness. The terminal and the process own
+// the causal request, generation, draws and the complete original roster.
+struct BirthCut {
+    AgendaKey key{};
+    std::optional<AgendaKey> frontier;
+    U ordinal{},prefix{},previous_id{},before{},after{},process{},generation{},attempt{};
+    U principal{},authority{},provenance{},rule{},n_before{},n_after{},p_before{},p_after{};
+    W version{};
+    Counts global_before,global_after,local_before,local_after;
+    Vector reserved,paid,held_before,used_before,held_after,used_after;
+    std::vector<Newborn> siblings;
+    Hash binding{},receipt{};
+    bool operator==(const BirthCut&)const=default;
+};
 struct ProcessReceipt {
     U event{}, process{}, generation{};
     ProcessVerb verb{};
     ProcessPhase phase{ProcessPhase::running};
+    std::vector<U> created;
     bool operator==(const ProcessReceipt&)const=default;
 };
 struct Attempt {
@@ -93,13 +122,16 @@ struct ProcessState {
     };
     std::map<U,Affected> affected;
     std::set<Wake> wakes;
-    std::map<U,Vector> children;
+    std::map<U,Vector> children; // only aggregate plans until P03.5
+    std::map<U,BirthCut> births; // keyed by the unique resolution event
+    U nonterminal_publications{};
     std::map<U,U> unit_pending;
     U total_pending{};
     bool operator==(const ProcessState&)const=default;
     void swap(ProcessState& b) noexcept {
         attempts.swap(b.attempts);processes.swap(b.processes);dedup.swap(b.dedup);
         history.swap(b.history);affected.swap(b.affected);
+        births.swap(b.births);std::swap(nonterminal_publications,b.nonterminal_publications);
         wakes.swap(b.wakes);children.swap(b.children);unit_pending.swap(b.unit_pending);
         std::swap(total_pending,b.total_pending);
     }

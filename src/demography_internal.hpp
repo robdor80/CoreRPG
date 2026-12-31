@@ -148,6 +148,7 @@ public:
     [[nodiscard]] const Counts* counts(U id) const noexcept;
     [[nodiscard]] const Member* member(U id) const noexcept;
     // Private membership writer; transfer D reserve, preserve global on internal move.
+    [[nodiscard]] bool birth(U first,U count,U type,U unit);
     [[nodiscard]] bool move(U id,U destination);
     // Source and control are separate authenticated cuts in the staged Core.
     [[nodiscard]] bool source(U id,U event);

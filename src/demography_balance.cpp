@@ -83,6 +83,22 @@ std::optional<Balance> Balance::seal(const Catalog& c,std::span<const Member> me
     if(groups!=quantities||!b.valid())return {};
     return b;
 }
+bool Balance::birth(U first,U count,U type,U unit){
+    const auto* t=catalog_.type(type);
+    if(!t||t->cls!=2||!(t->admits&8)||!unit||!counts(unit)||!first||
+       !count||count>32||count>catalog_.members-members_.size()||
+       first>catalog_.max_id||count-1>catalog_.max_id-first||
+       (!members_.empty()&&first<=members_.rbegin()->first))return false;
+    auto b=*this;
+    for(U n=0;n<count;++n)
+        if(!b.members_.emplace(first+n,Member{first+n,type,unit,1,0}).second)return false;
+    for(U id:{U(0),unit}){
+        auto& row=b.units_.at(id);
+        if(!sum(row.b,count)||!sum(row.i,count)||!sum(row.reserved_d,count))return false;
+    }
+    if(!b.valid())return false;
+    swap_same_catalog(b);return true;
+}
 bool Balance::move(U id,U to){
     const auto* found=member(id);
     if(!found||found->life==3||found->source||!catalog_.type(found->type)->cls||

@@ -16,6 +16,7 @@ bool vital_authorize(const WorldState&,const AgendaRequest& req,const AgendaReco
        t->debit=="stock"&&t->credit=="stock"&&t->magnitude==1&&
        (t->action_kind==701||t->action_kind==702||t->action_kind==703);
 }
+}
 std::optional<Account> stock_account_for(const typed::detail::State& state,U id,std::string_view property) {
     const auto* person=state.entity(EntityId{id});if(!person)return {};
     const auto* p=state.profile.schema.find_property({person->type,typed::PropertyId{property}});
@@ -28,6 +29,7 @@ std::optional<Account> stock_account_for(const typed::detail::State& state,U id,
     if(!value||value->unit!=num->unit)return {};
     return Account{id,std::string(property),std::string(num->unit.value()),value->amount.value(),num->min.value(),num->max.value()};
 }
+namespace {
 StockKey stock_key(const Account& a){return {a.id,a.property,a.unit};}
 bool shape(const bonds::CoreVitalPolicy& p,const Catalog& c) {
     if(p.service.value()!=c.source||p.subsystem||p.threshold||p.rules.size()!=3)return false;
@@ -169,6 +171,21 @@ ClosedAuthority::ClosedAuthority(Catalog c,Lineage l,U generation,std::vector<Ty
         const auto* t=classify(typed::TypeId{profile.type});
         require(t&&t->cls==2&&t->dev==profile.id&&t->dev_version==profile.version);
     }
+    // A profile unsupported at resolution must never acquire a live
+    // obligation. General interleaving with rates/gestation stays closed.
+    for(const auto& rule:catalog_.rules)if(rule.modality<=2){
+        const auto* output=catalog_.type(rule.output);
+        const auto* init=catalog_.initial(rule.initial);
+        const auto service=stock_account_for(state,catalog_.source,"stock");
+        require(service&&init&&init->properties.size()==1&&init->properties.front().unit==service->unit);
+        const auto profile=std::ranges::find(profiles_,output->dev,&development::Profile::id);
+        require(profile!=profiles_.end()&&profile->version==output->dev_version);
+        for(const auto& axis:profile->axes)require(axis.subsystem<0xd0000000U);
+        const auto& maturity=profile->axes[1];
+        require(!profile->axes[2].count&&(!maturity.count||
+            (maturity.count==1&&maturity.rate==1&&maturity.thresholds[0]>=2&&
+             rule.modality==2&&catalog_.rules.size()==1)));
+    }
     const bool care_bound=std::ranges::any_of(catalog_.rules,[](const Rule& r){return !r.care.empty();});
     require(care_bound==(physiology_!=Hash{}));
     if(care_bound)proof.insert(proof.end(),physiology_.begin(),physiology_.end());
@@ -253,16 +270,19 @@ bool ClosedAuthority::admit_development(Lineage l,const development::Admission& 
     return t&&t->cls==2&&t->dev==a.profile&&std::ranges::any_of(profiles_,[&](const auto& p){
         return p.id==a.profile&&p.version==t->dev_version&&development::valid(p,a);});
 }
-bool clean_cut(const TimelineSnapshot& s) noexcept {
-    return s.agenda&&s.independent_vital&&s.records.empty()&&!s.frontier&&!s.continuation&&
+static bool clean_profile_prefix(const TimelineSnapshot& s,bool independent) noexcept {
+    return s.agenda&&s.independent_vital==independent&&
+        (independent||(s.logistics&&s.production&&s.organizations))&&
+        s.records.empty()&&!s.frontier&&!s.continuation&&
         s.pending.empty()&&s.terminal.empty()&&s.anchors.empty()&&!s.development_charge&&
         s.development_frozen.empty()&&s.evolution&&!s.evolution->inherited_terminals&&
         !s.evolution->propagation.event&&!s.evolution->propagation.recipient;
 }
+bool clean_cut(const TimelineSnapshot& s) noexcept {return clean_profile_prefix(s,true);}
 Stage::Stage(std::unique_ptr<Campaign> core,std::shared_ptr<const ClosedAuthority> a,const bonds::Config& c,
     Balance b,Budget budget,StockBook stock,std::map<U,Vector> s,std::map<U,Vector> h):
     core_(std::move(core)),authority_(std::move(a)),profile_(c.profile),policy_(c.policy),initiatives_(c.initiatives),
-    config_{profile_,policy_,initiatives_,c.lineage,authority_->manifest(),c.adaptation_cut,c.limits,nullptr,nullptr,true},balance_(std::move(b)),budget_(std::move(budget)),
+    config_{profile_,policy_,initiatives_,c.lineage,authority_->manifest(),c.adaptation_cut,c.limits,nullptr,nullptr,c.independent_vital},balance_(std::move(b)),budget_(std::move(budget)),
     stock_(std::move(stock)),controls_(std::move(h)),sources_(std::move(s)){}
 std::unique_ptr<Campaign> Stage::clone()const {
     if(process_mode_)return Root::demography_fork(*core_);
@@ -273,7 +293,7 @@ std::unique_ptr<Campaign> Stage::clone()const {
 }
 std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_ptr<const ClosedAuthority> a,const bonds::Config& cfg,
     std::span<const Member> members,Vector cap,Vector used,U auth,std::shared_ptr<const ConsentRegistry> registry){
-    if(!core||!a||auth!=64||!cfg.independent_vital||cfg.publication||cfg.catalog||cfg.adaptation_cut||core->last_agenda_id())return {};
+    if(!core||!a||auth!=64||cfg.publication||cfg.catalog||cfg.adaptation_cut||core->last_agenda_id())return {};
     const auto& root=Root::inspect(*core);const auto& cat=a->catalog();
     // A clean agenda does not imply a clean RNG prefix. Exclude both
     // purposes of every reachable event ID, retaining unrelated streams.
@@ -306,9 +326,10 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     // Only the closed fixture subset is supported here. Arbitrary callbacks,
     // missing custody, nonempty inherited work and unsupported anchor/DEV
     // shapes are rejected before exposing a demography balance.
-    if(!root.domain_vital()||!root.seal||!root.seal->independent_vital||root.current()||
+    if(!root.domain_vital()||!root.seal||root.seal->independent_vital!=cfg.independent_vital||root.current()||
        !a->matches(root.state())||!std::ranges::equal(a->manifest(),cfg.manifest)||
-       a->manifest()!=root.seal->vital_manifest||cfg.policy.authorize!=authorize||
+       (cfg.independent_vital?a->manifest()!=root.seal->vital_manifest:
+        (!root.adaptation||*root.adaptation!=a->manifest()||!root.initiative_rules||care||!(cat.features&64)))||cfg.policy.authorize!=authorize||
        cfg.profile.composite_validator!=fixture_domain||root.seal->authority!=a||!a->available(cfg.lineage)||
        root.seal->generation!=a->generation()||root.seal->lineage!=cfg.lineage||
        root.policy().authorize!=authorize||!shape(*root.seal->vital,cat)||
@@ -331,7 +352,8 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
         // no maturity crossings outstanding, no arbitrary anchors.
         auto prefix=snapshot;
         prefix.anchors.clear();prefix.development_frozen.clear();prefix.development_charge=0;
-        if(!clean_cut(prefix)||!root.development_state->pending_generations.empty()||
+
+        if(!clean_profile_prefix(prefix,cfg.independent_vital)||!root.development_state->pending_generations.empty()||
            snapshot.development_frozen.size()!=snapshot.anchors.size()||
            std::ranges::any_of(snapshot.development_frozen,[](B n){return n!=0;}))return {};
         std::set<W> slots;
@@ -344,7 +366,7 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
                 if(slot>=snapshot.anchors.size()||!slots.emplace(slot).second)return {};
                 const auto& anchor=snapshot.anchors[slot];
                 if(anchor.definition.identity!=TemporalIdentity{id,p->axes[n].subsystem}||
-                   !anchor.definition.rule.enabled||anchor.definition.rule.threshold_count||
+                   !anchor.definition.rule.enabled||(anchor.definition.rule.threshold_count&&root.timeline.temporal_frontier(anchor.definition.identity))||
                    anchor.definition.identity.subsystem>=0xd0000000U)return {};
             }
         }
@@ -354,6 +376,9 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     if(care||(cat.features&64)){
         U debits=0,live=0;
         for(const auto& m:members)if(m.life!=3&&m.id!=cat.source){
+            const auto* type=cat.type(m.type);
+            if(!type)return {};
+            if(!type->cls)continue; // technical entities owe no H1 credit
             auto row=stock_account_for(root.state(),m.id,"stock");
             if(!row||row->value<=row->min||row->value-row->min-1>infinite-debits)return {};
             debits+=row->value-row->min-1;++live;
@@ -382,6 +407,9 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     }
     const U dev_rows=root.development_state?root.development_state->rows.size():0;
     const U dev_binding=root.development_state?development::binding(root.development_state->profiles).size():0;
+    // External initial photo includes the packed DEV record and all
+    // initial temporal anchors. Live F7 remains inside the agenda.
+    q+=95*dev_rows+142*u0.anchors;
     auto base=layout({0,u0.root_charge,u0.origins,d,dev_rows,0,dev_binding,q,
        snapshot.agenda->reserved_streams,snapshot.agenda->entry_bytes,bool(root.development_state)});
     if(!base)return {};
@@ -415,12 +443,15 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
     const auto counted=balance->counts(0)->i;
     for(auto dim:{Dim::living,Dim::identified})used[dim]=std::max(used[dim],counted);
     if(!fits(used,cap))return {};
+    // First reconcile the caller's raw charge to the real ledger.
+    // Replace the DEV floor already present, never add both encodings.
+    const U actual=u0.agenda_charge;
+    if(live>infinite/273||live*273>actual||used[Dim::agenda]!=actual-live*273||
+       snapshot.development_charge>used[Dim::agenda]||snapshot.development_charge>(*base)[Dim::agenda])return {};
+    used[Dim::agenda]+=(*base)[Dim::agenda]-snapshot.development_charge;
+    if(!fits(used,cap))return {};
     Budget budget(cap,used);StockBook stock;std::map<U,Vector> source,control;
     const auto svc=stock_account_for(root.state(),cat.source,"stock");if(!svc||!stock.insert(*svc))return {};
-    // Subtract the actual pre-funded agenda legs from the base before adding
-    // the full owner vectors: no H1 charge is counted twice.
-    const U actual=core->usage().agenda_charge;
-    if(live>infinite/273||live*273>actual||used[Dim::agenda]!=actual-live*273)return {};
     for(const auto& m:members){
         if(!cat.type(m.type)->cls||m.life==3)continue;
         const auto a0=stock_account_for(root.state(),m.id,"stock");if(!a0||!stock.insert(*a0)||!stock.reserve(holder(m.id),{stock_key(*a0),stock_key(*svc),1}))return {};
@@ -454,7 +485,7 @@ bool Stage::move(U person,U unit) {
     const Owner op{3,epoch_+1,person};
     if(!budget.reserve(op,write)||!budget.consume(op,write,{})||
        !budget.recount(candidate.counts(0)->i))return false;
-    balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;++epoch_;return true;
+    balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;++cycle_.nonterminal_publications;++epoch_;return true;
 }
 // Ordinary, reversible vital operations always buy their own source and
 // control. Neither the physical transfer nor the held H1 budget is borrowed.
@@ -476,7 +507,7 @@ bool Stage::reversible(const AgendaRequest& req) {
         const auto svc=stock_account_for(root.state(),service,"stock");
         if(!subject||!svc)return false;
         auto candidate=clone();if(!candidate)return false;
-        auto b=balance_;auto budget=budget_;auto stock=stock_;auto cycle=cycle_;
+        Population pop(*this);auto& b=pop.balance;auto budget=budget_;auto stock=stock_;auto cycle=cycle_;
         const Owner op{7,req.key.id,person};
         auto cost=literal_cuts(2);
         cost[Dim::source]=165;cost[Dim::control]=108;cost[Dim::agenda]=273;
@@ -516,10 +547,11 @@ bool Stage::reversible(const AgendaRequest& req) {
             if(!row||!stock.account(stock_key(*row))||*stock.account(stock_key(*row))!=*row)return false;
         }
         cost[Dim::pending]=0;
-        if(!budget.consume(op,cost,{})||
-           (away&&!process_loss(*candidate,b,budget,stock,cycle,person,req.key.id+1))||
+        ++cycle.nonterminal_publications; // ordinary source scheduling
+        if(!settle_crossings(*candidate,budget,req.key.id+1)||!budget.consume(op,cost,{})||
+           (away&&!process_loss(*candidate,pop,budget,stock,cycle,person,req.key.id+1))||
            !refresh_care_peak(cycle,budget))return false;
-        core_.swap(candidate);balance_.swap_same_catalog(b);budget_.swap(budget);
+        core_.swap(candidate);pop.publish(*this);budget_.swap(budget);
         stock_.swap(stock);cycle_.swap(cycle);process_mode_=true;++epoch_;return true;
     }catch(const std::bad_alloc&){return false;}catch(const std::length_error&){return false;}
 }
@@ -544,14 +576,16 @@ bool Stage::fatal_source(const AgendaRequest& req) {
 bool Stage::fatal_control(U person) {
     const auto* member=balance_.member(person);auto h=controls_.find(person);
     if(!member||member->life==3||!member->source||h==controls_.end()||sources_.contains(person)||core_->now()==infinite)return false;
-    auto b=balance_;auto budget=budget_;auto candidate=clone();
+    Population pop(*this);auto& b=pop.balance;auto budget=budget_;auto candidate=clone();
     if(!candidate||!b.control(person,member->source)||!budget.consume(holder(person),h->second,{})||!budget.recount(b.counts(0)->i))return false;
     // The source is already confirmed; no second authorization or ordinary
     // agenda budget is consumed. Check the real control in the resulting root.
     if(candidate->advance(core_->now()+1,{}).status!=TimelineStatus::completed)return false;
     const auto& next=Root::inspect(*candidate);
     const auto* unit=next.state().entity(EntityId{person});
-    if(candidate->last_agenda_id()!=member->source+1||next.vital_pending())return false;
+    if(candidate->last_agenda_id()<member->source+1||next.vital_pending()||
+       !settle_crossings(*candidate,budget,member->source+1))return false;
+    if(budget.reservation({10,person,0})&&!budget.consume({10,person,0},{},{}))return false;
     const auto* event=next.timeline.find(member->source+1);
     if(!event||event->request.actor.value()!=authority_->catalog().source)return false;
     const auto* fact=corerpg::detail::i6::get<bonds::Fact>(event);
@@ -561,9 +595,9 @@ bool Stage::fatal_control(U person) {
     // Publish control and this subject's prepaid consequences together.
     // Unrelated deadlines cannot veto H1 or consume its execution window.
     auto cycle=cycle_;auto stock=stock_;
-    if(process_mode_&&(!process_loss(*candidate,b,budget,stock,cycle,person,member->source+1)||
+    if(process_mode_&&(!process_loss(*candidate,pop,budget,stock,cycle,person,member->source+1)||
        !refresh_care_peak(cycle,budget)))return false;
-    core_.swap(candidate);balance_.swap_same_catalog(b);budget_.swap(budget);stock_.swap(stock);cycle_.swap(cycle);controls_.erase(h);return true;
+    pop.controls.erase(person);core_.swap(candidate);pop.publish(*this);budget_.swap(budget);stock_.swap(stock);cycle_.swap(cycle);return true;
 }
 bool Stage::ack(const AgendaRequest& req)const{
     auto candidate=clone();if(!candidate)return false;

@@ -277,6 +277,7 @@ struct Root {
     // Private P03.3 candidate only. No public dispatch, serialization, or
     // save/restore of these cuts until P03.6.
     static std::unique_ptr<Campaign> demography_fork(const Campaign&);
+    static bool demography_birth(Campaign&, const typed::CompositeTransaction&, U profile);
     static std::optional<U> demography_cut(Campaign&, std::uint8_t kind, U process, U generation,
                                            U cause, EntityId actor, U bytes);
     static std::optional<std::uint32_t> demography_enroll(Campaign&, const TemporalEnrollment&);
