@@ -17,6 +17,12 @@ struct ProcessProbe {
     static auto registry(const Stage& s){return s.registry_;}
     static auto binding(const Stage& s){return s.authority_->digest();}
     static const Root& root(const Stage& s){return Root::inspect(*s.core_);}
+    static std::vector<U> sealed_direct(const Stage& s){
+        Bytes image;
+        const auto sealed=Root::checkpoint(*s.core_,image);
+        if(!sealed||image.empty())throw std::runtime_error("missing direct checkpoint");
+        return sealed->direct_origins;
+    }
     // Make only the selected owner's settlement fail. The real Timeline
     // and all production code paths remain untouched by the probe.
     static Vector fault(Stage& s,Owner id){
@@ -1670,6 +1676,30 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
         hex(*catalog);hex(authority->manifest());hex(branch.bytes);hex(authority->digest());hex(checkpoint);
         seed_witness(*stage,rows.size(),cfg.reserved_streams);
         std::cout<<"\n";
+        // Observe the actual Core direct-origin list before/after each H1 leg.
+        const auto direct=[&]{
+            const auto& live=ProcessProbe::root(*stage).direct_origins;
+            check(ProcessProbe::sealed_direct(*stage)==live);
+            return live;
+        };
+        const auto emit=[&](const auto& ids){
+            std::cout<<" "<<ids.size();
+            for(auto id:ids)std::cout<<","<<id;
+        };
+        std::vector<U> expected;
+        check(direct()==expected);
+        std::cout<<"DIRECT "<<seed_flags;emit(direct());
+        for(U person:{2,3}){
+            AgendaRequest r;r.key={stage->now(),AgendaClass::autonomous,stage->last()+1};r.actor=EntityId{1};
+            r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,703,{},EntityId{person},EntityId{1},{},"stock","stock",1};
+            check(stage->fatal_source(r)&&stage->ack(r));
+            expected.push_back(r.key.id);check(direct()==expected);
+            emit(direct());
+            check(stage->fatal_control(person)&&stage->ack(r)&&stage->last()==r.key.id+1&&direct()==expected);
+            emit(direct());
+        }
+        check(stage->balance().member(2)->life==3&&stage->balance().member(3)->life==3);
+        std::cout<<" "<<stage->last()<<"\n";
         return;
     }
     if(writers&&cycle==15){

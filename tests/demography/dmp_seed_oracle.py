@@ -112,12 +112,58 @@ def paged(rows):
         vec(rows[i:i+PAGE]) for i in range(0, len(rows), PAGE))
 
 
+def logical_key(tag, body):
+    # B3 keys: extract the canonical key bytes and its typed ordering tuple
+    # from the payload itself. Only shapes present in these fixtures are
+    # admitted; other product selectors remain outside this reference.
+    if tag == 1:
+        require(len(body) == 72, "balance shape")
+        key, fmt = body[8:16], "Q"
+    elif tag == 2:
+        require(len(body) == 112, "member shape")
+        key, fmt = body[:8], "Q"
+    elif tag == 3:
+        subtype = u(body, 0, 1)
+        require((subtype, len(body)) in ((1,42),(2,73)), "segment shape")
+        key, fmt = (body[:34],"BQQIBQI") if subtype == 1 else (body[:9],"BQ")
+    elif tag == 7:
+        require(len(body) == 89 and body[0] == 1, "DEV shape")
+        key, fmt = body[:9], "BQ"
+    elif tag == 9:
+        require(len(body) == 29 and body[0] == 4, "counter shape")
+        key, fmt = body[:21], "BIQQ"
+    elif tag == 10:
+        owner, n = u(body, 0, 8), u(body, 8)
+        require(0 < n <= 128 and 12+n < len(body), "property length")
+        name = body[12:12+n]
+        require(all(c in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.:-" for c in name),
+                "property key")
+        return body[:12+n], (tag,owner,name)
+    elif tag == 11:
+        require(len(body) == 136, "anchor shape")
+        key, fmt = body[:12], "QI"
+    else:
+        raise ValueError("unapproved photo selector")
+    return key, (tag,*struct.unpack("<"+fmt,key))
+
+
+def ordered_photo(photo):
+    def order(row):
+        tag,key,body = row
+        actual, typed = logical_key(tag,body)
+        require(actual == key, "projection key mismatch")
+        return typed
+    sorted_rows = sorted(photo,key=order)
+    require(all(order(a)<order(b) for a,b in zip(sorted_rows,sorted_rows[1:])), "duplicate photo key")
+    return [p("H",tag)+body for tag,_,body in sorted_rows]
+
+
 def read_initial(data, expected):
-    # expected is the ordered projection regenerated from the sealed inputs.
-    # No allocation or loop bound comes from an unverified length.
+    # Bounded by independently regenerated cardinality, but canonicality
+    # is also checked from received wire bytes, across page boundaries.
     pages = u(data, 0)
     require(pages == (len(expected)+PAGE-1)//PAGE, "page count")
-    pos = 4
+    pos, previous = 4, None
     for start in range(0, len(expected), PAGE):
         n = u(data, pos)
         pos += 4
@@ -126,7 +172,11 @@ def read_initial(data, expected):
             width = u(data, pos)
             pos += 4
             require(2 < width == len(expected[idx]) <= len(data)-pos, "row length")
-            require(data[pos:pos+width] == expected[idx], "row key, content or global order")
+            raw = data[pos:pos+width]
+            _, key = logical_key(u(raw,0,2),raw[2:])
+            require(previous is None or previous < key, "noncanonical photo key")
+            previous = key
+            require(raw == expected[idx], "row content")
             pos += width
     require(pos == len(data), "page tail")
 
@@ -141,6 +191,87 @@ def page_tests():
         must_fail(read_initial, p("I", 2)+vec(rows[:left])+vec(rows[left:left+right]), rows)
     must_fail(read_initial, paged(rows[:-2]+rows[-2:][::-1]), rows)
     must_fail(read_initial, paged(rows)+p("I", 0), rows)
+
+
+def boundary_tests(trust,cat,expected):
+    # Derive correctly shaped fixtures from real seed rows. The expected
+    # sequence is constructed numerically, not with the comparator under test.
+    templates = {}
+    for raw in expected:
+        tag,body = u(raw,0,2),raw[2:]
+        selector = (tag,body[0] if tag in (3,7,9) else 0)
+        templates[selector] = body
+    # Exercise every numeric key component, including secondary components
+    # with all preceding components held constant.
+    specs = [((1,0),8,8),((2,0),0,8),
+             ((3,1),1,8),((3,1),9,8),((3,1),17,4),
+             ((3,1),22,8),((3,1),30,4),((3,2),1,8),
+             ((7,1),1,8),((9,4),1,4),((9,4),5,8),((9,4),13,8),
+             ((10,0),0,8),((11,0),0,8),((11,0),8,4)]
+    header,policy,desc,_,bundle,direct,*_ = records(trust,8)
+    for selector,off,width in specs:
+        tag,template = selector[0],templates[selector]
+        source, numeric = [], []
+        for i in range(1,PAGE+2):
+            body = template[:off]+i.to_bytes(width,"little")+template[off+width:]
+            key,_ = logical_key(tag,body)
+            source.append((tag,key,body))
+            numeric.append(p("H",tag)+body)
+        # Reversed input forces the real sorting path. 255/256 and
+        # 4095/4096/4097 are included, with the last crossing a page.
+        require(ordered_photo(source[::-1]) == numeric, "numeric key order")
+        for n in (PAGE,PAGE+1):
+            read_initial(paged(numeric[:n]),numeric[:n])
+        must_fail(ordered_photo,source+[source[-1]])
+        # Keep the logical commitment of the unique underlying rows. The
+        # authenticated positive exposes the same projection in canonical order.
+        rooted = header[:132]+trie(source)+header[164:]
+        photo = paged(numeric)
+        good = seal(rooted[:100]+h(photo)+rooted[132:],policy,desc,photo,bundle,cat,direct)
+        trusted_digest(good,cat,records(good,8)[-1],numeric)
+        # A fresh signed checkpoint must still reject noncanonical pages,
+        # even if supplied the *same* incorrect expected ordering.
+        for malformed,reason in (
+            (numeric[:254]+numeric[254:256][::-1]+numeric[256:],"noncanonical photo key"),
+            (numeric[:-2]+numeric[-2:][::-1],"noncanonical photo key"),
+            (numeric[:-1]+numeric[-2:-1],"noncanonical photo key")):
+            photo = paged(malformed)
+            bad = seal(rooted[:100]+h(photo)+rooted[132:],policy,desc,photo,bundle,cat,direct)
+            reject_reason(reason,trusted_digest,bad,cat,records(bad,8)[-1],malformed)
+        photo = p("I",2)+vec(numeric[:PAGE-1])+vec(numeric[PAGE-1:])
+        bad = seal(rooted[:100]+h(photo)+rooted[132:],policy,desc,photo,bundle,cat,direct)
+        reject_reason("page size",trusted_digest,bad,cat,records(bad,8)[-1],numeric)
+    # Segment class is an enum, so use both legal classes rather than
+    # artificially varying it over thousands of values.
+    template = templates[(3,1)]
+    parts = [template[:21]+p("B",c)+template[22:] for c in (1,2)]
+    source = [(3,logical_key(3,body)[0],body) for body in parts]
+    require(ordered_photo(source[::-1])==[p("H",3)+body for body in parts],"segment class order")
+    # Names are compared by ASCII bytes, not their length prefix.
+    template = templates[(10,0)]
+    source,numeric = [],[]
+    for name in (b"a",b"aa",b"b",b"z"):
+        body = template[:8]+rec(name)+template[12+u(template,8):]
+        key,_ = logical_key(10,body)
+        source.append((10,key,body))
+        numeric.append(p("H",10)+body)
+    require(ordered_photo(source[::-1])==numeric,"property name order")
+    read_initial(paged(numeric),numeric)
+    # Mixed selectors verify tag and subtype/class precedence.
+    require(ordered_photo([(u(r,0,2),logical_key(u(r,0,2),r[2:])[0],r[2:])
+                           for r in expected[::-1]])==expected,"mixed keys")
+    print("B3 photo: 15 numeric key axes x 4097, 15 authenticated positives, "
+          "60 authenticated rejects (255/256, page inversion, duplicate, 4095+2); "
+          "class, subtype, name and mixed tag order PASS",file=sys.stderr)
+
+
+def reject_reason(reason,fn,*args):
+    try:
+        fn(*args)
+    except ValueError as exc:
+        require(str(exc)==reason,"wrong rejection: "+str(exc))
+        return
+    raise RuntimeError("negative accepted: "+reason)
 
 
 def combined(a, b):
@@ -262,7 +393,7 @@ def costs(book, image, inner, floor, f7, custody, cat):
     # Independent count by record shape and actual unique custody objects.
     # Exercise residual capacity with the other owner's rights still held.
     d0 = 212+2*76+116*used[39]+253+45+int(bool(used[26]))*(2*46+77+4*33)
-    q0 = 32+sum(map(len,records(custody,7)))+len(cat)
+    q0 = 36+sum(map(len,records(custody,8)))+len(cat)
     require((d,q) == (d0,q0), "physical records")
     def acquire(free):
         def take(name, value):
@@ -285,9 +416,9 @@ def costs(book, image, inner, floor, f7, custody, cat):
         short[dim] -= 1
         require(not acquire(short), "missing reservation "+dim)
     boundaries(data, limits)
-    objects = records(custody, 7)+[cat]
-    require(sum(map(len, objects))+32 == q and len(inner) == 228+size+136*anchors, "physical size")
-    boundaries(dict(enumerate(map(len,objects))), dict.fromkeys(range(8),caps[38]))
+    objects = records(custody, 8)+[cat]
+    require(sum(map(len, objects))+36 == q and len(inner) == 228+size+136*anchors, "physical size")
+    boundaries(dict(enumerate(map(len,objects))), dict.fromkeys(range(9),caps[38]))
     return [typed,oleg,d,f7,floor,a,held[2],q,base,archive,*data.values()]
 
 
@@ -382,14 +513,7 @@ def seed(line, flags):
         anchor = data[pos:pos+136]
         require(anchor[:12] == p("QI", 2+i//3, 901+i%3), "anchor identity")
         row(11, anchor[:12], anchor)
-    def photo_key(r):
-        tag, key, _ = r
-        if tag == 9:
-            return (tag, *struct.unpack("<BIQQ", key))
-        if tag == 10:
-            return (tag, u(key, 0, 8), key[12:])
-        return (tag, key)
-    rows = [p("H", tag)+body for tag, _, body in sorted(photo, key=photo_key)]
+    rows = ordered_photo(photo)
     initial = paged(rows)
     root = trie(photo)
     empty = h(vec([]))
@@ -411,19 +535,31 @@ def seed(line, flags):
     require((len(header), len(policy), len(bundle)) == (372, 104, 80), "custody lengths")
     # Only the fixture's fixed, sealed object layout is admitted. IDs are
     # stable slots, one generation. Checkpoint and pointer are separate.
-    custody = seal(header, policy, desc, initial, bundle, cat)
+    custody = seal(header, policy, desc, initial, bundle, cat, direct_wire([]))
     sizes = costs(book, image, inner, floor, 93*len(dev_rows), custody, cat)
     return image, custody, cat, inner, rows, sizes
 
 
-def seal(header, policy, desc, initial, bundle, cat):
+def direct_wire(ids):
+    return p("I",len(ids))+b"".join(p("Q",i) for i in ids)
+
+
+def read_direct(body, expected, last):
+    require(len(body)==4+8*len(expected) and u(body,0)==len(expected),"direct size/count")
+    ids = [u(body,4+8*i,8) for i in range(len(expected))]
+    require(all(0 < i <= last for i in ids) and all(a<b for a,b in zip(ids,ids[1:])),
+            "direct order/range")
+    require(ids==expected,"direct origins")
+
+
+def seal(header, policy, desc, initial, bundle, cat, direct):
     native = header[-48:-32]
     objects = [(b"header", header), (b"policy", policy), (b"descriptor", desc),
-               (b"initial", initial), (b"cohort-authority-v1", bundle), (b"catalog", cat)]
+               (b"initial", initial), (b"cohort-authority-v1", bundle), (b"catalog", cat), (b"direct_origins", direct)]
     index = vec([rec(role)+p("IQQ", 1, i, len(body))+h(body) for i, (role, body) in enumerate(objects, 1)])
     signed = index + sign(2, b"CHECKPOINT" + native + index, desc)
     pointer = p("Q", 1) + h(signed)
-    custody = vec([body for _, body in objects[:-1]] + [signed, pointer])
+    custody = vec([body for role, body in objects if role != b"catalog"] + [signed, pointer])
     return custody
 
 
@@ -441,29 +577,30 @@ def records(data, count):
     return rows
 
 
-def trusted_digest(trust, cat, current, expected):
-    header, policy, desc, initial, bundle, signed, pointer = records(trust, 7)
+def trusted_digest(trust, cat, current, expected, direct_expected=()):
+    header, policy, desc, initial, bundle, direct, signed, pointer = records(trust, 8)
     validate_provider(desc)
     require(pointer == current == p("Q", 1) + h(signed), "generation or pointer")
     require(len(header) == 372 and header[:12] == b"CRPGDCT2" + p("I", 2), "DCT")
     native = header[-48:-32]
     index, mac = signed[:-64], signed[-64:]
     require(hmac.compare_digest(sign(2, b"CHECKPOINT"+native+index, desc), mac), "checkpoint")
-    roles = (b"header", b"policy", b"descriptor", b"initial", b"cohort-authority-v1", b"catalog")
-    objects = header, policy, desc, initial, bundle, cat
-    for i, entry in enumerate(records(index, 6)):
+    roles = (b"header", b"policy", b"descriptor", b"initial", b"cohort-authority-v1", b"catalog", b"direct_origins")
+    objects = header, policy, desc, initial, bundle, cat, direct
+    for i, entry in enumerate(records(index, 7)):
         role, obj = roles[i], objects[i]
         require(entry == rec(role)+p("IQQ", 1, i+1, len(obj))+h(obj), "reference or order")
     require(header[68:100] == h(cat) and header[100:132] == h(initial), "input binding")
     require(len(policy) == 104 and policy[8:40] == h(desc) and policy[-32:].hex() == GRAMMAR, "policy")
     require(h(b"CRPGDMP2-POLICY-v2"+policy) == header[-32:], "policy digest")
     require(bundle == b"CRPGC15A"+p("IQ16sQ32sI", 1, 9, native, 1, header[-32:], 0), "bundle")
+    read_direct(direct,list(direct_expected),u(header,308,8))
     read_initial(initial, expected)
     return header[196:228]
 
 
 def custody_tests(trust, cat, current, expected):
-    objects = records(trust, 7)
+    objects = records(trust, 8)
     for i in range(len(objects)):
         bad = objects.copy()
         bad[i] = bad[i][:-1] + bytes([bad[i][-1] ^ 1])
@@ -471,18 +608,63 @@ def custody_tests(trust, cat, current, expected):
     must_fail(trusted_digest, trust, cat[:-1], current, expected)
     must_fail(trusted_digest, trust, cat, b"", expected)
     # Even rebasing the pointer does not authorize a forged checkpoint.
-    objects[5] = objects[5][:-1] + bytes([objects[5][-1] ^ 1])
-    objects[6] = p("Q", 1) + h(objects[5])
-    must_fail(trusted_digest, vec(objects), cat, objects[6], expected)
+    objects[6] = objects[6][:-1] + bytes([objects[6][-1] ^ 1])
+    objects[7] = p("Q", 1) + h(objects[6])
+    must_fail(trusted_digest, vec(objects), cat, objects[7], expected)
     header, policy, desc, initial, bundle = objects[:5]
     corrupt = [vec(expected), initial[:-1], initial+b"0", p("I",2)+initial[4:],
                p("II",1,0), p("II",1,4097)+initial[8:], paged(expected[::-1]),
                paged(expected[1:]+expected[-1:]), paged(expected[:-1])]
     for photo in corrupt:
         updated = header[:100]+h(photo)+header[132:]
-        bad = seal(updated,policy,desc,photo,bundle,cat)
-        must_fail(trusted_digest, bad, cat, records(bad,7)[-1], expected)
-    return 10+len(corrupt)
+        bad = seal(updated,policy,desc,photo,bundle,cat,objects[5])
+        must_fail(trusted_digest, bad, cat, records(bad,8)[-1], expected)
+    return 11+len(corrupt)
+
+
+def parse_direct(line,flags):
+    marker, f, *fields = line.split()
+    require(marker=="DIRECT" and int(f)==flags and len(fields)==6,"direct witness")
+    lists = []
+    for field in fields[:-1]:
+        count,*ids = map(int,field.split(","))
+        require(count==len(ids),"direct witness count")
+        lists.append(ids)
+    require(lists==[[],[1],[1],[1,3],[1,3]] and int(fields[-1])==4,"real H1 source/control")
+    return lists,int(fields[-1])
+
+
+def direct_tests(trust,cat,expected,line,flags):
+    lists,last = parse_direct(line,flags)
+    header,policy,desc,initial,bundle,direct,signed,pointer = records(trust,8)
+    require(direct==direct_wire(lists[0]),"empty direct at seal")
+    index = records(signed[:-64],7)
+    require(len(index[-1])==70 and len(direct)==4,"fixed direct custody")
+    # Original REV-05 Q: omit the object, its outer record and its
+    # index record. New fixed Q = +4 +4 + (4+70) = 82 bytes.
+    old_index = vec(index[:-1])
+    old_signed = old_index+sign(2,b"CHECKPOINT"+header[-48:-32]+old_index,desc)
+    old_pointer = p("Q",1)+h(old_signed)
+    old = vec([header,policy,desc,initial,bundle,old_signed,old_pointer])
+    require(len(trust)-len(old)==82,"direct fixed charge")
+    # Isolated custody-object contrast, not a full post-H1 image:
+    # IDs come from live Core, the header's lastAgenda is advanced for
+    # this test. Each new source costs exactly eight bytes.
+    for ids,end in zip(lists,(0,1,2,3,last)):
+        updated = header[:308]+p("Q",end)+header[316:]
+        current = seal(updated,policy,desc,initial,bundle,cat,direct_wire(ids))
+        require(len(current)-len(trust)==8*len(ids),"direct incremental charge")
+        trusted_digest(current,cat,records(current,8)[-1],expected,ids)
+    updated = header[:308]+p("Q",last)+header[316:]
+    ids=lists[-1]
+    malformed = [direct_wire(ids[::-1]),direct_wire([1,1]),direct_wire([0,3]),
+                 direct_wire([1,5]),direct_wire([1,2]),direct_wire(ids)+b"0",
+                 direct_wire(ids)[:-1],p("I",3)+direct_wire(ids)[4:],direct_wire([])]
+    for body in malformed:
+        bad = seal(updated,policy,desc,initial,bundle,cat,body)
+        must_fail(trusted_digest,bad,cat,records(bad,8)[-1],expected,ids)
+    must_fail(trusted_digest,old,cat,old_pointer,expected)
+    return len(malformed)+1
 
 
 def verify(image, flags, trusted, digest):
@@ -544,21 +726,27 @@ def run(exe):
     require(h(grammar.read_bytes().replace(b"\r\n", b"\n")).hex() == GRAMMAR, "grammar")
     for desc in (b"", descriptor(variable=True), descriptor((0, 48, 64)), descriptor((64, 48, 32))):
         must_fail(validate_provider, desc)
-    lines = subprocess.check_output([exe, "seeds"], text=True).splitlines()
+    raw = subprocess.check_output([exe, "seeds"], text=True).splitlines()
+    lines = [line for line in raw if line.startswith("SEED ")]
+    direct_lines = [line for line in raw if line.startswith("DIRECT ")]
+    require(len(raw)==2*len(FLAGS) and len(direct_lines)==len(FLAGS),"direct trace")
     frozen = (HERE / "dmp_seed_golden.txt").read_text("ascii").splitlines()
     require(len(lines) == len(frozen) == len(FLAGS), "missing seed")
     page_tests()
     reject = []
     print("case,flags,TIME,SAVE,DMP_bytes,Q_fixture_bytes,CAT_bytes,negative,sha256,typed,Oleg,D,F7,L,A,R,Q,B,archive,T,A_R,D_star,F_star,Q_star,OR_star,G,archive_star")
-    for i, (line, f, reference) in enumerate(zip(lines, FLAGS, frozen), 1):
+    for i, (line, f, reference, direct_line) in enumerate(zip(lines, FLAGS, frozen, direct_lines), 1):
         image, trust, cat, inner, expected, amounts = seed(line, f)
         golden = zlib.decompress(base64.b64decode(reference, validate=True))
         require(golden == vec([image, trust, cat]), "golden drift DMP%02d" % i)
         trusted, sealed, catalog = records(golden, 3)
-        current = records(sealed, 7)[-1]
+        current = records(sealed, 8)[-1]
         digest = trusted_digest(sealed, catalog, current, expected)
         verify(image, f, trusted, digest)
         n = negatives(image, f, inner, digest) + custody_tests(trust, cat, current, expected)
+        n += direct_tests(trust,cat,expected,direct_line,f)
+        if f==15:
+            boundary_tests(trust,cat,expected)
         reject.extend([image.hex(), inner.hex()])
         print(f"DMP{i:02},{f},{inner[8]},12,{len(image)},{len(trust)},{len(cat)},{n},{h(image).hex()}", *amounts, sep=",")
     subprocess.run([exe, "reject-seeds"], input="\n".join(reject)+"\n", text=True, check=True)
