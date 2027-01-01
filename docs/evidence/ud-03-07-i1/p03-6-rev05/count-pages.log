@@ -1,0 +1,16 @@
+C1 private counts flags=1 projection / cursor / revocation PASS
+C1 private counts flags=5 projection / cursor / revocation PASS
+C1 private counts flags=9 projection / cursor / revocation PASS
+C1 private counts flags=13 projection / cursor / revocation PASS
+C1 private counts flags=10 projection / cursor / revocation PASS
+C1 private counts flags=14 projection / cursor / revocation PASS
+C1 private counts flags=11 projection / cursor / revocation PASS
+C1 private counts flags=15 projection / cursor / revocation PASS
+C1 private counts flags=17 projection / cursor / revocation PASS
+C1 private counts flags=21 projection / cursor / revocation PASS
+C1 private counts flags=25 projection / cursor / revocation PASS
+C1 private counts flags=29 projection / cursor / revocation PASS
+C1 private counts flags=26 projection / cursor / revocation PASS
+C1 private counts flags=30 projection / cursor / revocation PASS
+C1 private counts flags=27 projection / cursor / revocation PASS
+C1 private counts flags=31 projection / cursor / revocation PASS

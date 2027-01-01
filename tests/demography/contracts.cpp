@@ -11,6 +11,9 @@
 #include <stdexcept>
 namespace corerpg::psych::detail::demography {
 struct ProcessProbe {
+    static auto usage(const Stage& s){return s.core_->usage();}
+    static auto authority(const Stage& s){return s.authority_;}
+
     static auto registry(const Stage& s){return s.registry_;}
     static auto binding(const Stage& s){return s.authority_->digest();}
     static const Root& root(const Stage& s){return Root::inspect(*s.core_);}
@@ -291,12 +294,24 @@ struct Registry final : ConsentRegistry {
         const auto i=receipts.find({q.intent.principal,q.intent.serial});
         return visible&&i!=receipts.end()&&i->second.first==q&&i->second.second==auth;
     }
+    struct Admission {
+        ProcessApproval approval;
+        U prefix,last,publication;
+        std::optional<AgendaKey> frontier;
+    };
+    bool observe{};
+    std::vector<Admission> admissions;
     void approve(const Stage& s,const ProcessCommand& q,const Hash& auth){
         std::vector<U> persons;
         if(q.care)persons.push_back(q.intent.actor);
         else if(q.verb!=ProcessVerb::cancel)for(const auto& r:q.intent.roles)if(!r.segment)persons.push_back(r.person);
         const auto key=std::pair{q.intent.principal,q.intent.serial};
         process_grants[key]={q,persons,s.now(),s.revision(),s.epoch(),auth};
+        if(observe){
+            const auto& t=s.process_timeline();
+            const auto n=t.terminal_count();
+            admissions.push_back({process_grants.at(key),n,s.last(),n+s.processes().nonterminal_publications,t.snapshot().frontier});
+        }
         receipts.try_emplace(key,q,auth);
     }
     std::map<std::pair<U,U>,CohortApproval> cohort_grants;
@@ -633,7 +648,12 @@ void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset
         const auto foreign_attempt=issue(stage,other);check(bool(foreign_attempt));
         check(stage.budget().held()[Dim::semantic]==9&&stage.budget().held()[Dim::work]==26);
         cmd.verb=ProcessVerb::change;cmd.process=2;cmd.generation=1;cmd.rate=0;cmd.care=true;cmd.intent.serial=3;
-        check(issue(stage,cmd)&&stage.processes().attempts.at(foreign_attempt->event).cancelled);
+        const auto ack=issue(stage,cmd);
+        check(ack&&stage.processes().attempts.at(foreign_attempt->event).cancelled);
+        const Image complete(stage);
+        reg.process_grants.clear();
+        check(stage.process(cmd)==ack&&stage.process(other)==foreign_attempt);
+        complete.verify(stage);
         check(stage.process_row(2)->care_units==2&&stage.advance_process(7)&&stage.process_row(2)->count);
         return;
     }
@@ -1080,6 +1100,83 @@ void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Re
     check(tight->process(attempt)==start);
 }
 
+#include "writer_witness.hpp"
+
+// Export the live, independently charged legs. Equality of both private
+// books includes all keys, amounts, accounts, peaks and zero-valued owners.
+void seed_witness(const Stage& s,U count,U streams){
+    const auto u=ProcessProbe::usage(s);
+    const auto& b=s.budget();
+    const auto& balance=s.balance();
+    const auto [controls,sources]=ProcessProbe::owners(s);
+    check(sources.size()==2&&controls.size()==2);
+    Budget rebuilt(b.limit(),b.used());
+    StockBook stock;
+    auto vec=[](const Vector& v){
+        std::cout<<" ";
+        for(auto n:v.values)std::cout<<n<<",";
+    };
+    std::cout<<" "<<u.typed_core<<","<<u.origins<<","<<u.block<<","<<u.reserved<<","<<u.root_charge
+             <<","<<u.agenda_charge<<","<<u.streams<<","<<streams<<","<<u.anchors<<","<<u.crossing_reserve;
+    vec(b.used());vec(b.held());vec(b.limit());
+    for(U unit:{0,1}){
+        const auto& r=*balance.counts(unit);
+        std::cout<<" "<<unit<<","<<r.v0<<","<<r.b<<","<<r.d<<","<<r.e<<","<<r.s<<","<<r.l<<","<<r.i<<","<<r.reserved_d;
+    }
+    for(U id=1;id<=count;++id){
+        const auto& m=*balance.member(id);
+        std::cout<<" "<<m.id<<","<<m.type<<","<<m.unit<<","<<unsigned(m.life)<<","<<m.source;
+    }
+    const StockKey service{1,"stock","unit"};
+    for(U id:{1,2,3}){
+        const StockKey key{id,"stock","unit"};
+        const auto& a=*s.stock().account(key);
+        check(stock.insert(a));
+        std::cout<<" "<<a.id<<","<<a.value<<","<<a.min<<","<<a.max<<","<<s.stock().reserved_credit(key);
+        if(id==1)continue;
+        const Owner owner{1,id,0};
+        const StockRight right{key,service,1};
+        check(stock.reserve(owner,right));
+        const auto& held=*b.reservation(owner);
+        check(rebuilt.reserve(owner,held));
+        auto paid=b;
+        check(paid.consume(owner,sources.at(id),controls.at(id))&&paid.consume(owner,controls.at(id),{}));
+        check(!paid.reservation(owner)&&*paid.reservation({1,5-id,0})==*b.reservation({1,5-id,0}));
+        for(std::size_t k=0;k<dimensions;++k)if(held.values[k]){
+            auto trial=b;
+            auto short_one=held;
+            --short_one.values[k];
+            check(trial.replace(owner,short_one));
+            const Budget before=trial;
+            check(!trial.consume(owner,sources.at(id),controls.at(id))&&trial==before);
+        }
+        std::cout<<" "<<unsigned(owner.kind)<<","<<owner.id<<","<<owner.scope<<","<<right.debit.id<<","<<right.credit.id<<","<<right.amount;
+        vec(sources.at(id));vec(controls.at(id));vec(held);
+    }
+    for(const auto& r:balance.segments()){
+        const auto key=segment_owner(key_of(r));
+        const auto& held=*b.reservation(key);
+        check(rebuilt.reserve(key,held));
+        auto trial=b;
+        auto short_one=held;
+        --short_one[Dim::deaths];
+        check(trial.replace(key,short_one));
+        const Budget before=trial;
+        check(!trial.consume(key,held,{})&&trial==before);
+        auto paid=b;check(paid.consume(key,held,{}));
+        std::cout<<" "<<unsigned(key.kind)<<","<<key.id<<","<<key.scope<<","<<r.unit<<","<<r.profile<<","<<r.stage
+                 <<","<<unsigned(r.cls)<<","<<r.origin<<","<<r.ordinal<<","<<r.quantity;
+        vec(held);
+    }
+    check(rebuilt==b&&stock==s.stock());
+    const auto exact=sequential(b.used(),b.held()).value();
+    check(admissible(b.used(),b.held(),{},exact));
+    for(std::size_t k=0;k<dimensions;++k)if(exact.values[k]){
+        auto short_one=exact;
+        --short_one.values[k];
+        check(!admissible(b.used(),b.held(),{},short_one));
+    }
+}
 void trace_events(const Stage& s,int cycle){
     const auto& state=s.processes();
     const auto time=s.process_timeline().snapshot();
@@ -1177,6 +1274,7 @@ void writer_cases(Stage& s,Registry& reg,const Hash& auth,Reset reset){
     check(s.move(out)==2&&s.processes().movements.at(2).owned_after[Dim::deaths]==0);
     auto back=q;back.serial=53;back.from=0;back.to=1;reg.approve(s,back);
     check(s.move(back)==3&&s.processes().movements.at(3).owned_after[Dim::deaths]==1);
+    writer_witness(s,reg,18);
     const Image roundtrip(s);check(s.move(q)==1);roundtrip.verify(s);
     auto exact=sequential(after.budget.used(),after.budget.held()).value();
     unsigned checked=0;
@@ -1224,6 +1322,7 @@ void writer_cases(Stage& s,Registry& reg,const Hash& auth,Reset reset){
     }
     check(other->advance_process(7));final.verify(*other,false);
     std::cout<<"W18 + W14 sealed inputs, old rate and consent, second activation image PASS\n";
+    reg.receipts.clear();reg.admissions.clear();
     auto expired=reset(limit),split=reset(limit),cancelled=reset(limit);
     const auto first=final.cycle.history.at({13,1}).command;
     check(issue(*expired,first)&&issue(*split,first)&&issue(*cancelled,first));
@@ -1233,6 +1332,15 @@ void writer_cases(Stage& s,Registry& reg,const Hash& auth,Reset reset){
           expiry==split->processes().events.at(2));
     auto cancel=first;cancel.verb=ProcessVerb::cancel;cancel.attempt=1;cancel.intent.serial=2;
     check(issue(*cancelled,cancel)&&cancelled->processes().events.at(2).cancellation==Cancellation::voluntary);
+    writer_witness(*cancelled,reg,12);writer_witness(*expired,reg,13);
+    const Image done(*cancelled);check(cancelled->process(cancel)==cancelled->processes().dedup.at({13,2}).second);
+    done.verify(*cancelled);
+    auto stopped=reset(limit);check(stopped&&issue(*stopped,first));
+    AgendaRequest r;r.key={stopped->now(),AgendaClass::autonomous,2};r.actor=EntityId{1};
+    r.payload=AgendaTransfer{personal_fixture::campaign,12,7,97,703,{},EntityId{3},EntityId{1},{},"stock","stock",1};
+    check(stopped->fatal_source(r)&&stopped->fatal_control(3)&&stopped->ack(r));
+    check(stopped->processes().events.rbegin()->second.cancellation==Cancellation::control);
+    writer_witness(*stopped,reg,14);
     std::cout<<"W14 voluntary cancel and split expiry PASS\n";
 }
 void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::baseline,bool integrated=false,bool mixed_mode=false,BirthTest test=BirthTest::none,U membership_cap=0,bool trace_cuts=false,bool writers=false,W seed_flags=0){
@@ -1385,6 +1493,10 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     }
     if(cycle&&(c.flags&4))c.writes[1].mask|=16;
     c.writes.insert(c.writes.begin()+1,{12,1,7,97,64,0,2,0,0});
+    if(writers&&!seed_flags&&cycle==3){
+        c.rules[0].rates.push_back(5);rates.push_back({5,1,1});
+    }
+    if(writers&&!seed_flags&&cycle==15)c.writes.insert(c.writes.begin()+3,{12,2,7,97,23,1,10,0,1});
     constexpr typed::TypeId service{"service"},resident{"person"};
     constexpr typed::UnitId unit{"unit"};
     constexpr typed::PropertyId prop{"stock"};
@@ -1520,7 +1632,7 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
         check(Engine::restore_bonds(*other,checkpoint,settings,cert)==CampaignArchiveStatus::success);
         return other;
     };
-    auto registry=std::make_shared<Registry>();
+    auto registry=std::make_shared<Registry>();registry->observe=writers;
     if(probe==Probe::away_due||probe==Probe::away_short)
         cap[Dim::work]=probe==Probe::away_due?256:255;
     if(probe>=Probe::care_expiry){
@@ -1556,8 +1668,17 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
         std::cout<<"SEED "<<seed_flags<<" "<<stage->revision()<<" "<<rows.size();
         const auto catalog=encode(c);check(bool(catalog));
         hex(*catalog);hex(authority->manifest());hex(branch.bytes);hex(authority->digest());hex(checkpoint);
+        seed_witness(*stage,rows.size(),cfg.reserved_streams);
         std::cout<<"\n";
         return;
+    }
+    if(writers&&cycle==15){
+        auto reset=[&]{return Stage::open(rebuild(),authority,settings,rows,cap,used,64,registry,initial_segments,initial_legacy);};
+        cross_writer(reset,key_of(initial_segments[0]),*registry,authority->digest());return;
+    }
+    if(writers&&cycle==3){
+        auto reset=[&]{return Stage::open(rebuild(),authority,settings,rows,cap,used,64,registry);};
+        alternate_starts(reset,*registry,authority->digest());
     }
     if(writers&&cycle==1){
         const auto cmd=ProcessCommand{ProcessVerb::propose,{10,1,13,2,7,97,{{1,0,3}},1}};
@@ -1975,6 +2096,7 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     if(probe!=Probe::baseline){
         auto reset=[&](Vector limit){return Stage::open(rebuild(),authority,settings,rows,limit,used,64,registry);};
         revision_cases(probe,*stage,*registry,authority->digest(),reset);
+        if(writers)writer_witness(*stage,*registry,15);
         return;
     }
     if(cycle){
@@ -2123,7 +2245,7 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
             }
         }
         check(stage->balance().counts(0)->b==stage->process_row(id)->count&&!production_ready(c.flags));
-        if(writers)trace_events(*stage,cycle);
+        if(writers){trace_events(*stage,cycle);writer_witness(*stage,*registry,cycle);}
         std::cout<<"P03.3 private real Timeline cycle "<<cycle<<": PASS\n";
         return;
     }
@@ -2360,7 +2482,9 @@ int main(int argc,char** argv){
                                     BirthTest::none,0,false,mode=="reject-seeds",flags+(integrated?0:16));
             }
             else if(mode=="writers"){
+                real_source(3,false,7,Probe::care_expiry,false,false,BirthTest::none,0,false,true);
                 for(int n=1;n<=11;++n)real_source(2,false,n,Probe::baseline,false,false,BirthTest::none,0,false,true);
+                real_source(2,false,15,Probe::baseline,false,true,BirthTest::none,0,false,true);
             }
             else if(mode=="count-pages")count_pages();
             else if(mode=="cohort"||mode=="cohort-cuts"){
