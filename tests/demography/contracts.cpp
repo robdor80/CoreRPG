@@ -1,4 +1,6 @@
 #include "demography_stage.hpp"
+#include "cohort_cut.hpp"
+#include "demography_view.hpp"
 #include "fixtures/bonds.hpp"
 #include "agenda_internal.hpp"
 #include "persistence_internal.hpp"
@@ -66,6 +68,76 @@ Catalog sample(W flags){
 }
 dm::Bytes unhex(const std::string& str){
     dm::Bytes b;for(std::size_t n=0;n<str.size();n+=2)b.push_back(static_cast<B>(std::stoul(str.substr(n,2),nullptr,16)));return b;
+}
+void count_pages(){
+    struct Session final : CountSession {
+        CountAccess access{77,42,20,127,{}};
+        bool valid=true;
+        std::optional<CountAccess> current(const Balance&,CountQuery)const noexcept override{
+            if(!valid)return {};
+            return access;
+        }
+    };
+    std::ifstream in(std::string(CORERPG_SOURCE_DIR)+"/tests/demography/page_golden.txt");
+    std::string hex;check(bool(in>>hex)&&hex.size()==362);
+    const auto golden=unhex(hex);
+    for(W flags:{1,5,9,13,10,14,11,15,17,21,25,29,26,30,27,31}){
+        auto c=sample(flags);
+        c.reads={{20,1,2,1,0,0}};
+        const std::array<Member,3> rows{{{1,1,0,1,0},{2,2,1,1,0},{3,2,0,1,0}}};
+        auto world=Balance::seal(c,rows,{},{});check(world.has_value());
+        Session session;
+        for(B i=0;i<32;++i)session.access.key[i]=i;
+        const CountQuery q{1,1,127,2};
+        const CountPage denied{};
+        auto next=[&](const dm::Bytes& token){return CountView::read(*world,session,q,token);};
+        auto page=CountView::read(*world,session,q);
+        check(page.status==CountPage::Status::ok&&page.next==golden&&page.rows.size()==18);
+        auto all=CountView::read(*world,session,{1,1,127,256});
+        dm::Bytes expected;
+        for(B i=1;i<=7;++i){
+            expected.push_back(i);expected.push_back(i==1||i==3);expected.insert(expected.end(),7,0);
+        }
+        check(all.rows==expected&&all.next.empty());
+        auto walk=page;
+        auto joined=walk.rows;
+        for(int i=0;i<3;++i){
+            walk=next(walk.next);check(walk.status==CountPage::Status::ok);
+            joined.insert(joined.end(),walk.rows.begin(),walk.rows.end());
+        }
+        check(joined==expected&&walk.next.empty()&&next(walk.next)==denied);
+        for(std::size_t i=0;i<golden.size();++i){
+            auto altered=golden;altered[i]^=1;check(next(altered)==denied);
+            altered.resize(i);check(next(altered)==denied);
+        }
+        auto extra=golden;extra.push_back(0);check(next(extra)==denied);
+        for(auto bad:{CountQuery{2,1,127,2},{0,1,127,2},{1,2,127,2},{1,3,127,2},
+                      {1,1,0,2},{1,1,128,2},{1,1,127,0},{1,1,127,257}})
+            check(CountView::read(*world,session,bad)==denied);
+        check(CountView::read(*world,session,{1,1,127,1},golden)==denied);
+        check(CountView::read(*world,session,{1,1,63,2},golden)==denied);
+        auto other=c;other.reads.push_back({21,2,2,1,0,0});
+        auto hidden=Balance::seal(other,rows,{},{});check(hidden&&hidden->move(3,2));
+        check(CountView::read(*hidden,session,q)==page&&CountView::read(*hidden,session,q,golden)==next(golden));
+        const CountQuery subset{1,1,10,1}; // L and births only
+        auto fixed=CountView::read(*world,session,subset);
+        check(fixed.next.size()==181&&world->move(3,1));
+        check(CountView::read(*world,session,subset)==fixed);
+        check(CountView::read(*world,session,subset,fixed.next).status==CountPage::Status::ok);
+        check(next(golden)==CountPage{CountPage::Status::stale,{},{}});
+        session.access.material=10;
+        check(next(golden)==denied&&CountView::read(*world,session,q)==denied);
+        check(CountView::read(*world,session,subset)==fixed);
+        session.valid=false;check(CountView::read(*world,session,subset,fixed.next)==denied);
+        session.access.key[0]^=1;session.valid=true;
+        check(CountView::read(*world,session,subset,fixed.next)==denied);
+        auto renewed=CountView::read(*world,session,subset);
+        check(renewed.rows==fixed.rows&&renewed.next.size()==181&&renewed.next!=fixed.next);
+        ++session.access.session;
+        check(CountView::read(*world,session,subset,renewed.next)==denied);
+        ++session.access.observer;check(CountView::read(*world,session,subset)==denied);
+        std::cout<<"C1 private counts flags="<<flags<<" projection / cursor / revocation PASS\n";
+    }
 }
 void catalogs(){
     std::ifstream in(std::string(CORERPG_SOURCE_DIR)+"/tests/demography/catalog_golden.txt");
@@ -983,7 +1055,7 @@ void births(BirthTest mode,Stage& initial,Registry& registry,const Hash& auth,Re
     check(tight->process(attempt)==start);
 }
 
-void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::baseline,bool integrated=false,bool mixed_mode=false,BirthTest test=BirthTest::none,U membership_cap=0){
+void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::baseline,bool integrated=false,bool mixed_mode=false,BirthTest test=BirthTest::none,U membership_cap=0,bool trace_cuts=false){
     using namespace bond_fixture;
     const bool care=(cycle>=7&&cycle<=9);
     const bool cohort_test=cycle>=12,legacy_test=cycle>=14;
@@ -1277,7 +1349,19 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     if(cohort_test){
         auto reset=[&](Vector limit){return Stage::open(rebuild(),authority,settings,rows,limit,used,64,registry,initial_segments,initial_legacy);};
         auto issue=[&](Stage& s,const ProcessCommand& q){registry->approve(s,q,authority->digest());return s.process(q);};
-        auto act=[&](Stage& s,const CohortCommand& q){registry->approve(s,q,authority->digest());return s.cohort(q);};
+        auto act=[&](Stage& s,const CohortCommand& q){
+            registry->approve(s,q,authority->digest());
+            if(!trace_cuts || &s!=stage.get())return s.cohort(q);
+            const auto previous=s.last(),prefix=U(ProcessProbe::root(s).timeline.terminal_count());
+            auto receipt=s.cohort(q);
+            if(receipt){
+                dm::test::observe_cut(ProcessProbe::root(s).timeline,q,*receipt,c.flags,cycle,previous,prefix);
+                const Image after(s);
+                check(s.cohort(q)==receipt);
+                after.verify(s);
+            }else check(s.last()==previous&&ProcessProbe::root(s).timeline.terminal_count()==prefix);
+            return receipt;
+        };
         if(photo_test){
             const auto links=std::vector<PopulationMembership>(world.population_memberships().begin(),world.population_memberships().end());
             check(links.size()==2&&stage->balance().member(preissued)->unit==1&&stage->balance().member(preissued+1)->unit==0);
@@ -2030,9 +2114,10 @@ int main(int argc,char** argv){
     try{
         if(argc==2){
             const std::string mode(argv[1]);
-            if(mode=="cohort"){
+            if(mode=="count-pages")count_pages();
+            else if(mode=="cohort"||mode=="cohort-cuts"){
                 for(bool integrated:{false,true})for(int cycle:{12,13,14,15,16,17,18,19})
-                    real_source(2,false,cycle,Probe::baseline,integrated,cycle==13||cycle==15||cycle==17);
+                    real_source(2,false,cycle,Probe::baseline,integrated,cycle==13||cycle==15||cycle==17,BirthTest::none,0,mode=="cohort-cuts");
             }
             else if(mode=="cohort-rev02"){
                 for(bool integrated:{false,true})for(int cycle:{20,21})

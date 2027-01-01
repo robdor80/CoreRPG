@@ -145,6 +145,7 @@ inline SegmentKey key_of(const Segment& s){return {s.unit,s.profile,s.stage,s.cl
 inline Owner segment_owner(const SegmentKey& s){return {static_cast<B>(10+s.cls),s.origin,s.ordinal};}
 struct Legacy { U group{},total{},latent{},issued{},excluded{}; bool operator==(const Legacy&)const=default; };
 class Balance {
+    friend struct CountView;
     Catalog catalog_;
     std::map<U,Counts> units_; // 0 is global
     std::map<U,Member> members_;
