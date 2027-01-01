@@ -1,0 +1,4 @@
+HEAD REV-02 2ec27edba0dce82c3ad32cd0a4dac82595decc30; banco con la única aserción focal indicada en reproduce.md, objetos de producto sin modificar.
+modo: 8
+demography contract at line 1646
+exit=1 esperado 1; falla AFTER (la aserción BEFORE precedente pasa).

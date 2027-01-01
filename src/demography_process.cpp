@@ -639,7 +639,7 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
         return receipt;
     }catch(const std::bad_alloc&){return {};}catch(const std::length_error&){return {};}
 }
-bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockBook& stock,ProcessState& s,Process& p,B trigger,U cause)const {
+bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockBook& stock,ProcessState& s,Process& p,B trigger,U cause,U retire_person)const {
     const auto& cat=authority_->catalog();const auto* r=cat.rule(p.rule);
     auto a=s.attempts.find(p.attempt);
     if(!r||a==s.attempts.end()||p.phase!=ProcessPhase::running||core.now()>p.latest||!trigger||trigger>4)return false;
@@ -650,6 +650,15 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
         if(it!=r->outcomes.end()&&(p.changes>=r->changes||it->continuation>p.latest-core.now()))trigger=4;
     }
     std::optional<ProcessState::CohortBirth> aggregate;
+    auto care_peak=[](const Budget& b,std::optional<ProcessState::CohortBirth::CarePeak>& image){
+        if(const auto* shared=b.reservation({8,1,0})){
+            image.emplace(ProcessState::CohortBirth::CarePeak{(*shared)[Dim::semantic],(*shared)[Dim::work],
+                (*shared)[Dim::participants],(*shared)[Dim::dependencies]});
+            // Fail closed if this private owner ever acquires another dimension.
+            return image->vector()==*shared;
+        }
+        image.reset();return true;
+    };
     if(r->modality>2){
         // Instant start is itself the terminal. Use the live predecessor,
         // never the already published start in the disposable candidate.
@@ -668,6 +677,7 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
         cut.before=*pop.balance.counts(0);cut.local_before=*pop.balance.counts(r->unit);
         const auto* reserved=before_budget.reservation(owner(a->second));if(!reserved)return false;
         cut.reserved_before=*reserved;cut.held_before=before_budget.held();cut.used_before=before_budget.used();
+        if(!care_peak(before_budget,cut.care_before))return false;
     }
     auto finish_aggregate=[&](U id,bool born)->bool{
         if(!aggregate)return true;
@@ -686,8 +696,17 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
         cut.outcome=p.outcome;cut.pending_after=s.total_pending;
         cut.after=*pop.balance.counts(0);cut.local_after=*pop.balance.counts(r->unit);
         if(const auto* held=budget.reservation(owner(a->second)))cut.reserved_after=*held;
+        if(!care_peak(budget,cut.care_after))return false;
         cut.held_after=budget.held();cut.used_after=budget.used();
         return (born?s.cohorts:s.aggregate_nonbirths).emplace(id,std::move(cut)).second;
+    };
+    // Finalize this cut's owners before taking its AFTER image. A fatal
+    // fan-out keeps the dying subject's simultaneous right until the last
+    // affected cut; preceding cuts must retain their own exact states.
+    auto settle_cut_owners=[&]{
+        if(retire_person&&s.affected.erase(retire_person)&&
+           !budget.consume({6,retire_person,0},{},{}))return false;
+        return refresh_care_peak(s,budget);
     };
     U weights=0;for(const auto& o:r->outcomes)if(o.trigger==trigger)weights+=o.weight;
     if(!weights||(weights&(weights-1))||p.id>=(infinite-stream_base)/2)return false;
@@ -751,7 +770,7 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
             s.wakes.emplace(Wake{p.care_deadline,p.id,p.generation,2});
         const bool ok=p.care_deadline&&!p.care_completed&&p.care_deadline<=core.now()
             ?spend_after_care(budget,a->second,*spent):spend(budget,a->second,*spent);
-        return ok&&finish_aggregate(id,false);
+        return ok&&settle_cut_owners()&&finish_aggregate(id,false);
     }
     if(p.slot!=UINT32_MAX&&!Root::demography_rekey(core,p.slot,id,0,true))return false;
     if(trigger==2||trigger==3)++p.losses;
@@ -764,6 +783,7 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
        !release(s,r->unit,p.capacity-count)||
        !index_attempt(s,budget,a->second.terms,p.attempt,p.id,false))return false;
     p.capacity=count;
+    if(!settle_cut_owners())return false;
     if(prefix)return admit_birth(core,pop,budget,stock,s,p,a->second,*r,std::move(*prefix));
     if(count){
         Segment row{r->unit,r->cohort,r->stage,2,id,0,count};
@@ -821,14 +841,18 @@ bool Stage::process_loss(Campaign& core,Population& pop,Budget& budget,StockBook
     const B life=m->life; // a birth may replace the candidate balance
     const auto targets=index->second.running;
     const auto proposals=index->second.proposals;
-    if(!process_expire(core,budget,stock,s,proposals))return false;
+    // Expiries precede any loss resolution in this compound act; finish
+    // their shared reservation change before the first resolution's BEFORE.
+    if(!process_expire(core,budget,stock,s,proposals)||!refresh_care_peak(s,budget))return false;
     for(U id:targets){
         auto& p=s.processes.at(id);
         if(p.phase!=ProcessPhase::running)return false;
         if(life==3)p.unavailable.push_back(person);
-        if(!process_resolve(core,pop,budget,stock,s,p,2,control))return false;
+        const U retire=life==3&&id==*targets.rbegin()?person:0;
+        if(!process_resolve(core,pop,budget,stock,s,p,2,control,retire))return false;
     }
-    if(life==3&&s.affected.erase(person)&&!budget.consume({6,person,0},{},{}))return false;
+    // No resolution cut exists for a proposal-only control.
+    if(targets.empty()&&life==3&&s.affected.erase(person)&&!budget.consume({6,person,0},{},{}))return false;
     return true;
 }
 bool Stage::process_expire(Campaign& core,Budget& budget,StockBook& stock,ProcessState& s,const std::set<U>& targets)const{

@@ -303,6 +303,25 @@ struct Image {
         records(time.pending,snap.pending);records(time.terminal,snap.terminal);
     }
 };
+std::optional<Vector> owner_value(const Budget& budget,Owner owner){
+    if(const auto* held=budget.reservation(owner))return *held;
+    return {};
+}
+std::optional<Vector> care_value(const std::optional<ProcessState::CohortBirth::CarePeak>& image){
+    if(image)return image->vector();
+    return {};
+}
+void aggregate_after(const ProcessState::CohortBirth& cut,const Budget& budget){
+    check(cut.held_after==budget.held()&&cut.used_after==budget.used());
+    check(cut.reserved_after==owner_value(budget,{2,cut.terms.serial,cut.terms.principal}).value_or(Vector{}));
+    check(care_value(cut.care_after)==owner_value(budget,{8,1,0}));
+    if(cut.quantity)check(owner_value(budget,segment_owner(key_of(cut.segment)))==std::optional{cut.death_right});
+}
+void aggregate_before(const ProcessState::CohortBirth& cut,const Budget& budget){
+    check(cut.held_before==budget.held()&&cut.used_before==budget.used());
+    check(owner_value(budget,{2,cut.terms.serial,cut.terms.principal})==std::optional{cut.reserved_before});
+    check(care_value(cut.care_before)==owner_value(budget,{8,1,0}));
+}
 template<class Reset>
 void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset reset){
     using enum Probe;
@@ -406,6 +425,10 @@ void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset
         }else{
             check(stage.advance_process(mode==too_late?4:2));kill(stage,mode==dead_carer?2:3);
             check(stage.stock().reserved_credit(service)==held-1);
+            const auto& continuation=stage.processes().aggregate_nonbirths.at(stage.last());
+            aggregate_after(continuation,stage.budget());
+            check(continuation.care_before&&continuation.care_after&&
+                  !stage.budget().reservation({6,mode==dead_carer?2U:3U,0}));
         }
         const auto& row=*stage.process_row(2);
         const U due=row.due;
@@ -493,6 +516,23 @@ void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset
         auto cmd=begin(stage,propose(1,2));
         auto other=propose(4,4,11);
         if(mode!=care_expiry){deny(stage,other);return;}
+        // This profile already admits two rules and a foreign proposal.
+        // On H1, the care owner is settled but the unrelated attempt survives.
+        auto loss_stage=reset(stage.budget().limit());check(bool(loss_stage));
+        auto loss_cmd=begin(*loss_stage,propose(1,2));
+        auto pending=issue(*loss_stage,other);check(bool(pending));
+        const Budget held_before=loss_stage->budget();
+        const auto pending_right=owner_value(held_before,{2,other.intent.serial,other.intent.principal});
+        check(pending_right&&held_before.reservation({8,1,0}));
+        kill(*loss_stage,2);
+        const auto& loss_cut=loss_stage->processes().aggregate_nonbirths.at(loss_stage->last());
+        check(care_value(loss_cut.care_before)==owner_value(held_before,{8,1,0})&&!loss_cut.care_after);
+        aggregate_after(loss_cut,loss_stage->budget());
+        check(owner_value(loss_stage->budget(),{2,other.intent.serial,other.intent.principal})==pending_right&&
+              !loss_stage->processes().attempts.at(pending->event).cancelled);
+        const Image after_loss(*loss_stage);
+        check(loss_stage->process(loss_cmd)==loss_stage->processes().dedup.at({13,2}).second);
+        after_loss.verify(*loss_stage);
         const auto foreign_attempt=issue(stage,other);check(bool(foreign_attempt));
         check(stage.budget().held()[Dim::semantic]==9&&stage.budget().held()[Dim::work]==26);
         cmd.verb=ProcessVerb::change;cmd.process=2;cmd.generation=1;cmd.rate=0;cmd.care=true;cmd.intent.serial=3;
@@ -528,6 +568,13 @@ void revision_cases(Probe mode,Stage& stage,Registry& reg,const Hash& auth,Reset
         }
         check(tight->advance_process(6));
         kill(*tight,2);
+        const auto& first=tight->processes().aggregate_nonbirths.at(7);
+        const auto& second_cut=tight->processes().aggregate_nonbirths.at(8);
+        check(first.key.id+1==second_cut.key.id&&first.ordinal+1==second_cut.ordinal&&
+              first.held_after==second_cut.held_before&&first.used_after==second_cut.used_before);
+        check(first.process!=second_cut.process&&first.held_after!=second_cut.held_after&&
+              first.reserved_after==owner_value(tight->budget(),{2,first.terms.serial,first.terms.principal}).value_or(Vector{}));
+        aggregate_after(second_cut,tight->budget());check(!tight->budget().reservation({6,2,0}));
         if(mode==fan_continue)check(tight->advance_process(10));
         check(tight->processes().affected.empty());
         const auto& a=*tight->process_row(2);const auto& b=*tight->process_row(4);
@@ -1611,13 +1658,16 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     if(cycle){
         auto grant=[&](const ProcessCommand& cmd){registry->approve(*stage,cmd,authority->digest());};
         auto cmd=ProcessCommand{ProcessVerb::propose,{10,1,13,2,7,97,{{1,0,(cycle>=7&&cycle<=9)?2U:3U}},1}};
-        const auto initial=stage->core_digest();check(!stage->process(cmd)&&stage->core_digest()==initial);
+        const auto initial=stage->core_digest();const auto baseline_held=stage->budget().held();
+        const auto proposal_command=cmd;
+        check(!stage->process(cmd)&&stage->core_digest()==initial);
         grant(cmd);auto proposal=stage->process(cmd);check(bool(proposal)&&proposal->event==1&&stage->last()==1);
         check(stage->process(cmd)==proposal&&stage->last()==1);
         auto conflict=cmd;conflict.intent.roles[0].person=(cycle>=7&&cycle<=9)?3:2;grant(conflict);check(!stage->process(conflict)&&stage->last()==1);
         cmd.verb=ProcessVerb::start;cmd.attempt=proposal->event;cmd.intent.serial=2;cmd.rate=(cycle==1||cycle==5||cycle==10)?0:cycle==11?3:1;
         const auto before=stage->core_digest();check(!stage->process(cmd)&&stage->core_digest()==before);
         grant(cmd);auto start=stage->process(cmd);check(bool(start)&&start->process==2&&stage->last()==2);
+        const auto start_command=cmd;
         const auto id=start->process;
         const auto* p=stage->process_row(id);check(p&&p->generation==1&&stage->balance().counts(0)->b==(p->count));
         const auto* record=stage->process_timeline().find(id);
@@ -1634,12 +1684,50 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
                 check(stage->now()==4&&stage->revision()==before_rev+2);
                 const auto* proof=stage->process_timeline().find(p->care_checkpoint);
                 check(proof&&proof->receipt.state==TimedState::accepted&&proof->request.key.due==4);
+                check(stage->advance_process(6));
+                const Budget before_resolution=stage->budget();
+                check(!before_resolution.reservation({8,1,0}));
                 check(stage->advance_process(7)&&stage->process_row(id)->phase==ProcessPhase::resolved_alive);
+                const auto& cut=stage->processes().cohorts.at(stage->process_row(id)->terminal);
+                aggregate_before(cut,before_resolution);aggregate_after(cut,stage->budget());
             }else{
                 if(cycle==9){grant(cmd);check(!stage->process(cmd)&&stage->core_digest()==before_care);}
-                check(stage->advance_process(7)&&stage->process_row(id)->phase==ProcessPhase::resolved_none);
+                check(stage->advance_process(5));
+                const Budget before_deadline=stage->budget();
+                // Force settlement rejection without disturbing the live Timeline:
+                // the candidate must not publish a cut or lose the shared owner.
+                const Owner attempt_owner{2,1,13};
+                const auto saved=ProcessProbe::fault(*stage,attempt_owner);
+                const Image blocked(*stage);
+                check(!stage->advance_process(6));blocked.verify(*stage);
+                ProcessProbe::repair(*stage,attempt_owner,saved);
+                check(stage->budget()==before_deadline);
+                check(stage->advance_process(6)&&stage->process_row(id)->phase==ProcessPhase::resolved_none);
+                p=stage->process_row(id);
+                const auto& cut=stage->processes().aggregate_nonbirths.at(p->terminal);
+                const auto* joint=before_deadline.reservation({8,1,0});
+                check(joint&&(*joint)[Dim::work]==22&&(*joint)[Dim::semantic]==8);
+                aggregate_before(cut,before_deadline);aggregate_after(cut,stage->budget());
+                check(!stage->budget().reservation({8,1,0})&&stage->budget().held()==baseline_held);
+                const auto immutable=cut;
+                check(stage->advance_process(7)&&stage->processes().aggregate_nonbirths.at(immutable.key.id)==immutable);
                 p=stage->process_row(id);check(p->trigger==3&&!p->care_completed&&!p->care_units&&stage->process_timeline().find(p->terminal)->request.key.due==6);
             }
+            const Image sealed(*stage);
+            check(stage->process(start_command)==start&&stage->process(proposal_command)==proposal);
+            check(stage->advance_process(7));sealed.verify(*stage);
+            // Same genuine fixture, no injected fault or intermediate advance
+            // to the resolution/deadline. Compare every published value.
+            auto continuous=Stage::open(rebuild(),authority,settings,rows,cap,used,64,registry);
+            check(bool(continuous));
+            auto issue=[&](const ProcessCommand& q){
+                registry->approve(*continuous,q,authority->digest());return continuous->process(q);
+            };
+            check(issue(proposal_command)==proposal&&issue(start_command)==start&&continuous->advance_process(2));
+            if(cycle==7)check(bool(issue(cmd)));
+            if(cycle==9){const Image unchanged(*continuous);check(!issue(cmd));unchanged.verify(*continuous);}
+            check(continuous->advance_process(7));sealed.verify(*continuous,false);
+            std::cout<<"P03.5 REV03 H02-R1 care cycle "<<cycle<<" exact owners / retry / split PASS\n";
         }else if(cycle==10){
             check(p->phase==ProcessPhase::resolved_none&&p->terminal==id&&p->draws.size()==1&&p->count==0);
             check(stage->processes().total_pending==0&&stage->processes().cohorts.empty());
@@ -1954,6 +2042,15 @@ int main(int argc,char** argv){
             else if(mode=="cohort-gestated"){
                 for(bool integrated:{false,true})for(int cycle:{22,23,24,25})
                     real_source(2,false,cycle,Probe::baseline,integrated);
+            }
+            else if(mode=="p03-5-rev03"){
+                for(int cycle:{7,8,9})real_source(2,false,cycle);
+                for(auto [probe,cycle,n]:{std::tuple{Probe::fan,2,3U},
+                                         {Probe::fan_continue,3,3U},{Probe::survivor,7,2U},
+                                         {Probe::dead_carer,7,2U},{Probe::care_expiry,7,3U}}){
+                    real_source(n,false,cycle,probe);
+                    std::cout<<"P03.5 REV03 H02-R1 probe "<<int(probe)<<" exact cut PASS\n";
+                }
             }
             else if(mode=="birth-scale")real_source(10000,false,5,Probe::baseline,false,false,BirthTest::scale);
             else if(mode=="birth")run_births();

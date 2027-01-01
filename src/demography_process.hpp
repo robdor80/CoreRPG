@@ -177,6 +177,19 @@ struct ProcessState {
         W outcome{},quantity{};
         Proposal terms;
         Vector reserved_before,reserved_after,held_before,used_before,held_after,used_after;
+        // Owner{8,1,0} has exactly these four peak dimensions. Retain
+        // their exact values without copying two full budget vectors.
+        struct CarePeak {
+            U semantic{},work{},participants{},dependencies{};
+            [[nodiscard]] Vector vector()const noexcept{
+                Vector result;result[Dim::semantic]=semantic;result[Dim::work]=work;
+                result[Dim::participants]=participants;result[Dim::dependencies]=dependencies;
+                return result;
+            }
+            bool operator==(const CarePeak&)const=default;
+        };
+        // Nullopt denotes absence, not a zero-valued retained right.
+        std::optional<CarePeak> care_before,care_after;
         bool operator==(const CohortBirth&)const=default;
     };
     std::map<std::pair<U,U>,std::pair<CohortApproval,CohortReceipt>> cohort_operations;

@@ -167,7 +167,7 @@ class Stage {
     bool process_loss(Campaign&,Population&,Budget&,StockBook&,ProcessState&,U person,U control)const;
     bool process_due(Campaign&,Population&,Budget&,StockBook&,ProcessState&,U tick)const;
     bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,const std::set<U>& targets)const;
-    bool process_resolve(Campaign&,Population&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause)const;
+    bool process_resolve(Campaign&,Population&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause,U retire_person=0)const;
 
     Stage(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,const bonds::Config&,Balance,Budget,StockBook,
           std::map<U,Vector>,std::map<U,Vector>);
