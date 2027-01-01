@@ -1,0 +1,14 @@
+P03.5 REV02 H02/H03 gestated independent cycle=22 loss=0 split oracle PASS
+P03.5 REV02 H02/H03 gestated independent cycle=22 loss=1 split oracle PASS
+P03.5 REV02 H02/H03 gestated independent cycle=23 loss=0 split oracle PASS
+P03.5 REV02 H02/H03 gestated independent cycle=23 loss=1 split oracle PASS
+P03.5 REV02 H02/H03 gestated independent cycle=24 loss=0 split oracle PASS
+P03.5 REV02 H02/H03 gestated independent cycle=24 loss=1 split oracle PASS
+P03.5 REV02 H03 local/global pending identified independent PASS
+P03.5 REV02 H02/H03 gestated integrated cycle=22 loss=0 split oracle PASS
+P03.5 REV02 H02/H03 gestated integrated cycle=22 loss=1 split oracle PASS
+P03.5 REV02 H02/H03 gestated integrated cycle=23 loss=0 split oracle PASS
+P03.5 REV02 H02/H03 gestated integrated cycle=23 loss=1 split oracle PASS
+P03.5 REV02 H02/H03 gestated integrated cycle=24 loss=0 split oracle PASS
+P03.5 REV02 H02/H03 gestated integrated cycle=24 loss=1 split oracle PASS
+P03.5 REV02 H03 local/global pending identified integrated PASS

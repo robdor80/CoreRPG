@@ -1,0 +1,16 @@
+P03.5 REV02 H03 independent materialization vertices 11 PASS
+P03.5 REV02 H01/H03 photo + batch independent no-DEV membership cap=0 PASS
+P03.5 REV02 H01/H03 photo + batch independent no-DEV membership cap=14 PASS
+P03.5 REV02 H01/H03 photo + batch independent no-DEV membership cap=13 PASS
+P03.5 REV02 H03 independent materialization vertices 12 PASS
+P03.5 REV02 H01/H03 photo + batch independent DEV membership cap=0 PASS
+P03.5 REV02 H01/H03 photo + batch independent DEV membership cap=9 PASS
+P03.5 REV02 H01/H03 photo + batch independent DEV membership cap=8 PASS
+P03.5 REV02 H03 independent materialization vertices 11 PASS
+P03.5 REV02 H01/H03 photo + batch integrated no-DEV membership cap=0 PASS
+P03.5 REV02 H01/H03 photo + batch integrated no-DEV membership cap=14 PASS
+P03.5 REV02 H01/H03 photo + batch integrated no-DEV membership cap=13 PASS
+P03.5 REV02 H03 independent materialization vertices 12 PASS
+P03.5 REV02 H01/H03 photo + batch integrated DEV membership cap=0 PASS
+P03.5 REV02 H01/H03 photo + batch integrated DEV membership cap=9 PASS
+P03.5 REV02 H01/H03 photo + batch integrated DEV membership cap=8 PASS

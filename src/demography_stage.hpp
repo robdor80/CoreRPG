@@ -57,17 +57,22 @@ class ClosedAuthority final : public bonds::Authority {
     std::vector<Segment> initial_segments_;
     std::vector<Legacy> initial_legacy_;
     std::vector<CohortTransition> transitions_;
+    std::vector<Member> initial_members_;
+    std::vector<PopulationMembership> initial_memberships_;
 public:
     ClosedAuthority(Catalog,Lineage,U generation,std::vector<TypeBinding>,const typed::detail::State&,
                     std::span<const B> prefix,const bonds::CoreVitalPolicy&,
                     std::vector<development::Profile> profiles={}, std::vector<RateBinding> rates={}, Hash physiology={},
                     std::vector<CapacityGate> gates={},std::vector<Segment> initial_segments={},
-                    std::vector<Legacy> initial_legacy={},std::vector<CohortTransition> transitions={});
+                    std::vector<Legacy> initial_legacy={},std::vector<CohortTransition> transitions={},
+                    std::vector<Member> initial_members={},std::vector<PopulationMembership> initial_memberships={});
     bool allows_shift(const SegmentKey& s,W to)const noexcept{
         return std::ranges::find(transitions_,CohortTransition{s.profile,s.cls,s.stage,to})!=transitions_.end();
     }
-    bool matches_population(std::span<const Segment> s,std::span<const Legacy> l)const noexcept{
-        return std::ranges::equal(s,initial_segments_)&&std::ranges::equal(l,initial_legacy_);
+    bool matches_population(std::span<const Segment> s,std::span<const Legacy> l,
+                            std::span<const Member> members,std::span<const PopulationMembership> memberships)const noexcept{
+        return std::ranges::equal(s,initial_segments_)&&std::ranges::equal(l,initial_legacy_)&&
+            std::ranges::equal(members,initial_members_)&&std::ranges::equal(memberships,initial_memberships_);
     }
     std::span<const CapacityGate> gates()const noexcept{return gates_;}
     const Bytes& manifest()const noexcept{return manifest_;}

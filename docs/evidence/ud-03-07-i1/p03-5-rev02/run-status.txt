@@ -1,0 +1,3 @@
+GCC 14.2.0
+C++20 O0 NDEBUG; 56 objetos Core recompilados desde blobs verificados del HEAD REV-01, seis unidades demográficas y contrato recompilados; enlace correcto.
+full=0 cohort=0 photos=0 gestated=0 scale=0 oracles=0

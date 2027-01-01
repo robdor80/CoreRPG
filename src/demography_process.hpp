@@ -167,13 +167,37 @@ struct ProcessState {
         Counts before,after,local_before,local_after;
         Vector charged,death_right;
         Hash authority{};
+        // Exact publication position, including immediate start and
+        // resolutions that yield no segment (stored in aggregate_nonbirths).
+        AgendaKey key{};
+        std::optional<AgendaKey> frontier;
+        U ordinal{},previous_id{},revision_before{},revision_after{},attempt{},cause{},generation_after{};
+        U pending_before{},pending_after{};
+        B trigger{};
+        W outcome{},quantity{};
+        Proposal terms;
+        Vector reserved_before,reserved_after,held_before,used_before,held_after,used_after;
         bool operator==(const CohortBirth&)const=default;
     };
     std::map<std::pair<U,U>,std::pair<CohortApproval,CohortReceipt>> cohort_operations;
     std::map<U,CohortBirth> cohorts; // immutable origin keyed by actual terminal
+    std::map<U,CohortBirth> aggregate_nonbirths; // null outcome or continuation, no segment
+    struct Movement {
+        U ordinal{},prefix{},previous_id{},tick{},revision{},person{},type{},from{},to{};
+        Hash binding{};
+        std::optional<AgendaKey> frontier;
+        Counts global_before,global_after,from_before,from_after,to_before,to_after;
+        Vector owned_before,owned_after,held_before,held_after,used_before,used_after;
+        bool operator==(const Movement&)const=default;
+    };
+    std::map<U,Movement> movements; // nonterminal P03 publication ordinal
 
     std::map<U,BirthCut> births; // keyed by the unique resolution event
     U nonterminal_publications{};
+    [[nodiscard]] std::optional<U> publication_ordinal(U prefix)const noexcept{
+        if(nonterminal_publications>=infinite-prefix)return {};
+        return prefix+nonterminal_publications+1;
+    }
     std::map<U,U> unit_pending;
     U total_pending{};
     bool operator==(const ProcessState&)const=default;
@@ -181,7 +205,7 @@ struct ProcessState {
         attempts.swap(b.attempts);processes.swap(b.processes);dedup.swap(b.dedup);
         history.swap(b.history);affected.swap(b.affected);segment_reserved.swap(b.segment_reserved);
         births.swap(b.births);std::swap(nonterminal_publications,b.nonterminal_publications);
-        wakes.swap(b.wakes);cohorts.swap(b.cohorts);cohort_operations.swap(b.cohort_operations);unit_pending.swap(b.unit_pending);
+        wakes.swap(b.wakes);cohorts.swap(b.cohorts);aggregate_nonbirths.swap(b.aggregate_nonbirths);movements.swap(b.movements);cohort_operations.swap(b.cohort_operations);unit_pending.swap(b.unit_pending);
         std::swap(total_pending,b.total_pending);
     }
 };

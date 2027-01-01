@@ -236,7 +236,8 @@ bool Stage::admit_birth(Campaign& core,Population& pop,Budget& budget,StockBook&
     if((cut.frontier&&*cut.frontier>=cut.key)||cut.key.priority!=AgendaClass::autonomous||
        cut.key.due!=core.now()||op->kind!=static_cast<B>(rule.modality==2?ProcessVerb::start:
          p.trigger==2||p.trigger==3?ProcessVerb::loss:ProcessVerb::resolve))return false;
-    cut.ordinal=cut.prefix+state.nonterminal_publications+1;
+    const auto ordinal=state.publication_ordinal(cut.prefix);if(!ordinal)return false;
+    cut.ordinal=*ordinal;
     cut.before=core.revision();cut.process=p.id;cut.generation=p.generation;cut.attempt=p.attempt;
     cut.rule=rule.id;cut.version=rule.version;cut.principal=12;cut.authority=7;cut.provenance=97;
     cut.binding=authority_->digest();cut.reserved=attempt.held;cut.paid=plan->paid;
@@ -382,7 +383,8 @@ std::optional<CohortReceipt> Stage::cohort(const CohortCommand& q){
         Population pop(*this);auto b=budget_;auto stock=stock_;auto cycle=cycle_;
         CohortReceipt result;result.tick=now();result.before=revision();result.before_segment=*row;
         result.prefix=root.timeline.terminal_count();result.frontier=root.timeline.snapshot().frontier;
-        result.ordinal=result.prefix+cycle.nonterminal_publications+1;
+        const auto ordinal=cycle.publication_ordinal(result.prefix);if(!ordinal)return {};
+        result.ordinal=*ordinal;
         result.held_before=b.held();result.used_before=b.used();
         result.global_before=*balance_.counts(0);result.local_before=*balance_.counts(row->unit);result.binding=authority_->digest();
         const Owner segment=segment_owner(q.segment),operation{13,q.serial,q.principal};

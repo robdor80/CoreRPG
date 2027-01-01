@@ -649,6 +649,46 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
         const auto it=std::ranges::find_if(r->outcomes,[&](const Outcome& o){return o.trigger==trigger&&o.kind==3;});
         if(it!=r->outcomes.end()&&(p.changes>=r->changes||it->continuation>p.latest-core.now()))trigger=4;
     }
+    std::optional<ProcessState::CohortBirth> aggregate;
+    if(r->modality>2){
+        // Instant start is itself the terminal. Use the live predecessor,
+        // never the already published start in the disposable candidate.
+        const auto& prior=r->modality%2?core:*core_;
+        const auto& timeline=Root::inspect(prior).timeline;
+        const auto& before_budget=r->modality%2?budget:budget_;
+        auto& cut=aggregate.emplace();
+        cut.process=p.id;cut.generation=p.generation;cut.rule=r->id;
+        cut.tick=core.now();cut.prefix=timeline.terminal_count();cut.version=r->version;
+        cut.frontier=timeline.snapshot().frontier;cut.previous_id=prior.last_agenda_id();
+        const auto ordinal=s.publication_ordinal(cut.prefix);if(!ordinal)return false;
+        cut.ordinal=*ordinal;
+        cut.revision_before=prior.revision();cut.attempt=p.attempt;cut.cause=cause?cause:(r->modality%2?p.id:p.attempt);
+        cut.trigger=trigger;cut.terms=a->second.terms;cut.authority=authority_->digest();
+        cut.pending_before=(r->modality%2?s:cycle_).total_pending;
+        cut.before=*pop.balance.counts(0);cut.local_before=*pop.balance.counts(r->unit);
+        const auto* reserved=before_budget.reservation(owner(a->second));if(!reserved)return false;
+        cut.reserved_before=*reserved;cut.held_before=before_budget.held();cut.used_before=before_budget.used();
+    }
+    auto finish_aggregate=[&](U id,bool born)->bool{
+        if(!aggregate)return true;
+        auto& cut=*aggregate;
+        const auto& timeline=Root::inspect(core).timeline;
+        const auto* event=timeline.find(id);
+        if(!event||cut.previous_id==infinite||id!=cut.previous_id+1||
+           timeline.terminal_count()!=cut.prefix+1||(cut.frontier&&*cut.frontier>=event->request.key))return false;
+        const auto* marker=corerpg::detail::i6::demography_cut(event->request);
+        if(!marker||marker->process!=cut.process||marker->generation!=cut.generation||
+           marker->cause!=cut.cause||marker->kind!=static_cast<B>(r->modality==4?ProcessVerb::start:
+               trigger==2||trigger==3?ProcessVerb::loss:ProcessVerb::resolve)||
+           event->receipt.state!=TimedState::accepted||event->receipt.revision_before!=cut.revision_before||
+           event->receipt.revision_after!=core.revision()||core.revision()!=cut.revision_before)return false;
+        cut.key=event->request.key;cut.revision_after=core.revision();cut.generation_after=p.generation;
+        cut.outcome=p.outcome;cut.pending_after=s.total_pending;
+        cut.after=*pop.balance.counts(0);cut.local_after=*pop.balance.counts(r->unit);
+        if(const auto* held=budget.reservation(owner(a->second)))cut.reserved_after=*held;
+        cut.held_after=budget.held();cut.used_after=budget.used();
+        return (born?s.cohorts:s.aggregate_nonbirths).emplace(id,std::move(cut)).second;
+    };
     U weights=0;for(const auto& o:r->outcomes)if(o.trigger==trigger)weights+=o.weight;
     if(!weights||(weights&(weights-1))||p.id>=(infinite-stream_base)/2)return false;
     const U stream=stream_base+2*p.id;
@@ -709,9 +749,9 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
         s.wakes.emplace(Wake{p.due,p.id,p.generation});
         if(p.care_deadline>core.now()&&!p.care_completed&&p.care_deadline<p.due)
             s.wakes.emplace(Wake{p.care_deadline,p.id,p.generation,2});
-        if(p.care_deadline&&!p.care_completed&&p.care_deadline<=core.now())
-            return spend_after_care(budget,a->second,*spent);
-        return spend(budget,a->second,*spent);
+        const bool ok=p.care_deadline&&!p.care_completed&&p.care_deadline<=core.now()
+            ?spend_after_care(budget,a->second,*spent):spend(budget,a->second,*spent);
+        return ok&&finish_aggregate(id,false);
     }
     if(p.slot!=UINT32_MAX&&!Root::demography_rekey(core,p.slot,id,0,true))return false;
     if(trigger==2||trigger==3)++p.losses;
@@ -727,18 +767,15 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
     if(prefix)return admit_birth(core,pop,budget,stock,s,p,a->second,*r,std::move(*prefix));
     if(count){
         Segment row{r->unit,r->cohort,r->stage,2,id,0,count};
-        ProcessState::CohortBirth cut{row,p.id,p.generation,r->id,core.now(),
-            Root::inspect(core).timeline.terminal_count(),r->version,
-            *pop.balance.counts(0),{},*pop.balance.counts(r->unit),{},*held,{},authority_->digest()};
+        if(!aggregate)return false;
+        auto& cut=*aggregate;cut.segment=row;cut.quantity=static_cast<W>(count);
         auto paid=*held;paid[Dim::deaths]=0;
         Vector right;right[Dim::deaths]=count;
         if(!pop.balance.cohort_birth(row,r->id)||!budget.consume(owner(a->second),paid,{})||
            !budget.reserve(segment_owner(key_of(row)),right)||!release(s,r->unit,count))return false;
         a->second.held={};cut.charged=paid;cut.death_right=right;
-        cut.after=*pop.balance.counts(0);cut.local_after=*pop.balance.counts(r->unit);
-        if(!s.cohorts.emplace(id,std::move(cut)).second)return false;
     }
-    return true;
+    return finish_aggregate(id,count!=0);
 }
 bool Stage::process_due(Campaign& core,Population& pop,Budget& budget,StockBook& stock,ProcessState& s,U tick)const{
     if(core.now()!=tick)return false;

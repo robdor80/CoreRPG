@@ -123,9 +123,9 @@ bool StockBook::edit(const StockKey& k,U value){
 }
 ClosedAuthority::ClosedAuthority(Catalog c,Lineage l,U generation,std::vector<TypeBinding> types,
     const typed::detail::State& state,std::span<const B> prefix,const bonds::CoreVitalPolicy& vital,
-    std::vector<development::Profile> profiles,std::vector<RateBinding> rates,Hash physiology,std::vector<CapacityGate> gates,std::vector<Segment> initial_segments,std::vector<Legacy> initial_legacy,std::vector<CohortTransition> transitions)
+    std::vector<development::Profile> profiles,std::vector<RateBinding> rates,Hash physiology,std::vector<CapacityGate> gates,std::vector<Segment> initial_segments,std::vector<Legacy> initial_legacy,std::vector<CohortTransition> transitions,std::vector<Member> initial_members,std::vector<PopulationMembership> initial_memberships)
     :catalog_(std::move(c)),lineage_(l),types_(std::move(types)),generation_(generation),
-     descriptor_(*state.descriptor),profiles_(std::move(profiles)),rates_(std::move(rates)),physiology_(physiology),gates_(std::move(gates)),initial_segments_(std::move(initial_segments)),initial_legacy_(std::move(initial_legacy)),transitions_(std::move(transitions)){
+     descriptor_(*state.descriptor),profiles_(std::move(profiles)),rates_(std::move(rates)),physiology_(physiology),gates_(std::move(gates)),initial_segments_(std::move(initial_segments)),initial_legacy_(std::move(initial_legacy)),transitions_(std::move(transitions)),initial_members_(std::move(initial_members)),initial_memberships_(std::move(initial_memberships)){
     const auto require=[](bool pass){if(!pass)throw std::invalid_argument("unbound demography fixture");};
     const auto block=manifest_block(catalog_);
     const auto& schema=state.profile.schema;
@@ -268,6 +268,28 @@ ClosedAuthority::ClosedAuthority(Catalog c,Lineage l,U generation,std::vector<Ty
             })));
         for(U v:{t.profile,U(t.cls),U(t.from),U(t.to)})put(v);
     }
+    // Exact authority-owned activation photo. Presence in a historical
+    // group is not current primary membership and cannot determine it.
+    require(initial_members_.size()<=catalog_.members&&initial_memberships_.size()<=initial_members_.size());
+    put(initial_members_.size());
+    U previous=0;
+    for(const auto& m:initial_members_){
+        auto at=owners_.find(m.id);
+        require(m.id>previous&&at!=owners_.end()&&at->second==m.type);
+        previous=m.id;
+        for(U v:{m.id,m.type,m.unit,U(m.life),m.source})put(v);
+    }
+    put(initial_memberships_.size());previous=0;
+    std::map<U,U> issued;
+    for(const auto& m:initial_memberships_){
+        auto at=owners_.find(m.entity.value());
+        const auto g=std::ranges::find(initial_legacy_,m.population.value(),&Legacy::group);
+        require(m.entity.value()>previous&&at!=owners_.end()&&catalog_.type(at->second)->cls&&
+                g!=initial_legacy_.end());
+        previous=m.entity.value();++issued[g->group];
+        put(m.entity.value());put(m.population.value());
+    }
+    for(const auto& g:initial_legacy_)require(issued[g.group]==g.issued);
     binding_bytes_=proof.size();digest_=sha256(proof);
 }
 bool ClosedAuthority::matches(const typed::detail::State& state)const noexcept{
@@ -461,7 +483,7 @@ std::unique_ptr<Stage> Stage::open(std::unique_ptr<Campaign> core,std::shared_pt
         if(root.development_state&&bool(root.development_state->rows.contains(EntityId{m.id}))!=(t->cls==2))return {};
     }
     if(!horizon(core->now(),0,core->now(),infinite,live,0))return {};
-    if(!a->matches_population(initial_segments,initial_legacy)||
+    if(!a->matches_population(initial_segments,initial_legacy,members,root.world.population_memberships())||
        initial_legacy.size()!=root.world.populations().size())return {};
     for(const auto& g:initial_legacy){
         const auto actual=root.world.population_of(EntityId{g.group});
@@ -538,18 +560,40 @@ bool Stage::move(U person,U unit) {
     // Private membership only. The physical exit remains prepaid even
     // outside; the accrued demographic D reserve follows current membership.
     if(process_pending()||cycle_.total_pending||cycle_.affected.contains(person)||epoch_==infinite||Root::inspect(*core_).vital_pending())return false;
-    auto candidate=balance_;if(!candidate.move(person,unit))return false;
-    const auto s=sources_.find(person),h=controls_.find(person);
-    if(s==sources_.end()||h==controls_.end())return false;
-    auto control=h->second;control[Dim::deaths]=unit?1:0;
-    auto total=sequential(s->second,control);auto budget=budget_;
-    if(!total||!budget.replace(holder(person),*total))return false;
-    auto write=literal_cuts(1);write[Dim::work]=1;write[Dim::semantic]=1;
-    write[Dim::entries]=unit?1:0;write[Dim::exits]=balance_.member(person)->unit?1:0;
-    const Owner op{3,epoch_+1,person};
-    if(!budget.reserve(op,write)||!budget.consume(op,write,{})||
-       !budget.recount(candidate.counts(0)->i,candidate.counts(0)->l))return false;
-    balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;++cycle_.nonterminal_publications;++epoch_;return true;
+    try{
+        auto candidate=balance_;if(!candidate.move(person,unit))return false;
+        const auto s=sources_.find(person),h=controls_.find(person);
+        if(s==sources_.end()||h==controls_.end())return false;
+        auto control=h->second;control[Dim::deaths]=unit?1:0;
+        auto total=sequential(s->second,control);auto budget=budget_;
+        if(!total||!budget.replace(holder(person),*total))return false;
+        auto write=literal_cuts(1);write[Dim::work]=1;write[Dim::semantic]=1;
+        write[Dim::entries]=unit?1:0;write[Dim::exits]=balance_.member(person)->unit?1:0;
+        const Owner op{3,epoch_+1,person};
+        if(!budget.reserve(op,write)||!budget.consume(op,write,{})||
+           !budget.recount(candidate.counts(0)->i,candidate.counts(0)->l))return false;
+        // W18 is itself a protected nonterminal publication, not just a
+        // counter. Retain the exact pre-cut and both local and global balances.
+        const auto& timeline=Root::inspect(*core_).timeline;
+        ProcessState::Movement cut;
+        cut.prefix=timeline.terminal_count();
+        const auto ordinal=cycle_.publication_ordinal(cut.prefix);if(!ordinal)return false;
+        cut.ordinal=*ordinal;
+        cut.frontier=timeline.snapshot().frontier;cut.previous_id=last();
+        cut.tick=now();cut.revision=revision();cut.person=person;
+        cut.type=balance_.member(person)->type;cut.binding=authority_->digest();
+        cut.from=balance_.member(person)->unit;cut.to=unit;
+        cut.global_before=*balance_.counts(0);cut.global_after=*candidate.counts(0);
+        cut.from_before=*balance_.counts(cut.from);cut.from_after=*candidate.counts(cut.from);
+        cut.to_before=*balance_.counts(unit);cut.to_after=*candidate.counts(unit);
+        cut.owned_before=*budget_.reservation(holder(person));cut.owned_after=*budget.reservation(holder(person));
+        cut.held_before=budget_.held();cut.held_after=budget.held();
+        cut.used_before=budget_.used();cut.used_after=budget.used();
+        auto cycle=cycle_;
+        if(!cycle.movements.emplace(cut.ordinal,std::move(cut)).second)return false;
+        ++cycle.nonterminal_publications;
+        balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;cycle_.swap(cycle);++epoch_;return true;
+    }catch(const std::bad_alloc&){return false;}catch(const std::length_error&){return false;}
 }
 // Ordinary, reversible vital operations always buy their own source and
 // control. Neither the physical transfer nor the held H1 budget is borrowed.
