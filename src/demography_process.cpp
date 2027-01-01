@@ -148,8 +148,13 @@ std::optional<Vector> future(const ClosedAuthority& c,const Rule& r,std::optiona
         const auto plan=birth_plan(c,r,n);
         return plan?std::optional<Vector>{plan->total}:std::nullopt;
     }
-    v[Dim::births]=v[Dim::living]=v[Dim::latent]=v[Dim::candidates]=v[Dim::deaths]=n;
+    if(!permits(c.catalog(),12,c.catalog().source,7,97,8,r.unit,r.id,false,false))return {};
+    v[Dim::births]=v[Dim::living]=v[Dim::latent]=v[Dim::deaths]=n;
     v[Dim::segments]=1;
+    // Bound a retained segment and its private birth/provenance witness.
+    v[Dim::extension]=v[Dim::envelope]=v[Dim::custody]=4096;
+    v[Dim::metadata]=v[Dim::origin_bytes]=v[Dim::root]=v[Dim::generation]=8192;
+    v[Dim::semantic]=1;v[Dim::work]=1;
     return v;
 }
 std::optional<Vector> reservation(const ClosedAuthority& c,const Rule& r,U roles){
@@ -206,10 +211,16 @@ bool room(const Catalog& cat,const Balance& b,const ProcessState& s,U unit,U cou
     const U prior=s.unit_pending.contains(unit)?s.unit_pending.at(unit):0;
     U total{};if(!plus(prior,count,total))return false;
     if(total>u->births-x->b||total>u->deaths-x->d-x->reserved_d||
-       total>u->living-x->i-x->l||total>(cohort?u->l-x->l:u->i-x->i))return false;
+       total>u->living-x->i-x->l)return false;
+    U local=0,global=0;
+    for(const auto& [_,a]:s.attempts){
+        const auto n=a.held[cohort?Dim::latent:Dim::identified];
+        if(!plus(global,n,global)||(a.terms.unit==unit&&!plus(local,n,local)))return false;
+    }
+    if(!plus(local,count,local)||local>(cohort?u->l-x->l:u->i-x->i))return false;
     const auto* g=b.counts(0);
     return g&&s.total_pending<=cat.max_living-g->i-g->l&&count<=cat.max_living-g->i-g->l-s.total_pending&&
-        (!cohort||(s.total_pending<=cat.max_latent-g->l&&count<=cat.max_latent-g->l-s.total_pending));
+        (!cohort||(global<=cat.max_latent-g->l&&count<=cat.max_latent-g->l-global));
 }
 bool release(ProcessState& s,U unit,U n){
     auto& u=s.unit_pending.at(unit);
@@ -259,9 +270,13 @@ bool Stage::process_authorized(const ProcessCommand& cmd)const{
     // In the sealed 704 adapter the actor is the sole material caregiver.
     // The full historical roster remains part of the signed command.
     if(cmd.care)return proof->consenting.size()==1&&proof->consenting.front()==p.actor;
-    if(proof->consenting.size()!=p.roles.size())return false;
-    for(std::size_t n=0;n<p.roles.size();++n)if(proof->consenting[n]!=p.roles[n].person)return false;
-    return true;
+    std::size_t n=0;
+    for(const auto& role:p.roles)if(!role.segment){
+        if(!role.person||n>=proof->consenting.size()||proof->consenting[n++]!=role.person)return false;
+    }
+    // Segment quantities are authorized by the exact attested aggregate
+    // command, not by manufacturing consent or an identity for a latent.
+    return n==proof->consenting.size();
 }
 bool Stage::capacity(const Campaign& core,U rule,W role,U person,bool completion)const{
     const auto& root=Root::inspect(core);
@@ -328,7 +343,19 @@ std::optional<Vector> Stage::loss_peak(const ProcessState& s,U person,bool volun
 // execution peaks here, so independent subjects can reuse the same window.
 bool Stage::index_attempt(ProcessState& s,Budget& b,const Proposal& terms,U intent,U process,bool insert)const{
     std::set<U> people{terms.actor};
-    for(const auto& role:terms.roles)people.insert(role.person);
+    for(const auto& role:terms.roles){
+        if(!role.segment){people.insert(role.person);continue;}
+        const auto* row=balance_.segment(*role.segment);
+        if(!row||!role.quantity)return false;
+        auto& held=s.segment_reserved[*role.segment];
+        if(insert){
+            if(held>row->quantity||role.quantity>row->quantity-held)return false;
+            held+=role.quantity;
+        }else{
+            if(role.quantity>held)return false;
+            held-=role.quantity;if(!held)s.segment_reserved.erase(*role.segment);
+        }
+    }
     for(const U id:people){
         // A terminal control has already retired this subject's joint
         // reserve when its catalog-authorized continuation ends later.
@@ -356,14 +383,23 @@ bool Stage::process_roles(const Proposal& p,const Balance& b)const{
     auto active=[&](U id){const auto* m=b.member(id);return m&&m->life==1&&!m->source&&m->unit==p.unit&&
           sources_.contains(id);};
     if(!active(p.actor)||!capacity(*core_,p.rule,0,p.actor,false))return false;
-    std::set<U> persons;std::size_t i=0;
+    std::set<U> persons;std::map<SegmentKey,U> local;std::size_t i=0;
     for(const auto& role:rule->roles){
         W n=0;
         while(i<p.roles.size()&&p.roles[i].role==role.id){
             const auto& part=p.roles[i++];
-            if(role.kind!=1||part.ordinal!=n++||n>role.max||!active(part.person)||!capacity(*core_,p.rule,role.id,part.person,false)||
-               !persons.emplace(part.person).second||
-               std::ranges::find(role.allowed,b.member(part.person)->type)==role.allowed.end())return false;
+            if(part.ordinal!=n++||n>role.max)return false;
+            if(role.kind==1){
+                if(part.segment||part.quantity||!active(part.person)||!capacity(*core_,p.rule,role.id,part.person,false)||
+                   !persons.emplace(part.person).second||
+                   std::ranges::find(role.allowed,b.member(part.person)->type)==role.allowed.end())return false;
+            }else{
+                if(!part.segment||part.person||!part.quantity||part.segment->unit!=p.unit||
+                   std::ranges::find(role.allowed,part.segment->profile)==role.allowed.end())return false;
+                const auto* row=b.segment(*part.segment);
+                if(!row||!plus(local[*part.segment],part.quantity,local[*part.segment])||
+                   local[*part.segment]>row->quantity)return false;
+            }
         }
         if(n<role.min)return false;
     }
@@ -414,6 +450,10 @@ Hash Stage::core_digest()const {
     for(const auto& [id,cut]:cycle_.births){
         put(id);bytes.insert(bytes.end(),cut.receipt.begin(),cut.receipt.end());
     }
+    for(const auto& [k,n]:cycle_.segment_reserved){for(U v:{k.unit,k.profile,U(k.stage),U(k.cls),k.origin,U(k.ordinal),n})put(v);}
+    for(const auto& [id,op]:cycle_.cohort_operations){put(id.first);put(id.second);put(op.second.event);for(auto n:op.second.created)put(n);}
+    for(const auto& [id,cut]:cycle_.cohorts){put(id);put(cut.segment.quantity);put(cut.process);put(cut.generation);}
+    for(const auto& row:balance_.segments()){for(U n:{row.unit,row.profile,U(row.stage),U(row.cls),row.origin,U(row.ordinal),row.quantity})put(n);}
     for(const auto& [id,a]:cycle_.attempts){put(id);put(a.cancelled);put(a.started);put(a.stock_held);for(U n:a.held.values)put(n);}
     for(const auto& w:cycle_.wakes){put(w.due);put(w.process);put(w.generation);put(w.kind);}
     for(const auto& [id,p]:cycle_.processes)for(const auto& d:p.draws){
@@ -437,7 +477,7 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
            saved->second.authority!=authority_->digest())return {};
         return i->second.second;
     }
-    if(!fresh||Root::inspect(*core_).vital_pending()||epoch_==infinite)return {};
+    if(!fresh||cycle_.cohort_operations.contains(key)||Root::inspect(*core_).vital_pending()||epoch_==infinite)return {};
     const auto* actor=balance_.member(cmd.intent.actor);
     if(!actor||actor->life!=1||actor->source||!Root::inspect(*core_).capable(EntityId{cmd.intent.actor}))return {};
     try{
@@ -685,7 +725,19 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
        !index_attempt(s,budget,a->second.terms,p.attempt,p.id,false))return false;
     p.capacity=count;
     if(prefix)return admit_birth(core,pop,budget,stock,s,p,a->second,*r,std::move(*prefix));
-    if(count&&!s.children.emplace(p.id,*held).second)return false;
+    if(count){
+        Segment row{r->unit,r->cohort,r->stage,2,id,0,count};
+        ProcessState::CohortBirth cut{row,p.id,p.generation,r->id,core.now(),
+            Root::inspect(core).timeline.terminal_count(),r->version,
+            *pop.balance.counts(0),{},*pop.balance.counts(r->unit),{},*held,{},authority_->digest()};
+        auto paid=*held;paid[Dim::deaths]=0;
+        Vector right;right[Dim::deaths]=count;
+        if(!pop.balance.cohort_birth(row,r->id)||!budget.consume(owner(a->second),paid,{})||
+           !budget.reserve(segment_owner(key_of(row)),right)||!release(s,r->unit,count))return false;
+        a->second.held={};cut.charged=paid;cut.death_right=right;
+        cut.after=*pop.balance.counts(0);cut.local_after=*pop.balance.counts(r->unit);
+        if(!s.cohorts.emplace(id,std::move(cut)).second)return false;
+    }
     return true;
 }
 bool Stage::process_due(Campaign& core,Population& pop,Budget& budget,StockBook& stock,ProcessState& s,U tick)const{
@@ -712,7 +764,7 @@ bool Stage::process_due(Campaign& core,Population& pop,Budget& budget,StockBook&
             if(trigger!=2&&(m->life!=1||!capacity(core,p.rule,role,person,true)))trigger=3;
         };
         verify(p.actor,0);
-        for(const auto& role:p.roles)verify(role.person,role.role);
+        for(const auto& role:p.roles)if(!role.segment)verify(role.person,role.role);
         if(trigger==1&&p.care_deadline&&!p.care_completed)trigger=3;
         if(trigger==1){
             auto snap=Root::inspect(core).timeline.snapshot();

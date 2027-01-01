@@ -1,5 +1,6 @@
 #pragma once
 #include "demography_internal.hpp"
+#include <algorithm>
 #include "demography_process.hpp"
 #include "psychology_internal.hpp"
 
@@ -40,6 +41,9 @@ AgendaAuthorization closed_fixture_authorize() noexcept;
 AgendaAuthorization closed_care_authorize() noexcept;
 typed::CompositeValidator closed_fixture_validator() noexcept;
 struct TypeBinding { U ordinal{};std::string key; };
+// Exact opt-in stage transition for the closed pack, not a universal
+// maturation clock. No latent migration or implicit transition.
+struct CohortTransition { U profile{};B cls{};W from{},to{};bool operator==(const CohortTransition&)const=default; };
 class ClosedAuthority final : public bonds::Authority {
     Catalog catalog_; Lineage lineage_; std::vector<TypeBinding> types_;
     Hash digest_; U generation_;
@@ -50,11 +54,21 @@ class ClosedAuthority final : public bonds::Authority {
     std::vector<RateBinding> rates_;
     Hash physiology_{};
     std::vector<CapacityGate> gates_;
+    std::vector<Segment> initial_segments_;
+    std::vector<Legacy> initial_legacy_;
+    std::vector<CohortTransition> transitions_;
 public:
     ClosedAuthority(Catalog,Lineage,U generation,std::vector<TypeBinding>,const typed::detail::State&,
                     std::span<const B> prefix,const bonds::CoreVitalPolicy&,
                     std::vector<development::Profile> profiles={}, std::vector<RateBinding> rates={}, Hash physiology={},
-                    std::vector<CapacityGate> gates={});
+                    std::vector<CapacityGate> gates={},std::vector<Segment> initial_segments={},
+                    std::vector<Legacy> initial_legacy={},std::vector<CohortTransition> transitions={});
+    bool allows_shift(const SegmentKey& s,W to)const noexcept{
+        return std::ranges::find(transitions_,CohortTransition{s.profile,s.cls,s.stage,to})!=transitions_.end();
+    }
+    bool matches_population(std::span<const Segment> s,std::span<const Legacy> l)const noexcept{
+        return std::ranges::equal(s,initial_segments_)&&std::ranges::equal(l,initial_legacy_);
+    }
     std::span<const CapacityGate> gates()const noexcept{return gates_;}
     const Bytes& manifest()const noexcept{return manifest_;}
     U binding_bytes()const noexcept{return binding_bytes_;}
@@ -91,6 +105,8 @@ struct ConsentRegistry {
     // Current right to the exact private receipt, independent of consent.
     virtual bool read_receipt(const ProcessCommand&,const Hash&)const noexcept{return false;}
     virtual const ProcessApproval* process(U,U)const noexcept{return nullptr;}
+    virtual const CohortApproval* cohort(U,U)const noexcept{return nullptr;}
+    virtual bool read_cohort(const CohortCommand&,const Hash&)const noexcept{return false;}
 };
 [[nodiscard]] bool clean_cut(const TimelineSnapshot&) noexcept;
 [[nodiscard]] std::optional<Vector> exit_cost(U unit_bytes,U auth,bool counted,bool crossing=false) noexcept;
@@ -154,7 +170,8 @@ class Stage {
 public:
     static std::unique_ptr<Stage> open(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,
        const bonds::Config&,std::span<const Member>,Vector caps,Vector used,U authentication_bytes,
-       std::shared_ptr<const ConsentRegistry> registry={});
+       std::shared_ptr<const ConsentRegistry> registry={},
+       std::span<const Segment> initial_segments={},std::span<const Legacy> initial_legacy={});
     const StockBook& stock()const noexcept{return stock_;}
     const Balance& balance()const noexcept{return balance_;}
     const Budget& budget()const noexcept{return budget_;}
@@ -165,6 +182,7 @@ public:
     // This is a digest of the *legacy Core candidate*, not a DMP proof.
     Hash core_digest()const;
     [[nodiscard]] std::optional<ProcessReceipt> process(const ProcessCommand&);
+    [[nodiscard]] std::optional<CohortReceipt> cohort(const CohortCommand&);
     // After an indivisible vital control, independent priority-2/3 work
     // stays queued at now(). Only advance_process may drain that prefix.
     [[nodiscard]] bool process_pending()const;

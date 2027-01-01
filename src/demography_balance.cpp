@@ -15,11 +15,15 @@ bool bounded(const Counts& x,const Unit& u) noexcept {
        x.l<=u.living&&x.i<=u.living-x.l&&x.reserved_d<=u.deaths-x.d&&
        x.reserved_d==x.l+x.i&&zero_sum({x.v0,x.b,x.e,0},{x.l,x.i,x.d,x.s});
 }
-auto segkey(const Segment& s){return std::tuple{s.unit,s.profile,s.stage,s.cls,s.origin,s.ordinal};}
+auto segkey(const Segment& s){return key_of(s);}
+const Rule* cohort_rule(const Catalog& c,const SegmentKey& s){
+    auto r=std::ranges::find_if(c.rules,[&](const Rule& r){return r.modality>2&&r.cohort==s.profile&&r.unit==s.unit;});
+    return r==c.rules.end()?nullptr:&*r;
+}
 }
 const Counts* Balance::counts(U id)const noexcept {auto i=units_.find(id);return i==units_.end()?nullptr:&i->second;}
 const Member* Balance::member(U id)const noexcept {auto i=members_.find(id);return i==members_.end()?nullptr:&i->second;}
-bool Balance::valid()const noexcept {
+bool Balance::valid()const {
     Unit g{0,catalog_.max_latent,catalog_.max_living,0,0,0,0,catalog_.max_living};
     for(const auto& u:catalog_.units)
         if(!sum(g.births,u.births)||!sum(g.deaths,u.deaths)||!sum(g.entries,u.entries)||!sum(g.exits,u.exits))return false;
@@ -50,6 +54,18 @@ bool Balance::valid()const noexcept {
         for(const auto& s:segments_)if(s.unit==id&&!sum(l,s.quantity))return false;
         if(n!=x.i||l!=x.l)return false;
     }
+    if(segments_.size()>catalog_.segments)return false;
+    std::map<U,U> quantities;
+    std::set<std::tuple<B,U,W>> identities;
+    for(const auto& s:segments_){
+        if(!identities.emplace(s.cls,s.origin,s.ordinal).second||
+           !s.unit||!counts(s.unit)||!s.profile||!s.stage||!s.origin||
+           (s.cls!=1&&s.cls!=2))return false;
+        if(s.cls==1&&(!legacy_.contains(s.origin)||!sum(quantities[s.origin],s.quantity)))return false;
+    }
+    for(const auto& [id,g]:legacy_)
+        if(g.latent>g.total||g.issued!=g.total-g.latent||g.excluded>g.latent||
+           quantities[id]!=g.latent-g.excluded)return false;
     return true;
 }
 std::optional<Balance> Balance::seal(const Catalog& c,std::span<const Member> members,
@@ -72,7 +88,7 @@ std::optional<Balance> Balance::seal(const Catalog& c,std::span<const Member> me
     std::map<U,U> quantities,groups;
     for(const auto& g:legacy) {
         if(!g.group||groups.contains(g.group)||g.latent>g.total||g.issued!=g.total-g.latent||g.excluded>g.latent)return {};
-        groups.emplace(g.group,g.latent-g.excluded);quantities.emplace(g.group,0);
+        groups.emplace(g.group,g.latent-g.excluded);quantities.emplace(g.group,0);b.legacy_.emplace(g.group,g);
     }
     for(const auto& s:segments) {
         if(!s.unit||!c.unit(s.unit)||!s.profile||!s.origin||s.cls!=1||!groups.contains(s.origin)||
@@ -98,6 +114,64 @@ bool Balance::birth(U first,U count,U type,U unit){
     }
     if(!b.valid())return false;
     swap_same_catalog(b);return true;
+}
+const Segment* Balance::segment(const SegmentKey& key)const noexcept{
+    auto i=std::ranges::find_if(segments_,[&](const Segment& s){return key_of(s)==key;});
+    return i==segments_.end()?nullptr:&*i;
+}
+bool Balance::cohort_birth(const Segment& s,U rule){
+    if(!(catalog_.features&128)||s.cls!=2||!s.quantity||s.quantity>32||!s.origin||s.ordinal||
+       !s.stage||segments_.size()>=catalog_.segments||segment(key_of(s)))return false;
+    const auto* r=catalog_.rule(rule);
+    if(!r||r->modality<=2||r->unit!=s.unit||r->cohort!=s.profile||r->stage!=s.stage||s.quantity>r->children)return false;
+    auto b=*this;b.segments_.push_back(s);
+    for(U id:{U(0),s.unit}){auto& x=b.units_.at(id);
+        if(!sum(x.l,s.quantity)||!sum(x.b,s.quantity)||!sum(x.reserved_d,s.quantity))return false;
+    }
+    if(!b.valid())return false;
+    swap_same_catalog(b);return true;
+}
+bool Balance::materialize(const SegmentKey& key,U first,U count,U type){
+    const auto* s=segment(key);const auto* t=catalog_.type(type);
+    if(!(catalog_.features&2)||!s||!count||count>32||count>s->quantity||!t||!t->cls||
+       !(t->admits&(key.cls==1?2:4))||!first||first>catalog_.max_id||count-1>catalog_.max_id-first||
+       count>catalog_.members-members_.size()||(!members_.empty()&&first<=members_.rbegin()->first))return false;
+    const auto* r=cohort_rule(catalog_,key);
+    if((key.cls==2&&(!r||r->output!=type))||(key.cls==1&&key.profile!=type))return false;
+    auto b=*this;
+    auto row=std::ranges::find_if(b.segments_,[&](const Segment& x){return key_of(x)==key;});
+    row->quantity-=count;
+    if(key.cls==1){auto& g=b.legacy_.at(key.origin);g.latent-=count;g.issued+=count;}
+    for(U i=0;i<count;++i)b.members_.emplace(first+i,Member{first+i,type,key.unit,1,0});
+    for(U id:{U(0),key.unit}){auto& x=b.units_.at(id);x.l-=count;if(!sum(x.i,count))return false;}
+    if(!b.valid())return false;
+    swap_same_catalog(b);return true;
+}
+bool Balance::cohort_death(const SegmentKey& key,U n){
+    const auto* s=segment(key);if(!(catalog_.features&16)||!s||!n||n>s->quantity)return false;
+    auto b=*this;auto row=std::ranges::find_if(b.segments_,[&](const Segment& x){return key_of(x)==key;});
+    row->quantity-=n;
+    // Historical latent capacity is immutable except for actual issuance.
+    // A death of a counted legacy latent removes it from the eligible pool.
+    if(key.cls==1&&!sum(b.legacy_.at(key.origin).excluded,n))return false;
+    for(U id:{U(0),key.unit}){auto& x=b.units_.at(id);x.l-=n;x.reserved_d-=n;if(!sum(x.d,n))return false;}
+    if(!b.valid())return false;
+    swap_same_catalog(b);return true;
+}
+std::optional<SegmentKey> Balance::cohort_shift(const SegmentKey& key,U n,W next){
+    const auto* s=segment(key);
+    if(!(catalog_.features&4)||!s||!n||n>s->quantity||key.stage==UINT32_MAX||
+       next!=key.stage+1||segments_.size()>=catalog_.segments)return {};
+    W ordinal=0;
+    for(const auto& row:segments_)if(row.cls==key.cls&&row.origin==key.origin)ordinal=std::max(ordinal,row.ordinal);
+    if(ordinal==UINT32_MAX)return {};
+    auto b=*this;
+    auto row=std::ranges::find_if(b.segments_,[&](const Segment& x){return key_of(x)==key;});
+    row->quantity-=n;
+    auto shifted=*s;shifted.stage=next;shifted.ordinal=ordinal+1;shifted.quantity=n;
+    b.segments_.push_back(shifted);
+    if(!b.valid())return {};
+    swap_same_catalog(b);return key_of(shifted);
 }
 bool Balance::move(U id,U to){
     const auto* found=member(id);

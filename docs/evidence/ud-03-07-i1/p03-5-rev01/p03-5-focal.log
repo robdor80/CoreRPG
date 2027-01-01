@@ -1,0 +1,16 @@
+P03.5 independent A new exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 independent M new exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 independent A legacy exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 independent M legacy exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 independent A reproduction OFF legacy PASS
+P03.5 independent M reproduction OFF legacy PASS
+P03.5 independent A+DEV legacy exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 independent A+DEV reproduction OFF legacy PASS
+P03.5 integrated A new exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 integrated M new exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 integrated A legacy exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 integrated M legacy exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 integrated A reproduction OFF legacy PASS
+P03.5 integrated M reproduction OFF legacy PASS
+P03.5 integrated A+DEV legacy exact ancestry / segments / H1 / rollback (10 boundaries) PASS
+P03.5 integrated A+DEV reproduction OFF legacy PASS

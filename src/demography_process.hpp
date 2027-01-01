@@ -3,7 +3,12 @@
 #include <set>
 
 namespace corerpg::psych::detail::demography {
-struct RoleInput { W role{},ordinal{}; U person{}; bool operator==(const RoleInput&)const=default; };
+struct RoleInput {
+    W role{},ordinal{}; U person{};
+    std::optional<SegmentKey> segment;
+    U quantity{};
+    bool operator==(const RoleInput&)const=default;
+};
 struct Proposal {
     U rule{},unit{},principal{},actor{},authority{},provenance{};
     std::vector<RoleInput> roles;
@@ -109,6 +114,38 @@ struct Wake {
 };
 // The private state is copied before every operation. Every record has an
 // actual Timeline terminal ID; plans are not births, members or live balance.
+enum class CohortVerb : B { materialize=8, shift=9, death=10 };
+struct CohortCommand {
+    CohortVerb verb{};
+    SegmentKey segment;
+    U principal{},actor{},authority{},provenance{},serial{},quantity{},type{};
+    W next_stage{};
+    bool operator==(const CohortCommand&)const=default;
+};
+struct CohortApproval {
+    CohortCommand command;
+    U tick{},revision{},epoch{};
+    Hash binding{};
+    bool operator==(const CohortApproval&)const=default;
+};
+struct CohortReceipt {
+    U event{},tick{},before{},after{},prefix{},ordinal{};
+    std::optional<AgendaKey> frontier;
+    Counts global_before,global_after,local_before,local_after;
+    Segment before_segment,after_segment;
+    std::optional<Segment> shifted;
+    std::vector<U> created;
+    struct Identity {
+        U id{},type{},profile{},initial{};
+        std::array<W,3> slots{UINT32_MAX,UINT32_MAX,UINT32_MAX};
+        std::array<I,3> axes{};
+        bool operator==(const Identity&)const=default;
+    };
+    std::vector<Identity> identities;
+    Vector charged,held_before,used_before,held_after,used_after;
+    Hash binding{};
+    bool operator==(const CohortReceipt&)const=default;
+};
 struct ProcessState {
     std::map<U,Attempt> attempts;
     std::map<U,Process> processes;
@@ -121,8 +158,20 @@ struct ProcessState {
         bool operator==(const Affected&)const=default;
     };
     std::map<U,Affected> affected;
+    std::map<SegmentKey,U> segment_reserved;
     std::set<Wake> wakes;
-    std::map<U,Vector> children; // only aggregate plans until P03.5
+    struct CohortBirth {
+        Segment segment;
+        U process{},generation{},rule{},tick{},prefix{};
+        W version{};
+        Counts before,after,local_before,local_after;
+        Vector charged,death_right;
+        Hash authority{};
+        bool operator==(const CohortBirth&)const=default;
+    };
+    std::map<std::pair<U,U>,std::pair<CohortApproval,CohortReceipt>> cohort_operations;
+    std::map<U,CohortBirth> cohorts; // immutable origin keyed by actual terminal
+
     std::map<U,BirthCut> births; // keyed by the unique resolution event
     U nonterminal_publications{};
     std::map<U,U> unit_pending;
@@ -130,9 +179,9 @@ struct ProcessState {
     bool operator==(const ProcessState&)const=default;
     void swap(ProcessState& b) noexcept {
         attempts.swap(b.attempts);processes.swap(b.processes);dedup.swap(b.dedup);
-        history.swap(b.history);affected.swap(b.affected);
+        history.swap(b.history);affected.swap(b.affected);segment_reserved.swap(b.segment_reserved);
         births.swap(b.births);std::swap(nonterminal_publications,b.nonterminal_publications);
-        wakes.swap(b.wakes);children.swap(b.children);unit_pending.swap(b.unit_pending);
+        wakes.swap(b.wakes);cohorts.swap(b.cohorts);cohort_operations.swap(b.cohort_operations);unit_pending.swap(b.unit_pending);
         std::swap(total_pending,b.total_pending);
     }
 };

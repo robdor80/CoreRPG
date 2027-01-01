@@ -113,8 +113,9 @@ struct Owner { B kind{}; U id{},scope{}; auto operator<=>(const Owner&) const = 
 class Budget {
     friend class Stage;
     Vector cap_,used_,held_;
-    bool recount(U identified) noexcept {
-        Vector next=used_;next[Dim::living]=next[Dim::identified]=identified;
+    bool recount(U identified,U latent) noexcept {
+        if(latent>infinite-identified)return false;
+        Vector next=used_;next[Dim::living]=identified+latent;next[Dim::identified]=identified;next[Dim::latent]=latent;
         if(!admissible(next,held_,{},cap_))return false;
         used_=next;return true;
     }
@@ -127,6 +128,7 @@ public:
     [[nodiscard]] bool reserve(Owner,const Vector&);
     [[nodiscard]] bool consume(Owner,const Vector& spent,const Vector& still_held);
     [[nodiscard]] bool replace(Owner,const Vector&);
+    [[nodiscard]] const Vector& limit()const noexcept{return cap_;}
     [[nodiscard]] const Vector& used() const noexcept {return used_;}
     [[nodiscard]] const Vector& held() const noexcept {return held_;}
     [[nodiscard]] const Vector* reservation(Owner) const noexcept;
@@ -135,21 +137,36 @@ public:
 struct Counts { U v0{},b{},d{},e{},s{},l{},i{},reserved_d{}; bool operator==(const Counts&) const=default; };
 struct Member { U id{},type{},unit{}; B life{}; U source{}; bool operator==(const Member&) const=default; };
 struct Segment { U unit{},profile{}; W stage{}; B cls{}; U origin{}; W ordinal{}; U quantity{}; auto operator<=>(const Segment&) const=default; };
-struct Legacy { U group{},total{},latent{},issued{},excluded{}; };
+struct SegmentKey {
+    U unit{},profile{}; W stage{}; B cls{}; U origin{}; W ordinal{};
+    auto operator<=>(const SegmentKey&) const=default;
+};
+inline SegmentKey key_of(const Segment& s){return {s.unit,s.profile,s.stage,s.cls,s.origin,s.ordinal};}
+inline Owner segment_owner(const SegmentKey& s){return {static_cast<B>(10+s.cls),s.origin,s.ordinal};}
+struct Legacy { U group{},total{},latent{},issued{},excluded{}; bool operator==(const Legacy&)const=default; };
 class Balance {
     Catalog catalog_;
     std::map<U,Counts> units_; // 0 is global
     std::map<U,Member> members_;
     std::vector<Segment> segments_;
-    bool valid() const noexcept;
+    std::map<U,Legacy> legacy_;
+    bool valid() const;
 public:
     [[nodiscard]] static std::optional<Balance> seal(const Catalog&,std::span<const Member>,std::span<const Segment>,std::span<const Legacy>);
-    void swap_same_catalog(Balance& b) noexcept { units_.swap(b.units_); members_.swap(b.members_); segments_.swap(b.segments_); }
+    void swap_same_catalog(Balance& b) noexcept { units_.swap(b.units_); members_.swap(b.members_); segments_.swap(b.segments_); legacy_.swap(b.legacy_); }
     [[nodiscard]] const Counts* counts(U id) const noexcept;
     [[nodiscard]] const Member* member(U id) const noexcept;
     // Private membership writer; transfer D reserve, preserve global on internal move.
     [[nodiscard]] bool birth(U first,U count,U type,U unit);
     [[nodiscard]] bool move(U id,U destination);
+    [[nodiscard]] const Segment* segment(const SegmentKey&)const noexcept;
+    std::span<const Segment> segments()const noexcept{return segments_;}
+    const std::map<U,Legacy>& legacy()const noexcept{return legacy_;}
+    [[nodiscard]] bool cohort_birth(const Segment&,U rule);
+    [[nodiscard]] bool materialize(const SegmentKey&,U first,U count,U type);
+    [[nodiscard]] bool cohort_death(const SegmentKey&,U quantity);
+    [[nodiscard]] std::optional<SegmentKey> cohort_shift(const SegmentKey&,U quantity,W next);
+
     // Source and control are separate authenticated cuts in the staged Core.
     [[nodiscard]] bool source(U id,U event);
     [[nodiscard]] bool control(U id,U event);
