@@ -1,0 +1,6 @@
+16 independent catalog and manifest goldens: PASS
+10000+2 contractual A F Q OR root G: 12996064 11881404 16000158 29048528 60571572 60571572 PASS
+B3/B4 compact independent physical lengths: PASS (synthetic fields, not proof)
+C1 count page: independent 149+32 B PASS
+Exact cut sequences PASS: 60 terminal, 18 R OFF, 42 R ON, 2 carriers
+36 W14 events, 39 B4 reference requests, 3 fixture widths, 6 compensating pairs PASS

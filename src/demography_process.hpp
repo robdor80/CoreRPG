@@ -46,6 +46,7 @@ struct RateBinding {
     U key{};
     I numerator{};
     W denominator{1};
+    bool operator==(const RateBinding&)const=default;
 };
 struct Draw {
     U stream{}, ordinal{}, value{}, after{};
@@ -98,6 +99,9 @@ struct ProcessReceipt {
     ProcessVerb verb{};
     ProcessPhase phase{ProcessPhase::running};
     std::vector<U> created;
+    // event remains the completion for material care. request_event is the
+    // consent marker, before the independently confirmed activity.
+    U request_event{};
     bool operator==(const ProcessReceipt&)const=default;
 };
 struct Attempt {
@@ -146,7 +150,38 @@ struct CohortReceipt {
     Hash binding{};
     bool operator==(const CohortReceipt&)const=default;
 };
+struct MembershipCommand {
+    U principal{},actor{},authority{},provenance{},serial{},person{},from{},to{};
+    bool operator==(const MembershipCommand&)const=default;
+};
+struct MembershipApproval {
+    MembershipCommand command;
+    U type{},tick{},revision{},epoch{},prefix{},previous_id{},last_publication{};
+    std::optional<AgendaKey> frontier;
+    Hash binding{};
+    bool operator==(const MembershipApproval&)const=default;
+};
+// Retain the request at the actual priority-2 key. Neither a later rate
+// nor the last outcome on the process can reconstruct a previous act.
+enum class Cancellation : B { none, voluntary, horizon, control, care };
+struct ProcessCut {
+    AgendaKey key{};
+    std::optional<AgendaKey> frontier;
+    U ordinal{},prefix{},previous_id{},revision{},attempt{},process{},generation{},next_generation{};
+    U principal{},actor{},authority{},provenance{},serial{},rule{},cause{};
+    W version{};
+    ProcessVerb marker{};
+    B kind{},change{},observed_trigger{},effective_trigger{};
+    Cancellation cancellation{};
+    U control{},through{},earliest{},latest{},due{},checkpoint{},completed{};
+    std::optional<RateBinding> rate;
+    W outcome{},quantity{};
+    std::vector<Draw> draws;
+    Hash binding{};
+    bool operator==(const ProcessCut&)const=default;
+};
 struct ProcessState {
+    std::map<U,ProcessCut> events;
     std::map<U,Attempt> attempts;
     std::map<U,Process> processes;
     std::map<std::pair<U,U>,std::pair<ProcessCommand,ProcessReceipt>> dedup;
@@ -196,6 +231,7 @@ struct ProcessState {
     std::map<U,CohortBirth> cohorts; // immutable origin keyed by actual terminal
     std::map<U,CohortBirth> aggregate_nonbirths; // null outcome or continuation, no segment
     struct Movement {
+        MembershipApproval approval;
         U ordinal{},prefix{},previous_id{},tick{},revision{},person{},type{},from{},to{};
         Hash binding{};
         std::optional<AgendaKey> frontier;
@@ -203,10 +239,15 @@ struct ProcessState {
         Vector owned_before,owned_after,held_before,held_after,used_before,used_after;
         bool operator==(const Movement&)const=default;
     };
+    std::map<std::pair<U,U>,U> membership_operations;
     std::map<U,Movement> movements; // nonterminal P03 publication ordinal
 
     std::map<U,BirthCut> births; // keyed by the unique resolution event
     U nonterminal_publications{};
+    bool available(std::pair<U,U> key,U limit)const noexcept{
+        return !dedup.contains(key)&&!membership_operations.contains(key)&&!cohort_operations.contains(key)&&
+            dedup.size()+membership_operations.size()+cohort_operations.size()<limit;
+    }
     [[nodiscard]] std::optional<U> publication_ordinal(U prefix)const noexcept{
         if(nonterminal_publications>=infinite-prefix)return {};
         return prefix+nonterminal_publications+1;
@@ -215,6 +256,7 @@ struct ProcessState {
     U total_pending{};
     bool operator==(const ProcessState&)const=default;
     void swap(ProcessState& b) noexcept {
+        events.swap(b.events);membership_operations.swap(b.membership_operations);
         attempts.swap(b.attempts);processes.swap(b.processes);dedup.swap(b.dedup);
         history.swap(b.history);affected.swap(b.affected);segment_reserved.swap(b.segment_reserved);
         births.swap(b.births);std::swap(nonterminal_publications,b.nonterminal_publications);

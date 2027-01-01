@@ -462,6 +462,56 @@ Hash Stage::core_digest()const {
     for(const auto& [k,d]:cycle_.dedup){put(k.first);put(k.second);put(d.second.event);}
     return sha256(bytes);
 }
+// Called on the disposable candidate exactly where the terminal is emitted.
+// A care session can first expire proposals and then schedule several real
+// commitments. Its consent event must not be inferred from the last ID.
+std::optional<U> Stage::process_event(Campaign& core,ProcessState& s,const Proposal& terms,
+    ProcessVerb verb,U attempt,U process,U generation,U cause,const ProcessCommand* cmd,
+    Cancellation why,U context)const{
+    const auto& cat=authority_->catalog();
+    const auto* rule=cat.rule(terms.rule);
+    const auto& t=Root::inspect(core).timeline;
+    const auto ordinal=s.publication_ordinal(t.terminal_count());
+    if(!rule||!ordinal||s.events.size()>=cat.journal)return {};
+    ProcessCut cut;
+    cut.prefix=t.terminal_count();cut.ordinal=*ordinal;cut.previous_id=core.last_agenda_id();
+    cut.frontier=t.snapshot().frontier;cut.revision=core.revision();cut.binding=authority_->digest();
+    cut.rule=rule->id;cut.version=rule->version;cut.attempt=attempt;cut.process=process;
+    cut.marker=verb;cut.cause=cause;cut.cancellation=why;
+    cut.kind=verb==ProcessVerb::loss?4:static_cast<B>(verb);
+    cut.generation=cmd?cmd->generation:generation;cut.next_generation=generation;
+    if(cmd){
+        if(cmd->verb!=verb||cmd->intent!=terms||cmd->attempt!=attempt)return {};
+        cut.actor=terms.actor;cut.principal=terms.principal;cut.authority=terms.authority;
+        cut.provenance=terms.provenance;cut.serial=terms.serial;
+        if(cmd->rate){
+            const auto* rate=authority_->rate(cmd->rate);
+            if(!rate||!authority_->progress(*rule,cmd->rate))return {};
+            cut.rate=*rate;
+        }
+        if(verb==ProcessVerb::change)cut.change=cmd->care?3:1;
+    }else{
+        // Automatic transitions use the standing sealed rule. Do not copy
+        // the voluntary serial or invent a new consent by a dead subject.
+        cut.actor=cat.source;cut.principal=12;cut.authority=7;cut.provenance=97;
+        const W operation=verb==ProcessVerb::cancel?16:8;
+        if(!permits(cat,12,cat.source,7,97,operation,rule->unit,rule->id,false,false))return {};
+        if(why==Cancellation::control)cut.control=context;
+        else if(why!=Cancellation::none)cut.through=context;
+    }
+    const auto id=Root::demography_cut(core,static_cast<B>(verb),process,generation,cause,
+        EntityId{cut.actor},cut_bytes(terms.roles.size()));
+    if(!id||*id!=cut.previous_id+1||t.terminal_count()!=cut.prefix+1)return {};
+    const auto* event=t.find(*id);
+    if(!event||event->receipt.state!=TimedState::accepted||
+       event->receipt.revision_before!=cut.revision||event->receipt.revision_after!=cut.revision)return {};
+    cut.key=event->request.key;
+    // Technical serial in this writer's domain, never an external OpKey.
+    if(!cmd)cut.serial=*id;
+    if(verb==ProcessVerb::propose){cut.attempt=*id;cut.latest=core.now();}
+    if(!s.events.emplace(*id,std::move(cut)).second)return {};
+    return id;
+}
 std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
     // All operations are disposable copies; none commits until the entire
     // prefix and all dimensions agree. Permission precedes protected lookup.
@@ -475,15 +525,24 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
         const auto saved=cycle_.history.find(key);
         if(saved==cycle_.history.end()||saved->second.command!=cmd||
            saved->second.authority!=authority_->digest())return {};
-        return i->second.second;
+        const auto& receipt=i->second.second;
+        const auto found=cycle_.events.find(receipt.request_event);
+        if(found==cycle_.events.end())return {};
+        const auto& cut=found->second;
+        if(cut.key.id!=receipt.request_event||cut.principal!=key.first||cut.serial!=key.second||
+           cut.marker!=cmd.verb||cut.binding!=saved->second.authority||
+           (cmd.care?cut.completed:cut.key.id)!=receipt.event)return {};
+        return receipt;
     }
-    if(!fresh||cycle_.cohort_operations.contains(key)||Root::inspect(*core_).vital_pending()||epoch_==infinite)return {};
+    if(!fresh||!cycle_.available(key,authority_->catalog().dedup)||Root::inspect(*core_).vital_pending()||epoch_==infinite)return {};
     const auto* actor=balance_.member(cmd.intent.actor);
     if(!actor||actor->life!=1||actor->source||!Root::inspect(*core_).capable(EntityId{cmd.intent.actor}))return {};
     try{
+        const auto* approved=registry_->process(key.first,key.second);
+        if(!approved||approved->command!=cmd)return {};
+        const auto original=*approved;
         const auto& cat=authority_->catalog();const auto* rule=cat.rule(cmd.intent.rule);
         if(!rule||(cmd.verb!=ProcessVerb::cancel&&!cmd.care&&!process_roles(cmd.intent,balance_))||
-           cycle_.dedup.size()>=cat.dedup||
            process_pending())return {};
         // Individual plans require DEV. Only the closed care adapter can transfer stock.
         if((rule->modality<=2&&!Root::inspect(*core_).development_state)||(!rule->resources.empty()&&rule->care.empty()))return {};
@@ -492,7 +551,10 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
         if(!spent)return {};
         ProcessReceipt receipt{};receipt.verb=cmd.verb;
         if(cmd.verb==ProcessVerb::propose){
-            if(cmd.attempt||cmd.process||cmd.generation||cmd.rate||cmd.care)return {};
+            // Expiry (including before H1) cannot depend on a new voluntary
+            // approval. Check the standing cancellation grant before reserving.
+            if(cmd.attempt||cmd.process||cmd.generation||cmd.rate||cmd.care||
+               !permits(cat,12,cat.source,7,97,16,rule->unit,rule->id,false,false))return {};
             U open=0;
             for(const auto& [_,a]:s.attempts)if(!a.cancelled&&!a.started)++open;
             const U running=std::ranges::count_if(s.processes,[](const auto& pair){return pair.second.phase==ProcessPhase::running;});
@@ -535,7 +597,7 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
                 a.stock_held=true;
             }
             if(!b.reserve(owner(a),*cost)||!spend(b,a,*spent))return {};
-            auto id=Root::demography_cut(*core,static_cast<B>(cmd.verb),0,0,0,EntityId{cmd.intent.actor},cut_bytes(cmd.intent.roles.size()));
+            auto id=process_event(*core,s,cmd.intent,cmd.verb,0,0,0,0,&cmd);
             if(!id)return {};
             a.id=*id;s.attempts.emplace(*id,a);
             if(!index_attempt(s,b,a.terms,*id,0,true))return {};
@@ -549,7 +611,7 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
             if(cmd.verb==ProcessVerb::cancel){
                 if(a.cancelled||a.started||cmd.process||cmd.generation||cmd.rate||!balance_.member(cmd.intent.actor)||
                    balance_.member(cmd.intent.actor)->life!=1||balance_.member(cmd.intent.actor)->source)return {};
-                auto id=Root::demography_cut(*core,static_cast<B>(cmd.verb),0,0,a.id,EntityId{cmd.intent.actor},cut_bytes(cmd.intent.roles.size()));
+                auto id=process_event(*core,s,cmd.intent,cmd.verb,a.id,0,0,a.id,&cmd,Cancellation::voluntary);
                 if(!id||!spend(b,a,*spent,Vector{})||!release_stock(stock,a)||!release(s,cmd.intent.unit,(*kids)[Dim::births]))return {};
                 if(!stock.settle_future(owner(a),cat,*rule,0)||!index_attempt(s,b,a.terms,a.id,0,false))return {};
                 a.cancelled=true;receipt.event=*id;
@@ -560,8 +622,7 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
                    !process_horizon(*core,s,now(),0,latest))return {};
                 const bool gestated=rule->modality%2;
                 if(gestated!=bool(cmd.rate))return {};
-                auto id=Root::demography_cut(*core,static_cast<B>(cmd.verb),core->last_agenda_id()+1,1,a.id,
-                    EntityId{cmd.intent.actor},cut_bytes(cmd.intent.roles.size()));
+                auto id=process_event(*core,s,cmd.intent,cmd.verb,a.id,core->last_agenda_id()+1,1,a.id,&cmd);
                 if(!id)return {};
                 Process p{};p.id=*id;p.rule=rule->id;p.attempt=a.id;p.generation=1;p.start=now();p.earliest=first;
                 p.latest=latest;p.principal=cmd.intent.principal;p.actor=cmd.intent.actor;
@@ -592,6 +653,8 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
                 if(row.id>(infinite-stream_base-1)/2||
                    !Root::demography_streams_free(*core,stream_base+2*row.id,stream_base+2*row.id+1)||
                    !index_attempt(s,b,a.terms,a.id,0,false)||!index_attempt(s,b,a.terms,a.id,row.id,true))return {};
+                auto& start_cut=s.events.at(*id);
+                start_cut.earliest=first;start_cut.latest=latest;start_cut.due=row.due;
                 if(!gestated&&!process_resolve(*core,pop,b,stock,s,row,1,0))return {};
                 receipt.event=*id;receipt.process=*id;receipt.generation=row.generation;receipt.phase=row.phase;
                 if(auto birth=s.births.find(row.terminal);birth!=s.births.end())
@@ -617,13 +680,13 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
                 if(!cmd.rate||p.rate_key==cmd.rate||
                    (p.care_deadline&&!p.care_completed&&p.changes+1>=rule->changes))return {};
                 auto rate=authority_->progress(*rule,cmd.rate);if(!rate)return {};
-                auto id=Root::demography_cut(*core,static_cast<B>(cmd.verb),p.id,p.generation+1,p.id,
-                    EntityId{cmd.intent.actor},cut_bytes(cmd.intent.roles.size()));
+                auto id=process_event(*core,s,cmd.intent,cmd.verb,a.id,p.id,p.generation+1,p.id,&cmd);
                 if(!id||!Root::demography_rekey(*core,p.slot,*id,rate->first,false))return {};
                 const auto snap=Root::inspect(*core).timeline.snapshot();
                 auto due=next_due(snap.anchors[p.slot],now(),p.earliest,p.latest);if(!due)return {};
                 s.wakes.erase(Wake{p.due,p.id,p.generation});
                 if(p.care_deadline)s.wakes.erase(Wake{p.care_deadline,p.id,p.generation,2});
+                s.events.at(*id).due=*due;
                 p.due=*due;p.rate_key=cmd.rate;++p.generation;++p.changes;
                 s.wakes.emplace(Wake{p.due,p.id,p.generation});
                 if(p.care_deadline&&!p.care_completed&&p.care_deadline<=p.due)s.wakes.emplace(Wake{p.care_deadline,p.id,p.generation,2});
@@ -632,8 +695,13 @@ std::optional<ProcessReceipt> Stage::process(const ProcessCommand& cmd) {
                 }
             }else return {};
         }
+        if(s.events.empty())return {};
+        const auto& request=s.events.rbegin()->second;
+        if(request.principal!=key.first||request.serial!=key.second||request.marker!=cmd.verb||
+           (cmd.care?request.completed:request.key.id)!=receipt.event)return {};
+        receipt.request_event=request.key.id;
         const auto* proof=registry_->process(key.first,key.second);
-        if(!proof||!process_authorized(cmd)||!refresh_care_peak(s,b)||!s.history.emplace(key,*proof).second||
+        if(!proof||*proof!=original||!process_authorized(cmd)||!refresh_care_peak(s,b)||!s.history.emplace(key,original).second||
            !s.dedup.emplace(key,std::pair{cmd,receipt}).second)return {};
         pop.publish(*this);core_.swap(core);budget_.swap(b);stock_.swap(stock);cycle_.swap(s);process_mode_=true;++epoch_;
         return receipt;
@@ -643,6 +711,7 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
     const auto& cat=authority_->catalog();const auto* r=cat.rule(p.rule);
     auto a=s.attempts.find(p.attempt);
     if(!r||a==s.attempts.end()||p.phase!=ProcessPhase::running||core.now()>p.latest||!trigger||trigger>4)return false;
+    const auto observed=trigger;const auto first_draw=p.draws.size();
     // Any continuation that cannot legally fit the original window is a
     // catalog-defined biological limit (4), never a technical failure.
     if(trigger==2||trigger==3){
@@ -753,18 +822,23 @@ bool Stage::process_resolve(Campaign& core,Population& pop,Budget& budget,StockB
     // Instant start and resolution share the genuine start AgendaId.
     U id=p.id;
     if(r->modality%2){
-        auto cut=Root::demography_cut(core,static_cast<B>(trigger==2||trigger==3?ProcessVerb::loss:ProcessVerb::resolve),
-                                     p.id,p.generation,cause?cause:p.id,EntityId{cat.source},cut_bytes(p.roles.size()));
+        auto cut=process_event(core,s,a->second.terms,trigger==2||trigger==3?ProcessVerb::loss:ProcessVerb::resolve,
+                               p.attempt,p.id,p.generation,cause?cause:p.id,nullptr);
         if(!cut)return false;
         id=*cut;
     }else{
         const U streams=(*spent)[Dim::streams];*spent=Vector{};(*spent)[Dim::streams]=streams;
     }
+    auto& witness=s.events.at(id);
+    witness.observed_trigger=observed;witness.effective_trigger=trigger;witness.control=cause;
+    witness.outcome=selected->id;witness.quantity=static_cast<W>(count);witness.due=p.due;
+    witness.draws.assign(p.draws.begin()+first_draw,p.draws.end());
     p.outcome=selected->id;p.trigger=trigger;
     if(selected->kind==3){
         s.wakes.erase(Wake{p.due,p.id,p.generation});
         if(p.care_deadline)s.wakes.erase(Wake{p.care_deadline,p.id,p.generation,2});
         ++p.changes;++p.generation;++p.losses;p.continued=true;p.due=core.now()+selected->continuation;
+        witness.next_generation=p.generation;
         s.wakes.emplace(Wake{p.due,p.id,p.generation});
         if(p.care_deadline>core.now()&&!p.care_completed&&p.care_deadline<p.due)
             s.wakes.emplace(Wake{p.care_deadline,p.id,p.generation,2});
@@ -843,7 +917,7 @@ bool Stage::process_loss(Campaign& core,Population& pop,Budget& budget,StockBook
     const auto proposals=index->second.proposals;
     // Expiries precede any loss resolution in this compound act; finish
     // their shared reservation change before the first resolution's BEFORE.
-    if(!process_expire(core,budget,stock,s,proposals)||!refresh_care_peak(s,budget))return false;
+    if(!process_expire(core,budget,stock,s,proposals,Cancellation::control,control)||!refresh_care_peak(s,budget))return false;
     for(U id:targets){
         auto& p=s.processes.at(id);
         if(p.phase!=ProcessPhase::running)return false;
@@ -855,13 +929,17 @@ bool Stage::process_loss(Campaign& core,Population& pop,Budget& budget,StockBook
     if(targets.empty()&&life==3&&s.affected.erase(person)&&!budget.consume({6,person,0},{},{}))return false;
     return true;
 }
-bool Stage::process_expire(Campaign& core,Budget& budget,StockBook& stock,ProcessState& s,const std::set<U>& targets)const{
+bool Stage::process_expire(Campaign& core,Budget& budget,StockBook& stock,ProcessState& s,const std::set<U>& targets,Cancellation why,U context)const{
     const auto& cat=authority_->catalog();
     for(U id:targets){
         auto& a=s.attempts.at(id);
         const auto* r=cat.rule(a.terms.rule);if(!r)return false;
         const auto kids=future(*authority_,*r),spent=cuts(1,a.terms.roles.size());if(!kids||!spent)return false;
-        auto event=Root::demography_cut(core,static_cast<B>(ProcessVerb::cancel),0,0,id,EntityId{cat.source},cut_bytes(a.terms.roles.size()));
+        // The first excluded tick is invariant under splitting advance(T).
+        // Do not retain the caller's arbitrary final horizon as a cause.
+        if(why==Cancellation::horizon&&a.latest>=context)return false;
+        auto event=process_event(core,s,a.terms,ProcessVerb::cancel,id,0,0,id,nullptr,why,
+                                 why==Cancellation::horizon?a.latest+1:context);
         if(!event||!spend(budget,a,*spent,Vector{})||!release_stock(stock,a)||!release(s,r->unit,(*kids)[Dim::births]))return false;
         if(!stock.settle_future(owner(a),cat,*r,0)||!index_attempt(s,budget,a.terms,id,0,false))return false;
         a.cancelled=true;
@@ -904,7 +982,7 @@ bool Stage::advance_process(U tick){
                    core->advance(now(),{}).status!=TimelineStatus::completed||
                    core->last_agenda_id()<=last()||!settle_crossings(*core,b,last()))return false;
             }else if(expire){
-                if(!process_expire(*core,b,stock,s,{expiry->first}))return false;
+                if(!process_expire(*core,b,stock,s,{expiry->first},Cancellation::horizon,tick))return false;
             }else{
                 const U due=wake?s.wakes.begin()->due:tick;
                 if(due<now()||core->advance(due,{}).status!=TimelineStatus::completed||
@@ -969,8 +1047,8 @@ bool Stage::process_care(Campaign& core,Budget& budget,StockBook& stock,ProcessS
     std::set<U> expiring;
     for(const auto& [id,other]:state.attempts)
         if(!other.started&&!other.cancelled&&other.latest<end)expiring.insert(id);
-    if(!budget.reservation({8,1,0})||!process_expire(core,budget,stock,state,expiring))return false;
-    auto consent=Root::demography_cut(core,static_cast<B>(ProcessVerb::change),p.id,p.generation+1,p.id,actor,cut_bytes(p.roles.size()));
+    if(!budget.reservation({8,1,0})||!process_expire(core,budget,stock,state,expiring,Cancellation::care,end))return false;
+    auto consent=process_event(core,state,cmd.intent,cmd.verb,a.id,p.id,p.generation+1,p.id,&cmd);
     if(!consent)return false;
     U commitment=0,checkpoint_id=0,start_id=0,effects=0,work=0;
     using enum CommitmentOperation;
@@ -1048,6 +1126,8 @@ bool Stage::process_care(Campaign& core,Budget& budget,StockBook& stock,ProcessS
     state.wakes.erase(Wake{p.care_deadline,p.id,p.generation,2});
     ++p.generation;++p.changes;
     state.wakes.emplace(Wake{p.due,p.id,p.generation});
+    auto& change=state.events.at(*consent);
+    change.checkpoint=checkpoint_id;change.completed=completion;change.due=p.due;
     p.care_units=progress->confirmed_ticks;p.care_checkpoint=checkpoint_id;p.care_completed=completion;
     return true;
 }

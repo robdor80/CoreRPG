@@ -110,6 +110,8 @@ struct ConsentRegistry {
     // Current right to the exact private receipt, independent of consent.
     virtual bool read_receipt(const ProcessCommand&,const Hash&)const noexcept{return false;}
     virtual const ProcessApproval* process(U,U)const noexcept{return nullptr;}
+    virtual const MembershipApproval* membership(U,U)const noexcept{return nullptr;}
+    virtual bool read_membership(const MembershipCommand&,const Hash&)const noexcept{return false;}
     virtual const CohortApproval* cohort(U,U)const noexcept{return nullptr;}
     virtual bool read_cohort(const CohortCommand&,const Hash&)const noexcept{return false;}
 };
@@ -166,7 +168,9 @@ class Stage {
     bool process_horizon(const Campaign&,const ProcessState&,U tick,U additional=0,U prospective=0)const;
     bool process_loss(Campaign&,Population&,Budget&,StockBook&,ProcessState&,U person,U control)const;
     bool process_due(Campaign&,Population&,Budget&,StockBook&,ProcessState&,U tick)const;
-    bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,const std::set<U>& targets)const;
+    bool process_expire(Campaign&,Budget&,StockBook&,ProcessState&,const std::set<U>& targets,Cancellation,U)const;
+    std::optional<U> process_event(Campaign&,ProcessState&,const Proposal&,ProcessVerb,U attempt,U process,
+        U generation,U cause,const ProcessCommand*,Cancellation why=Cancellation::none,U context=0)const;
     bool process_resolve(Campaign&,Population&,Budget&,StockBook&,ProcessState&,Process&,B trigger,U cause,U retire_person=0)const;
 
     Stage(std::unique_ptr<Campaign>,std::shared_ptr<const ClosedAuthority>,const bonds::Config&,Balance,Budget,StockBook,
@@ -199,7 +203,8 @@ public:
     const Timeline& process_timeline()const noexcept{return Root::inspect(*core_).timeline;}
 
     [[nodiscard]] AdmissionDecision assess(std::span<const Proposal>)const;
-    bool move(U person,U unit);
+    // Confirmed publication ordinal. W18 creates no agenda event or attempt.
+    [[nodiscard]] std::optional<U> move(const MembershipCommand&);
     bool reversible(const AgendaRequest&);
     bool fatal_source(const AgendaRequest&);
     bool fatal_control(U person);

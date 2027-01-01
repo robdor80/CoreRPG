@@ -347,7 +347,7 @@ std::optional<CohortReceipt> Stage::cohort(const CohortCommand& q){
         if(!read||i->second.first.command!=q)return {};
         return i->second.second;
     }
-    if(!fresh||cycle_.dedup.contains(identity)||!q.quantity||epoch_==infinite||process_pending()||
+    if(!fresh||!cycle_.available(identity,cat.dedup)||!q.quantity||epoch_==infinite||process_pending()||
        Root::inspect(*core_).vital_pending())return {};
     // Only the unreserved portion of a segment may be consumed. Future
     // identified admissions keep their local and global headroom.

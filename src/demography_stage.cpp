@@ -556,30 +556,57 @@ bool control_prefix(Campaign& c,U due,U id){
         pending->next.due==due&&pending->next.priority==AgendaClass::temporal_crossing;
 }
 }
-bool Stage::move(U person,U unit) {
+std::optional<U> Stage::move(const MembershipCommand& q) {
+    const auto& cat=authority_->catalog();
+    // Only the closed service with global scope can attest BOTH endpoints,
+    // including outside. No implicit migration grant for a unit-local actor.
+    if(!registry_||!(cat.features&8)||!q.principal||!q.serial||!q.person||q.from==q.to||
+       q.actor!=cat.source||q.person==cat.source)return {};
+    const auto key=std::pair{q.principal,q.serial};
+    const auto* grant=registry_->membership(q.principal,q.serial);
+    const bool read=registry_->read_membership(q,authority_->digest());
+    const bool fresh=grant&&grant->command==q&&grant->binding==authority_->digest()&&
+        grant->tick==now()&&grant->revision==revision()&&grant->epoch==epoch_;
+    if(!read&&!fresh)return {};
+    if(auto it=cycle_.membership_operations.find(key);it!=cycle_.membership_operations.end()){
+        if(!read)return {};
+        const auto row=cycle_.movements.find(it->second);
+        if(row==cycle_.movements.end()||row->second.ordinal!=it->second||
+           row->second.approval.command!=q||row->second.approval.binding!=authority_->digest())return {};
+        return it->second;
+    }
+    if(!fresh||!cycle_.available(key,cat.dedup)||
+       !permits(cat,q.principal,q.actor,q.authority,q.provenance,64,0,grant->type,false,false))return {};
+    const auto person=q.person,unit=q.to;
+    const auto* member=balance_.member(person);
+    if(!member||member->type!=grant->type||member->unit!=q.from)return {};
     // Private membership only. The physical exit remains prepaid even
     // outside; the accrued demographic D reserve follows current membership.
-    if(process_pending()||cycle_.total_pending||cycle_.affected.contains(person)||epoch_==infinite||Root::inspect(*core_).vital_pending())return false;
+    if(process_pending()||cycle_.total_pending||cycle_.affected.contains(person)||epoch_==infinite||Root::inspect(*core_).vital_pending())return {};
     try{
-        auto candidate=balance_;if(!candidate.move(person,unit))return false;
+        const auto proof=*grant;
+        auto candidate=balance_;if(!candidate.move(person,unit))return {};
         const auto s=sources_.find(person),h=controls_.find(person);
-        if(s==sources_.end()||h==controls_.end())return false;
+        if(s==sources_.end()||h==controls_.end())return {};
         auto control=h->second;control[Dim::deaths]=unit?1:0;
         auto total=sequential(s->second,control);auto budget=budget_;
-        if(!total||!budget.replace(holder(person),*total))return false;
+        if(!total||!budget.replace(holder(person),*total))return {};
         auto write=literal_cuts(1);write[Dim::work]=1;write[Dim::semantic]=1;
         write[Dim::entries]=unit?1:0;write[Dim::exits]=balance_.member(person)->unit?1:0;
         const Owner op{3,epoch_+1,person};
         if(!budget.reserve(op,write)||!budget.consume(op,write,{})||
-           !budget.recount(candidate.counts(0)->i,candidate.counts(0)->l))return false;
+           !budget.recount(candidate.counts(0)->i,candidate.counts(0)->l))return {};
         // W18 is itself a protected nonterminal publication, not just a
         // counter. Retain the exact pre-cut and both local and global balances.
         const auto& timeline=Root::inspect(*core_).timeline;
         ProcessState::Movement cut;
         cut.prefix=timeline.terminal_count();
-        const auto ordinal=cycle_.publication_ordinal(cut.prefix);if(!ordinal)return false;
+        const auto ordinal=cycle_.publication_ordinal(cut.prefix);if(!ordinal)return {};
         cut.ordinal=*ordinal;
         cut.frontier=timeline.snapshot().frontier;cut.previous_id=last();
+        if(proof.prefix!=cut.prefix||proof.previous_id!=cut.previous_id||proof.frontier!=cut.frontier||
+           proof.last_publication!=cut.ordinal-1)return {};
+        cut.approval=proof;
         cut.tick=now();cut.revision=revision();cut.person=person;
         cut.type=balance_.member(person)->type;cut.binding=authority_->digest();
         cut.from=balance_.member(person)->unit;cut.to=unit;
@@ -590,10 +617,12 @@ bool Stage::move(U person,U unit) {
         cut.held_before=budget_.held();cut.held_after=budget.held();
         cut.used_before=budget_.used();cut.used_after=budget.used();
         auto cycle=cycle_;
-        if(!cycle.movements.emplace(cut.ordinal,std::move(cut)).second)return false;
+        const auto* confirmed=registry_->membership(q.principal,q.serial);
+        if(!confirmed||*confirmed!=proof||!cycle.membership_operations.emplace(key,*ordinal).second)return {};
+        if(!cycle.movements.emplace(cut.ordinal,std::move(cut)).second)return {};
         ++cycle.nonterminal_publications;
-        balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;cycle_.swap(cycle);++epoch_;return true;
-    }catch(const std::bad_alloc&){return false;}catch(const std::length_error&){return false;}
+        balance_.swap_same_catalog(candidate);budget_.swap(budget);h->second=control;cycle_.swap(cycle);++epoch_;return ordinal;
+    }catch(const std::bad_alloc&){return {};}catch(const std::length_error&){return {};}
 }
 // Ordinary, reversible vital operations always buy their own source and
 // control. Neither the physical transfer nor the held H1 budget is borrowed.
