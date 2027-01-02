@@ -267,20 +267,19 @@ View anchors(View time,U count) {
 struct Plan {
     U photo{},index{},custody{},d{},f7{},inner{},save{},largest{};
 };
-Plan preflight(const Stage& s,const Usage& core,const Catalog& catalog,
+Plan preflight(const Budget& budget,const Usage& core,const Catalog& catalog,
+               U members,U segments,U groups,U live,U e,U reserved_streams,
                U catalog_bytes,U descriptor_bytes,const SealBounds& bounds) {
-    const auto& limit=s.budget().limit();
-    const auto& held=s.budget().held();
-    const auto& used=s.budget().used();
-    const U members=used[Dim::members],segments=s.balance().segments().size();
-    const U groups=s.balance().legacy().size(),live=s.balance().counts(0)->i;
+    const auto& limit=budget.limit();
+    const auto& held=budget.held();
+    const auto& used=budget.used();
     const U dev=(catalog.flags&8)?live:0;
     require(live<=members&&members<=256&&segments<=64&&groups<=64&&
             core.anchors<=3*dev&&catalog_bytes<=object_limit&&descriptor_bytes<=128&&
-            core.root_charge<=64*MiB&&core.reserved==0);
-    const auto timeline=s.process_timeline().snapshot();
-    require(timeline.agenda&&timeline.agenda->reserved_streams>=core.streams);
-    const U e=timeline.agenda->entry_bytes,slots=timeline.agenda->reserved_streams-core.streams;
+            core.root_charge<=64*MiB&&core.origins<=32*MiB&&core.reserved==0&&
+            !core.crossing_reserve&&used[Dim::members]==members&&used[Dim::identified]==live&&
+            admissible(used,held,{},limit)&&reserved_streams>=core.streams);
+    const U slots=reserved_streams-core.streams;
     require(e<=object_limit&&slots<=core.root_charge/16&&core.root_charge>=228+e+16*slots);
     Plan plan;
     plan.save=core.root_charge-228-e-16*slots;
@@ -294,7 +293,7 @@ Plan preflight(const Stage& s,const Usage& core,const Catalog& catalog,
     plan.index=4;
     for (auto role:roles) plan.index+=60+role.size();
     plan.custody=36+372+104+descriptor_bytes+plan.photo+80+4+plan.index+64+40+catalog_bytes;
-    plan.largest=std::max({plan.photo,plan.index+64,catalog_bytes});
+    plan.largest=std::max({plan.photo,plan.index+64,catalog_bytes,U{372},U{104},descriptor_bytes,U{80},U{40},U{4}});
     // Each holder is checked separately during projection. Cap the sum
     // independently, including Proof slots and Direct IDs, before trie construction.
     require(held[Dim::agenda]==273*live&&held[Dim::extension]==638*live&&
@@ -316,6 +315,11 @@ Plan preflight(const Stage& s,const Usage& core,const Catalog& catalog,
     fits_total(std::min({archive_limit,limit[Dim::generation],bounds.archive}),
                {plan.inner,f,q,held[Dim::agenda]});
     return plan;
+}
+bool same_core(const Usage& a,const Usage& b) {
+    return a.root_charge==b.root_charge&&a.origins==b.origins&&a.anchors==b.anchors&&
+           a.streams==b.streams&&a.agenda_charge==b.agenda_charge&&a.reserved==b.reserved&&
+           a.crossing_reserve==b.crossing_reserve;
 }
 } // namespace
 
@@ -361,12 +365,20 @@ SealCodec::Draft SealCodec::project(const Stage& s,const CheckpointProvider& pro
     const auto binding=manifest_binding(c,a.manifest());
     require(catalog&&binding);
     require(used[Dim::members]==a.initial_members_.size()&&s.processes()==ProcessState{});
-    const auto plan=preflight(s,usage,c,catalog->size(),descriptor.size(),provider.bounds());
+    const auto snapshot=s.process_timeline().snapshot();
+    require(bool(snapshot.agenda));
+    const auto plan=preflight(s.budget(),usage,c,used[Dim::members],s.balance().segments().size(),
+        s.balance().legacy().size(),s.balance().counts(0)->i,snapshot.agenda->entry_bytes,
+        snapshot.agenda->reserved_streams,catalog->size(),descriptor.size(),provider.bounds());
     const auto cat_hash=sha256(*catalog);
     Bytes legacy;
     const auto cert=Root::checkpoint(*s.core_,legacy);
     require(cert&&cert->authority==s.authority_&&cert->direct_origins.empty()&&
-            legacy.size()<=s.config_.limits.max_bytes);
+            legacy.size()<=s.config_.limits.max_bytes&&cert->checkpoint);
+    const auto* profile=provider.initial_profile(native,*cert->checkpoint,a.digest());
+    require(profile&&profile->budget==s.budget()&&fits(profile->budget.limit(),profile->cap)&&
+            same_core(profile->core,usage)&&profile->entry_bytes==snapshot.agenda->entry_bytes&&
+            profile->reserved_streams==snapshot.agenda->reserved_streams);
     Projection p;
     Counters counters;
     Budget owners(limit,used);
@@ -531,7 +543,8 @@ std::optional<SealedImage> SealCodec::finish(const Stage& s,const CheckpointProv
     } catch (...) { return {}; }
 }
 std::unique_ptr<Stage> SealCodec::restore(const SealedImage& input,const SealContext& ctx,
-                                          const CheckpointProvider& provider) {
+                                          const CheckpointProvider& provider,RestoreTrace* trace) {
+    if (trace) *trace={};
     try {
         const auto& cfg=ctx.config;
         const auto native=cfg.lineage;
@@ -543,6 +556,8 @@ std::unique_ptr<Stage> SealCodec::restore(const SealedImage& input,const SealCon
                 ctx.authority->available(native)&&ctx.authority->generation()==1);
         const auto& a=*ctx.authority;
         const auto& c=a.catalog();
+        const auto* profile=provider.initial_profile(native,*cert->checkpoint,a.digest());
+        require(profile&&ctx.cap==profile->cap&&fits(profile->budget.limit(),profile->cap));
         const auto bounds=provider.bounds();
         const auto limit=std::min({ctx.cap[Dim::canonical],c.canonical,object_limit,bounds.object});
         const auto max_q=std::min({ctx.cap[Dim::custody],c.custody,object_limit,bounds.custody});
@@ -613,14 +628,24 @@ std::unique_ptr<Stage> SealCodec::restore(const SealedImage& input,const SealCon
         const auto n=static_cast<U>(std::ranges::count_if(a.initial_members_,[&](const Member& m) {
             return c.type(m.type)->cls==2;
         }));
-        require(dev==bool(n));
+        require(dev==bool(n)&&n==(dev?live:0));
+        // Trusted, independently pinned context gives all costs before even
+        // allocating inverse TIME/DVP buffers. Check the incoming dimensions
+        // against the same physical plan used for writing, including H1.
+        const auto plan=preflight(profile->budget,profile->core,c,members,segments,
+            a.initial_legacy_.size(),live,profile->entry_bytes,profile->reserved_streams,
+            input.catalog.size(),descriptor.size(),bounds);
+        require(size==plan.inner&&input.image.size()==plan.inner+plan.d+plan.f7&&
+                q==plan.custody&&parts[3].size()==plan.photo&&index.size()==plan.index);
         const std::array<U,10> counts{0,2,members,segments+a.initial_legacy_.size(),0,0,0,n,0,2+2*segments};
         const auto bind=dev?development::binding(a.profiles()):Bytes{};
-        Out wrapper;
-        if (dev) wrapper.text("CRPGDVP1").u(size).w(bind.size()).w(n).w(0).w(0).raw(bind);
+        // Retain a bounded view of the DEV section; do not build the inverse
+        // checkpoint until the authentic layout, photo and counts are checked.
+        View dev_section;
         for (Q tag=1;tag<=9;++tag) {
             require(file.get(2)==tag&&file.get(2)==(tag==5||tag==9?2U:1U)&&file.w()==counts[tag]);
             In section{file.take(file.u())};
+            if (tag==7) dev_section=section.left;
             for (U i=0;i<counts[tag];++i) {
                 const auto row=section.record(limit);
                 switch (tag) {
@@ -629,7 +654,6 @@ std::unique_ptr<Stage> SealCodec::restore(const SealedImage& input,const SealCon
                 case 3: require(i<segments?(row.size()==42&&row[0]==1):(row.size()==73&&row[0]==2)); break;
                 case 7:
                     require(row.size()==89&&row[0]==1);
-                    wrapper.raw(row.subspan(1));
                     break;
                 case 9:
                     if (!i) require(row.size()==249&&row[0]==1);
@@ -647,35 +671,46 @@ std::unique_ptr<Stage> SealCodec::restore(const SealedImage& input,const SealCon
         const auto port=U(cfg.independent_vital);
         require(inner.size()>=228);
         const auto count=In{inner.subspan(220)}.w();
-        require(count<=3*n&&In{inner.subspan(24)}.u()<=std::min(bounds.save,ctx.cap[Dim::typed_bytes]));
+        require(count==profile->core.anchors&&count<=3*n&&In{inner.subspan(24)}.u()==plan.save);
         require(size<=bounds.root&&input.image.size()-size<=bounds.envelope);
         (void)anchors(inner,count);
         validate_photo(parts[3],2+3*members+3*segments+a.initial_legacy_.size()+n+19*live+count);
         require(bool(cert->development_checkpoint)==dev&&bool(cert->development_admission)==dev);
-        const U extra=dev?wrapper.data.size()+4:0;
-        require(extra<=cfg.limits.max_bytes-size);
+        const U extra=dev?36+bind.size()+88*n:0;
+        require(extra<=cfg.limits.max_bytes-size&&
+                profile->core.agenda_charge==136*count+extra+273*live&&
+                profile->budget.used()[Dim::agenda]==136*count+std::max(extra,plan.f7));
+        if (trace) ++trace->legacy_image;
         // Only after envelope, policy, trust, dispatch, and inner checks.
         // Project the known layout privately. No public historical fallback.
         auto core_image=retag(inner,23+port,19+port+2*U(dev));
         if (dev) {
+            Out wrapper;
+            wrapper.text("CRPGDVP1").u(size).w(bind.size()).w(n).w(0).w(0).raw(bind);
+            In records{dev_section};
+            for (U i=0;i<n;++i) wrapper.raw(records.record(89).subspan(1));
+            records.end();
             wrapper.raw(core_image).crc();
             core_image.swap(wrapper.data);
         }
         // Require an exact, independently issued P01/P02 checkpoint before
         // asking the private adapter to rebuild its legacy portion.
         require(HistoryPersistence::hash(core_image)==*cert->checkpoint);
+        if (trace) ++trace->root;
         auto core=std::make_unique<Campaign>();
         require(Root::restore_bonds(*core,core_image,cfg,cert)==CampaignArchiveStatus::success);
         const auto usage=core->usage();
-        require(usage.agenda_charge>=273*live);
+        require(same_core(profile->core,usage)&&usage.agenda_charge>=273*live);
         Vector used;
         used[Dim::agenda]=usage.agenda_charge-273*live;
+        if (trace) ++trace->stage;
         auto candidate=Stage::open(std::move(core),ctx.authority,cfg,a.initial_members_,ctx.cap,used,
                                    64,ctx.registry,a.initial_segments_,a.initial_legacy_);
-        require(candidate&&candidate->revision()==revision);
+        require(candidate&&candidate->revision()==revision&&candidate->budget()==profile->budget);
         auto draft=project(*candidate,provider);
         require(draft.attach(signature)==input&&provider.registry_id(native)==lineage&&
                 provider.current(native,pointer));
+        if (trace) ++trace->result;
         return candidate;
     } catch (...) { return {}; }
 }

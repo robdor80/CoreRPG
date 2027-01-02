@@ -26,6 +26,20 @@ struct Provider final:CheckpointProvider {
     Lineage native{};
     Buffer desc;
     SealBounds ceiling;
+    Hash checkpoint{}, authority{};
+    std::optional<SealProfile> profile;
+    const SealProfile* initial_profile(Lineage l,const Hash& c,const Hash& a) const noexcept override {
+        return l==native&&c==checkpoint&&a==authority&&profile?&*profile:nullptr;
+    }
+    void pin(const SealContext& ctx,const Stage& independent) {
+        native=ctx.config.lineage;
+        checkpoint=*ctx.certificate->checkpoint;
+        authority=ctx.authority->digest();
+        const auto snapshot=independent.process_timeline().snapshot();
+        check(bool(snapshot.agenda));
+        profile.emplace(SealProfile{ctx.cap,independent.budget(),ProcessProbe::usage(independent),
+            snapshot.agenda->entry_bytes,snapshot.agenda->reserved_streams});
+    }
     SealBounds bounds() const noexcept override {return ceiling;}
     bool revoked=false;
     mutable bool change_pointer=false;
@@ -133,11 +147,63 @@ Buffer exercise(Stage& original,Stage* replay,Registry& reg,const Provider& prov
     check(original.balance().counts(0)->d==2);
     return trace;
 }
+constexpr std::array fields{&SealBounds::save,&SealBounds::agenda,&SealBounds::extension,
+    &SealBounds::envelope,&SealBounds::custody,&SealBounds::origins,&SealBounds::root,
+    &SealBounds::archive,&SealBounds::object};
+#ifdef CORERPG_REV08_PARENT
+constexpr bool parent_probe=true;
+#else
+constexpr bool parent_probe=false;
+#endif
+void report(RestoreTrace trace) {
+    std::cout<<" "<<trace.legacy_image<<" "<<trace.root<<" "<<trace.stage<<" "<<trace.result;
+}
+// Exact and -1 for each of the nine independent physical dimensions.
+// The trace counts actual entries into inverse buffer construction, Core
+// creation/restore, Stage::open (which clones), and returning the result.
+void fence(const SealedImage& data,const SealContext& ctx,Provider& provider,const Stage& reference) {
+    const Image before(reference);
+    RestoreTrace exact;
+    const auto yes=SealCodec::restore(data,ctx,provider,&exact);
+    check(yes&&exact==RestoreTrace{1,1,1,1});
+    before.verify(*yes,false);
+    std::array<RestoreTrace,fields.size()> rejects{};
+    for (std::size_t i=0;i<fields.size();++i) {
+        --(provider.ceiling.*fields[i]);
+        check(!SealCodec::restore(data,ctx,provider,&rejects[i]));
+        ++(provider.ceiling.*fields[i]);
+        if (!parent_probe) check(rejects[i]==RestoreTrace{});
+        else if (i==2||i==7) check(rejects[i]==RestoreTrace{1,1,1,0});
+        before.verify(reference);
+    }
+    std::cout<<"FENCE";report(exact);
+    for (auto trace:rejects) report(trace);
+    std::cout<<std::endl;
+}
+void logical(const SealedImage& data,const SealContext& ctx,Provider& provider,const Stage& reference) {
+    if (!(ctx.authority->catalog().flags&4)) return;
+    const auto cap=reference.budget().limit()[Dim::processes];
+    check(cap>1);
+    const Image before(reference);
+    std::array<RestoreTrace,2> hits{};
+    for (unsigned i=0;i<2;++i) {
+        auto wrong=ctx;
+        wrong.cap[Dim::processes]=i?cap-1:0;
+        auto out=SealCodec::restore(data,wrong,provider,&hits[i]);
+        if (parent_probe) {
+            check(out&&out->budget().limit()[Dim::processes]==wrong.cap[Dim::processes]&&
+                  out->budget()!=reference.budget()&&hits[i]==RestoreTrace{1,1,1,1});
+        } else check(!out&&hits[i]==RestoreTrace{});
+        before.verify(reference);
+    }
+    std::cout<<"LOGICAL";for (auto trace:hits) report(trace);
+    std::cout<<std::endl;
+}
 // Additional private profile: 160 lives, 480 anchors, one technical
 // service and a single legitimate observer. The split falls inside tag 11.
-void pages(Stage& stage,const SealContext& ctx) {
+void pages(Stage& stage,const SealContext& ctx,const Stage& independent) {
     Provider provider;
-    provider.native=ctx.config.lineage;
+    provider.pin(ctx,independent);
     provider.desc=read();
     provider.ceiling={64*MiB,16*MiB,16*MiB,16*MiB,16*MiB,32*MiB,64*MiB,128*MiB,16*MiB};
     const auto preimage=SealCodec::message(stage,provider);
@@ -155,6 +221,8 @@ void pages(Stage& stage,const SealContext& ctx) {
         before.verify(stage);
         std::cout<<"REJECT"<<std::endl;
     }
+    for (auto field:fields) check(bool(std::cin>>(provider.ceiling.*field))&&provider.ceiling.*field>0);
+    fence(*saved,ctx,provider,stage);
     auto restored=SealCodec::restore(*saved,ctx,provider);
     check(bool(restored));
     before.verify(*restored,false);
@@ -184,15 +252,13 @@ void pages(Stage& stage,const SealContext& ctx) {
     before.verify(*restored,false);
     std::cout<<"PAGES"<<std::endl;
 }
-void run(Stage& stage,const SealContext& ctx,Registry& registry,bool writing) {
+void run(Stage& stage,const SealContext& ctx,Registry& registry,bool writing,const Stage& independent,
+         const Stage* altered_limit,const Stage* altered_used) {
     const auto flags=ctx.authority->catalog().flags;
     Provider provider;
-    provider.native=ctx.config.lineage;
+    provider.pin(ctx,independent);
     std::cout<<"PROFILE "<<flags<<std::endl;
     provider.desc=read();
-    constexpr std::array fields{&SealBounds::save,&SealBounds::agenda,&SealBounds::extension,
-        &SealBounds::envelope,&SealBounds::custody,&SealBounds::origins,&SealBounds::root,
-        &SealBounds::archive,&SealBounds::object};
     for (auto field:fields) check(bool(std::cin>>(provider.ceiling.*field))&&provider.ceiling.*field>0);
     const Image before(stage);
     if (writing) {
@@ -203,6 +269,15 @@ void run(Stage& stage,const SealContext& ctx,Registry& registry,bool writing) {
         }
         const auto preimage=SealCodec::message(stage,provider);
         check(bool(preimage));
+        if (flags&4) {
+            check(altered_limit&&altered_used&&altered_limit->budget()!=stage.budget()&&
+                  altered_used->budget().used()!=stage.budget().used());
+            const auto limited=SealCodec::message(*altered_limit,provider);
+            const auto inflated=SealCodec::message(*altered_used,provider);
+            if (parent_probe) check(limited==preimage&&inflated==preimage);
+            else check(!limited&&!inflated);
+            std::cout<<"WRITER "<<bool(limited)<<" "<<bool(inflated)<<std::endl;
+        }
         std::cout<<"SIGN";print(*preimage);std::cout<<std::endl;
         auto signature=read();
         auto saved=SealCodec::finish(stage,provider,signature);
@@ -227,11 +302,8 @@ void run(Stage& stage,const SealContext& ctx,Registry& registry,bool writing) {
             continue;
         }
         check(action=="GOOD"&&loaded);
-        for (auto field:fields) {
-            --(provider.ceiling.*field);
-            check(!SealCodec::restore(data,ctx,provider));
-            ++(provider.ceiling.*field);
-        }
+        fence(data,ctx,provider,stage);
+        logical(data,ctx,provider,stage);
         provider.change_pointer=true;
         check(!SealCodec::restore(data,ctx,provider)&&provider.reads==2);
         provider.change_pointer=false;

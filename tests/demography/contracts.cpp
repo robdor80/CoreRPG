@@ -1659,11 +1659,26 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     check(bool(stage));
     if(seed_flags){
         if(!checkpoint_mode.empty()){
+            // Independently restore the certified initial Core and derive the full
+            // trusted profile from the fixture's original context, not the DMP.
+            auto independent=Stage::open(rebuild(),authority,settings,rows,cap,used,64,registry,initial_segments,initial_legacy);
+            check(bool(independent));
+            Image(*stage).verify(*independent,false);
             if(checkpoint_mode=="checkpoint-pages"){
-                checkpoint_cases::pages(*stage,{settings,authority,cert,registry,cap});
+                checkpoint_cases::pages(*stage,{settings,authority,cert,registry,cap},*independent);
                 return;
             }
-            checkpoint_cases::run(*stage,{settings,authority,cert,registry,cap},*registry,checkpoint_mode=="checkpoint-write");
+            std::unique_ptr<Stage> altered_limit,altered_used;
+            if((c.flags&4)&&checkpoint_mode=="checkpoint-write"){
+                auto wrong_cap=cap;
+                wrong_cap[Dim::processes]=stage->budget().limit()[Dim::processes]-1;
+                altered_limit=Stage::open(rebuild(),authority,settings,rows,wrong_cap,used,64,registry,initial_segments,initial_legacy);
+                auto wrong_used=used;
+                wrong_used[Dim::processes]=1;
+                altered_used=Stage::open(rebuild(),authority,settings,rows,cap,wrong_used,64,registry,initial_segments,initial_legacy);
+            }
+            checkpoint_cases::run(*stage,{settings,authority,cert,registry,cap},*registry,
+                                  checkpoint_mode=="checkpoint-write",*independent,altered_limit.get(),altered_used.get());
             return;
         }
         if(writers){

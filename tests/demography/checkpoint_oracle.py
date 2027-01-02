@@ -89,7 +89,32 @@ def variants(saved):
     yield "direct", (image, ref.seal(header,policy,desc,photo,bundle,cat,ref.direct_wire([1])),cat)
 
 
-def run(exe, folder, writing, golden, pages=False):
+def check_fence(results, label, parent):
+    groups = ["".join(results[i:i+4]) for i in range(0,len(results),4)]
+    expected = ["1111"] + (["0000"]+["1110"]*7+["0000"] if parent else ["0000"]*9)
+    fail_unless(groups==expected, ("physical", label, groups, expected))
+    print(label, "physical", *groups, file=sys.stderr)
+
+
+def page_bounds(image, trust, cat):
+    # Independent byte counts from the authenticated objects and this closed
+    # fixture: 160 living subjects, 480 anchors, no legacy origins/streams,
+    # 262144 entry bytes, 4096 reserved streams, literal H1 rights.
+    n, anchors = 160, 480
+    size = ref.u(image,16,8)
+    inner = image[-4-size:-4]
+    save = ref.u(inner,24,8)
+    f7 = 93*n
+    d = len(image)-size-f7+638*n
+    q = len(trust)+len(cat)+530*n
+    agenda = 136*anchors+f7+273*n
+    root = save+228+262144+16*4096
+    archive = len(image)+len(trust)+len(cat)+(638+530+273)*n
+    largest = max(map(len,ref.records(trust,8)+[cat]))
+    return save,agenda,d,d+f7,q,d+q,root+d+q,archive,largest
+
+
+def run(exe, folder, writing, golden, pages=False, parent=False):
     mode = "checkpoint-write" if writing else "checkpoint-read"
     if pages:
         mode = "checkpoint-pages"
@@ -138,6 +163,8 @@ def run(exe, folder, writing, golden, pages=False):
                 reply(corrupted)
                 receive("REJECT")
             current = original
+            reply(*page_bounds(image,trust,cat))
+            check_fence(receive("FENCE"),"PAGES",parent)
             receive("PAGES")
             print("160 living / 480 anchors / 4096+69 rows / four authenticated rejections / C1 rotation PASS")
             print("DMP",len(image),"Q",len(trust)+len(cat),"SHA256",ref.h(image).hex())
@@ -153,7 +180,12 @@ def run(exe, folder, writing, golden, pages=False):
                     ("T","A_R","D_star","F_star","Q_star","OR_star","G","archive_star")), largest)
                 files = [folder / ("%02d.%s" % (i+1, ext)) for ext in ("dmp","dct","cat","pointer")]
                 trace_file = folder / ("%02d.trace" % (i+1))
+                label = "DMP%02d" % (i+1)
                 if writing:
+                    if flags&4:
+                        results=receive("WRITER")
+                        fail_unless(results==(["1","1"] if parent else ["0","0"]), ("writer",label,results))
+                        print(label,"writer",*results,file=sys.stderr)
                     trace_file.write_bytes(bytes.fromhex(receive("TRACE")[0]))
                     saved = tuple(map(bytes.fromhex, receive("WRITE")))
                     fail_unless(ref.vec(saved) == golden[i], ("golden mismatch", flags))
@@ -176,6 +208,11 @@ def run(exe, folder, writing, golden, pages=False):
                     receive("REJECT")
                 case, current = "valid", original
                 reply("GOOD", *saved)
+                check_fence(receive("FENCE"),label,parent)
+                if flags&4:
+                    results=receive("LOGICAL")
+                    fail_unless(results==(["1","1","1","1"]*2 if parent else ["0"]*8), ("logical",label,results))
+                    print(label,"logical", "".join(results[:4]),"".join(results[4:]),file=sys.stderr)
                 trace = bytes.fromhex(receive("TRACE")[0])
                 fail_unless(trace and trace == trace_file.read_bytes(), ("cross-process replay", flags))
                 actual = receive("PASS")
@@ -187,8 +224,11 @@ def run(exe, folder, writing, golden, pages=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[2:] == ["--pages"]:
-        run(sys.argv[1],None,False,None,True)
+    options=set(sys.argv[2:])
+    fail_unless(options <= {"--pages","--parent"}, "unknown options")
+    parent="--parent" in options
+    if "--pages" in options:
+        run(sys.argv[1],None,False,None,True,parent)
         sys.exit(0)
     frozen = (Path(__file__).parent / "dmp_seed_golden.txt").read_text("ascii").splitlines()
     fail_unless(len(frozen)==16, "golden count")
@@ -199,5 +239,5 @@ if __name__ == "__main__":
     vectors = [zlib.decompress(base64.b64decode(line, validate=True)) for line in frozen]
     print("case,flags,DMP_bytes,Q_bytes,rejected,sha256,trace_sha256,seal_restore_resave_continuation")
     with tempfile.TemporaryDirectory() as temp:
-        run(sys.argv[1], Path(temp), True, vectors)
-        run(sys.argv[1], Path(temp), False, vectors)
+        run(sys.argv[1], Path(temp), True, vectors, parent=parent)
+        run(sys.argv[1], Path(temp), False, vectors, parent=parent)
