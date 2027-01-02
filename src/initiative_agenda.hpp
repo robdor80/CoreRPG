@@ -34,6 +34,27 @@ struct PayloadAccess {
             &marker, Deleter{new Extension{std::move(act), {bytes.begin(), bytes.end()}}}}};
     }
 
+    // In-memory-only candidate receipt. No historical wire tag is assigned.
+    // The marker is distinct from every I6 and logistics payload.
+    struct DemographyCut {
+        std::uint8_t kind{};
+        U process{}, generation{}, cause{};
+        bool operator==(const DemographyCut&)const=default;
+    };
+    struct DemographyDeleter {
+        const DemographyCut* value;
+        void operator()(const logistics::Act*) const noexcept { delete value; }
+    };
+    static logistics::Payload make_demography(DemographyCut cut) {
+        static const auto marker = empty_logistics_act();
+        return logistics::Payload{std::shared_ptr<const logistics::Act>{
+            &marker, DemographyDeleter{new DemographyCut{cut}}}};
+    }
+    static const DemographyCut* demography(const logistics::Payload& payload) noexcept {
+        const auto* owned = std::get_deleter<DemographyDeleter>(payload.data);
+        return owned ? owned->value : nullptr;
+    }
+
     static logistics::Payload copy_logistics(const logistics::Act& act) {
         return logistics::Payload{std::make_shared<const logistics::Act>(act)};
     }
@@ -50,9 +71,14 @@ inline const PayloadAccess::Extension* extension(const AgendaRequest& request) n
     return payload ? PayloadAccess::get(*payload) : nullptr;
 }
 
+inline const PayloadAccess::DemographyCut* demography_cut(const AgendaRequest& request) noexcept {
+    const auto* payload = std::get_if<logistics::Payload>(&request.payload);
+    return payload ? PayloadAccess::demography(*payload) : nullptr;
+}
+
 inline const logistics::Payload* logistics_payload(const AgendaRequest& request) noexcept {
     const auto* payload = std::get_if<logistics::Payload>(&request.payload);
-    return payload && !PayloadAccess::get(*payload) ? payload : nullptr;
+    return payload && !PayloadAccess::get(*payload) && !PayloadAccess::demography(*payload) ? payload : nullptr;
 }
 
 inline const AgendaRecord* replenishment_for(const Timeline& timeline, const AgendaRequest& request) noexcept {

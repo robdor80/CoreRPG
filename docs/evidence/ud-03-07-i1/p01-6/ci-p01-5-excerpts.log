@@ -1,0 +1,299 @@
+# Run 52570456329; job 162660873549; Core-only Release / Windows MSVC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:16:10.2097480Z         Start 788: Time19.LifecycleFences
+2026-12-29T17:16:10.2246058Z 788/805 Test #788: Time19.LifecycleFences ..................................................................................   Passed    0.01 sec
+2026-12-29T17:16:10.2250841Z         Start 789: Time19.CoreVitalSource
+2026-12-29T17:16:10.3378830Z 789/805 Test #789: Time19.CoreVitalSource ..................................................................................   Passed    0.11 sec
+2026-12-29T17:16:10.3383482Z         Start 790: Time20.IndependentVitalRecovery
+2026-12-29T17:16:10.3485893Z 790/805 Test #790: Time20.IndependentVitalRecovery .........................................................................   Passed    0.01 sec
+2026-12-29T17:16:11.7680098Z         Start 798: Time19Process.write
+2026-12-29T17:16:12.2317984Z 798/805 Test #798: Time19Process.write .....................................................................................   Passed    0.46 sec
+2026-12-29T17:16:12.2322608Z         Start 799: Time19Process.read
+2026-12-29T17:16:13.0934747Z 799/805 Test #799: Time19Process.read ......................................................................................   Passed    0.86 sec
+2026-12-29T17:16:13.0939034Z         Start 800: Time19AuthorityProcess.history_write
+2026-12-29T17:16:13.1124674Z 800/805 Test #800: Time19AuthorityProcess.history_write ....................................................................   Passed    0.02 sec
+2026-12-29T17:16:13.1128443Z         Start 801: Time19AuthorityProcess.history_read
+2026-12-29T17:16:13.1250344Z 801/805 Test #801: Time19AuthorityProcess.history_read .....................................................................   Passed    0.01 sec
+2026-12-29T17:16:13.1254332Z         Start 802: Time19AuthorityProcess.revocation_write
+2026-12-29T17:16:13.1365923Z 802/805 Test #802: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.01 sec
+2026-12-29T17:16:13.1369766Z         Start 803: Time19AuthorityProcess.revocation_read
+2026-12-29T17:16:13.1467797Z 803/805 Test #803: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.01 sec
+2026-12-29T17:16:13.1471435Z         Start 804: Time19.CoreVitalOracle
+2026-12-29T17:16:14.4020065Z 804/805 Test #804: Time19.CoreVitalOracle ..................................................................................   Passed    1.25 sec
+2026-12-29T17:16:16.2651235Z 100% tests passed out of 805
+2026-12-29T17:16:16.2652104Z Total Test time (real) =  18.17 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570456329; job 162660873648; Windows / MSVC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:14:30.3333222Z         Start 909: Time19.LifecycleFences
+2026-12-29T17:14:30.3637007Z 909/926 Test #909: Time19.LifecycleFences ..........................................................................................................................   Passed    0.03 sec
+2026-12-29T17:14:30.3640178Z         Start 910: Time19.CoreVitalSource
+2026-12-29T17:14:30.9500623Z 910/926 Test #910: Time19.CoreVitalSource ..........................................................................................................................   Passed    0.59 sec
+2026-12-29T17:14:30.9503770Z         Start 911: Time20.IndependentVitalRecovery
+2026-12-29T17:14:30.9750958Z 911/926 Test #911: Time20.IndependentVitalRecovery .................................................................................................................   Passed    0.02 sec
+2026-12-29T17:14:44.2356045Z         Start 919: Time19Process.write
+2026-12-29T17:14:45.9182569Z 919/926 Test #919: Time19Process.write .............................................................................................................................   Passed    1.68 sec
+2026-12-29T17:14:45.9185695Z         Start 920: Time19Process.read
+2026-12-29T17:14:51.6994207Z 920/926 Test #920: Time19Process.read ..............................................................................................................................   Passed    5.78 sec
+2026-12-29T17:14:51.6998779Z         Start 921: Time19AuthorityProcess.history_write
+2026-12-29T17:14:51.7629231Z 921/926 Test #921: Time19AuthorityProcess.history_write ............................................................................................................   Passed    0.06 sec
+2026-12-29T17:14:51.7632597Z         Start 922: Time19AuthorityProcess.history_read
+2026-12-29T17:14:51.7997427Z 922/926 Test #922: Time19AuthorityProcess.history_read .............................................................................................................   Passed    0.04 sec
+2026-12-29T17:14:51.8000713Z         Start 923: Time19AuthorityProcess.revocation_write
+2026-12-29T17:14:51.8253528Z 923/926 Test #923: Time19AuthorityProcess.revocation_write .........................................................................................................   Passed    0.02 sec
+2026-12-29T17:14:51.8256527Z         Start 924: Time19AuthorityProcess.revocation_read
+2026-12-29T17:14:51.8487291Z 924/926 Test #924: Time19AuthorityProcess.revocation_read ..........................................................................................................   Passed    0.02 sec
+2026-12-29T17:14:51.8490232Z         Start 925: Time19.CoreVitalOracle
+2026-12-29T17:14:52.5618658Z 925/926 Test #925: Time19.CoreVitalOracle ..........................................................................................................................   Passed    0.71 sec
+2026-12-29T17:14:53.8877704Z 100% tests passed out of 926
+2026-12-29T17:14:53.8878324Z Total Test time (real) =  63.65 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570470003; job 162660919276; Windows / MSVC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:16:42.0085164Z         Start 909: Time19.LifecycleFences
+2026-12-29T17:16:42.0487195Z 909/926 Test #909: Time19.LifecycleFences ..........................................................................................................................   Passed    0.04 sec
+2026-12-29T17:16:42.0491215Z         Start 910: Time19.CoreVitalSource
+2026-12-29T17:16:42.8559426Z 910/926 Test #910: Time19.CoreVitalSource ..........................................................................................................................   Passed    0.81 sec
+2026-12-29T17:16:42.8563650Z         Start 911: Time20.IndependentVitalRecovery
+2026-12-29T17:16:42.8870076Z 911/926 Test #911: Time20.IndependentVitalRecovery .................................................................................................................   Passed    0.03 sec
+2026-12-29T17:17:01.6366176Z         Start 919: Time19Process.write
+2026-12-29T17:17:03.8387211Z 919/926 Test #919: Time19Process.write .............................................................................................................................   Passed    2.20 sec
+2026-12-29T17:17:03.8391246Z         Start 920: Time19Process.read
+2026-12-29T17:17:11.7251580Z 920/926 Test #920: Time19Process.read ..............................................................................................................................   Passed    7.89 sec
+2026-12-29T17:17:11.7256456Z         Start 921: Time19AuthorityProcess.history_write
+2026-12-29T17:17:11.8141199Z 921/926 Test #921: Time19AuthorityProcess.history_write ............................................................................................................   Passed    0.09 sec
+2026-12-29T17:17:11.8145556Z         Start 922: Time19AuthorityProcess.history_read
+2026-12-29T17:17:11.8620740Z 922/926 Test #922: Time19AuthorityProcess.history_read .............................................................................................................   Passed    0.05 sec
+2026-12-29T17:17:11.8625421Z         Start 923: Time19AuthorityProcess.revocation_write
+2026-12-29T17:17:11.8951649Z 923/926 Test #923: Time19AuthorityProcess.revocation_write .........................................................................................................   Passed    0.03 sec
+2026-12-29T17:17:11.8955627Z         Start 924: Time19AuthorityProcess.revocation_read
+2026-12-29T17:17:11.9244533Z 924/926 Test #924: Time19AuthorityProcess.revocation_read ..........................................................................................................   Passed    0.03 sec
+2026-12-29T17:17:11.9248331Z         Start 925: Time19.CoreVitalOracle
+2026-12-29T17:17:12.7693302Z 925/926 Test #925: Time19.CoreVitalOracle ..........................................................................................................................   Passed    0.84 sec
+2026-12-29T17:17:14.4427652Z 100% tests passed out of 926
+2026-12-29T17:17:14.4428110Z Total Test time (real) =  83.15 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570470003; job 162660919481; Core-only Release / Windows MSVC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:14:53.4394828Z         Start 788: Time19.LifecycleFences
+2026-12-29T17:14:53.4554838Z 788/805 Test #788: Time19.LifecycleFences ..................................................................................   Passed    0.02 sec
+2026-12-29T17:14:53.4558365Z         Start 789: Time19.CoreVitalSource
+2026-12-29T17:14:53.5650507Z 789/805 Test #789: Time19.CoreVitalSource ..................................................................................   Passed    0.11 sec
+2026-12-29T17:14:53.5654030Z         Start 790: Time20.IndependentVitalRecovery
+2026-12-29T17:14:53.5757186Z 790/805 Test #790: Time20.IndependentVitalRecovery .........................................................................   Passed    0.01 sec
+2026-12-29T17:14:54.8518776Z         Start 798: Time19Process.write
+2026-12-29T17:14:55.2693702Z 798/805 Test #798: Time19Process.write .....................................................................................   Passed    0.42 sec
+2026-12-29T17:14:55.2697622Z         Start 799: Time19Process.read
+2026-12-29T17:14:56.0803135Z 799/805 Test #799: Time19Process.read ......................................................................................   Passed    0.81 sec
+2026-12-29T17:14:56.0807376Z         Start 800: Time19AuthorityProcess.history_write
+2026-12-29T17:14:56.0985650Z 800/805 Test #800: Time19AuthorityProcess.history_write ....................................................................   Passed    0.02 sec
+2026-12-29T17:14:56.0989073Z         Start 801: Time19AuthorityProcess.history_read
+2026-12-29T17:14:56.1106145Z 801/805 Test #801: Time19AuthorityProcess.history_read .....................................................................   Passed    0.01 sec
+2026-12-29T17:14:56.1109625Z         Start 802: Time19AuthorityProcess.revocation_write
+2026-12-29T17:14:56.1213267Z 802/805 Test #802: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.01 sec
+2026-12-29T17:14:56.1216834Z         Start 803: Time19AuthorityProcess.revocation_read
+2026-12-29T17:14:56.1311087Z 803/805 Test #803: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.01 sec
+2026-12-29T17:14:56.1314436Z         Start 804: Time19.CoreVitalOracle
+2026-12-29T17:14:57.2484963Z 804/805 Test #804: Time19.CoreVitalOracle ..................................................................................   Passed    1.12 sec
+2026-12-29T17:14:58.8829528Z 100% tests passed out of 805
+2026-12-29T17:14:58.8830009Z Total Test time (real) =  16.64 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570456329; job 162660873026; Linux / GCC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:12:46.6278942Z         Start 909: Time19.LifecycleFences
+2026-12-29T17:12:46.6410112Z 909/926 Test #909: Time19.LifecycleFences ..........................................................................................................................   Passed    0.01 sec
+2026-12-29T17:12:46.6411038Z         Start 910: Time19.CoreVitalSource
+2026-12-29T17:12:47.0188041Z 910/926 Test #910: Time19.CoreVitalSource ..........................................................................................................................   Passed    0.38 sec
+2026-12-29T17:12:47.0189200Z         Start 911: Time20.IndependentVitalRecovery
+2026-12-29T17:12:47.0313019Z 911/926 Test #911: Time20.IndependentVitalRecovery .................................................................................................................   Passed    0.01 sec
+2026-12-29T17:12:51.6846017Z         Start 919: Time19Process.write
+2026-12-29T17:12:52.7663627Z 919/926 Test #919: Time19Process.write .............................................................................................................................   Passed    1.08 sec
+2026-12-29T17:12:52.7664514Z         Start 920: Time19Process.read
+2026-12-29T17:12:56.7170456Z 920/926 Test #920: Time19Process.read ..............................................................................................................................   Passed    3.95 sec
+2026-12-29T17:12:56.7172268Z         Start 921: Time19AuthorityProcess.history_write
+2026-12-29T17:12:56.7531182Z 921/926 Test #921: Time19AuthorityProcess.history_write ............................................................................................................   Passed    0.04 sec
+2026-12-29T17:12:56.7532243Z         Start 922: Time19AuthorityProcess.history_read
+2026-12-29T17:12:56.7752550Z 922/926 Test #922: Time19AuthorityProcess.history_read .............................................................................................................   Passed    0.02 sec
+2026-12-29T17:12:56.7753824Z         Start 923: Time19AuthorityProcess.revocation_write
+2026-12-29T17:12:56.7875055Z 923/926 Test #923: Time19AuthorityProcess.revocation_write .........................................................................................................   Passed    0.01 sec
+2026-12-29T17:12:56.7876193Z         Start 924: Time19AuthorityProcess.revocation_read
+2026-12-29T17:12:56.8001072Z 924/926 Test #924: Time19AuthorityProcess.revocation_read ..........................................................................................................   Passed    0.01 sec
+2026-12-29T17:12:56.8002213Z         Start 925: Time19.CoreVitalOracle
+2026-12-29T17:12:57.4456909Z 925/926 Test #925: Time19.CoreVitalOracle ..........................................................................................................................   Passed    0.65 sec
+2026-12-29T17:12:58.5147205Z 100% tests passed out of 926
+2026-12-29T17:12:58.5147777Z Total Test time (real) =  26.19 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570456329; job 162660873405; Linux GCC / ASan + UBSan. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:13:44.0589687Z         Start 788: Time19.LifecycleFences
+2026-12-29T17:13:44.2075147Z 788/805 Test #788: Time19.LifecycleFences ..................................................................................   Passed    0.15 sec
+2026-12-29T17:13:44.2076588Z         Start 789: Time19.CoreVitalSource
+2026-12-29T17:13:45.8376838Z 789/805 Test #789: Time19.CoreVitalSource ..................................................................................   Passed    1.63 sec
+2026-12-29T17:13:45.8378658Z         Start 790: Time20.IndependentVitalRecovery
+2026-12-29T17:13:45.9810484Z 790/805 Test #790: Time20.IndependentVitalRecovery .........................................................................   Passed    0.14 sec
+2026-12-29T17:14:11.7497635Z         Start 798: Time19Process.write
+2026-12-29T17:14:17.2397477Z 798/805 Test #798: Time19Process.write .....................................................................................   Passed    5.49 sec
+2026-12-29T17:14:17.2399407Z         Start 799: Time19Process.read
+2026-12-29T17:14:38.3228373Z 799/805 Test #799: Time19Process.read ......................................................................................   Passed   21.08 sec
+2026-12-29T17:14:38.3230095Z         Start 800: Time19AuthorityProcess.history_write
+2026-12-29T17:14:38.5841017Z 800/805 Test #800: Time19AuthorityProcess.history_write ....................................................................   Passed    0.26 sec
+2026-12-29T17:14:38.5843243Z         Start 801: Time19AuthorityProcess.history_read
+2026-12-29T17:14:38.7742714Z 801/805 Test #801: Time19AuthorityProcess.history_read .....................................................................   Passed    0.19 sec
+2026-12-29T17:14:38.7745154Z         Start 802: Time19AuthorityProcess.revocation_write
+2026-12-29T17:14:38.9439241Z 802/805 Test #802: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.17 sec
+2026-12-29T17:14:38.9440919Z         Start 803: Time19AuthorityProcess.revocation_read
+2026-12-29T17:14:39.0916170Z 803/805 Test #803: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.15 sec
+2026-12-29T17:14:39.0918169Z         Start 804: Time19.CoreVitalOracle
+2026-12-29T17:14:39.6161674Z 804/805 Test #804: Time19.CoreVitalOracle ..................................................................................   Passed    0.52 sec
+2026-12-29T17:14:40.5488159Z 100% tests passed out of 805
+2026-12-29T17:14:40.5488401Z Total Test time (real) = 208.31 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570456329; job 162660873443; Core-only Release / Linux GCC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:10:21.3460909Z         Start 788: Time19.LifecycleFences
+2026-12-29T17:10:21.3505828Z 788/805 Test #788: Time19.LifecycleFences ..................................................................................   Passed    0.00 sec
+2026-12-29T17:10:21.3507843Z         Start 789: Time19.CoreVitalSource
+2026-12-29T17:10:21.4254307Z 789/805 Test #789: Time19.CoreVitalSource ..................................................................................   Passed    0.07 sec
+2026-12-29T17:10:21.4256575Z         Start 790: Time20.IndependentVitalRecovery
+2026-12-29T17:10:21.4300628Z 790/805 Test #790: Time20.IndependentVitalRecovery .........................................................................   Passed    0.00 sec
+2026-12-29T17:10:22.2800010Z         Start 798: Time19Process.write
+2026-12-29T17:10:22.5325564Z 798/805 Test #798: Time19Process.write .....................................................................................   Passed    0.25 sec
+2026-12-29T17:10:22.5327569Z         Start 799: Time19Process.read
+2026-12-29T17:10:23.1669386Z 799/805 Test #799: Time19Process.read ......................................................................................   Passed    0.63 sec
+2026-12-29T17:10:23.1671269Z         Start 800: Time19AuthorityProcess.history_write
+2026-12-29T17:10:23.1768734Z 800/805 Test #800: Time19AuthorityProcess.history_write ....................................................................   Passed    0.01 sec
+2026-12-29T17:10:23.1770476Z         Start 801: Time19AuthorityProcess.history_read
+2026-12-29T17:10:23.1829760Z 801/805 Test #801: Time19AuthorityProcess.history_read .....................................................................   Passed    0.01 sec
+2026-12-29T17:10:23.1831578Z         Start 802: Time19AuthorityProcess.revocation_write
+2026-12-29T17:10:23.1878959Z 802/805 Test #802: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.00 sec
+2026-12-29T17:10:23.1880201Z         Start 803: Time19AuthorityProcess.revocation_read
+2026-12-29T17:10:23.1922971Z 803/805 Test #803: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.00 sec
+2026-12-29T17:10:23.1924425Z         Start 804: Time19.CoreVitalOracle
+2026-12-29T17:10:23.8620344Z 804/805 Test #804: Time19.CoreVitalOracle ..................................................................................   Passed    0.67 sec
+2026-12-29T17:10:25.0347118Z 100% tests passed out of 805
+2026-12-29T17:10:25.0347569Z Total Test time (real) =   8.05 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570456329; job 162660873562; Linux GCC / ContentJson external pack ASan + UBSan. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:15:22.0478988Z         Start 909: Time19.LifecycleFences
+2026-12-29T17:15:22.2163502Z 909/926 Test #909: Time19.LifecycleFences ..........................................................................................................................   Passed    0.17 sec
+2026-12-29T17:15:22.2164803Z         Start 910: Time19.CoreVitalSource
+2026-12-29T17:15:24.1727965Z 910/926 Test #910: Time19.CoreVitalSource ..........................................................................................................................   Passed    1.96 sec
+2026-12-29T17:15:24.1729041Z         Start 911: Time20.IndependentVitalRecovery
+2026-12-29T17:15:24.3275774Z 911/926 Test #911: Time20.IndependentVitalRecovery .................................................................................................................   Passed    0.15 sec
+2026-12-29T17:15:56.3385032Z         Start 919: Time19Process.write
+2026-12-29T17:16:02.9849929Z 919/926 Test #919: Time19Process.write .............................................................................................................................   Passed    6.65 sec
+2026-12-29T17:16:02.9850811Z         Start 920: Time19Process.read
+2026-12-29T17:16:29.0275998Z 920/926 Test #920: Time19Process.read ..............................................................................................................................   Passed   26.04 sec
+2026-12-29T17:16:29.0276874Z         Start 921: Time19AuthorityProcess.history_write
+2026-12-29T17:16:29.3118777Z 921/926 Test #921: Time19AuthorityProcess.history_write ............................................................................................................   Passed    0.28 sec
+2026-12-29T17:16:29.3120039Z         Start 922: Time19AuthorityProcess.history_read
+2026-12-29T17:16:29.5370502Z 922/926 Test #922: Time19AuthorityProcess.history_read .............................................................................................................   Passed    0.22 sec
+2026-12-29T17:16:29.5371629Z         Start 923: Time19AuthorityProcess.revocation_write
+2026-12-29T17:16:29.7049426Z 923/926 Test #923: Time19AuthorityProcess.revocation_write .........................................................................................................   Passed    0.17 sec
+2026-12-29T17:16:29.7050671Z         Start 924: Time19AuthorityProcess.revocation_read
+2026-12-29T17:16:29.8627438Z 924/926 Test #924: Time19AuthorityProcess.revocation_read ..........................................................................................................   Passed    0.16 sec
+2026-12-29T17:16:29.8628319Z         Start 925: Time19.CoreVitalOracle
+2026-12-29T17:16:30.5967513Z 925/926 Test #925: Time19.CoreVitalOracle ..........................................................................................................................   Passed    0.73 sec
+2026-12-29T17:16:31.9590553Z 100% tests passed out of 926
+2026-12-29T17:16:31.9590979Z Total Test time (real) = 252.38 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570470003; job 162660918866; Linux GCC / ContentJson external pack ASan + UBSan. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:15:50.3099432Z         Start 909: Time19.LifecycleFences
+2026-12-29T17:15:50.4569106Z 909/926 Test #909: Time19.LifecycleFences ..........................................................................................................................   Passed    0.15 sec
+2026-12-29T17:15:50.4570174Z         Start 910: Time19.CoreVitalSource
+2026-12-29T17:15:51.9900460Z 910/926 Test #910: Time19.CoreVitalSource ..........................................................................................................................   Passed    1.53 sec
+2026-12-29T17:15:51.9901382Z         Start 911: Time20.IndependentVitalRecovery
+2026-12-29T17:15:52.1398010Z 911/926 Test #911: Time20.IndependentVitalRecovery .................................................................................................................   Passed    0.15 sec
+2026-12-29T17:16:16.5600662Z         Start 919: Time19Process.write
+2026-12-29T17:16:21.7370460Z 919/926 Test #919: Time19Process.write .............................................................................................................................   Passed    5.18 sec
+2026-12-29T17:16:21.7371478Z         Start 920: Time19Process.read
+2026-12-29T17:16:41.0324561Z 920/926 Test #920: Time19Process.read ..............................................................................................................................   Passed   19.29 sec
+2026-12-29T17:16:41.0325185Z         Start 921: Time19AuthorityProcess.history_write
+2026-12-29T17:16:41.2724595Z 921/926 Test #921: Time19AuthorityProcess.history_write ............................................................................................................   Passed    0.24 sec
+2026-12-29T17:16:41.2725660Z         Start 922: Time19AuthorityProcess.history_read
+2026-12-29T17:16:41.4459686Z 922/926 Test #922: Time19AuthorityProcess.history_read .............................................................................................................   Passed    0.17 sec
+2026-12-29T17:16:41.4460234Z         Start 923: Time19AuthorityProcess.revocation_write
+2026-12-29T17:16:41.5831806Z 923/926 Test #923: Time19AuthorityProcess.revocation_write .........................................................................................................   Passed    0.14 sec
+2026-12-29T17:16:41.5832916Z         Start 924: Time19AuthorityProcess.revocation_read
+2026-12-29T17:16:41.7239865Z 924/926 Test #924: Time19AuthorityProcess.revocation_read ..........................................................................................................   Passed    0.14 sec
+2026-12-29T17:16:41.7240632Z         Start 925: Time19.CoreVitalOracle
+2026-12-29T17:16:42.2673897Z 925/926 Test #925: Time19.CoreVitalOracle ..........................................................................................................................   Passed    0.54 sec
+2026-12-29T17:16:43.1853379Z 100% tests passed out of 926
+2026-12-29T17:16:43.1853590Z Total Test time (real) = 208.30 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570470003; job 162660919473; Linux GCC / ASan + UBSan. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:15:28.6626533Z         Start 788: Time19.LifecycleFences
+2026-12-29T17:15:28.8465711Z 788/805 Test #788: Time19.LifecycleFences ..................................................................................   Passed    0.18 sec
+2026-12-29T17:15:28.8467700Z         Start 789: Time19.CoreVitalSource
+2026-12-29T17:15:30.9525354Z 789/805 Test #789: Time19.CoreVitalSource ..................................................................................   Passed    2.11 sec
+2026-12-29T17:15:30.9527931Z         Start 790: Time20.IndependentVitalRecovery
+2026-12-29T17:15:31.1419052Z 790/805 Test #790: Time20.IndependentVitalRecovery .........................................................................   Passed    0.19 sec
+2026-12-29T17:16:06.9078504Z         Start 798: Time19Process.write
+2026-12-29T17:16:14.2284250Z 798/805 Test #798: Time19Process.write .....................................................................................   Passed    7.32 sec
+2026-12-29T17:16:14.2285777Z         Start 799: Time19Process.read
+2026-12-29T17:16:42.9436514Z 799/805 Test #799: Time19Process.read ......................................................................................   Passed   28.71 sec
+2026-12-29T17:16:42.9439084Z         Start 800: Time19AuthorityProcess.history_write
+2026-12-29T17:16:43.2651409Z 800/805 Test #800: Time19AuthorityProcess.history_write ....................................................................   Passed    0.32 sec
+2026-12-29T17:16:43.2652987Z         Start 801: Time19AuthorityProcess.history_read
+2026-12-29T17:16:43.5149191Z 801/805 Test #801: Time19AuthorityProcess.history_read .....................................................................   Passed    0.25 sec
+2026-12-29T17:16:43.5151617Z         Start 802: Time19AuthorityProcess.revocation_write
+2026-12-29T17:16:43.7098580Z 802/805 Test #802: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.19 sec
+2026-12-29T17:16:43.7099878Z         Start 803: Time19AuthorityProcess.revocation_read
+2026-12-29T17:16:43.9098297Z 803/805 Test #803: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.20 sec
+2026-12-29T17:16:43.9099794Z         Start 804: Time19.CoreVitalOracle
+2026-12-29T17:16:44.5842856Z 804/805 Test #804: Time19.CoreVitalOracle ..................................................................................   Passed    0.67 sec
+2026-12-29T17:16:45.6240782Z 100% tests passed out of 805
+2026-12-29T17:16:45.6241202Z Total Test time (real) = 268.56 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570470003; job 162660919561; Core-only Release / Linux GCC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:08:08.5406221Z         Start 788: Time19.LifecycleFences
+2026-12-29T17:08:08.5438064Z 788/805 Test #788: Time19.LifecycleFences ..................................................................................   Passed    0.00 sec
+2026-12-29T17:08:08.5439183Z         Start 789: Time19.CoreVitalSource
+2026-12-29T17:08:08.5891981Z 789/805 Test #789: Time19.CoreVitalSource ..................................................................................   Passed    0.05 sec
+2026-12-29T17:08:08.5892807Z         Start 790: Time20.IndependentVitalRecovery
+2026-12-29T17:08:08.5925290Z 790/805 Test #790: Time20.IndependentVitalRecovery .........................................................................   Passed    0.00 sec
+2026-12-29T17:08:09.0995096Z         Start 798: Time19Process.write
+2026-12-29T17:08:09.2550614Z 798/805 Test #798: Time19Process.write .....................................................................................   Passed    0.16 sec
+2026-12-29T17:08:09.2551716Z         Start 799: Time19Process.read
+2026-12-29T17:08:09.6029193Z 799/805 Test #799: Time19Process.read ......................................................................................   Passed    0.35 sec
+2026-12-29T17:08:09.6030302Z         Start 800: Time19AuthorityProcess.history_write
+2026-12-29T17:08:09.6095962Z 800/805 Test #800: Time19AuthorityProcess.history_write ....................................................................   Passed    0.01 sec
+2026-12-29T17:08:09.6097080Z         Start 801: Time19AuthorityProcess.history_read
+2026-12-29T17:08:09.6133809Z 801/805 Test #801: Time19AuthorityProcess.history_read .....................................................................   Passed    0.00 sec
+2026-12-29T17:08:09.6135144Z         Start 802: Time19AuthorityProcess.revocation_write
+2026-12-29T17:08:09.6164211Z 802/805 Test #802: Time19AuthorityProcess.revocation_write .................................................................   Passed    0.00 sec
+2026-12-29T17:08:09.6165493Z         Start 803: Time19AuthorityProcess.revocation_read
+2026-12-29T17:08:09.6192327Z 803/805 Test #803: Time19AuthorityProcess.revocation_read ..................................................................   Passed    0.00 sec
+2026-12-29T17:08:09.6193318Z         Start 804: Time19.CoreVitalOracle
+2026-12-29T17:08:09.9664830Z 804/805 Test #804: Time19.CoreVitalOracle ..................................................................................   Passed    0.35 sec
+2026-12-29T17:08:10.6305993Z 100% tests passed out of 805
+2026-12-29T17:08:10.6306335Z Total Test time (real) =   4.98 sec
+Recorded discovery-related failure matches: 0
+
+# Run 52570470003; job 162660919659; Linux / GCC. Extracts from GitHub Actions job log, not full raw log.
+2026-12-29T17:14:04.6101075Z         Start 909: Time19.LifecycleFences
+2026-12-29T17:14:04.6264592Z 909/926 Test #909: Time19.LifecycleFences ..........................................................................................................................   Passed    0.02 sec
+2026-12-29T17:14:04.6265959Z         Start 910: Time19.CoreVitalSource
+2026-12-29T17:14:05.0986158Z 910/926 Test #910: Time19.CoreVitalSource ..........................................................................................................................   Passed    0.47 sec
+2026-12-29T17:14:05.0988036Z         Start 911: Time20.IndependentVitalRecovery
+2026-12-29T17:14:05.1141524Z 911/926 Test #911: Time20.IndependentVitalRecovery .................................................................................................................   Passed    0.02 sec
+2026-12-29T17:14:10.9749373Z         Start 919: Time19Process.write
+2026-12-29T17:14:12.3002196Z 919/926 Test #919: Time19Process.write .............................................................................................................................   Passed    1.32 sec
+2026-12-29T17:14:12.3003916Z         Start 920: Time19Process.read
+2026-12-29T17:14:17.2867540Z 920/926 Test #920: Time19Process.read ..............................................................................................................................   Passed    4.99 sec
+2026-12-29T17:14:17.2868739Z         Start 921: Time19AuthorityProcess.history_write
+2026-12-29T17:14:17.3304918Z 921/926 Test #921: Time19AuthorityProcess.history_write ............................................................................................................   Passed    0.04 sec
+2026-12-29T17:14:17.3306178Z         Start 922: Time19AuthorityProcess.history_read
+2026-12-29T17:14:17.3566625Z 922/926 Test #922: Time19AuthorityProcess.history_read .............................................................................................................   Passed    0.03 sec
+2026-12-29T17:14:17.3567669Z         Start 923: Time19AuthorityProcess.revocation_write
+2026-12-29T17:14:17.3711041Z 923/926 Test #923: Time19AuthorityProcess.revocation_write .........................................................................................................   Passed    0.01 sec
+2026-12-29T17:14:17.3712239Z         Start 924: Time19AuthorityProcess.revocation_read
+2026-12-29T17:14:17.3856937Z 924/926 Test #924: Time19AuthorityProcess.revocation_read ..........................................................................................................   Passed    0.01 sec
+2026-12-29T17:14:17.3858029Z         Start 925: Time19.CoreVitalOracle
+2026-12-29T17:14:18.1815364Z 925/926 Test #925: Time19.CoreVitalOracle ..........................................................................................................................   Passed    0.80 sec
+2026-12-29T17:14:19.5224460Z 100% tests passed out of 926
+2026-12-29T17:14:19.5224938Z Total Test time (real) =  31.75 sec
+Recorded discovery-related failure matches: 0

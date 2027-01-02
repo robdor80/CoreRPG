@@ -237,7 +237,7 @@ void Block::record(Pair k, Receipt result, std::shared_ptr<const Row> candidate,
     bytes += 25;
 }
 bool Block::same(const Block &other) const noexcept {
-    if (expanded != other.expanded || intentions_count != other.intentions_count ||
+    if (independent_vital != other.independent_vital || expanded != other.expanded || intentions_count != other.intentions_count ||
         lineage != other.lineage || activation != other.activation || *descriptor != *other.descriptor ||
         owners != other.owners || pairs != other.pairs || !memories.same(other.memories) ||
         !society.same(other.society) || !bodies.same(other.bodies))

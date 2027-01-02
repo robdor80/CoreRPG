@@ -1,0 +1,41 @@
+REV02 boundary carrier=0 V2=0 scenario=0
+REV02 boundary carrier=0 V2=0 scenario=1
+REV02 boundary carrier=0 V2=0 scenario=2
+REV02 boundary carrier=0 V2=1 scenario=0
+REV02 boundary carrier=0 V2=1 scenario=1
+REV02 boundary carrier=0 V2=1 scenario=2
+REV02 boundary carrier=0 V2=1 scenario=3
+REV02 boundary carrier=0 V2=1 scenario=4
+REV02 boundary carrier=0 V2=1 scenario=5
+REV02 boundary carrier=1 V2=0 scenario=0
+REV02 boundary carrier=1 V2=0 scenario=1
+REV02 boundary carrier=1 V2=0 scenario=2
+REV02 boundary carrier=1 V2=1 scenario=0
+REV02 boundary carrier=1 V2=1 scenario=1
+REV02 boundary carrier=1 V2=1 scenario=2
+REV02 boundary carrier=1 V2=1 scenario=3
+REV02 boundary carrier=1 V2=1 scenario=4
+REV02 boundary carrier=1 V2=1 scenario=5
+Development arithmetic, runtime, persistence and lifecycle: PASS
+REV02 boundary carrier=0 V2=0 scenario=0
+REV02 boundary carrier=0 V2=0 scenario=1
+REV02 boundary carrier=0 V2=0 scenario=2
+REV02 boundary carrier=0 V2=1 scenario=0
+REV02 boundary carrier=0 V2=1 scenario=1
+REV02 boundary carrier=0 V2=1 scenario=2
+REV02 boundary carrier=0 V2=1 scenario=3
+REV02 boundary carrier=0 V2=1 scenario=4
+REV02 boundary carrier=0 V2=1 scenario=5
+REV02 boundary carrier=1 V2=0 scenario=0
+REV02 boundary carrier=1 V2=0 scenario=1
+REV02 boundary carrier=1 V2=0 scenario=2
+REV02 boundary carrier=1 V2=1 scenario=0
+REV02 boundary carrier=1 V2=1 scenario=1
+REV02 boundary carrier=1 V2=1 scenario=2
+REV02 boundary carrier=1 V2=1 scenario=3
+REV02 boundary carrier=1 V2=1 scenario=4
+REV02 boundary carrier=1 V2=1 scenario=5
+Development arithmetic, runtime, persistence and lifecycle: PASS
+Development fresh-process recovery: PASS
+PASS independent DVP1 layout, CRC32C, SHA256 custody, admission binding, exact rational coordinates, frozen frontier and generation
+PASS REV02 12 raw boundary frames; custody, CRC32C, immutable admission digest and exact control tick

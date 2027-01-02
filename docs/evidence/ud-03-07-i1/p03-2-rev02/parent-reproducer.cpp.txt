@@ -1,0 +1,11 @@
+#include "demography_stage.hpp"
+#include <iostream>
+using namespace corerpg::psych::detail::demography;
+int main(){
+ Vector c;c.values.fill(infinite);c[Dim::physical]=64;c[Dim::semantic]=64;
+ Budget b(c);Vector cost;cost[Dim::physical]=cost[Dim::semantic]=1;cost[Dim::agenda]=273;
+ for(U i=1;i<=65;++i)if(!b.reserve({1,i,0},cost))std::cout<<"rejected owner "<<i<<"\n";
+ Leg l{};l.agenda=165;l.work=l.ids=l.terminal=l.revisions=l.physical=1;l.authentication=64;
+ Shape s{};s.request=100;s.receipt=77;s.authority=108;s.authentication=64;s.direct=8;l.literal=s;
+ auto v=charge(l);if(v)std::cout<<"literal source="<<(*v)[Dim::source]<<" direct="<<(*v)[Dim::direct]<<"\n";
+}

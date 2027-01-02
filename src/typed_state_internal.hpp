@@ -86,6 +86,12 @@ struct State final {
 [[nodiscard]] bool valid_profile(const Profile&) noexcept;
 [[nodiscard]] bool same_dependency_projection(const Profile&, const Profile&) noexcept;
 [[nodiscard]] bool valid_lifecycle(Lifecycle) noexcept;
+// The legacy API accepts same-state writes for a living entity. A protected
+// vital fact must instead represent a new transition (replay is deduplicated
+// by the campaign before this check). Both share the terminal invariant.
+enum class LifecycleTransitionMode { legacy, protected_fact };
+[[nodiscard]] bool valid_lifecycle_transition(Lifecycle from, Lifecycle to,
+                                              LifecycleTransitionMode) noexcept;
 [[nodiscard]] ValueView view(const StoredValue&) noexcept;
 [[nodiscard]] std::shared_ptr<const std::vector<std::uint8_t>> canonical_descriptor(const SchemaRegistry&);
 // Admission may supply a prefix copied from the committed state without edits.

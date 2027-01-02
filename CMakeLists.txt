@@ -48,6 +48,15 @@ target_sources(
         src/psychology_persistence.cpp
         src/commitment.cpp
         src/temporal.cpp
+        src/development.cpp
+        src/demography_catalog.cpp
+        src/demography_checkpoint.cpp
+        src/demography_budget.cpp
+        src/demography_balance.cpp
+        src/demography_view.cpp
+        src/demography_stage.cpp
+        src/demography_process.cpp
+        src/demography_birth.cpp
         src/agenda_persistence.cpp
         src/typed_schema.cpp
         src/typed_state.cpp

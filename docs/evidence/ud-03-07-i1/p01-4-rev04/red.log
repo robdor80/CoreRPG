@@ -1,0 +1,5 @@
+REV-03 exact engine, new terminal-priority focal before the same-date negative was added.
+Executable: build/core_vital_rev04_before --rev04 build/rev04-red
+The failing assertion at then line 391 was committed.status==completed.
+core vital invariant, line 391
+exit=1 (expected red)

@@ -41,7 +41,7 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
     const auto schema = output ? output->schema() : get(source, 8, 4) - 7;
     if (schema < 1 || schema > 7)
         throw Status::unsupported_version;
-    const auto save_version = schema + 5, time_version = schema + 7;
+    const auto save_version = writing && output->independent_vital ? 12 : schema + 5, time_version = schema + 7;
     const auto storage = schema >= 5 ? ArchiveStorage::autonomy : ArchiveStorage::historical;
     const auto ceiling = archive_ceilings(storage);
     if (source.size() > ceiling.root_bytes)
@@ -82,7 +82,7 @@ Bytes transcode(View source, View &block, const Block *output = nullptr, Bytes *
     const auto new_size = writing ? n + 8 + block_size + (version == 4 ? 8 : 0)
                                   : n - (typed - core) - (origins ? 0 : 8);
     const auto source_version = get(source, 8, 4);
-    const auto outer_version = writing && output->bonded ? i7::bond_version : writing && time_version == 14 && source_version >= 15 ? source_version
+    const auto outer_version = writing && output->independent_vital ? i7::vital_version : writing && output->bonded ? i7::bond_version : writing && time_version == 14 && source_version >= 15 ? source_version
         : writing || schema >= 5 ? time_version : 7U;
     if (mutable_frame) {
         auto &frame = *mutable_frame;
@@ -244,15 +244,21 @@ void check_request(const Block &b, const AgendaRequest &r) {
 }
 } // namespace
 
+void detail::describe_vital_manifest(Bytes& out, View manifest, U cut) {
+    describe_adaptation(out, manifest, cut);
+}
+
 Status Root::load_core(View bytes, const typed::Profile &profile, PersistenceLimits limits,
                        const typed::AdmissionCatalog *publication, const ContentCatalog *catalog, Bytes *scratch, View *personal) {
     const auto version = get(bytes, 8, 4);
-    if (profile.save_budget.storage == ArchiveStorage::autonomy ?
-        (version < 12 || version > 16 + unsigned(bool(initiative_rules)) + unsigned(bool(adaptation)) + unsigned(bool(seal))) : version != 7)
+    if (!(version == i7::vital_version && seal && seal->independent_vital) && (profile.save_budget.storage == ArchiveStorage::autonomy ?
+        (version < 12 || version > 16 + unsigned(bool(initiative_rules)) + unsigned(bool(adaptation)) + unsigned(bool(seal))) : version != 7))
         return Status::unsupported_version;
     // The continuity codec can decode directly to the new timeline's nodes.
     // The old campaign and the decoded nodes remain separate until publication.
     Timeline nodes;
+    nodes.state_.development_charge = timeline.state_.development_charge;
+    nodes.state_.development_frozen = timeline.state_.development_frozen;
     auto *staged = personal ? &nodes : nullptr;
     auto decoded = CampaignPersistence::decode(bytes, limits, &profile, true, personal, staged, bool(initiative_rules));
     if (decoded.status != Status::success)
@@ -273,6 +279,10 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
 }
 std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data,
                                            const Block *prior) {
+    return rebuild(p, lineage, data, prior, nullptr);
+}
+std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, View data,
+                                           const Block *prior, std::vector<const AgendaRecord*>* vital_prefixes) {
     const bool expanded = state().profile.save_budget.storage == ArchiveStorage::autonomy;
     if ((expanded && !p.body_rules) || (p.organization_rules ? (p.organization_rules->continuity.empty() ? 1 : 2) : 0) !=
         timeline.state_.organizations ||
@@ -297,7 +307,12 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         b->adaptation_cut = adaptation_cut;
     }
     if (seal) {
-        require(adaptation && seal->lineage == lineage && seal->authority->available(lineage));
+        require((adaptation || seal->independent_vital) && seal->lineage == lineage && seal->authority->available(lineage));
+        require(timeline.state_.independent_vital == seal->independent_vital);
+        if (seal->independent_vital) {
+            describe_vital_manifest(encoded, seal->vital_manifest, seal->migration.activation_id);
+            b->independent_vital = true;
+        }
         require(HistoryPersistence::hash(encoded)==seal->descriptor);
         append(encoded, seal->annex);
         b->bonded = true;
@@ -323,7 +338,7 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
             b->bodies.activation = b->activation;
         if (!b->fits(state()))
             throw Status::limit_exceeded;
-        rebuild_organization(*b);
+        rebuild_organization(*b, vital_prefixes);
         rebuild_logistics(*b);
         return b;
     }
@@ -538,14 +553,14 @@ std::shared_ptr<const Block> Root::rebuild(const Policy &p, Lineage lineage, Vie
         require(slot.proposal && b->row(actor));
     Bytes scratch(0);
     b->append_to(scratch, data);
-    rebuild_organization(*b);
+    rebuild_organization(*b, vital_prefixes);
     if (seal) verify_bonds();
     return b;
 }
 void Root::verify_bond_image(const Block &b, View image) const {
     // The unpublished core has not been attached to b yet. Its typed state can
     // be borrowed as-is for the normal synchronous serializer.
-    require(!state().psychology && b.bonded && b.schema() == 7 && !timeline.advancing_);
+    require(!state().psychology && b.bonded && (b.schema() == 7 || b.independent_vital) && !timeline.advancing_);
     const auto limits = timeline.state_.agenda->limits;
     require(image.size() <= limits.max_bytes);
     CampaignArchiveSnapshot source{Persistence::capture(world, rng), timeline.state_};
@@ -560,6 +575,7 @@ void Root::verify_bond_image(const Block &b, View image) const {
 struct Snapshot::Core {
     std::optional<CampaignArchiveSnapshot> snapshot;
     Bytes frame = Bytes(0);
+    bool development_image{};
 };
 
 Snapshot Campaign::capture() const {
@@ -567,6 +583,14 @@ Snapshot Campaign::capture() const {
         throw std::logic_error("Campaign is closed");
     Snapshot result;
     auto core = std::make_shared<Snapshot::Core>();
+    if (root->development_state || root->development_pending) {
+        core->frame = serialize_once();
+        if (core->frame.empty()) return {};
+        core->development_image = true;
+        result.block = root->state().psychology;
+        result.core = std::move(core);
+        return result;
+    }
     // Freeze the validated structural frame and agenda while the writer is idle.
     // The immutable personal tree is still shared with the writer.
     if (root->block().bonded) {
@@ -598,7 +622,7 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
         throw std::logic_error("Campaign is closed");
     const auto &t = root->timeline;
     const auto &block = root->block();
-    if (block.schema() != 7)
+    if (block.schema() != 7 && !block.independent_vital)
         return capture().serialize_once(scratch);
     if (t.advancing_) throw std::logic_error("campaign snapshot during agenda execution");
     const auto &config = *t.state_.agenda;
@@ -626,7 +650,13 @@ Bytes Campaign::serialize_once(Bytes *scratch) const {
     if (archive.status != Status::success)
         return Bytes(0);
     View data;
-    return transcode(archive.bytes, data, &block, scratch, &archive.bytes);
+    auto image = transcode(archive.bytes, data, &block, scratch, &archive.bytes);
+    if (root->development_state)
+        return development::pack(std::move(image), *root->development_state,
+            std::min(config.limits.max_bytes, archive_ceilings(config.storage).root_bytes));
+    if (root->development_pending && HistoryPersistence::hash(image) != root->seal->migration.target)
+        return {};
+    return image;
 }
 Bytes Snapshot::serialize() const {
     // Shared captures remain fully reusable and immutable.
@@ -636,6 +666,11 @@ Bytes Snapshot::serialize_once(Bytes *scratch) && {
     if (!core || !block)
         return Bytes(0);
     // The frozen frame is immutable even if a copy of the snapshot survives.
+    if (core->development_image) {
+        auto image = core->frame;
+        core.reset();
+        return image;
+    }
     if (!core->snapshot) {
         View data;
         auto image = transcode(core->frame, data, block.get(), scratch);
@@ -662,9 +697,10 @@ View Root::decode(View v8, const typed::Profile &profile, PersistenceLimits limi
     const auto version = get(v8, 8, 4);
     if (version >= 12 && storage != ArchiveStorage::autonomy)
         throw Status::unsupported_version;
-    if ((version >= i6::time_version) != bool(initiative_rules) ||
+    if ((version == i7::vital_version) != bool(seal && seal->independent_vital) ||
+        (version != i7::vital_version && ((version >= i6::time_version) != bool(initiative_rules) ||
         (version >= i7::time_version) != bool(adaptation) ||
-        (version == i7::bond_version) != bool(seal) || version > i7::bond_version)
+        (version == i7::bond_version) != bool(seal) || version > i7::bond_version)))
         throw Status::unsupported_version;
     if (version < 12 && storage == ArchiveStorage::autonomy)
         throw Status::profile_incompatible;

@@ -1,0 +1,76 @@
+CUT,12,21,8,2,101,1,2,2,3,3,1,1,2
+CUT,12,21,9,2,102,1,5,5,6,9,2,1,2
+CUT,12,21,10,2,103,1,6,6,7,10,2,1,2
+P03.5 independent A new exact ancestry / segments / H1 / rollback (13 boundaries) PASS
+CUT,13,31,8,2,101,1,2,2,3,3,1,1,2
+CUT,13,31,9,2,102,1,5,5,6,9,2,1,2
+CUT,13,31,10,2,103,1,6,6,7,10,2,1,2
+P03.5 independent M new exact ancestry / segments / H1 / rollback (14 boundaries) PASS
+CUT,14,21,8,2,101,1,2,2,3,3,1,1,2
+CUT,14,21,9,2,102,1,5,5,6,9,2,1,2
+CUT,14,21,10,2,103,1,6,6,7,10,2,1,2
+CUT,14,21,8,1,105,2,7,7,8,11,2,1,0
+CUT,14,21,10,1,106,3,8,8,9,12,2,1,0
+P03.5 independent A legacy exact ancestry / segments / H1 / rollback (13 boundaries) PASS
+CUT,15,31,8,2,101,1,2,2,3,3,1,1,2
+CUT,15,31,9,2,102,1,5,5,6,9,2,1,2
+CUT,15,31,10,2,103,1,6,6,7,10,2,1,2
+CUT,15,31,8,1,105,2,7,7,8,11,2,1,0
+CUT,15,31,10,1,106,3,8,8,9,12,2,1,0
+P03.5 independent M legacy exact ancestry / segments / H1 / rollback (14 boundaries) PASS
+CUT,16,17,8,1,100,2,0,0,1,1,1,1,0
+CUT,16,17,9,1,101,1,1,1,2,2,1,1,0
+CUT,16,17,10,1,102,1,2,2,3,3,1,1,0
+P03.5 independent A reproduction OFF legacy PASS
+CUT,17,27,8,1,100,2,0,0,1,1,1,1,0
+CUT,17,27,9,1,101,1,1,1,2,2,1,1,0
+CUT,17,27,10,1,102,1,2,2,3,3,1,1,0
+P03.5 independent M reproduction OFF legacy PASS
+CUT,18,29,8,2,101,1,2,2,3,3,1,1,2
+CUT,18,29,9,2,102,1,5,5,6,9,2,1,2
+CUT,18,29,10,2,103,1,6,6,7,10,2,1,2
+CUT,18,29,8,1,105,2,7,7,8,11,2,1,0
+CUT,18,29,10,1,106,3,8,8,9,12,2,1,0
+P03.5 independent A+DEV legacy exact ancestry / segments / H1 / rollback (14 boundaries) PASS
+CUT,19,25,8,1,100,2,0,0,1,1,1,1,0
+CUT,19,25,9,1,101,1,1,1,2,2,1,1,0
+CUT,19,25,10,1,102,1,2,2,3,3,1,1,0
+P03.5 independent A+DEV reproduction OFF legacy PASS
+CUT,12,5,8,2,101,1,2,2,3,3,1,1,2
+CUT,12,5,9,2,102,1,5,5,6,9,2,1,2
+CUT,12,5,10,2,103,1,6,6,7,10,2,1,2
+P03.5 integrated A new exact ancestry / segments / H1 / rollback (13 boundaries) PASS
+CUT,13,15,8,2,101,1,2,2,3,3,1,1,2
+CUT,13,15,9,2,102,1,5,5,6,9,2,1,2
+CUT,13,15,10,2,103,1,6,6,7,10,2,1,2
+P03.5 integrated M new exact ancestry / segments / H1 / rollback (14 boundaries) PASS
+CUT,14,5,8,2,101,1,2,2,3,3,1,1,2
+CUT,14,5,9,2,102,1,5,5,6,9,2,1,2
+CUT,14,5,10,2,103,1,6,6,7,10,2,1,2
+CUT,14,5,8,1,105,2,7,7,8,11,2,1,0
+CUT,14,5,10,1,106,3,8,8,9,12,2,1,0
+P03.5 integrated A legacy exact ancestry / segments / H1 / rollback (13 boundaries) PASS
+CUT,15,15,8,2,101,1,2,2,3,3,1,1,2
+CUT,15,15,9,2,102,1,5,5,6,9,2,1,2
+CUT,15,15,10,2,103,1,6,6,7,10,2,1,2
+CUT,15,15,8,1,105,2,7,7,8,11,2,1,0
+CUT,15,15,10,1,106,3,8,8,9,12,2,1,0
+P03.5 integrated M legacy exact ancestry / segments / H1 / rollback (14 boundaries) PASS
+CUT,16,1,8,1,100,2,0,0,1,1,1,1,0
+CUT,16,1,9,1,101,1,1,1,2,2,1,1,0
+CUT,16,1,10,1,102,1,2,2,3,3,1,1,0
+P03.5 integrated A reproduction OFF legacy PASS
+CUT,17,11,8,1,100,2,0,0,1,1,1,1,0
+CUT,17,11,9,1,101,1,1,1,2,2,1,1,0
+CUT,17,11,10,1,102,1,2,2,3,3,1,1,0
+P03.5 integrated M reproduction OFF legacy PASS
+CUT,18,13,8,2,101,1,2,2,3,3,1,1,2
+CUT,18,13,9,2,102,1,5,5,6,9,2,1,2
+CUT,18,13,10,2,103,1,6,6,7,10,2,1,2
+CUT,18,13,8,1,105,2,7,7,8,11,2,1,0
+CUT,18,13,10,1,106,3,8,8,9,12,2,1,0
+P03.5 integrated A+DEV legacy exact ancestry / segments / H1 / rollback (14 boundaries) PASS
+CUT,19,9,8,1,100,2,0,0,1,1,1,1,0
+CUT,19,9,9,1,101,1,1,1,2,2,1,1,0
+CUT,19,9,10,1,102,1,2,2,3,3,1,1,0
+P03.5 integrated A+DEV reproduction OFF legacy PASS

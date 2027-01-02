@@ -1,0 +1,6 @@
+Host Cloud local de trabajo, no MSI ni Actions. Fecha 29/12/2026 Europe/Madrid.
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+C++20 -O1 -DNDEBUG, linked to REV-03 static library rebuilt for agenda.cpp and organization.cpp.
+No se repite bancada histórica; CI ordinaria disparada por publicación.

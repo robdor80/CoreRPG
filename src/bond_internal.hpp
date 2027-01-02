@@ -1,5 +1,6 @@
 #pragma once
 #include "bond_wire.hpp"
+#include "development_internal.hpp"
 #include "personal_index.hpp"
 #include <corerpg/history.hpp>
 #include <corerpg/psychology.hpp>
@@ -30,6 +31,13 @@ struct Authority {
     virtual std::optional<Key> dependency(EntityId, const organization::Act&) const noexcept {
         return {};
     }
+    // Current permission to consult a committed vital receipt, not permission
+    // to repeat its material effect. Default denies disclosure.
+    virtual bool read_vital_receipt(Lineage, const AgendaRequest&) const noexcept { return false; }
+    // Separate grants: approval of admission is not disclosure or a rate edit.
+    virtual bool admit_development(Lineage, const development::Admission&) const noexcept { return false; }
+    virtual bool read_development(Lineage, EntityId, EntityId) const noexcept { return false; }
+    virtual bool change_development(Lineage, const AgendaRequest&) const noexcept { return false; }
     virtual ~Authority() = default;
     virtual bool available(Lineage) const noexcept = 0;
     virtual bool member(EntityId, typed::TypeId) const noexcept = 0;
@@ -42,6 +50,37 @@ struct Authority {
     virtual bool verifies(Lineage, AgendaKey, EntityId, const Vital&,
                           bool historical) const noexcept = 0;
 };
+// Exact pack-bound domain transaction to lifecycle consequence. The operation
+// must first execute successfully through Core's ordinary typed transaction.
+struct VitalRule {
+    U action{}, principal{}, authority{}, provenance{}, magnitude{};
+    std::string debit, credit;
+    bool subject_source{};
+    std::uint8_t cause{};
+    bool operator==(const VitalRule&) const = default;
+};
+struct VitalOrigin {
+    U ordinal{};
+    EntityId subject;
+    std::uint8_t cause{};
+    Life target() const noexcept {
+        return cause == 1 ? Life::deceased : cause == 2 ? Life::inactive : Life::active;
+    }
+};
+struct VitalOperation {
+    U id{};
+    std::uint8_t cause{};
+};
+// Opt-in sources, separate from the historical pack fixture.
+struct CoreVitalPolicy {
+    EntityId service;
+    std::uint32_t subsystem{};
+    std::int64_t threshold{};
+    std::vector<VitalRule> rules;
+    bool operator==(const CoreVitalPolicy&) const = default;
+    Bytes binding() const;
+};
+bool supports_member(const CoreVitalPolicy&, const typed::detail::State&, EntityId) noexcept;
 struct Config {
     const typed::Profile& profile;
     const Policy& policy;
@@ -52,9 +91,23 @@ struct Config {
     PersistenceLimits limits;
     const typed::AdmissionCatalog* publication{};
     const ContentCatalog* catalog{};
+    bool independent_vital{};
+};
+// These records are produced at the actual successful publication boundary, not
+// inferred from the first historical reference to an entity.
+struct AdmissionCut {
+    U entity{}, tick{}, last{}, terminals{}, before{}, after{}, actor{}, request{},
+      principal{}, authority{}, provenance{}, action{}, used{}, bytes{}, slots{}, revisions{},
+      ordinary{}, anchors{}, crossings{}, group_index{}, group_count{}, development{};
 };
 struct Seal {
     std::shared_ptr<const Authority> authority;
+    std::optional<CoreVitalPolicy> vital;
+    bool independent_vital{};
+    Bytes vital_manifest;
+    // Exact trusted initial anchor definitions and slots. Only sides may
+    // change by executing the independently verified temporal crossing.
+    std::vector<std::pair<std::uint32_t, TemporalAnchor>> vital_anchors;
     std::vector<Mode> modes = std::vector<Mode>(0);
     std::vector<Key> inherited = std::vector<Key>(0);
     std::vector<std::pair<U, Life>> members = std::vector<std::pair<U, Life>>(0);
@@ -64,6 +117,13 @@ struct Seal {
     U tick{}, revision{}, terminals{}, entities{}, generation{};
     std::set<U> pending;
     HistoryHash prefix{}, descriptor{};
+    // V2 recovery requires independent trusted custody of this immutable
+    // checkpoint. It is not parsed from the untrusted campaign archive.
+    std::optional<HistoryHash> checkpoint;
+    std::optional<HistoryHash> development_checkpoint, development_admission;
+    HistoryHash committed_origins{};
+    std::vector<AdmissionCut> admissions = std::vector<AdmissionCut>(0);
+    std::vector<U> direct_origins = std::vector<U>(0);
     std::uint16_t ordinal(RelationKind) const noexcept;
 };
 struct Offer {
@@ -120,6 +180,12 @@ struct Ledger {
     Index<std::pair<U, U>, bool> invitations, declarations;
     Index<U, Document> claims, seats;
     Index<U, U> sources;
+    Index<U, VitalOperation> vital_operations;
+    Index<U, U> source_reserves;
+    void reserve_source(U id, U amount);
+    void spend_source(U id);
+    void start_vital(U subject, U id, std::uint8_t cause);
+    void finish_vital(U subject, U id = 0);
     Index<std::pair<Plane, U>, Channel> channels;
     Index<U, Permission> permissions;
     Index<std::pair<Key, U>, bool> dependents;

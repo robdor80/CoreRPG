@@ -1,0 +1,24 @@
+16 catalog/manifest goldens, truncations, authority, writer fence: PASS
+10000+2 contractual A F Q OR root G: 12996064 11881404 16000158 29048528 60571572 60571572 PASS
+physical charges, branch peaks, per-dimension exact/-1, independent stock: PASS
+balance, outside, transfer reserve, legacy bridge, proposal gate: PASS
+real Core H1 source/control, counted + outside, zero free agenda, ACK: PASS
+64 real owners, independent prepayment: PASS
+65 real owners, independent prepayment: PASS
+65 sequential Core exits, 130 agenda IDs, 64 counted and one outside: PASS
+service, schema, DEV activation and exact owner, closed pack: PASS
+future request with usage.pending=0, ordinary wake, continuation and prefix rejected: PASS
+actor distinct from role, revocation, contention, branch cost and terminal actor: PASS
+P03.3 deterministic retry, cancellation, expiry, exact cap/-1: PASS
+P03.3 private real Timeline cycle 1: PASS
+P03.3 private real Timeline cycle 2: PASS
+P03.3 private real Timeline cycle 3: PASS
+P03.3 private real Timeline cycle 4: PASS
+P03.3 private real Timeline cycle 5: PASS
+P03.3 private real Timeline cycle 6: PASS
+P03.3 private real Timeline cycle 7: PASS
+P03.3 private real Timeline cycle 8: PASS
+P03.3 private real Timeline cycle 9: PASS
+P03.3 private real Timeline cycle 10: PASS
+P03.3 private real Timeline cycle 11: PASS
+10002 real owners, independent prepayment: PASS

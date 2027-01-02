@@ -1,0 +1,32 @@
+CoreRPG · UD-03.07 I1.P03.4 REV-02
+Parent bd5ca0fbc2d6739688b1b5e96fadd53b29d5b1ad
+GNU/Linux x86_64 · g++ 14.2.0 · Python 3.12.16
+Direct GCC C++20 build. No local CMake, ContentJson, MSVC or sanitizer claim.
+56 unchanged Core objects reused from the REV-01 archive.
+  -std=c++20 -O0 -g0 -DNDEBUG -Iinclude -Isrc -DCORERPG_VERSION_STRING="0.1.0"
+6 demography units and tests/demography/contracts.cpp
+  -std=c++20 -O0 -g0 -DNDEBUG -Iinclude -Isrc -Itests -DCORERPG_SOURCE_DIR="<repo>" -Wall -Wextra -Wpedantic -Wno-missing-field-initializers -Wno-range-loop-construct
+Link 7 objects + Core archive, -pthread.
+
+Red. In a separate parent checkout apply only parent.patch.txt from this directory.
+git apply --whitespace=error <path-to-parent.patch.txt>
+git hash-object tests/demography/contracts.cpp
+  before f15013fe7423e4751dd678bfd4b719bed16dbf8d
+  after  559175322a8326bd8941d6ddbe4125ed2b5c39ba
+The patched test file matches the candidate byte for byte (cmp exit 0).
+Recompile the test with parent headers. Link to the unchanged parent Core and six parent demography objects.
+Run each argument separately, stopping at its first counterexample.
+  H01           exit 1, missing H1 at the sibling fault
+  H02           exit 1, accepted 701 and two births with a cap of two
+  H03-dev       exit 1, accepted two DEV wakes with a zero cap
+  H03-process   exit 1, accepted a gestation with a zero cap
+
+Green. Rebuild all six demography units and the same test with candidate headers.
+Run the contract executable from the repository root.
+  birth-rev02        exit 0
+  birth              exit 0
+  no arguments       exit 0
+  birth-scale        exit 0 (separate manual diagnostic)
+  tail -n 66 contracts.txt compared with birth.txt + birth-rev02.txt   cmp exit 0
+python3 -B tests/demography/catalog_oracle.py --check   exit 0
+python3 -B tests/demography/sizing_oracle.py            exit 0

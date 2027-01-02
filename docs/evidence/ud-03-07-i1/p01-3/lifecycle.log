@@ -1,0 +1,3 @@
+transition truth table: 50 comparisons PASS
+legacy typed and composite writers: 14 transitions PASS
+protected fences, mixed terminal, exact replay and restore: PASS (controlled fixture)

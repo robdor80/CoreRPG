@@ -1,0 +1,55 @@
+W14 no standing cancellation grant, no proposal PASS
+P03.3 deterministic retry, cancellation, expiry, exact cap/-1: PASS
+ACT 1 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 1 2 1 2 1 2 0 2 0 1 1 2 0 0 1 1 1 2 0 0
+P03.3 private real Timeline cycle 1: PASS
+W18 16 denials, retry, conflict, revocation, exit/reentry, exact/-1 12 PASS
+W18 + W14 sealed inputs, old rate and consent, second activation image PASS
+W14 voluntary cancel and split expiry PASS
+ACT 2 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 2 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 2 3 2 3 2 3 1 2 1 2 2 3 3 0 1 0 0 0 0 0
+ACT 2 4 4 4 3 3 1 2 2 3 2 4 2 2 1 0 0 0 0 0
+ACT 2 5 7 5 4 4 0 2 3 3 2 5 0 0 1 1 1 2 0 0
+P03.3 private real Timeline cycle 2: PASS
+ACT 3 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 3 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 3 5 7 5 4 4 0 2 1 2 4 5 0 0 1 2 2 1 0 0
+ACT 3 6 10 6 5 4 0 2 2 2 2 6 0 0 1 1 1 2 0 0
+P03.3 private real Timeline cycle 3: PASS
+ACT 4 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 4 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 4 5 7 5 4 4 0 2 1 1 4 5 0 0 1 2 2 1 0 0
+P03.3 private real Timeline cycle 4: PASS
+ACT 5 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 5 2 1 2 1 2 0 2 0 1 1 2 0 0 1 1 1 2 0 0
+P03.3 private real Timeline cycle 5: PASS
+ACT 6 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 6 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 6 3 2 3 2 3 1 2 1 2 2 3 3 0 1 0 0 0 0 0
+ACT 6 4 4 4 3 3 1 2 2 3 2 4 2 2 1 0 0 0 0 0
+ACT 6 5 7 5 4 4 0 2 3 3 2 5 0 0 1 1 1 2 0 0
+P03.3 private real Timeline cycle 6: PASS
+P03.5 REV03 H02-R1 care cycle 7 exact owners / retry / split PASS
+ACT 7 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 7 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 7 3 2 3 2 3 3 2 1 2 2 3 0 0 1 0 0 0 9 10
+ACT 7 11 7 18 10 4 0 2 2 2 2 11 0 0 1 1 1 2 0 0
+P03.3 private real Timeline cycle 7: PASS
+P03.5 REV03 H02-R1 care cycle 8 exact owners / retry / split PASS
+ACT 8 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 8 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 8 3 6 3 2 4 0 2 1 1 2 3 0 0 1 3 3 1 0 0
+P03.3 private real Timeline cycle 8: PASS
+P03.5 REV03 H02-R1 care cycle 9 exact owners / retry / split PASS
+ACT 9 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 9 2 1 2 1 2 0 2 0 1 1 2 1 1 1 0 0 0 0 0
+ACT 9 3 6 3 2 4 0 2 1 1 2 3 0 0 1 3 3 1 0 0
+P03.3 private real Timeline cycle 9: PASS
+ACT 10 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 10 2 1 2 1 2 0 2 0 1 1 2 0 0 1 1 1 1 0 0
+P03.3 private real Timeline cycle 10: PASS
+ACT 11 1 1 1 0 1 0 0 0 0 0 1 0 0 1 0 0 0 0 0
+ACT 11 2 1 2 1 2 0 2 0 1 1 2 3 0 1 0 0 0 0 0
+ACT 11 3 13 3 2 4 0 2 1 1 2 3 0 0 1 4 4 1 0 0
+P03.3 private real Timeline cycle 11: PASS

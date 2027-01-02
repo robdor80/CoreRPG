@@ -1,0 +1,14 @@
+REV-03 H04-R1 surviving caregiver / material recovery / immutable roster / retry PASS
+REV-03 H04-R1 t3 to t5 care / t6 biological threshold PASS
+REV-03 H04-R1 caregiver deceased PASS
+REV-03 H04-R1 current consent revoked PASS
+REV-03 H04-R1 caregiver absent then returned PASS
+REV-03 H04-R1 insufficient time PASS
+REV-03 H03-R1 prepaid 64 plus independent due / failed drain and retry PASS
+REV-03 H03-R1 prepaid 64 plus independent expiry PASS
+REV-03 H03-R1 701 plus 63 losses and independent due PASS
+REV-03 H03-R1 701 work minus one / H1 still funded PASS
+REV-03 H03-R1 702 plus independent due PASS
+REV-03 H03-R1 care and independent expiry at 9/26 PASS
+REV-03 H03-R1 care and expiry semantic minus one PASS
+REV-03 H03-R1 care and expiry work minus one PASS

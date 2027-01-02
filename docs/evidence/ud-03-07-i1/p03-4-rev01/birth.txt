@@ -1,0 +1,34 @@
+P03.4 1 single instant independent I PASS
+P03.4 2 twins instant independent I cap-minus-one=37 PASS
+P03.4 3 single gestated independent I PASS
+P03.4 4 twins gestated independent I cap-minus-one=38 PASS
+P03.4 5 single instant independent M PASS
+P03.4 6 twins instant independent M cap-minus-one=37 PASS
+P03.4 7 single gestated independent M PASS
+P03.4 8 twins gestated independent M cap-minus-one=38 PASS
+P03.4 9 single instant integrated I PASS
+P03.4 10 twins instant integrated I cap-minus-one=37 PASS
+P03.4 11 single gestated integrated I PASS
+P03.4 12 twins gestated integrated I cap-minus-one=38 PASS
+P03.4 13 single instant integrated M PASS
+P03.4 14 twins instant integrated M cap-minus-one=37 PASS
+P03.4 15 single gestated integrated M PASS
+P03.4 16 twins gestated integrated M cap-minus-one=38 PASS
+P03.4 17 maturity instant independent I cap-minus-one=39 PASS
+P03.4 18 freeze instant independent I PASS
+P03.4 19 maturity instant integrated I cap-minus-one=39 PASS
+P03.4 20 freeze instant integrated I PASS
+P03.4 21 max4 gestated independent I PASS
+P03.4 22 over5 gestated independent I PASS
+P03.4 23 resolve-authority gestated independent I PASS
+P03.4 24 admit-authority gestated independent I PASS
+P03.4 25 local-D gestated independent I PASS
+P03.4 26 work gestated independent I PASS
+P03.4 27 physical gestated independent I PASS
+P03.4 28 horizon gestated independent I PASS
+P03.4 29 H1-parent gestated independent I PASS
+P03.4 30 two-parents gestated independent I PASS
+P03.4 31 no-live gestated independent I PASS
+P03.4 32 time gestated independent I PASS
+P03.4 33 outside gestated independent I PASS
+P03.4 34 parallel gestated independent I PASS

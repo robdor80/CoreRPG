@@ -1,0 +1,10 @@
+2026-12-31 Europe/Madrid | CoreRPG UD-03.07 I1.P03.3 REV-03
+Parent 5ec9b6564499e7ed786d0a21f1701974bf7be788
+Linux x86_64 | GCC 14.2.0 | C++20 -O0 -g0 -DNDEBUG -pthread
+Reconstructed source from GitHub by SHA. Downloaded files verified with git hash-object.
+Direct build: 59 Core translation units shared between runs, plus demography_stage.cpp,
+demography_process.cpp and the test for each revision. Test roots use CORERPG_SOURCE_DIR.
+Parent uses only the accompanying test patch. No change to its production code.
+Local tests: dedicated rev03, entire demography contracts, catalog and sizing Python oracles.
+ContentJson and MSVC are outside this local build. Separate Actions runs on the published SHA.
+Historical DEV/vital campaign files from REV-02 are not claimed as new executions.

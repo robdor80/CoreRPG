@@ -1,0 +1,10 @@
+H03 peer profile correction=0 available=0->0 revoked-old=visible refreshed=visible restore OK
+H03 peer profile correction=1 available=0->0 revoked-old=visible refreshed=visible restore OK
+H03 peer no-profile correction=0 available=1->0 revoked-old=visible refreshed=visible restore OK
+H03 peer no-profile correction=1 available=1->0 revoked-old=visible refreshed=visible restore OK
+H03 supervised profile denied=titular coverage=visible report=hidden restore OK
+H03 supervised no-profile denied=titular coverage=visible report=hidden restore OK
+H03 supervised profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised profile denied=supervisor coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=supervisor coverage=hidden report=hidden restore OK

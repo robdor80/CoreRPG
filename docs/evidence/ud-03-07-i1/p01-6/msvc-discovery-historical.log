@@ -1,0 +1,23 @@
+# Historical job 162157295258, run 52421189463. Extract of original GitHub Actions log.
+2026-12-29T01:02:58.0206831Z   gtest_main.vcxproj -> D:\a\CoreRPG\CoreRPG\build\dev\lib\Debug\gtest_main.lib
+2026-12-29T01:02:58.0725506Z   Building Custom Rule D:/a/CoreRPG/CoreRPG/tests/CMakeLists.txt
+2026-12-29T01:02:58.1558868Z   action_allocation_test.cpp
+2026-12-29T01:03:10.2681487Z   corerpg_action_allocation_tests.vcxproj -> D:\a\CoreRPG\CoreRPG\build\dev\tests\Debug\corerpg_action_allocation_tests.exe
+2026-12-29T01:03:16.0640544Z   CMake Error at C:/Program Files/CMake/share/cmake-4.5/Modules/GoogleTestAddTests.cmake:235 (message):
+2026-12-29T01:03:16.0641789Z     Error running test executable.
+2026-12-29T01:03:16.0642527Z
+2026-12-29T01:03:16.0643555Z       Path: 'D:/a/CoreRPG/CoreRPG/build/dev/tests/Debug/corerpg_action_allocation_tests.exe'
+2026-12-29T01:03:16.0645202Z       Working directory: 'D:/a/CoreRPG/CoreRPG/build/dev/tests'
+2026-12-29T01:03:16.0646100Z       Timeout: '5'
+2026-12-29T01:03:16.0646743Z       Result: Process terminated due to timeout
+2026-12-29T01:03:16.0647568Z       Output:
+2026-12-29T01:03:16.0648267Z         Running main() from D:\a\CoreRPG\CoreRPG\build\dev\_deps\googletest-src\googletest\src\gtest_main.cc
+2026-12-29T01:03:16.0649095Z         ActionAllocationTest.
+2026-12-29T01:03:16.0649744Z           ContainmentInsertionPreservesEntireWorldAndRngAtEveryFailure
+2026-12-29T01:03:16.0650609Z           RelationInsertionPreservesEntireWorldAndRngAtEveryFailure
+2026-12-29T01:03:16.0651417Z           OpeningRollStreamNeverPublishesAStreamWithoutItsResult
+2026-12-29T01:03:16.0652307Z           RejectionsNoOpsReassignmentRemovalAndExistingRollDoNotAllocate
+2026-12-29T01:03:16.0653102Z           EveryInterruptedStepPublishesExactPrefixAndResumesWithoutDuplicates
+2026-12-29T01:03:16.0653720Z           BudgetAndOutputFailuresRequireNoAllocationOrMutation
+2026-12-29T01:03:16.0654124Z
+2026-12-29T01:03:16.0654346Z

@@ -1,0 +1,20 @@
+CRPGDMP2-TAG15-GRAMMAR-1
+Primitives=B2; LE; no padding; exact lengths; ASCII domain strings without NUL
+Formats=SAVE12/TIME23 integrated|TIME24 independent/DEM2/CAT1/DMP2/DCT2
+Policy=legacy68 || W grammarVersion=1 || H SHA256(this exact ASCII LF file)
+PolicyDigest=SHA256("CRPGDMP2-POLICY-v2" || Policy)
+Tag15=common28(priority2,tag15,causeCount0|1,lifecycle0) || b route || U serial || U pubOrdinal || H requestHash || causes || receipt36
+Routes=3/W04/J8/LEGACY/materialize;4/W17/J9/NEW/materialize;7/W19/J15/shift;8/W19/J16/death
+AuthorityIntent=ASCII CRPGI15A || W schema1 || U lineage || native16 || U sealGeneration || H manifestBinding || H catalog || H policy || H authorityBinding || U authorityRecordId || U tick || U revision || U epoch || U terminalPrefix || U lastAgenda || U lastPub || OptionalKey18 frontier || H preProjection || H previousEntry || U authoritySession || U localEpoch || U grantEpoch || b route || b verb || SegmentKey33 || U principal || U actor || U authority || U provenance || U serial || U quantity || U type || W nextStagePrivate || WriteGrant54
+IntentHash=SHA256("CRPGDMP2-INTENT15-v1" || AuthorityIntent)
+IntentAuth=provider signature over ASCII "CRPGDMP2-INTENT15-AUTH-v1" || IntentHash
+CanonicalRequest=B4 routes3/4/7/8; proof=IntentHash; materialization inputOrdinal=0..n-1 localInputId=1..n ordinal=inputOrdinal; no assigned IDs or slots
+ActBody=Auth108 B3; id=authorityRecordId event=reservedAgendaId now=tick rule=0 version=0 operation=32|128 count=0 exactRequest=SHA256(CanonicalRequest)
+ActAuth=provider signature over ASCII "CRPGDMP2-ACT15-v1" || IntentHash || H SHA256(IntentAuth) || ActBody || CommonKey18 || U pubOrdinal
+CommonKey18=OptionalKey18 with exists=1, due=tick, priority=2, agendaId=reservedAgendaId
+J=B3 logical Record; selector0 physical; terminal transition2; process/generation/rule/version=0; proof=SHA256(ActBody)
+Receipt=B4 attempt=eventId; process/generation=0; status1; IDs assigned in local order; resultHash=SHA256(CanonicalReceipt)
+Proof=B3 logical Record; selector0 physical; authorityProof=SHA256(ActBody)
+ProofAuth=provider signature over ASCII "CRPGDMP2-PROOF15-v1" || native16 || U lineage || U sealGeneration || H manifestBinding || H policy || b selector0 || U pubOrdinal || U eventId || W writerId || H entryHash || H proofDigest || IntentHash || H SHA256(IntentAuth) || H SHA256(ActAuth) || ActBody
+AuthorityObject=ASCII CRPGC15A || W schema1 || U lineage || native16 || U sealGeneration || H policy || Vec[Record(U pubOrdinal || Bytes AuthorityIntent || Bytes IntentAuth || Bytes ActBody || Bytes ActAuth || Bytes ProofAuth)]
+OwnerBits=existing31 process,30 unit/global;29 segment stable seal/replay ordinal;28 tag15 operation pubOrdinal; mutually exclusive; base kinds1..39; no other new bits

@@ -1,0 +1,4 @@
+g++ (Debian 14.2.0-19) 14.2.0
+C++20 local incremental link with ratified archive; historical tests with modified agenda and persistence overrides.
+Comparison: diff -qr against REV-08 dev and vital generated trees
+244

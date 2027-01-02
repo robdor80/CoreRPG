@@ -197,7 +197,9 @@ StateStatus edit(State& state, const Effect& effect) {
     return std::visit([&](const auto& operation) -> StateStatus {
         using Operation = std::decay_t<decltype(operation)>;
         if constexpr (std::same_as<Operation, TransitionLifecycle>) {
-            if (!detail::valid_lifecycle(operation.target)) return StateStatus::invalid_lifecycle;
+            if (!detail::valid_lifecycle_transition(entity->lifecycle, operation.target,
+                                                    LifecycleTransitionMode::legacy))
+                return StateStatus::invalid_lifecycle;
             entity->lifecycle = operation.target;
             return StateStatus::ok;
         } else {
@@ -317,6 +319,11 @@ StateStatus mutable_enrollment(const State& state, EntityId id) noexcept {
 
 bool valid_lifecycle(Lifecycle lifecycle) noexcept {
     return lifecycle == Lifecycle::active || lifecycle == Lifecycle::inactive || lifecycle == Lifecycle::deceased;
+}
+
+bool valid_lifecycle_transition(Lifecycle from, Lifecycle to, LifecycleTransitionMode mode) noexcept {
+    return valid_lifecycle(from) && valid_lifecycle(to) && from != Lifecycle::deceased &&
+           (from != to || mode == LifecycleTransitionMode::legacy);
 }
 
 ValueView view(const StoredValue& value) noexcept {

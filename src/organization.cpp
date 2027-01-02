@@ -275,8 +275,9 @@ bool Root::organization_available(const Block &b, EntityId actor, const Post &p,
         !qualified(timeline, organization, actor, p, tick) ||
         during(duty(timeline, get(organization.absences, actor)).window, tick) || (check_busy && busy(actor)))
         return false;
+    if (!development_action_allowed(actor, p.action, tick)) return false;
     if (p.capacity.empty()) return true;
-    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick, adaptation ? this : nullptr);
+    const auto capacity = task_capacity(b, world, timeline, actor, p.capacity, tick, this, bool(adaptation));
     return capacity && capacity->score >= p.minimum_capacity;
 }
 
@@ -711,32 +712,137 @@ std::optional<U> Root::prepare_organization(const Block &b, Organization &staged
     return value;
 }
 
-void detail::Root::rebuild_organization(const Block &b) {
-    if (!b.policy->organization_rules) return;
-    const auto &rules = *b.policy->organization_rules;
-    for (const auto &u : rules.units)
-        require(typed::TypedState::entity(world, u.id).has_value() &&
-                typed::TypedState::entity(world, u.steward).has_value() &&
-                !unit(rules, u.steward) && !post(rules, u.steward));
-    for (const auto &p : rules.posts) {
-        require(typed::TypedState::entity(world, p.id).has_value());
-        for (auto person : p.candidates)
-            require(typed::TypedState::entity(world, person).has_value() &&
-                    !unit(rules, person) && !post(rules, person));
-    }
-    for (const auto &c : rules.continuity) {
-        for (auto actor : {c.supervisor, c.responsible, c.instructor})
-            require(typed::TypedState::entity(world, actor).has_value());
-        if (c.emergency_supervisor.is_valid())
-            require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
+void detail::Root::rebuild_organization(const Block &b, std::vector<const AgendaRecord*>* vital_prefixes) {
+    if (!b.policy->organization_rules && !seal) return;
+    if (b.policy->organization_rules) {
+        const auto &rules = *b.policy->organization_rules;
+        for (const auto &u : rules.units)
+            require(typed::TypedState::entity(world, u.id).has_value() &&
+                    typed::TypedState::entity(world, u.steward).has_value() &&
+                    !unit(rules, u.steward) && !post(rules, u.steward));
+        for (const auto &p : rules.posts) {
+            require(typed::TypedState::entity(world, p.id).has_value());
+            for (auto person : p.candidates)
+                require(typed::TypedState::entity(world, person).has_value() &&
+                        !unit(rules, person) && !post(rules, person));
+        }
+        for (const auto &c : rules.continuity) {
+            for (auto actor : {c.supervisor, c.responsible, c.instructor})
+                require(typed::TypedState::entity(world, actor).has_value());
+            if (c.emergency_supervisor.is_valid())
+                require(typed::TypedState::entity(world, c.emergency_supervisor).has_value());
+        }
     }
     U ordinal{}, charged{}, admitted{}, last_control{};
+    std::size_t next_cut{};
+    const auto source_reserve_bytes = source_reserve();
+    std::size_t direct_pos{};
+    U replay_revision = seal ? seal->revision : 0, replay_tick = seal ? seal->tick : 0;
+    U previous_entity = seal ? seal->entities : 0, previous_anchors = 0;
+    U previous_group_end = replay_revision;
+    U sealed_crossings = seal ? seal->vital_anchors.size() : 0;
     const auto account = [&](U through) {
-        while (admitted < through)
-            charged += corerpg::detail::request_size(timeline.find(++admitted)->request) + 36;
+        while (admitted < through) {
+            const auto& request = timeline.find(++admitted)->request;
+            charged += corerpg::detail::request_size(request) + 36;
+
+            if (seal && request.key.id > seal->migration.activation_id)
+                if (const auto* op = transfer(request); op && vital_kind(op->action_kind))
+                    require(vital_action(request));
+            if (vital_action(request)) {
+                const auto origin = vital_intent(request);
+                require(origin && vital_eligible(*origin));
+                const auto subject = origin->subject.value();
+                const bool direct = direct_pos < direct_origins.size() && direct_origins[direct_pos] == admitted;
+                if (direct)
+                    if (const auto* prior = ledger.vital_operations.get(subject)) {
+                        const auto* pending = timeline.find(prior->id);
+                        require(pending && pending->request.key > request.key &&
+                                pending->receipt.state != TimedState::accepted);
+                        ledger.finish_vital(subject, prior->id);
+                    }
+                ledger.start_vital(subject, admitted, origin->cause);
+                if (direct) {
+                    const auto* terminal = timeline.find(admitted);
+                    require(origin->cause == 1 && vital_origin(*terminal) &&
+                            request.causes.empty() && !request.lifecycle &&
+                            ledger.source_reserves.get(origin->subject.value()));
+                    ledger.spend_source(origin->subject.value());
+                    ++direct_pos;
+                }
+            }
+        }
     };
     if (seal)
         account(seal->migration.activation_id);
+    const auto enroll_at = [&](U at, U bound_revision, U bound_tick) {
+        while (next_cut < admission_cuts.size() && admission_cuts[next_cut].terminals == at) {
+            const auto& cut = admission_cuts[next_cut++];
+            require(cut.group_count && cut.group_index < cut.group_count && cut.group_index < next_cut &&
+                    cut.group_count - cut.group_index <= admission_cuts.size() - next_cut + 1 &&
+                    cut.entity > previous_entity);
+            const auto& first = admission_cuts[next_cut - 1 - cut.group_index];
+            if (cut.group_index == 0) {
+                require(cut.before >= previous_group_end && cut.anchors >= previous_anchors);
+            } else {
+                const auto& prior = admission_cuts[next_cut - 2];
+                require(prior.group_index + 1 == cut.group_index &&
+                        cut.group_count == first.group_count &&
+                        cut.tick == first.tick && cut.last == first.last && cut.terminals == first.terminals &&
+                        cut.before == first.before && cut.after == first.after && cut.actor == first.actor &&
+                        cut.request == first.request && cut.principal == first.principal &&
+                        cut.authority == first.authority && cut.provenance == first.provenance &&
+                        cut.action == first.action && cut.used == first.used &&
+                        cut.ordinary == first.ordinary && cut.anchors == first.anchors &&
+                        cut.crossings == first.crossings && cut.development == first.development);
+            }
+            if (next_cut > 1 && cut.group_index == 0) {
+                const auto& prior = admission_cuts[next_cut - 2];
+                require(prior.group_index + 1 == prior.group_count);
+            }
+            require(cut.anchors >= (seal ? seal->vital_anchors.size() : 0) &&
+                    cut.anchors <= timeline.state_.anchors.size() &&
+                    cut.crossings / corerpg::detail::crossing_charge >= sealed_crossings &&
+                    (!seal || cut.anchors != seal->vital_anchors.size() ||
+                        cut.crossings / corerpg::detail::crossing_charge == sealed_crossings) &&
+                    cut.crossings % corerpg::detail::crossing_charge == 0 &&
+                    cut.crossings / corerpg::detail::crossing_charge <= cut.anchors * 4 &&
+                    cut.ordinary <= cut.used &&
+                    cut.used - cut.ordinary >= cut.crossings &&
+                    cut.used - cut.ordinary - cut.crossings == cut.anchors * corerpg::detail::temporal_anchor_bytes);
+            require(domain_vital() && cut.last >= admitted && cut.last <= timeline.last_id_ &&
+                    cut.tick >= replay_tick && cut.tick <= bound_tick && cut.after <= bound_revision &&
+                    cut.before >= replay_revision && cut.after > cut.before &&
+                    cut.entity > seal->entities && !ledger.lives.get(cut.entity) &&
+                    cut.request && cut.principal && cut.authority && cut.provenance && cut.action);
+            const auto* entity = state().entity(EntityId{cut.entity});
+            require(entity && seal->authority->member(entity->id, entity->type) &&
+                    supports_member(*seal->vital, state(), entity->id));
+            account(cut.last);
+            ledger.expire(cut.tick);
+            require(capable(EntityId{cut.actor}));
+            ledger.lives.put(cut.entity, bonds::Life::active);
+            ledger.reserve(108, 1);
+            ledger.reserve_source(cut.entity, source_reserve_bytes);
+            require(cut.development <= cut.ordinary && (!cut.development || seal->development_checkpoint) &&
+                    charged == cut.ordinary - cut.development && ledger.bytes == cut.bytes &&
+                    ledger.slots == cut.slots && ledger.revisions == cut.revisions);
+            if (!fits_bonds(ledger, cut.used, admitted, cut.after))
+                throw CampaignArchiveStatus::limit_exceeded;
+            replay_tick = cut.tick;
+            previous_entity = cut.entity;
+            previous_anchors = cut.anchors;
+            if (cut.group_index + 1 == cut.group_count) {
+                previous_group_end = cut.after;
+                replay_revision = cut.after;
+            }
+        }
+        if (next_cut) {
+            const auto& last = admission_cuts[next_cut - 1];
+            require(last.group_index + 1 == last.group_count);
+        }
+    };
+    std::size_t source_pos = seal ? seal->terminals : 0;
     for (const auto id : timeline.event_ids_) {
         const auto &r = *timeline.find(id);
         const bool inherited = seal && ordinal++ < seal->terminals;
@@ -746,9 +852,37 @@ void detail::Root::rebuild_organization(const Block &b) {
                 require(id <= seal->migration.activation_id && !seal->pending.contains(id) &&
                         key.due <= seal->tick && r.receipt.revision_after <= seal->revision);
             else {
+                enroll_at(ordinal - 1, r.receipt.revision_before, key.due);
                 require(key.due >= seal->tick && r.receipt.revision_before >= seal->revision);
+                replay_revision = r.receipt.revision_after;
+                replay_tick = key.due;
+                if (seal->vital) {
+                    const auto* proof = vital_pending_at(source_pos, ordinal - 1);
+                    // P02 recovery consumes the very same authenticated proof
+                    // (or absence) observed by P01 at this historical prefix.
+                    if (vital_prefixes) vital_prefixes->push_back(proof);
+                    const auto* fact = corerpg::detail::i6::get<bonds::Fact>(&r);
+                    if (proof) {
+                        const auto due = proof->request.key.due + 1;
+                        require(key.due < due || (key.due == due && key.priority == AgendaClass::control));
+                        if (fact)
+                            require((*fact)->evidence == proof->request.key.id);
+                    } else
+                        require(!fact);
+                }
                 ledger.expire(key.due);
                 account(id);
+                if (vital_action(r.request)) {
+                    const auto origin = vital_intent(r.request);
+                    require(origin.has_value());
+                    const auto* op = ledger.vital_operations.get(origin->subject.value());
+                    if (r.receipt.state == TimedState::accepted) {
+                        require(vital_origin(r) && op && op->id == id && vital_eligible(*origin));
+                        if (domain_vital()) committed_origins = extend_origin(committed_origins, r);
+                    }
+                    else
+                        ledger.finish_vital(origin->subject.value(), id);
+                }
                 if (r.receipt.state == TimedState::accepted && !capable(r.request.actor)) {
                     const auto* step = std::get_if<AgendaCommitmentStep>(&r.request.payload);
                     require((step && step->operation.operation == CommitmentOperation::expire) ||
@@ -765,7 +899,12 @@ void detail::Root::rebuild_organization(const Block &b) {
                 }
             }
         }
+        if (seal && !inherited && r.receipt.state == TimedState::accepted && vital_crossing(r)) {
+            require(sealed_crossings != 0);
+            --sealed_crossings;
+        }
         if (act_of(&r) && r.receipt.state == TimedState::accepted) {
+            require(b.policy->organization_rules.has_value());
             auto staged = organization;
             auto permissions = ledger;
             require(prepare_organization(b, staged, permissions, r.request, r.receipt.intervention,
@@ -774,19 +913,38 @@ void detail::Root::rebuild_organization(const Block &b) {
             ledger = std::move(permissions);
         }
         if (seal) {
-            if (!inherited || ordinal == seal->terminals)
+            if (!inherited || ordinal == seal->terminals) {
                 if (!fits_bonds(ledger, charged, admitted, r.receipt.revision_after))
                     throw CampaignArchiveStatus::limit_exceeded;
+            }
         }
     }
     if (seal) {
+        enroll_at(timeline.event_ids_.size(), world.revision(), timeline.now());
+        require(next_cut == admission_cuts.size());
+        const auto* proof = vital_pending_at(source_pos, timeline.event_ids_.size());
+        if (vital_prefixes) vital_prefixes->push_back(proof);
+        if (proof) {
+            const auto due = proof->request.key.due + 1;
+            require(timeline.now() <= due &&
+                    (!timeline.state_.frontier || timeline.state_.frontier->due < due ||
+                     timeline.state_.frontier->priority == AgendaClass::control));
+        }
+        vital_cursor = source_pos;
+        if (seal->vital && !seal->vital->rules.empty())
+            account(timeline.last_id_);
+        require(direct_pos == direct_origins.size() &&
+                (!domain_vital() || committed_origins == seal->committed_origins));
         ledger.expire(timeline.now());
         timeline.charged_bytes_ += ledger.bytes;
     }
     for (const auto &[id, r] : timeline.pending_) {
         (void)id;
-        if (const auto *a = act_of(&r))
+        if (const auto *a = act_of(&r)) {
+            require(b.policy->organization_rules.has_value());
+            const auto &rules = *b.policy->organization_rules;
             require(shape(*a, r.request.key.due) && (unit(rules, a->scope) || post(rules, a->scope)));
+        }
     }
 }
 
@@ -843,6 +1001,8 @@ TimelineStatus Campaign::organize_internal(U id, U due, EntityId actor, const Ac
             std::ranges::sort(request.causes, {}, &AgendaCause::id);
         }
         if (root->seal && !root->timeline.find(id)) {
+            if (!initiative && root->vital_due())
+                return authorization_required;
             auto candidate = root->ledger;
             if (!root->capable(actor) || !rules.policy(root->world, actor, act, due) ||
                 !root->registry(candidate, root->block(), request, false))
@@ -1078,6 +1238,21 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
     if (principal != titular.person && principal != assignment.person &&
         !root->has_organization_authority(root->block(), ledger, principal, p->unit, OrgPermission::staffing, 0, now()))
         return {};
+    // A replacement may reveal the titular's unavailability even when
+    // the assignee and the supervisor are both readable.
+    if (!root->development_read_allowed(principal, titular.person) ||
+        !root->development_read_allowed(principal, assignment.person)) return {};
+    // Selection may itself depend on private eligibility. Authorize the
+    // policy's possible alternatives even when no replacement was selected.
+    const auto *policy = continuity_for(rules, seat);
+    if (root->development_state &&
+        ((policy && !root->development_read_allowed(principal, policy->emergency_supervisor)) ||
+         !std::ranges::all_of(p->candidates, [&](EntityId candidate) {
+             return root->development_read_allowed(principal, candidate);
+         }))) return {};
+    // Preserve the check on the actual assignment's supervisor as well.
+    if (const auto* emergency = accepted(root->timeline, assignment.event, Op::emergency_coverage);
+        emergency && !root->development_read_allowed(principal, emergency->target)) return {};
     const bool present = during(assignment.window, now()) &&
         (root->organization_available(root->block(), assignment.person, *p, now(), false) ||
          supervised_available(*root, assignment.event, *p, now()));
@@ -1092,20 +1267,18 @@ std::optional<Coverage> Campaign::coverage(EntityId principal, EntityId seat) co
     if (const auto *emergency = accepted(root->timeline, result.substitution, Op::emergency_coverage)) {
         result.mode = CoverageMode::supervised;
         result.supervisor = emergency->target;
-        const auto &policy = *continuity_for(rules, seat);
-        result.restricted_action = policy.supervised_action;
-        result.authorized_qualification = policy.provisional_qualification;
+        result.restricted_action = policy->supervised_action;
+        result.authorized_qualification = policy->provisional_qualification;
     } else if (accepted(root->timeline, result.substitution, Op::redeploy_staff))
         result.mode = CoverageMode::redeployed;
     else if (!present && result.required && get(ledger.contingencies, seat)) result.mode = CoverageMode::degraded;
-    const auto *policy = continuity_for(rules, seat);
     if (present && policy && (principal == assignment.person || root->has_organization_authority(
             root->block(), ledger, principal, p->unit, OrgPermission::staffing, 0, now(), assignment.person))) {
         const auto file = candidate_evidence(*root, *p, *policy, assignment.person, now());
         if (policy->competence_dimension) result.competence = file.competence;
         if (!p->capacity.empty()) {
             const auto capacity = task_capacity(root->block(), root->world, root->timeline,
-                                                assignment.person, p->capacity, now());
+                                                assignment.person, p->capacity, now(), root.get(), false, principal);
             if (capacity) result.effective_capacity = capacity->score;
         }
         if (rules.expected_performance) result.expected_performance = rules.expected_performance(seat, file);

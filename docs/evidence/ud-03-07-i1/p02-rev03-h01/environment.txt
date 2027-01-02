@@ -1,0 +1,5 @@
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+GCC C++20 with -O1 -DNDEBUG, Python assertions enabled. See reproduce.sh for flags.
+CoreRPG objects 56.

@@ -1,0 +1,3 @@
+PASS independent DVP1 layout, CRC32C, SHA256 custody, admission binding, exact rational coordinates, frozen frontier and generation
+PASS REV02 12 raw boundary frames; custody, CRC32C, immutable admission digest and exact control tick
+PASS H01 12 raw frames, exact quotas, origin chains, direct IDs, two H1 controls and intervening journal

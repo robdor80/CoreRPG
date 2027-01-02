@@ -1,0 +1,27 @@
+Source: PR run 52509047388, Windows / MSVC job 162449829790, REV-02 head 79a798cba0d2ef2ceab16b4c6a99387a87671cc9. Filtered original stack and failure summary; new HEAD CI not yet verified.
+2026-12-29T11:26:35.6036360Z terminate in restore at allocation 1
+2026-12-29T11:26:35.6041041Z   std::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> >::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-29T11:26:35.6042101Z   corerpg::psych::detail::Root::Root at D:\a\CoreRPG\CoreRPG\src\psychology_internal.hpp:363
+2026-12-29T11:26:35.7239033Z terminate in restore at allocation 1
+2026-12-29T11:26:35.7246037Z   std::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> >::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-29T11:26:35.7247735Z   corerpg::psych::detail::Root::Root at D:\a\CoreRPG\CoreRPG\src\psychology_internal.hpp:363
+2026-12-29T11:26:35.8861212Z terminate in restore at allocation 1
+2026-12-29T11:26:35.8867991Z   std::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> >::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-29T11:26:35.8869722Z   corerpg::psych::detail::Root::Root at D:\a\CoreRPG\CoreRPG\src\psychology_internal.hpp:363
+2026-12-29T11:26:36.0339826Z terminate in restore at allocation 1
+2026-12-29T11:26:36.0344706Z   std::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> >::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-29T11:26:36.0346341Z   corerpg::psych::detail::Root::Root at D:\a\CoreRPG\CoreRPG\src\psychology_internal.hpp:363
+2026-12-29T11:26:37.6965780Z terminate in I6 restore at allocation 3
+2026-12-29T11:26:37.6973739Z   std::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> >::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-29T11:26:37.6975754Z   corerpg::psych::detail::Root::Root at D:\a\CoreRPG\CoreRPG\src\psychology_internal.hpp:363
+2026-12-29T11:26:45.0453079Z terminate in TIME18 restore at allocation 3
+2026-12-29T11:26:45.0458774Z   std::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> >::vector<corerpg::psych::detail::bonds::AdmissionCut,std::allocator<corerpg::psych::detail::bonds::AdmissionCut> > at C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\include\vector:673
+2026-12-29T11:26:45.0460215Z   corerpg::psych::detail::Root::Root at D:\a\CoreRPG\CoreRPG\src\psychology_internal.hpp:363
+2026-12-29T11:26:54.1358415Z 99% tests passed, 6 tests failed out of 926
+2026-12-29T11:26:54.1363214Z The following tests FAILED:
+2026-12-29T11:26:54.1364185Z 	883 - Psychology.P05.Allocation (Failed)
+2026-12-29T11:26:54.1364953Z 	886 - Memory.P12.Allocation (Failed)
+2026-12-29T11:26:54.1365379Z 	891 - Social.P18.Allocation (Failed)
+2026-12-29T11:26:54.1365739Z 	894 - Physiology.P23.Allocation (Failed)
+2026-12-29T11:26:54.1366183Z 	914 - InitiativeAllocation.PreparationAndRestore (Failed)
+2026-12-29T11:26:54.1366680Z 	918 - RecoveryAllocation.RestoreCreditAndAck (Failed)

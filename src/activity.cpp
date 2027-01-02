@@ -756,7 +756,7 @@ bool Campaign::stage_allowed(const AgendaRequest &r) const {
     }
     if (!site || !equipment ||
         (p->pattern.is_valid() && !organizational::active(root->world, p->pattern))) return false;
-    if (p->automated) return true;
+    if (p->automated) return root->development_action_allowed(r.actor, p->action);
     const auto *course = assigned_course(t, proposal);
     const auto permitted = [&](EntityId actor) {
         const auto profile = typed::TypedState::entity(root->world, actor);

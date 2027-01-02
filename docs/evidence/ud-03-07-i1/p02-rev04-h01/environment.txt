@@ -1,0 +1,5 @@
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+GCC C++20 -O1 -DNDEBUG, 56 objects; Python assertions enabled. Sonda del predecesor GCC -O0.
+La compilación limpia se completó corrigiendo una declaración adelantada ausente en development_internal.hpp y recompilando el objeto afectado.

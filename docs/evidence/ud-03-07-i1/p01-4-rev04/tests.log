@@ -1,0 +1,8 @@
+REV-04 domain_terminal_active: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 domain_terminal_inactive: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 standalone_terminal_active: PASS (queue=1, exact charge, replay, confirmed negative)
+REV-04 standalone_terminal_inactive: PASS (queue=1, exact charge, replay, confirmed negative)
+PASS independent raw REV-04 domain_terminal_active exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 domain_terminal_inactive exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 standalone_terminal_active exact request/receipt order, typed delta, custody and confirmed negative
+PASS independent raw REV-04 standalone_terminal_inactive exact request/receipt order, typed delta, custody and confirmed negative

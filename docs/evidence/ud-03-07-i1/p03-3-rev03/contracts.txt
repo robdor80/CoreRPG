@@ -1,0 +1,72 @@
+16 catalog/manifest goldens, truncations, authority, writer fence: PASS
+10000+2 contractual A F Q OR root G: 12996064 11881404 16000158 29048528 60571572 60571572 PASS
+physical charges, branch peaks, per-dimension exact/-1, independent stock: PASS
+balance, outside, transfer reserve, legacy bridge, proposal gate: PASS
+real Core H1 source/control, counted + outside, zero free agenda, ACK: PASS
+64 real owners, independent prepayment: PASS
+65 real owners, independent prepayment: PASS
+65 sequential Core exits, 130 agenda IDs, 64 counted and one outside: PASS
+service, schema, DEV activation and exact owner, closed pack: PASS
+future request with usage.pending=0, ordinary wake, continuation and prefix rejected: PASS
+actor distinct from role, revocation, contention, branch cost and terminal actor: PASS
+P03.3 deterministic retry, cancellation, expiry, exact cap/-1: PASS
+P03.3 private real Timeline cycle 1: PASS
+P03.3 private real Timeline cycle 2: PASS
+P03.3 private real Timeline cycle 3: PASS
+P03.3 private real Timeline cycle 4: PASS
+P03.3 private real Timeline cycle 5: PASS
+P03.3 private real Timeline cycle 6: PASS
+P03.3 private real Timeline cycle 7: PASS
+P03.3 private real Timeline cycle 8: PASS
+P03.3 private real Timeline cycle 9: PASS
+P03.3 private real Timeline cycle 10: PASS
+P03.3 private real Timeline cycle 11: PASS
+10002 real owners, independent prepayment: PASS
+REV-02 case 1 credit_zero PASS
+REV-02 case 2 credit_short PASS
+REV-02 case 3 credit PASS
+REV-02 case 4 credit_loss PASS
+REV-02 case 5 two_credit PASS
+REV-02 case 6 care_credit PASS
+REV-02 case 7 care_short PASS
+REV-02 case 8 low6 PASS
+REV-02 case 9 low7 PASS
+REV-02 case 10 low_work PASS
+REV-02 case 11 low_physical PASS
+REV-02 case 12 low_delay PASS
+REV-02 case 13 exact_care PASS
+REV-02 case 14 bad_hook PASS
+REV-02 case 15 fan PASS
+REV-02 case 16 fan_short PASS
+REV-02 case 17 fan_work PASS
+REV-02 case 18 mixed PASS
+REV-02 case 19 split PASS
+REV-02 case 20 fan_continue PASS
+REV-02 case 21 many PASS
+REV-02 case 22 away PASS
+REV-02 case 23 back PASS
+REV-02 case 24 absent_fatal PASS
+REV-02 case 25 capability PASS
+REV-02 case 26 waiting PASS
+REV-02 case 27 high_gate PASS
+REV-02 case 28 rng1 PASS
+REV-02 case 29 rng2 PASS
+REV-02 case 30 foreign PASS
+REV-02 case 31 ack PASS
+REV-02 case 32 stale PASS
+REV-02 case 33 double_care PASS
+REV-02 case 34 no_care_right PASS
+REV-03 H04-R1 surviving caregiver / material recovery / immutable roster / retry PASS
+REV-03 H04-R1 t3 to t5 care / t6 biological threshold PASS
+REV-03 H04-R1 caregiver deceased PASS
+REV-03 H04-R1 current consent revoked PASS
+REV-03 H04-R1 caregiver absent then returned PASS
+REV-03 H04-R1 insufficient time PASS
+REV-03 H03-R1 prepaid 64 plus independent due / failed drain and retry PASS
+REV-03 H03-R1 prepaid 64 plus independent expiry PASS
+REV-03 H03-R1 701 plus 63 losses and independent due PASS
+REV-03 H03-R1 701 work minus one / H1 still funded PASS
+REV-03 H03-R1 702 plus independent due PASS
+REV-03 H03-R1 care and independent expiry at 9/26 PASS
+REV-03 H03-R1 care and expiry semantic minus one PASS
+REV-03 H03-R1 care and expiry work minus one PASS

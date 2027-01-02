@@ -20,6 +20,10 @@ bool success(TimedState state) noexcept {
 bool equal(const AgendaRequest& a, const AgendaRequest& b) noexcept {
     if (a.key != b.key || a.actor != b.actor || a.causes != b.causes ||
         a.lifecycle != b.lifecycle || a.payload.index() != b.payload.index()) return false;
+    if (const auto* cut=detail::i6::demography_cut(a)) {
+        const auto* other=detail::i6::demography_cut(b);return other&&*cut==*other;
+    }
+    if(detail::i6::demography_cut(b))return false;
     if (const auto* legacy = std::get_if<ActionOperation>(&a.payload))
         return detail::timed_operation(*legacy) == detail::timed_operation(std::get<ActionOperation>(b.payload));
     if (const auto* transfer = std::get_if<AgendaTransfer>(&a.payload))
@@ -537,7 +541,8 @@ std::optional<PersistenceLimits> agenda_world_limits(const AgendaConfig& config,
     return limits;
 }
 
-bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled, bool logistics_enabled, bool initiative_enabled) noexcept {
+bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed, bool evolved, bool temporal, bool commitments, bool autonomy, std::uint8_t organizations, bool production_enabled, bool logistics_enabled, bool initiative_enabled, bool independent_vital) noexcept {
+    if(i6::demography_cut(request))return false;
     const auto entity = [last](EntityId id) { return id.is_valid() && id.value() <= last; };
     if (!request.key.id || !entity(request.actor) || request.causes.size() > max_causes ||
         request.payload.valueless_by_exception() || (!evolved && request.lifecycle)) return false;
@@ -583,7 +588,8 @@ bool request_valid(const AgendaRequest& request, std::uint64_t last, bool typed,
             (organizations < 2 && act.operation > organization::Operation::require_declaration))
             return false;
     } else if (const auto* initiative = i6::extension(request)) {
-        if (!initiative_enabled || !logistics_enabled || !typed ||
+        const bool vital = independent_vital && std::holds_alternative<i7::Fact>(initiative->act);
+        if ((!vital && (!initiative_enabled || !logistics_enabled)) || !typed ||
             !i6::request_valid(request, initiative->act, last)) return false;
     } else if (const auto* payload = std::get_if<logistics::Payload>(&request.payload)) {
         const auto &act = payload->act();
@@ -634,19 +640,22 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
     const bool evolved = s.evolution.has_value();
     if ((s.production && (!s.commitments || s.organizations != 2)) || (s.logistics && !s.production)) return false;
     if (initiative && !s.logistics) return false;
+    if (s.independent_vital && (initiative || s.organizations || s.production || s.logistics ||
+        !typed || s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.organizations > 2 || (s.organizations && s.agenda->storage != ArchiveStorage::autonomy)) return false;
     if (s.commitments && (!evolved || s.temporal_version != 1)) return false;
     if (s.agenda->storage == ArchiveStorage::autonomy && (!s.commitments || !typed)) return false;
     const auto receipt_size = agenda_receipt_size(evolved);
     const auto max_records = s.agenda->entry_bytes /
-        ((initiative ? i6::min_record_bytes : min_request) + receipt_size);
+        (((initiative || s.independent_vital) ? i6::min_record_bytes : min_request) + receipt_size);
     if (pending.size() > max_records || terminal.size() > max_records - pending.size()) return false;
     const auto count = pending.size() + terminal.size();
     std::vector<const AgendaRecord*> by_id(count);
     std::vector<const AgendaRecord*> by_execution(0);
     by_execution.reserve(terminal.size());
     std::optional<AgendaKey> next;
-    std::uint64_t charged = 0;
+    if (s.development_charge > s.agenda->entry_bytes) return false;
+    std::uint64_t charged = s.development_charge;
     const auto index = [&](const auto& records, bool is_pending) {
         std::uint64_t previous = 0;
         for (const auto& record : records) {
@@ -654,14 +663,14 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
             const auto& key = request.key;
             if (key.id <= previous || key.id > count || by_id[key.id - 1] ||
                 !request_valid(request, last, typed, evolved, s.temporal_version != 0, s.commitments,
-                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production, s.logistics, initiative)) return false;
+                               s.agenda->storage == ArchiveStorage::autonomy, s.organizations, s.production, s.logistics, initiative, s.independent_vital)) return false;
             previous = key.id;
             by_id[key.id - 1] = &record;
             const auto charge = request_size(request) + receipt_size;
             if (charge > s.agenda->entry_bytes - charged) return false;
             charged += charge;
             if (is_pending) {
-                if (record.receipt != AgendaReceipt{} || key.due < s.now ||
+                if ((s.independent_vital && i6::extension(request)) || record.receipt != AgendaReceipt{} || key.due < s.now ||
                     std::holds_alternative<AgendaTemporalCrossing>(request.payload) ||
                     (s.frontier && key <= *s.frontier)) return false;
                 if (!next || key < *next) next = key;
@@ -750,6 +759,7 @@ bool validate_agenda_records(const TimelineSnapshot& s, std::uint64_t last, std:
 }
 bool validate_agenda(const TimelineSnapshot& snapshot, std::uint64_t last, std::uint64_t revision, bool typed,
                      const AgendaRecordMap* pending, const AgendaRecordMap* terminal, bool initiative) {
+    if ((!pending || !terminal) && (snapshot.development_charge || !snapshot.development_frozen.empty())) return false;
     if (pending && terminal)
         return validate_agenda_records(snapshot, last, revision, typed,
             std::views::values(*pending), std::views::values(*terminal), initiative);
@@ -878,6 +888,9 @@ void Timeline::swap(Timeline& other) noexcept {
     swap(state_.organizations, other.state_.organizations);
     swap(state_.production, other.state_.production);
     swap(state_.logistics, other.state_.logistics);
+    swap(state_.independent_vital, other.state_.independent_vital);
+    swap(state_.development_charge, other.state_.development_charge);
+    state_.development_frozen.swap(other.state_.development_frozen);
     commitments_.swap(other.commitments_);
     expirations_.swap(other.expirations_);
     state_.anchors.swap(other.state_.anchors);
@@ -907,6 +920,7 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
     state_.organizations = snapshot.organizations;
     state_.production = snapshot.production;
     state_.logistics = snapshot.logistics;
+    state_.independent_vital = snapshot.independent_vital;
     state_.frontier = snapshot.frontier;
     state_.continuation = snapshot.continuation;
     if (!extended()) {
@@ -930,6 +944,9 @@ void Timeline::rebuild(const TimelineSnapshot& snapshot, bool records_decoded) {
         for (const auto& [id, record] : terminal_)
             charged_bytes_ += detail::request_size(record.request) + receipt_size;
         last_id_ = pending_.size() + terminal_.size();
+        state_.development_charge = snapshot.development_charge;
+        state_.development_frozen = snapshot.development_frozen;
+        charged_bytes_ += state_.development_charge;
         rebuild_temporal(snapshot);
         if (state_.evolution) {
             delivery_epoch_ = std::make_shared<const int>(0);
@@ -986,6 +1003,130 @@ bool Timeline::bound_to(const WorldState& world) const noexcept {
             budget.reserved_agenda_bytes == detail::archive_overhead(evolved, temporal) - detail::campaign_archive_overhead + config.entry_bytes;
     }
     return world.agenda_limits_ == detail::agenda_world_limits(config, evolved, temporal);
+}
+
+// A terminal domain transaction may spend its own precharged slot without
+// entering the ordinary queue. Its publication is the same accepted typed
+// transfer record; the independent checkpoint retains the spending identity.
+psych::detail::bonds::Result psych::detail::Root::confirm_terminal(
+        Campaign& c, const AgendaRequest& r, AgendaWorkBudget budget) {
+    using enum TimelineStatus;
+    if (!c.root || !c.root->domain_vital()) return {invalid_request};
+    auto& root = *c.root;
+    auto& t = root.timeline;
+    if (!root.seal->authority->available(root.seal->lineage) || !root.capable(r.actor))
+        return {authorization_required};
+    if (const auto* existing = t.find(r.key.id)) {
+        // Consult the permission for the original request, not caller-provided
+        // substitutions. No conflict or receipt information after revocation.
+        if (r.actor != existing->request.actor ||
+            !root.seal->authority->read_vital_receipt(root.seal->lineage, existing->request))
+            return {authorization_required};
+        if (!corerpg::detail::same_request(existing->request, r)) return {key_conflict};
+        if (!std::binary_search(root.direct_origins.begin(), root.direct_origins.end(), r.key.id))
+            return {invalid_request};
+        return {no_change, r.key.id, existing->receipt};
+    }
+    if (root.blocked() || root.vital_due() || !root.capable(r.actor) ||
+        !corerpg::detail::request_valid(r, root.world.entity_count(), true, true, true, true,
+            true, t.state_.organizations, t.state_.production, t.state_.logistics) ||
+        !std::holds_alternative<AgendaTransfer>(r.payload) ||
+        std::get<AgendaTransfer>(r.payload).campaign != root.state().profile.campaign)
+        return {invalid_request};
+    if (!budget.actions) return {action_limit};
+    if (!budget.effects) return {effect_limit};
+    if (!budget.events) return {event_limit};
+    try {
+        const auto boundary = root.social_boundary();
+        if (boundary && *boundary < r.key) {
+            if (boundary->due != t.now()) return {authorization_required};
+            TimelineResult inspected{};
+            // Resolve a genuinely inapplicable opportunity without skipping
+            // an earlier viable social action or publishing a side effect.
+            const auto prior = root.deliberate(c, budget, inspected, true);
+            if (prior != no_change) return {prior};
+        }
+        if (!c.stage_allowed(r) || !c.professional_stage(r))
+            return {authorization_required};
+        const auto status = root.confirm_terminal(r);
+        if (status != completed) return {status};
+        if (!root.occupations.empty()) c.index_activity(*t.find(r.key.id));
+        return {status, r.key.id, t.find(r.key.id)->receipt, {1,1,1,0}};
+    } catch (const std::bad_alloc&) {
+        return {allocation_failure};
+    }
+}
+TimelineStatus psych::detail::Root::confirm_terminal(const AgendaRequest& r) {
+    using enum TimelineStatus;
+    auto& t = timeline;
+    const auto origin = vital_intent(r);
+    if (!origin || origin->cause != 1 || !vital_eligible(*origin) ||
+        !ledger.source_reserves.get(origin->subject.value()) ||
+        r.lifecycle || !r.causes.empty() || current() || t.advancing_ ||
+        t.last_id_ == UINT64_MAX || r.key.id != t.last_id_ + 1 ||
+        r.key.due != t.now() || (t.state_.frontier && r.key <= *t.state_.frontier) ||
+        (!t.queue_.empty() && r.key >= t.queue_.front()) ||
+        !seal->authority->available(seal->lineage) || !policy().authorize(world, r, nullptr))
+        return authorization_required;
+    if (!development_allows_origin(r.key.due, origin->subject, true)) return limit_exceeded;
+    // Supersede only a later, unconfirmed obligation (reversible or terminal).
+    // Preserve its queued request and receipt charge; finish_vital releases
+    // only a reversible hold. A confirmed or earlier action must run first.
+    const auto subject = origin->subject.value();
+    const auto* previous = ledger.vital_operations.get(subject);
+    if (previous) {
+        const auto* pending = t.find(previous->id);
+        if (!pending || pending->receipt.state != TimedState::pending ||
+            pending->request.key <= r.key)
+            return authorization_required;
+    }
+    try {
+        auto l = ledger;
+        if (previous) l.finish_vital(subject, previous->id);
+        l.start_vital(subject, r.key.id, 1);
+        l.spend_source(origin->subject.value());
+        const auto used = t.charged_bytes_ - ledger.bytes + corerpg::detail::request_size(r) + 36;
+        if (world.revision() == UINT64_MAX ||
+            !fits_bonds(l, used + t.reserved_crossings_, r.key.id, world.revision() + 1))
+            return limit_exceeded;
+        WorldState candidate(world);
+        const auto result = ::corerpg::transfer(candidate, r, std::get<AgendaTransfer>(r.payload));
+        if (result.status == typed::StateStatus::allocation_failure) return allocation_failure;
+        if (result.status == typed::StateStatus::limit_exceeded) return capacity_failure;
+        if (result.status != typed::StateStatus::ok || result.revision_after != world.revision() + 1)
+            return authorization_required;
+        AgendaRecord record{r, {TimedState::accepted, world.revision(), candidate.revision(),
+            ActionRejection::none, typed::StateStatus::ok, {}, 0}};
+        const auto witness = extend_origin(committed_origins, record);
+        decltype(t.terminal_) staged{std::less<U>{}};
+        staged.try_emplace(r.key.id, record);
+        const auto grow = [&](auto& storage, U need) {
+            if (need <= storage.capacity()) return;
+            const auto max = t.state_.agenda->entry_bytes / (corerpg::detail::i6::min_record_bytes + 36);
+            storage.reserve(std::max<U>(need, std::min<U>(max, storage.capacity()*2 + 1)));
+        };
+        grow(t.heap_positions_, r.key.id);
+        grow(t.event_ids_, t.required_event_ordinals(t.reserved_crossings_) + 1);
+        grow(direct_origins, direct_origins.size() + 1);
+        if (!seal->authority->available(seal->lineage) || !policy().authorize(world, r, nullptr))
+            return authorization_required;
+        t.terminal_.insert(staged.extract(staged.begin()));
+        t.heap_positions_.push_back(Timeline::no_position);
+        t.event_ids_.push_back(r.key.id);
+        t.state_.frontier = r.key;
+        ++t.state_.evolution->propagation.event;
+        t.last_id_ = r.key.id;
+        t.charged_bytes_ = used + l.bytes;
+        direct_origins.push_back(r.key.id);
+        committed_origins = witness;
+        world.swap_state(candidate);
+        ledger = std::move(l);
+        return completed;
+    } catch (const std::bad_alloc&) {
+        return allocation_failure;
+    } catch (const std::length_error&) {
+        return capacity_failure;
+    }
 }
 
 TimelineStatus Timeline::schedule(const WorldState& world, const AgendaRequest& request) {
@@ -1123,9 +1264,17 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         if (evolved && events == budget.events) return pause(TimelineStatus::event_limit);
         const auto key = queue_.front();
         if (key.priority == AgendaClass::temporal_crossing) {
+            if (campaign) {
+                const auto& root = *campaign->root;
+                const auto& anchor = state_.anchors[static_cast<std::uint32_t>(key.id - 1)];
+                if (root.vital_reserved(anchor.definition.identity) &&
+                    !root.development_allows_origin(key.due, anchor.definition.identity.owner, true))
+                    return pause(TimelineStatus::limit_exceeded);
+            }
             try {
                 const auto status = execute_crossing(world, key);
                 if (status != TimelineStatus::completed) return pause(status);
+                if (campaign) campaign->root->development_crossing(*find(last_id_));
             } catch (const std::bad_alloc&) {
                 return pause(TimelineStatus::allocation_failure);
             } catch (const std::length_error&) {
@@ -1157,12 +1306,20 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         const auto prevention = evolved ? preventing_control(request, cancellations_, revocations_, lookup) : 0;
         const bool timeout = evolved && expired(request);
         const bool eligible = !prevention && !timeout && !blocked;
-        const bool needs_authorization = !expiration && (control || change || step || request.lifecycle);
+        const bool vital = campaign && campaign->root->vital_action(request);
+        const auto origin = vital ? campaign->root->vital_intent(request) : std::nullopt;
+        const auto* operation = origin ? campaign->root->ledger.vital_operations.get(origin->subject.value()) : nullptr;
+        const bool valid_origin = !vital || (origin && operation && operation->id == key.id &&
+            campaign->root->vital_eligible(*origin) &&
+            campaign->root->development_allows_origin(key.due, origin->subject, origin->cause == 1));
+        const bool needs_authorization = !expiration && (control || change || step || request.lifecycle || vital);
         if (eligible && needs_authorization && !authorize)
             return pause(TimelineStatus::authorization_required);
         const auto target = control ? control->target : step ? step->operation.commitment : 0;
         const bool is_transfer = std::holds_alternative<AgendaTransfer>(request.payload);
-        const bool permitted = eligible && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
+        const bool stage = !campaign || !is_transfer || vital ||
+            campaign->root->development_action_allowed(request.actor, std::get<AgendaTransfer>(request.payload).action_kind, key.due);
+        const bool permitted = eligible && valid_origin && stage && (!campaign || campaign->root->development_edit_allowed(request, true)) && (!is_transfer || !campaign || campaign->root->capable(request.actor)) && (!(control || change || logistics || (step && !expiration)) ||
                 active_actor(world, request.actor)) &&
             (!needs_authorization || authorize(world, request, lookup(target)));
         auto step_cost = step && step->batch() ? movements(*step).size() : std::size_t{1};
@@ -1188,6 +1345,17 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             (is_transfer || logistics || (step && (step->batch() || step->effect()))) &&
             world.revision() >= UINT64_MAX-campaign->root->ledger.revisions)
             return pause(TimelineStatus::capacity_failure);
+        // Reserve the rejected path before applying any domain operation;
+        // success retains the hold until the independently sourced control.
+        std::optional<psych::detail::bonds::Ledger> released;
+        if (origin && operation && operation->id == key.id) {
+            try {
+                released.emplace(campaign->root->ledger);
+                released->finish_vital(origin->subject.value(), key.id);
+            } catch (const std::bad_alloc&) {
+                return pause(TimelineStatus::allocation_failure);
+            }
+        }
         if (prevention) {
             receipt.state = TimedState::cancelled;
             receipt.intervention = prevention;
@@ -1211,7 +1379,10 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             }
         } else if (permitted && change) {
             try {
+                const auto prior = campaign ? campaign->root->development_deadline(change->identity) : std::nullopt;
                 const auto status = apply_temporal_change(request, *change);
+                if (prior && status == TimelineStatus::completed)
+                    campaign->root->development_rekey(change->identity, *prior);
                 receipt.state = status == TimelineStatus::completed ? TimedState::accepted :
                     status == TimelineStatus::no_change ? TimedState::no_change : TimedState::rejected;
                 if (receipt.state == TimedState::rejected) receipt.rejection = ActionRejection::precondition_failed;
@@ -1299,6 +1470,19 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             receipt.state = TimedState::no_change;
         } else if (permitted) {
             if (const auto* typed = std::get_if<AgendaTransfer>(&request.payload)) {
+                std::optional<HistoryHash> witness;
+                if (vital && origin && campaign->root->domain_vital()) {
+                    try {
+                        // Prepare proof BEFORE the typed mutation. Only a
+                        // successfully committed exact receipt publishes it.
+                        const AgendaRecord expected{request, {TimedState::accepted,
+                            world.revision(), world.revision() + 1, ActionRejection::none,
+                            typed::StateStatus::ok, {}, 0}};
+                        witness = psych::detail::Root::extend_origin(campaign->root->committed_origins, expected);
+                    } catch (const std::bad_alloc&) {
+                        return pause(TimelineStatus::allocation_failure);
+                    }
+                }
                 const auto result = transfer(world, request, *typed);
                 if (result.status == typed::StateStatus::allocation_failure)
                     return pause(TimelineStatus::allocation_failure);
@@ -1307,6 +1491,8 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
                 receipt.state = result.status == typed::StateStatus::ok ? TimedState::accepted : TimedState::rejected;
                 receipt.revision_after = result.revision_after;
                 receipt.typed_status = result.status;
+                if (witness && result.status == typed::StateStatus::ok)
+                    campaign->root->committed_origins = *witness;
             } else {
                 try {
                     const auto result = ActionEngine::process(world, random,
@@ -1324,6 +1510,11 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
             }
             ++effects;
         }
+        if (released && receipt.state != TimedState::accepted) {
+            auto& ledger = campaign->root->ledger;
+            charged_bytes_ -= ledger.bytes - released->bytes;
+            ledger = std::move(*released);
+        }
         if (evolved) {
             event_ids_.push_back(key.id);
             ++events;
@@ -1331,6 +1522,7 @@ TimelineResult Timeline::advance_extended(WorldState& world, RandomStreams& rand
         // Transfer an already allocated node. Key comparison and publication cannot allocate.
         position->second.receipt = receipt;
         terminal_.insert(pending_.extract(position));
+        if (campaign && change) campaign->root->development_rate_finished(key.id);
         remove_queue_entry(heap_positions_[key.id - 1]);
         state_.frontier = key;
         state_.now = key.due;

@@ -15,7 +15,7 @@ const AgendaRecord *Root::current() const noexcept {
     return c.event < timeline.event_ids_.size() ? timeline.find(timeline.event_ids_[c.event]) : nullptr;
 }
 bool Root::blocked() const noexcept {
-    if (!preparing.expired() || (seal && !seal->authority->available(seal->lineage))) return true;
+    if (development_pending || !preparing.expired() || (seal && !seal->authority->available(seal->lineage))) return true;
     const auto &ids = timeline.event_ids_;
     if (cursor().event == ids.size())
         return false;
@@ -25,7 +25,8 @@ bool Root::blocked() const noexcept {
            (block().selected(r) && !audience(r).empty());
 }
 bool Root::partial() const noexcept {
-    return blocked() || (!timeline.queue_.empty() && timeline.queue_.front().due == timeline.now());
+    return blocked() || vital_due() ||
+           (!timeline.queue_.empty() && timeline.queue_.front().due == timeline.now());
 }
 bool Root::matches(const Evidence &input) const noexcept {
     const auto c = input.cursor;
@@ -99,7 +100,7 @@ Usage Campaign::usage() const {
 }
 TimelineStatus Campaign::enroll_temporal(const TemporalEnrollment &row,
                                          TemporalEnrollmentAuthorization auth) {
-    if (!root || root->partial())
+    if (!root || root->partial() || (root->vital_reserved(row.identity) || root->development_reserved(row.identity)))
         return invalid_request;
     return root->timeline.enroll_temporal(root->world, row, auth);
 }
@@ -186,6 +187,61 @@ TimelineStatus Campaign::schedule(const AgendaRequest &r) {
     if (!root || root->blocked() || (root->seal && !root->capable(r.actor) && !root->timeline.find(r.key.id)))
         return invalid_request;
     auto &t = root->timeline;
+    if (!root->development_edit_allowed(r)) return authorization_required;
+    if (!t.find(r.key.id)) {
+        if (root->vital_due())
+            return authorization_required;
+        if (const auto* edit = std::get_if<AgendaTemporalChange>(&r.payload);
+            edit && root->vital_reserved(edit->identity))
+            return authorization_required;
+    }
+    if (const auto* edit = std::get_if<AgendaTemporalChange>(&r.payload);
+        edit && root->development_reserved(edit->identity))
+        return root->schedule_development(r);
+    // A reserved domain kind cannot be disguised as an embedded checkpoint.
+    if (!t.find(r.key.id) && !std::holds_alternative<AgendaTransfer>(r.payload))
+        if (const auto* op = transfer(r); op && root->vital_kind(op->action_kind))
+            return authorization_required;
+    if (root->vital_action(r) && !t.find(r.key.id)) {
+        if (!corerpg::detail::request_valid(r, root->world.entity_count(), true, true, true, true,
+                true, t.state_.organizations, t.state_.production, t.state_.logistics) ||
+            std::get<AgendaTransfer>(r.payload).campaign != root->state().profile.campaign)
+            return invalid_request;
+        const auto origin = root->vital_intent(r);
+        if (!origin || !root->vital_eligible(*origin) ||
+            root->ledger.vital_operations.get(origin->subject.value()) ||
+            !root->policy().authorize(root->world, r, nullptr))
+            return authorization_required;
+        // A scheduled source is checked again at execution: rates and other
+        // live subjects can alter the representable frontier in the interim.
+        if (!root->development_allows_origin(r.key.due, origin->subject, origin->cause == 1))
+            return limit_exceeded;
+        try {
+            auto staged = root->ledger;
+            staged.start_vital(origin->subject.value(), r.key.id, origin->cause);
+            const auto used = t.charged_bytes_ - root->ledger.bytes;
+            const auto cost = corerpg::detail::request_size(r) + 36;
+            // Keep space for the source transaction's own revision, too.
+            if (root->world.revision() == UINT64_MAX ||
+                !root->fits_bonds(staged, used + cost + t.reserved_crossings_, r.key.id, root->world.revision() + 1))
+                return limit_exceeded;
+            const auto charge = t.charged_bytes_;
+            t.charged_bytes_ = used + staged.bytes;
+            try {
+                const auto status = t.schedule(root->world, r);
+                if (status == completed)
+                    root->ledger = std::move(staged);
+                else
+                    t.charged_bytes_ = charge;
+                return status;
+            } catch (...) {
+                t.charged_bytes_ = charge;
+                throw;
+            }
+        } catch (const std::bad_alloc&) {
+            return allocation_failure;
+        }
+    }
     if (std::holds_alternative<organization::Payload>(r.payload) || std::holds_alternative<logistics::Payload>(r.payload))
         return invalid_request;
     if (std::holds_alternative<AgendaDecisionWake>(r.payload) && !root->policy().autonomy_rules)
@@ -262,7 +318,7 @@ std::optional<Evidence> Campaign::pending() const {
                     root->timeline.poll_propagation(1).delivery};
 }
 TimelineStatus Campaign::acknowledge(const Evidence &e) {
-    if (!root || !root->matches(e) || !root->live(e) || root->block().selected(e.terminal.request))
+    if (!root || root->development_pending || !root->matches(e) || !root->live(e) || root->block().selected(e.terminal.request))
         return invalid_request;
     if (e.cursor < root->cursor())
         return no_change;
@@ -272,7 +328,7 @@ TimelineStatus Campaign::acknowledge(const Evidence &e) {
     return completed;
 }
 Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t budget) {
-    if (!root || !root->matches(e) || !root->block().selected(e.terminal.request))
+    if (!root || root->development_pending || !root->matches(e) || !root->block().selected(e.terminal.request))
         return {key_conflict};
     const auto &b = root->block();
     // A selected delivery can be consumed explicitly or by advance(). Both
@@ -346,6 +402,47 @@ Result Campaign::receive(const Evidence &e, U expected, bool defer, std::size_t 
         return {allocation_failure};
     }
 }
+TimelineStatus Root::dispatch_vital(Campaign& c, const AgendaRecord& proof, AgendaWorkBudget budget,
+                                    TimelineResult& out) {
+    if (out.processed >= budget.actions)
+        return action_limit;
+    const auto due = proof.request.key.due + 1;
+    if (due < c.now())
+        return invalid_request;
+    const auto origin = vital_origin(proof);
+    if (!origin) return invalid_request;
+    if (!development_allows_origin(proof.request.key.due, origin->subject, origin->cause == 1))
+        return limit_exceeded;
+    const auto prior = c.now(), charge = timeline.charged_bytes_;
+    const auto before = ledger;
+    try {
+        auto fact = std::make_shared<const bonds::Vital>(bonds::Vital{
+            origin->cause, origin->ordinal, proof.request.key.id, proof.request.key.id,
+            {origin->subject.value()}});
+        expire_bonds(due);
+        timeline.state_.now = due;
+        bonds::Preparation work;
+        const auto result = commit(c, {due, AgendaClass::control, 0}, seal->vital->service, fact,
+            {budget.actions - out.processed, budget.effects - out.effects,
+             budget.events - out.events, budget.decisions - out.decisions}, &work);
+        out.processed += result.charged.actions;
+        out.effects += result.charged.effects;
+        out.events += result.charged.events;
+        if ((result.status == effect_limit || result.status == event_limit) && work.held)
+            pending_choice.emplace(std::move(work));
+        if (result.status == completed || pending_choice)
+            return result.status;
+        ledger = before;
+        timeline.charged_bytes_ = charge;
+        timeline.state_.now = prior;
+        return result.status;
+    } catch (const std::bad_alloc&) {
+        ledger = before;
+        timeline.charged_bytes_ = charge;
+        timeline.state_.now = prior;
+        return allocation_failure;
+    }
+}
 TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
     TimelineResult out{};
     if (!root) {
@@ -373,14 +470,18 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         out.status = status;
         out.continuation = t.continuation();
         const auto boundary = root->social_boundary();
+        const auto* proof = root->vital_pending();
         out.more = root->pending_choice ||
+                   (proof && proof->request.key.due + 1 <= horizon) ||
                    (boundary && boundary->due <= horizon && status != completed) ||
                    root->current() || (!t.queue_.empty() && t.queue_.front().due <= horizon);
         return out;
     };
-    if ((!root->pending_choice && !root->preparing.expired()) ||
+    if (root->development_pending || (!root->pending_choice && !root->preparing.expired()) ||
         (root->seal && !root->seal->authority->available(root->seal->lineage)))
         return finish(authorization_required);
+    if (root->domain_vital() && horizon == UINT64_MAX && !root->last_tick_safe())
+        return finish(limit_exceeded);
     if (root->seal && horizon == UINT64_MAX && root->ledger.slots &&
         std::ranges::any_of(t.queue_, [](const auto& key) {
             return key.due == UINT64_MAX && key.priority != AgendaClass::control;
@@ -393,8 +494,10 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         // or action. Restoring a capture instead recomputes from that prefix.
         auto& work = *root->pending_choice;
         const auto& request = work.held->request;
-        const auto& act = std::get<bonds::Bond>(i6::extension(request)->act);
-        const auto step = Root::commit(*this, request.key, request.actor, act, budget, &work);
+        const auto& act = i6::extension(request)->act;
+        const auto step = std::holds_alternative<bonds::Fact>(act)
+            ? Root::commit(*this, request.key, request.actor, std::get<bonds::Fact>(act), budget, &work)
+            : Root::commit(*this, request.key, request.actor, std::get<bonds::Bond>(act), budget, &work);
         out.effects = step.charged.effects;
         out.events = step.charged.events;
         if (step.status == effect_limit || step.status == event_limit)
@@ -407,6 +510,12 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         if (const auto *event = root->current(); event && i6::extension(event->request)) {
             // The final actor-local ranking is metered too, even though its
             // agenda key must precede the new physical proposal.
+            if (t.state_.independent_vital) {
+                if (out.processed == budget.actions) return finish(action_limit);
+                if (!i6::get<bonds::Fact>(event)) return finish(invalid_request);
+                out.processed += t.poll_propagation(1).examined;
+                continue;
+            }
             const auto* recovery = i6::get<corerpg::detail::i7::Link>(event);
             const bool decision = event->request.key.priority == AgendaClass::decision ||
                 (recovery && recovery->kind == corerpg::detail::i7::Kind::resume);
@@ -488,6 +597,13 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 paused.more = true;
                 return paused;
             } else {
+                // A sealed mortality-clock crossing is evidence, not an
+                // ordinary need event. Never spend the terminal reserve on
+                // a new autonomous wake or initiative before confirmation.
+                if (root->vital_crossing(*event) || root->vital_action(event->request)) {
+                    out.processed += t.poll_propagation(1).examined;
+                    continue;
+                }
                 const auto &rules = root->policy().autonomy_rules;
                 if (i6::logistics_payload(event->request)) {
                     try {
@@ -551,9 +667,70 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         }
         // Stop at the next actual key, even if it is the last in the heap.
         U until = t.queue_.empty() ? horizon : std::min(horizon, t.queue_.front().due);
-        if (const auto boundary = root->social_boundary();
-            boundary && boundary->due <= horizon &&
+        const auto* proof = root->vital_pending();
+        const auto boundary = root->social_boundary();
+        const auto allows_frontier = [&](U tick) {
+            return root->development_allows_frontier(root->development_state.get(), tick, proof);
+        };
+        if (proof && proof->request.key.due + 1 <= horizon) {
+            const AgendaKey vital_key{proof->request.key.due + 1, AgendaClass::control, t.last_id_ + 1};
+            until = std::min(until, vital_key.due);
+            if ((!boundary || vital_key <= *boundary) &&
+                (t.queue_.empty() || vital_key < t.queue_.front())) {
+                auto status = allocation_failure;
+                try {
+                    status = root->dispatch_vital(*this, *proof, budget, out);
+                } catch (const std::bad_alloc&) {
+                }
+                if (status == completed) {
+                    projection.reset();
+                    continue;
+                }
+                if (root->pending_choice)
+                    projection.reset();
+                return finish(status);
+            }
+        }
+        if (root->domain_vital() && horizon >= UINT64_MAX - 1 && !root->last_tick_safe()) {
+            auto next = t.queue_.empty() ? std::optional<AgendaKey>{} : std::optional<AgendaKey>{t.queue_.front()};
+            if (boundary && (!next || *boundary < *next)) next = boundary;
+            if (next && next->due == UINT64_MAX - 1 && next->priority > AgendaClass::autonomous) {
+                if (!allows_frontier(next->due)) return finish(limit_exceeded);
+                try {
+                    root->expire_bonds(next->due);
+                } catch (const std::bad_alloc&) {
+                    return finish(allocation_failure);
+                }
+                // Reach the last useful instant, without crossing the later
+                // key. Preserve the continuation and the already processed prefix.
+                t.state_.now = next->due;
+                if (!t.queue_.empty() && t.queue_.front().due <= horizon)
+                    t.state_.continuation = AgendaContinuation{horizon, t.queue_.front()};
+                else
+                    t.state_.continuation.reset();
+                projection.reset();
+                return finish(limit_exceeded);
+            }
+        }
+        if (root->domain_vital() && !proof && root->development_state &&
+            !t.queue_.empty() && t.queue_.front().due <= horizon &&
+            (!boundary || t.queue_.front() <= *boundary)) {
+            const auto next = t.queue_.front();
+            if (root->development_state->blocks_late_key(next)) {
+                // Preserve the last legal key for the direct terminal source.
+                // Later priority keys wait until an authenticated death frees
+                // the appropriate temporal headroom.
+                try { root->expire_bonds(next.due); }
+                catch (const std::bad_alloc&) { return finish(allocation_failure); }
+                t.state_.now = next.due;
+                t.state_.continuation = AgendaContinuation{horizon, next};
+                projection.reset();
+                return finish(limit_exceeded);
+            }
+        }
+        if (boundary && boundary->due <= horizon &&
             (t.queue_.empty() || *boundary < t.queue_.front())) {
+            if (!allows_frontier(boundary->due)) return finish(limit_exceeded);
             if (!projection)
                 projection.emplace(now(), t.charged_bytes_, root->ledger);
             const auto prior = now();
@@ -587,6 +764,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
             // A consumed opportunity from the preceding tick can coincide
             // with a fresh one. Do not jump past the latter's response key.
             if (now() < until && t.state_.frontier && t.state_.frontier->due == now()) {
+                if (!allows_frontier(now() + 1)) return finish(limit_exceeded);
                 try {
                     root->expire_bonds(now() + 1);
                 } catch (const std::bad_alloc&) {
@@ -596,6 +774,7 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
                 continue;
             }
         }
+        if (!allows_frontier(until)) return finish(limit_exceeded);
         const auto before_expiry = root->ledger.bytes;
         std::optional<bonds::Ledger> expired;
         if (root->seal) {
@@ -650,6 +829,9 @@ TimelineResult Campaign::advance(U horizon, AgendaWorkBudget budget) {
         out.processed += result.processed;
         out.effects += result.effects;
         out.events += result.events;
+        if (!result.processed && result.status == completed && proof &&
+            proof->request.key.due + 1 <= horizon)
+            continue;
         if (!result.processed || (result.status != completed && result.status != action_limit))
             return finish(result.status);
     }
@@ -686,7 +868,7 @@ bool writes_inventory(const typed::CompositeEffect &effect) noexcept {
 }
 } // namespace
 
-template <class Result> Result Root::enroll(auto&& apply) {
+template <class Result> Result Root::enroll(auto&& apply, const auto& request) {
     const auto before = world.revision();
     try {
         WorldState candidate(world);
@@ -694,21 +876,51 @@ template <class Result> Result Root::enroll(auto&& apply) {
         if (result.status != typed::StateStatus::ok)
             return result;
         auto l = ledger;
+        std::vector<bonds::AdmissionCut> cuts(0);
+        const auto source = source_reserve();
+        const auto anchor_bytes = timeline.state_.anchors.size() * corerpg::detail::temporal_anchor_bytes;
+        const auto ordinary = timeline.charged_bytes_ - ledger.bytes - anchor_bytes;
         for (const auto& e : candidate.typed_state_->entities) {
             if (e.id.value() <= world.entity_count() || !seal->authority->member(e.id, e.type))
                 continue;
-            if (e.lifecycle != typed::Lifecycle::active)
+            if ((seal->vital && (seal->vital->rules.empty() ||
+                                 !bonds::supports_member(*seal->vital, *candidate.typed_state_, e.id))) ||
+                e.lifecycle != typed::Lifecycle::active)
                 return {{typed::StateStatus::read_only, before, before}};
             l.lives.put(e.id.value(), e.lifecycle);
             l.reserve(108, 1);
+            if (source) {
+                if (timeline.now() == UINT64_MAX ||
+                    (timeline.now() == UINT64_MAX - 1 && timeline.state_.frontier &&
+                     timeline.state_.frontier->due == timeline.now() &&
+                     timeline.state_.frontier->priority > AgendaClass::autonomous))
+                    return {{typed::StateStatus::read_only, before, before}};
+                l.reserve_source(e.id.value(), source);
+                cuts.push_back({e.id.value(), timeline.now(), timeline.last_id_,
+                    timeline.event_ids_.size(), before, candidate.revision(), request.actor.value(),
+                    request.request_id, request.principal, request.authority, request.provenance, request.action_kind,
+                    timeline.charged_bytes_ - ledger.bytes + timeline.reserved_crossings_,
+                    l.bytes, l.slots, l.revisions, ordinary, timeline.state_.anchors.size(),
+                    timeline.reserved_crossings_, cuts.size(), 0, timeline.state_.development_charge});
+            }
         }
+        // Each post-seal member is a V2 domain admission without a sealed
+        // mortality clock. Validate the entire batch before publishing IDs.
+        if (development_state && !cuts.empty() &&
+            !development_allows_admission(*development_state, cuts.size()))
+            return {{typed::StateStatus::limit_exceeded, before, before}};
         const auto used = timeline.charged_bytes_ - ledger.bytes;
         if (!fits_bonds(l, used + timeline.reserved_crossings_, timeline.last_id_,
                         candidate.revision()))
             return {{typed::StateStatus::limit_exceeded, before, before}};
+        for (auto& cut : cuts) cut.group_count = cuts.size();
+        if (admission_cuts.size() + cuts.size() > admission_cuts.capacity())
+            admission_cuts.reserve(std::max(admission_cuts.size() + cuts.size(), admission_cuts.capacity() * 2 + 1));
         world.swap_state(candidate);
         timeline.charged_bytes_ = used + l.bytes;
         ledger = std::move(l);
+        if (development_state) development_state->unclocked += cuts.size();
+        for (const auto& cut : cuts) admission_cuts.push_back(cut);
         return result;
     } catch (const std::bad_alloc&) {
         return {{typed::StateStatus::allocation_failure, before, before}};
@@ -719,10 +931,10 @@ bool Root::protected_admission(const typed::AdmissionRequest& request) const noe
         for (auto relation : candidate.relations)
             if (protected_type(relation.kind))
                 return true;
-    return !capable(request.actor);
+    return !capable(request.actor) || vital_kind(request.action_kind);
 }
 bool Root::protected_edit(const typed::CompositeTransaction& tx) const noexcept {
-    if (!capable(tx.actor))
+    if (!capable(tx.actor) || vital_kind(tx.action_kind))
         return true;
     for (const auto& effect : tx.effects) {
         if (const auto* edge = std::get_if<typed::ChangeRelation>(&effect);
@@ -734,7 +946,13 @@ bool Root::protected_edit(const typed::CompositeTransaction& tx) const noexcept 
         if (const auto* edit = std::get_if<typed::EditEntity>(&effect);
             edit && std::holds_alternative<typed::TransitionLifecycle>(edit->operation)) {
             const auto* id = std::get_if<EntityId>(&edit->entity);
-            if (!id || ledger.lives.get(id->value()))
+            if (!id || ledger.lives.get(id->value()) || (seal->vital && *id == seal->vital->service))
+                return true;
+            // A missing projection is not permission to change a member.
+            // Use the trusted membership predicate for this exact operand;
+            // a nonmember retains the historical route.
+            const auto* row = state().entity(*id);
+            if (row && seal->authority->member(*id, row->type))
                 return true;
         }
     }
@@ -744,6 +962,8 @@ typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
                                        const typed::AdmissionCatalog &catalog) {
     if (!root || root->partial())
         return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
+    if (!root->development_action_allowed(request.actor, request.action_kind))
+        return {{typed::StateStatus::read_only, revision(), revision()}};
     if (root->timeline.state_.production)
         for (const auto &candidate : request.candidates)
             for (const auto &property : candidate.properties) {
@@ -755,7 +975,7 @@ typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
         if (root->protected_admission(request))
             return {{typed::StateStatus::read_only, revision(), revision()}};
         return root->enroll<typed::AdmissionResult>(
-            [&](auto& w) { return typed::TypedState::admit(w, request, catalog); });
+            [&](auto& w) { return typed::TypedState::admit(w, request, catalog); }, request);
     }
     return typed::TypedState::admit(root->world, request, catalog);
 }
@@ -763,6 +983,8 @@ typed::AdmissionResult Campaign::admit(const typed::AdmissionRequest &request,
 typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
     if (!root || root->partial())
         return {{typed::StateStatus::invalid_transaction, revision(), revision()}};
+    if (!root->development_action_allowed(tx.actor, tx.action_kind))
+        return {{typed::StateStatus::read_only, revision(), revision()}};
     if (root->timeline.state_.production && std::ranges::any_of(tx.effects, writes_inventory))
         return {{typed::StateStatus::read_only, revision(), revision()}};
     if (const auto &rules = root->policy().logistics_rules; rules) {
@@ -782,7 +1004,7 @@ typed::CompositeResult Campaign::apply(const typed::CompositeTransaction &tx) {
         if (root->protected_edit(tx))
             return {{typed::StateStatus::read_only, revision(), revision()}};
         return root->enroll<typed::CompositeResult>(
-            [&](auto& w) { return typed::TypedState::apply(w, tx); });
+            [&](auto& w) { return typed::TypedState::apply(w, tx); }, tx);
     }
     return typed::TypedState::apply(root->world, tx);
 }

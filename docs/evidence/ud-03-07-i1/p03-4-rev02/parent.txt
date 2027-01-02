@@ -1,0 +1,12 @@
+P03.4 REV-02 H01 independent I control unpublished after sibling fault, tick=4 D=0 last=3 expected=4
+demography contract at line 628
+exit 1 (expected failure)
+P03.4 REV-02 H02 independent I 701 published with physical cap=2 B=2 delta-revision=4
+demography contract at line 689
+exit 1 (expected failure)
+P03.4 REV-02 H03-dev independent I unexpected admission with wakes cap=0 held=0 required=2
+demography contract at line 577
+exit 1 (expected failure)
+P03.4 REV-02 H03-process independent I unexpected admission with wakes cap=0 held=0 required=1
+demography contract at line 577
+exit 1 (expected failure)

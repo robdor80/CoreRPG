@@ -1,0 +1,15 @@
+CoreRPG · UD-03.07 I1.P03.4 REV-01
+Parent 560f3c2249a834c1080a6ff238dfdca0d0a92d61
+GNU/Linux x86_64 · g++ 14.2.0 Debian 14.2.0-19 · Python 3.12.16
+Direct GCC C++20 build, no CMake or optional ContentJson locally.
+56 other Core units compiled separately with -std=c++20 -O0 -g0 -DNDEBUG -Iinclude -Isrc -DCORERPG_VERSION_STRING="0.1.0"
+6 demography units and tests/demography/contracts.cpp with -std=c++20 -O0 -g0 -DNDEBUG -Iinclude -Isrc -Itests -DCORERPG_SOURCE_DIR="<repo>" -Wall -Wextra -Wpedantic -Wno-missing-field-initializers -Wno-range-loop-construct
+Link 7 objects + archive of 56 units, -pthread
+Direct invocations of the contract executable
+  birth                                     exit 0
+  birth-scale                               exit 0
+  no arguments                              exit 0
+  final 34 lines vs birth                   cmp exit 0
+python3 -B tests/demography/catalog_oracle.py --check   exit 0
+python3 -B tests/demography/sizing_oracle.py            exit 0
+The optional scale invocation is separate from the default CTest path.

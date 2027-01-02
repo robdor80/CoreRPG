@@ -1,0 +1,80 @@
+--- a/tests/demography/contracts.cpp
++++ b/tests/demography/contracts.cpp
+@@ -168,6 +168,8 @@
+         auto i=grants.find({id,serial});return i==grants.end()?nullptr:&i->second;
+     }
+ };
++template<class T> constexpr bool has_reversible=requires(T& x,const AgendaRequest& r){x.reversible(r);};
++int probe;
+ void real_source(U count=2,bool proposals=false,int cycle=0){
+     using namespace bond_fixture;
+     auto c=sample((cycle==5||cycle==6)?30:proposals||cycle?21:17);
+@@ -199,6 +201,8 @@
+             c.writes[1].mask|=256;
+         }
+     }
++    if(probe==2)c.rules[0].semantic=6;
++    if(probe==7)c.rules[0].semantic=7;
+     constexpr typed::TypeId service{"service"},resident{"person"};
+     constexpr typed::UnitId unit{"unit"};
+     constexpr typed::PropertyId prop{"stock"};
+@@ -244,8 +248,10 @@
+     auto cfg=config();cfg.entry_bytes=cycle?262144:proposals?65536:count*273;
+     WorldState world;Timeline timeline;RandomStreams rng{3505};
+     const std::array initial{typed::InitialProperty{prop,typed::ScalarValue{typed::UnsignedValue{typed::UnsignedInteger{U(2)},unit}}}};
++    const std::array svc{typed::InitialProperty{prop,typed::ScalarValue{typed::UnsignedValue{typed::UnsignedInteger{U(99998)},unit}}}};
++    if(probe>=6&&probe!=7)(void)rng.stream(0xd000000000000004ULL+(probe==8)).next();
+     std::vector<typed::EntityEnrollment> residents;
+-    for(U i=1;i<=count+1;++i)residents.push_back({world.create_entity(),i==1?service:resident,typed::Lifecycle::active,initial});
++    for(U i=1;i<=count+1;++i)residents.push_back({world.create_entity(),i==1?service:resident,typed::Lifecycle::active,(probe==1&&i==1)?svc:initial});
+     check(typed::TypedState::activate(world,timeline,profile,residents)==typed::StateStatus::ok);
+     Campaign base;check(base.create(Persistence::capture(world,rng),cfg,profile,policy,branch)==CampaignArchiveStatus::success);
+     const std::vector<TypeBinding> keys{{1,"service"},{2,"person"}};
+@@ -275,6 +281,7 @@
+         return other;
+     };
+     auto registry=std::make_shared<Registry>();
++    if(probe==3)cap[Dim::semantic]=2;
+     auto stage=Stage::open(std::move(core),authority,settings,rows,cap,used,64,registry);check(bool(stage));
+     if(cycle){
+         auto grant=[&](const ProcessCommand& cmd){
+@@ -286,11 +293,17 @@
+         auto cmd=ProcessCommand{ProcessVerb::propose,{10,1,13,2,7,97,{{1,0,(cycle>=7&&cycle<=9)?2U:3U}},1}};
+         const auto initial=stage->core_digest();check(!stage->process(cmd)&&stage->core_digest()==initial);
+         grant(cmd);auto proposal=stage->process(cmd);check(bool(proposal)&&proposal->event==1&&stage->last()==1);
++        if(probe==5){std::cout<<"H05 ACK without regrant returned="<<bool(stage->process(cmd))<<" (expected 1)\n";return;}
+         grant(cmd);check(stage->process(cmd)==proposal&&stage->last()==1);
+         auto conflict=cmd;conflict.intent.roles[0].person=(cycle>=7&&cycle<=9)?3:2;grant(conflict);check(!stage->process(conflict)&&stage->last()==1);
+         cmd.verb=ProcessVerb::start;cmd.attempt=proposal->event;cmd.intent.serial=2;cmd.rate=(cycle==1||cycle==5||cycle==10)?0:cycle==11?3:1;
+         const auto before=stage->core_digest();check(!stage->process(cmd)&&stage->core_digest()==before);
+         grant(cmd);auto start=stage->process(cmd);check(bool(start)&&start->process==2&&stage->last()==2);
++        if(probe==1){std::cout<<"H01 two existing H1, credit 2, individual start accepted="<<bool(start)<<" (expected 0)\n";return;}
++        if(probe==3){
++            auto second=ProcessCommand{ProcessVerb::propose,{10,1,13,2,7,97,{{1,0,4}},3}};
++            grant(second);std::cout<<"H03 shared actor 2, roles 3/4, control + two losses with semantic cap 2, second accepted="<<bool(stage->process(second))<<" (expected 0)\n";return;}
++        if(probe==6||probe==8){std::cout<<"H06 occupied stream "<<(probe==6?1:2)<<", start accepted="<<bool(start)<<" (expected 0)\n";return;}
+         const auto id=start->process;
+         const auto* p=stage->process_row(id);check(p&&p->generation==1&&stage->balance().counts(0)->b==0);
+         const auto* record=stage->process_timeline().find(id);
+@@ -301,7 +314,7 @@
+             cmd.verb=ProcessVerb::change;cmd.process=id;cmd.generation=1;cmd.rate=0;cmd.care=true;cmd.intent.serial=3;
+             const auto before_care=stage->core_digest();const auto before_rev=stage->revision();
+             if(cycle==7){
+-                grant(cmd);auto care=stage->process(cmd);check(bool(care));
++                grant(cmd);auto care=stage->process(cmd);std::cout<<"H02 semantic="<<(probe==2?6:7)<<" start accepted="<<bool(start)<<" care accepted="<<bool(care)<<" (expected rejection at preflight)\n";return;
+                 p=stage->process_row(id);
+                 check(p->care_units==2&&p->care_checkpoint&&p->care_completed&&p->generation==2);
+                 check(stage->now()==4&&stage->revision()==before_rev+2);
+@@ -532,7 +545,9 @@
+     std::cout<<"real Core H1 source/control, counted + outside, zero free agenda, ACK: PASS\n";
+ }
+ }
+-int main(int argc,char** argv){
+-    try{if(argc==2){real_source(2,false,std::stoi(argv[1]));return 0;}catalogs();sizing();balances();real_source();real_source(64);real_source(65);real_source(2,true);for(int cycle=1;cycle<=11;++cycle)real_source(2,false,cycle);real_source(10002);return 0;}
+-    catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
++int main(){
++    for(probe=1;probe<=8;++probe){
++        if(probe==4){std::cout<<"H04 Stage::reversible(AgendaRequest) available="<<has_reversible<Stage><<" (expected 1, interface check only)\n";continue;}
++        real_source(probe==3?3:2,false,probe==1?5:probe==2||probe==7?7:probe==3?2:1);
++    }
+ }

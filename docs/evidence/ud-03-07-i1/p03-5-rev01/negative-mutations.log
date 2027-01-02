@@ -1,0 +1,8 @@
+duplicate_receipt: expected FAIL exit=1
+demography contract at line 1240
+legacy_without_link: expected FAIL exit=1
+demography contract at line 1268
+missing_birth: expected FAIL exit=1
+demography contract at line 1179
+overlap_allowed: expected FAIL exit=1
+demography contract at line 1212

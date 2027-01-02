@@ -1,0 +1,42 @@
+--- demography_checkpoint.cpp
++++ demography_checkpoint.cpp
+@@ -531,7 +531,8 @@
+     } catch (...) { return {}; }
+ }
+ std::unique_ptr<Stage> SealCodec::restore(const SealedImage& input,const SealContext& ctx,
+-                                          const CheckpointProvider& provider) {
++                                          const CheckpointProvider& provider,RestoreTrace* trace) {
++    if (trace) *trace={};
+     try {
+         const auto& cfg=ctx.config;
+         const auto native=cfg.lineage;
+@@ -656,6 +657,7 @@
+         require(extra<=cfg.limits.max_bytes-size);
+         // Only after envelope, policy, trust, dispatch, and inner checks.
+         // Project the known layout privately. No public historical fallback.
++        if (trace) ++trace->legacy_image;
+         auto core_image=retag(inner,23+port,19+port+2*U(dev));
+         if (dev) {
+             wrapper.raw(core_image).crc();
+@@ -664,18 +666,21 @@
+         // Require an exact, independently issued P01/P02 checkpoint before
+         // asking the private adapter to rebuild its legacy portion.
+         require(HistoryPersistence::hash(core_image)==*cert->checkpoint);
++        if (trace) ++trace->root;
+         auto core=std::make_unique<Campaign>();
+         require(Root::restore_bonds(*core,core_image,cfg,cert)==CampaignArchiveStatus::success);
+         const auto usage=core->usage();
+         require(usage.agenda_charge>=273*live);
+         Vector used;
+         used[Dim::agenda]=usage.agenda_charge-273*live;
++        if (trace) ++trace->stage;
+         auto candidate=Stage::open(std::move(core),ctx.authority,cfg,a.initial_members_,ctx.cap,used,
+                                    64,ctx.registry,a.initial_segments_,a.initial_legacy_);
+         require(candidate&&candidate->revision()==revision);
+         auto draft=project(*candidate,provider);
+         require(draft.attach(signature)==input&&provider.registry_id(native)==lineage&&
+                 provider.current(native,pointer));
++        if (trace) ++trace->result;
+         return candidate;
+     } catch (...) { return {}; }
+ }

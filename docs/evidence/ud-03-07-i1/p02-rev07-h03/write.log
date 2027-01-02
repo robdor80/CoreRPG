@@ -1,0 +1,57 @@
+H01 boundary carrier=0 V2=0 scenario=0
+H01 boundary carrier=0 V2=0 scenario=1
+H01 boundary carrier=0 V2=0 scenario=2
+H01 boundary carrier=0 V2=0 scenario=3
+H01 boundary carrier=0 V2=0 scenario=4
+H01 boundary carrier=0 V2=0 scenario=5
+H01 boundary carrier=0 V2=1 scenario=0
+H01 boundary carrier=0 V2=1 scenario=1
+H01 boundary carrier=0 V2=1 scenario=2
+H01 boundary carrier=0 V2=1 scenario=3
+H01 boundary carrier=0 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=0 V2=1 scenario=5
+H01 boundary carrier=0 V2=1 scenario=6
+H01 boundary carrier=0 V2=1 scenario=7
+H01 boundary carrier=0 V2=1 scenario=8
+H01 boundary carrier=0 V2=1 scenario=9
+H01 boundary carrier=0 V2=1 scenario=10
+H01 boundary carrier=0 V2=1 scenario=11
+H01 boundary carrier=0 V2=1 scenario=12
+H01 boundary carrier=0 V2=1 scenario=13
+H01 boundary carrier=0 V2=1 scenario=14
+H01 boundary carrier=0 V2=1 scenario=15
+H01 boundary carrier=1 V2=0 scenario=0
+H01 boundary carrier=1 V2=0 scenario=1
+H01 boundary carrier=1 V2=0 scenario=2
+H01 boundary carrier=1 V2=0 scenario=3
+H01 boundary carrier=1 V2=0 scenario=4
+H01 boundary carrier=1 V2=0 scenario=5
+H01 boundary carrier=1 V2=1 scenario=0
+H01 boundary carrier=1 V2=1 scenario=1
+H01 boundary carrier=1 V2=1 scenario=2
+H01 boundary carrier=1 V2=1 scenario=3
+H01 boundary carrier=1 V2=1 scenario=4
+H01 exact quota: 24/24 independent orders, two rows + two without rows, roundtrip PASS
+H01 boundary carrier=1 V2=1 scenario=5
+H01 boundary carrier=1 V2=1 scenario=6
+H01 boundary carrier=1 V2=1 scenario=7
+H01 boundary carrier=1 V2=1 scenario=8
+H01 boundary carrier=1 V2=1 scenario=9
+H01 boundary carrier=1 V2=1 scenario=10
+H01 boundary carrier=1 V2=1 scenario=11
+H01 boundary carrier=1 V2=1 scenario=12
+H01 boundary carrier=1 V2=1 scenario=13
+H01 boundary carrier=1 V2=1 scenario=14
+H01 boundary carrier=1 V2=1 scenario=15
+H03 supervised profile denied=titular coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=titular coverage=hidden report=hidden restore OK
+H03 supervised profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=assignee coverage=hidden report=hidden restore OK
+H03 supervised profile denied=supervisor coverage=hidden report=hidden restore OK
+H03 supervised no-profile denied=supervisor coverage=hidden report=hidden restore OK
+H01-R1 predecessor restore independent status=7
+H01-R1 earlier + exact frontier with authentic proof PASS independent
+H01-R1 predecessor restore integrated status=7
+H01-R1 earlier + exact frontier with authentic proof PASS integrated
+Development arithmetic, runtime, persistence and lifecycle: PASS

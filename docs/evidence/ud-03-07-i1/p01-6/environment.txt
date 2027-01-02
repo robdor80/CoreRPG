@@ -1,0 +1,8 @@
+Host local cloud; no MSI, Codex or GitHub Actions runner.
+Fecha del expediente: 29/12/2026, Europe/Madrid.
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Python 3.12.16
+C++20 -O1 -DNDEBUG; linked with unchanged P01.4 library, SHA256 verified against P01.5 environment.
+CI runs 52570456329 and 52570470003, exact source HEAD c6d1d7923175d15b09d0ca2c0a18efd02e2646ba (before test-infrastructure-only fix).
+No local CMake/MSVC: discovery fix requires new ordinary CI on published HEAD.

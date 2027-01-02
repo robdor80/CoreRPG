@@ -1,0 +1,2 @@
+H04-R1: continued, t=3, due=6, eligible actor, care until 5 accepted=0 (expected 1), trigger at 6=3
+H03-R1: control + 63 related + coincident unrelated, semantic cap=64, events after source in one publication=65 (expected 64), unrelated terminal=194

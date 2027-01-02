@@ -1,0 +1,4 @@
+PASS p01-4-rev03: 61 indexed archive members
+PASS p01-4-rev04: 40 indexed archive members
+PASS p01-5: 28 indexed archive members
+PASS 15 mapped fixture groups, 54 distinct evidence references; no D08 gate upgraded

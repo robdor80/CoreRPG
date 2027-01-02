@@ -1,0 +1,8 @@
+H01 two existing H1, credit 2, individual start accepted=1 (expected 0)
+H02 semantic=6 start accepted=1 care accepted=0 (expected rejection at preflight)
+H03 shared actor 2, roles 3/4, control + two losses with semantic cap 2, second accepted=1 (expected 0)
+H04 Stage::reversible(AgendaRequest) available=0 (expected 1, interface check only)
+H05 ACK without regrant returned=0 (expected 1)
+H06 occupied stream 1, start accepted=1 (expected 0)
+H02 semantic=7 start accepted=1 care accepted=0 (expected rejection at preflight)
+H06 occupied stream 2, start accepted=1 (expected 0)

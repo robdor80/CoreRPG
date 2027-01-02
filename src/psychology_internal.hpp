@@ -120,6 +120,7 @@ struct Decision;
 inline constexpr U intention_bytes = 56;
 struct Block {
     bool bonded{};
+    bool independent_vital{};
     bool expanded{};
     U intentions_count{};
     Index<EntityId, autonomy::Intention> intentions;
@@ -180,6 +181,7 @@ struct Decision {
 const autonomy::Procedure *method(const Policy &, U provenance) noexcept;
 bool knows_material_method(const Root &, EntityId, std::uint32_t action) noexcept;
 void describe_procedures(Bytes &, const Policy &);
+void describe_vital_manifest(Bytes&, View, U);
 struct Occupation {
     U proposal{};
     EntityId location;
@@ -196,7 +198,14 @@ struct Organization {
     Index<Certification, U> credentials;
     Index<EntityId, U> absences;
     Index<U, U> closed, consent, jobs;
-    Index<EntityId, U> audits, corrections, contingencies, designations, trainee_busy, deferred_posts;
+    // Derived in commit order, including on replay. A correction can outlive
+    // its source audit. Share only extra identities, never a permission.
+    struct StaffingEvent {
+        U id{};
+        std::shared_ptr<const std::vector<EntityId>> unlisted;
+    };
+    Index<EntityId, StaffingEvent> audits, corrections;
+    Index<EntityId, U> contingencies, designations, trainee_busy, deferred_posts;
     struct Course {
         U resolution{};
         std::uint16_t applications{}, voluntary{}, selected{}, passed{}, failed{};
@@ -208,7 +217,8 @@ struct Organization {
 };
 void describe_organizations(Bytes &, const Policy &);
 std::optional<body::Capacity> task_capacity(const Block &, const WorldState &, const Timeline &,
-                                             EntityId, std::string_view, U tick, const Root *writer = nullptr);
+                                             EntityId, std::string_view, U tick, const Root *root = nullptr,
+                                             bool writer = false, EntityId principal = {});
 struct LogisticsRow {
     logistics::Progress progress{.state = logistics::State::open, .executor = {}, .custodian = {},
         .location = {}, .cargo = std::vector<U>(0)};
@@ -254,12 +264,81 @@ struct Initiatives {
 struct Root {
     std::shared_ptr<const bonds::Seal> seal;
     bonds::Ledger ledger;
+    HistoryHash committed_origins{};
+    static HistoryHash extend_origin(const HistoryHash&, const AgendaRecord&);
+    std::vector<bonds::AdmissionCut> admission_cuts = std::vector<bonds::AdmissionCut>(0);
+    std::vector<U> direct_origins = std::vector<U>(0);
+    bool domain_vital() const noexcept { return seal && seal->vital && !seal->vital->rules.empty(); }
+    U source_reserve() const;
+    bool last_tick_safe() const noexcept;
+    TimelineStatus confirm_terminal(const AgendaRequest&);
+    static bonds::Result confirm_terminal(Campaign&, const AgendaRequest&, AgendaWorkBudget);
+    static std::shared_ptr<const bonds::Seal> checkpoint(const Campaign&, Bytes&);
+    // Private P03.3 candidate only. No public dispatch, serialization, or
+    // save/restore of these cuts until P03.6.
+    static std::unique_ptr<Campaign> demography_fork(const Campaign&);
+    static bool demography_birth(Campaign&, const typed::CompositeTransaction&, U profile);
+    static std::optional<U> demography_cut(Campaign&, std::uint8_t kind, U process, U generation,
+                                           U cause, EntityId actor, U bytes);
+    static std::optional<std::uint32_t> demography_enroll(Campaign&, const TemporalEnrollment&);
+    static bool demography_rekey(Campaign&, std::uint32_t slot, U cause, std::int64_t rate, bool freeze);
+    static bool demography_streams_free(const Campaign&, U first, U last) noexcept;
+    static std::optional<U> demography_draw(Campaign&, U stream, std::optional<U> previous);
+
     std::weak_ptr<const bonds::Prepared> preparing;
     std::optional<bonds::Preparation> pending_choice;
+    mutable std::size_t vital_cursor{};
+    bool vital_crossing(const AgendaRecord&) const noexcept;
+    bool vital_kind(U) const noexcept;
+    bool vital_action(const AgendaRequest&) const noexcept;
+    std::optional<bonds::VitalOrigin> vital_intent(const AgendaRequest&) const noexcept;
+    std::optional<bonds::VitalOrigin> vital_origin(const AgendaRecord&) const noexcept;
+    bool vital_eligible(const bonds::VitalOrigin&) const noexcept;
+    const AgendaRecord* vital_pending_at(std::size_t&, std::size_t end) const noexcept;
+    const AgendaRecord* vital_pending() const noexcept;
+    bool vital_due() const noexcept;
+    bool verifies_vital(AgendaKey, EntityId, const bonds::Vital&, bool historical) const noexcept;
+    bool vital_reserved(TemporalIdentity) const noexcept;
+    // A CRPGDEV-bound root is a sealed activation prefix, not a playable root.
+    bool development_pending{};
+    // One cut predicate for sealing, reopening the activation prefix and
+    // publishing the staged development state; compatible future work is legal.
+    bool development_activation_cut(std::span<const development::Profile>,
+                                    const bonds::Authority&) const noexcept;
+    std::unique_ptr<development::State> development_state;
+    static TimelineStatus activate_development(Campaign&, std::span<const development::Profile>,
+                                               std::span<const development::Admission>);
+    bool restore_development(development::State&, std::span<const AgendaRecord* const> vital_prefixes);
+    bool development_reserved(TemporalIdentity) const noexcept;
+    bool development_edit_allowed(const AgendaRequest&, bool execution = false) const noexcept;
+    TimelineStatus schedule_development(const AgendaRequest&);
+    void development_rate_finished(U id) noexcept;
+    std::optional<U> development_deadline(TemporalIdentity) const noexcept;
+    void development_rekey(TemporalIdentity, U old) noexcept;
+    void development_crossing(const AgendaRecord&) noexcept;
+    void development_death(EntityId, U tick, U cause) noexcept;
+    std::optional<U> development_control(EntityId) const noexcept;
+    bool development_allows_admission(const development::State&, U additions) const noexcept;
+    bool development_allows_tick(U) const noexcept;
+    bool development_allows_origin(U tick, EntityId subject, bool terminal) const noexcept;
+    bool development_origin_fits(const development::State&, U tick, EntityId subject, bool terminal) const noexcept;
+    bool development_allows_frontier(const development::State*, U tick, const AgendaRecord* proof) const noexcept;
+    bool development_action_allowed(EntityId, U action) const noexcept;
+    bool development_action_allowed(EntityId, U action, U tick) const noexcept;
+    bool development_read_allowed(EntityId principal, EntityId owner) const noexcept;
+    std::optional<development::Reading> read_development(EntityId principal, EntityId owner) const noexcept;
+    std::optional<std::int64_t> development_measure(TemporalIdentity, U tick,
+        std::string_view unit, unsigned scale) const noexcept;
+    void verify_vital_anchors() const;
+    TimelineStatus dispatch_vital(Campaign&, const AgendaRecord&, AgendaWorkBudget, TimelineResult&);
     static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,
                                           std::span<const bonds::Mode>,
                                           std::shared_ptr<const bonds::Authority>, U generation,
                                           std::shared_ptr<const bonds::Seal>&);
+    static CampaignArchiveStatus activate(Campaign&, View, const bonds::Config&,
+                                          std::span<const bonds::Mode>,
+                                          std::shared_ptr<const bonds::Authority>, U generation,
+                                          std::shared_ptr<const bonds::Seal>&, const bonds::CoreVitalPolicy*);
     static CampaignArchiveStatus restore_bonds(Campaign&, View, const bonds::Config&,
                                                std::shared_ptr<const bonds::Seal>);
     static bonds::Result commit(Campaign&, AgendaKey, EntityId,
@@ -286,8 +365,12 @@ struct Root {
     }
     bool protected_edit(const typed::CompositeTransaction&) const noexcept;
     bool protected_admission(const typed::AdmissionRequest&) const noexcept;
-    template <class Result> Result enroll(auto&&);
+    template <class Result> Result enroll(auto&&, const auto&);
     TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&);
+    TimelineStatus deliberate(Campaign&, AgendaWorkBudget, TimelineResult&, bool inspect_only);
+    static bonds::Result commit(Campaign&, AgendaKey, EntityId,
+                                const std::variant<bonds::Bond, bonds::Fact, organization::Act>&,
+                                AgendaWorkBudget, bonds::Preparation*, U notice, bool inspect_only);
 
     std::optional<AgendaKey> social_boundary() const;
     Organization organization;
@@ -308,7 +391,7 @@ struct Root {
     void replay_initiative(Block &, const AgendaRecord &);
     void rebuild_pending_initiatives(Block &);
     [[nodiscard]] TimelineStatus logistics_transition(const Block &, const AgendaRequest &, AgendaReceipt &, bool replay);
-    void rebuild_organization(const Block &);
+    void rebuild_organization(const Block &, std::vector<const AgendaRecord*>* vital_prefixes = nullptr);
     [[nodiscard]] std::optional<U> prepare_organization(const Block &, Organization &, bonds::Ledger &,
         const AgendaRequest &, std::optional<U> replay = {}, bool inherited = false,
         const Campaign *live = nullptr) const;
@@ -356,6 +439,8 @@ struct Root {
                 const ContentCatalog *);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View);
     std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View, const Block *prior);
+    std::shared_ptr<const Block> rebuild(const Policy &, Lineage, View, const Block *prior,
+                                         std::vector<const AgendaRecord*>* vital_prefixes);
 };
 Bytes describe(const Policy &, const typed::Profile &);
 const AgendaTransfer *transfer(const AgendaRequest &) noexcept;
