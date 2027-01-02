@@ -638,4 +638,8 @@ if(Python3_Interpreter_FOUND)
         "${CMAKE_CURRENT_SOURCE_DIR}/demography/dmp_seed_oracle.py" $<TARGET_FILE:corerpg_demography_contracts>)
     add_test(NAME Demography.WriterOracle COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/demography/writer_oracle.py" $<TARGET_FILE:corerpg_demography_contracts>)
+    add_test(NAME Demography.SealCheckpoint COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/demography/checkpoint_oracle.py" $<TARGET_FILE:corerpg_demography_contracts>)
+    add_test(NAME Demography.SealPages COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/demography/checkpoint_oracle.py" $<TARGET_FILE:corerpg_demography_contracts> --pages)
 endif()

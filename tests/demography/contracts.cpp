@@ -1,4 +1,5 @@
 #include "demography_stage.hpp"
+#include "demography_checkpoint.hpp"
 #include "cohort_cut.hpp"
 #include "demography_view.hpp"
 #include "fixtures/bonds.hpp"
@@ -405,7 +406,10 @@ struct Image {
         check(world==Persistence::capture(r.world,r.rng)&&cycle==s.processes()&&stock==s.stock()&&
               budget==s.budget()&&owners==ProcessProbe::owners(s));
         check(std::ranges::equal(balance.segments(),s.balance().segments())&&balance.legacy()==s.balance().legacy());
-        for(U i:{0,1,2})check(*balance.counts(i)==*s.balance().counts(i));
+        for(U i:{0,1,2}){
+            const auto *a=balance.counts(i),*b=s.balance().counts(i);
+            check((!a&&!b)||(a&&b&&*a==*b));
+        }
         for(U i=1;i<=world.last_entity_id;++i)check(*balance.member(i)==*s.balance().member(i));
         const auto snap=r.timeline.snapshot();
         check(time.now==snap.now&&time.agenda==snap.agenda&&time.anchors==snap.anchors&&time.frontier==snap.frontier&&
@@ -1349,7 +1353,8 @@ void writer_cases(Stage& s,Registry& reg,const Hash& auth,Reset reset){
     writer_witness(*stopped,reg,14);
     std::cout<<"W14 voluntary cancel and split expiry PASS\n";
 }
-void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::baseline,bool integrated=false,bool mixed_mode=false,BirthTest test=BirthTest::none,U membership_cap=0,bool trace_cuts=false,bool writers=false,W seed_flags=0){
+#include "checkpoint_cases.hpp"
+void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::baseline,bool integrated=false,bool mixed_mode=false,BirthTest test=BirthTest::none,U membership_cap=0,bool trace_cuts=false,bool writers=false,W seed_flags=0,std::string_view checkpoint_mode={}){
     using namespace bond_fixture;
     const bool care=(cycle>=7&&cycle<=9);
     const bool cohort_test=cycle>=12,legacy_test=cycle>=14;
@@ -1494,6 +1499,7 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     }
     if(seed_flags){
         check(c.flags==seed_flags);
+        if(checkpoint_mode=="checkpoint-pages") c.reads={{20,1,2,1,0,0}};
         c.units.resize(1);
         if((seed_flags&3)==2)c.writes[1].mask=(seed_flags&4)?40:32;
     }
@@ -1652,6 +1658,14 @@ void real_source(U count=2,bool proposals=false,int cycle=0,Probe probe=Probe::b
     if(probe==Probe::rng1||probe==Probe::rng2){check(!stage);return;}
     check(bool(stage));
     if(seed_flags){
+        if(!checkpoint_mode.empty()){
+            if(checkpoint_mode=="checkpoint-pages"){
+                checkpoint_cases::pages(*stage,{settings,authority,cert,registry,cap});
+                return;
+            }
+            checkpoint_cases::run(*stage,{settings,authority,cert,registry,cap},*registry,checkpoint_mode=="checkpoint-write");
+            return;
+        }
         if(writers){
             auto original=rebuild();
             for(unsigned n=0;n<2;++n){
@@ -2505,11 +2519,14 @@ int main(int argc,char** argv){
     try{
         if(argc==2){
             const std::string mode(argv[1]);
-            if(mode=="seeds"||mode=="reject-seeds"){
+            if(mode=="checkpoint-pages")real_source(160,false,5,Probe::baseline,false,false,
+                BirthTest::none,0,false,false,26,mode);
+            else if(mode=="seeds"||mode=="reject-seeds"||mode=="checkpoint-write"||mode=="checkpoint-read"){
                 for(auto [cycle,flags]:{std::pair{16,1},{14,5},{19,9},{18,13},{5,10},{5,14},{17,11},{15,15}})
                     for(bool integrated:{true,false})
                         real_source(2,false,cycle,Probe::baseline,integrated,cycle==15||cycle==17,
-                                    BirthTest::none,0,false,mode=="reject-seeds",flags+(integrated?0:16));
+                                    BirthTest::none,0,false,mode=="reject-seeds",flags+(integrated?0:16),
+                                    mode.starts_with("checkpoint-")?std::string_view(mode):std::string_view{});
             }
             else if(mode=="writers"){
                 real_source(3,false,7,Probe::care_expiry,false,false,BirthTest::none,0,false,true);

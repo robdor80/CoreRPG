@@ -45,6 +45,7 @@ struct TypeBinding { U ordinal{};std::string key; };
 // maturation clock. No latent migration or implicit transition.
 struct CohortTransition { U profile{};B cls{};W from{},to{};bool operator==(const CohortTransition&)const=default; };
 class ClosedAuthority final : public bonds::Authority {
+    friend struct SealCodec;
     Catalog catalog_; Lineage lineage_; std::vector<TypeBinding> types_;
     Hash digest_; U generation_;
     Bytes descriptor_,manifest_;
@@ -120,7 +121,7 @@ struct ConsentRegistry {
 [[nodiscard]] std::optional<Vector> scale_plan(const Catalog&,const AgendaConfig&,U population,U possible,U unit_bytes,U dev_binding);
 // Use Core's actual V2 source and control on a disposable candidate. This
 // private stage is never reachable from Campaign's public API and cannot be
-// saved/restored as P03. The phase-gated production entry remains disabled.
+// persisted after publication yet. SealCodec handles private initial cuts only.
 // Upper bounds for one closed material care session (including expiry).
 struct CareCost {
     static constexpr U semantic=8, physical=14, work=22, revisions=2, pending=2;
@@ -132,6 +133,7 @@ std::optional<BirthPlan> birth_plan(const ClosedAuthority&,const Rule&,U count);
 bool settle_crossings(const Campaign&,Budget&,U previous);
 std::optional<Account> stock_account_for(const typed::detail::State&,U,std::string_view);
 class Stage {
+    friend struct SealCodec;
     friend struct ProcessProbe;
     std::unique_ptr<Campaign> core_;
     std::shared_ptr<const ClosedAuthority> authority_;

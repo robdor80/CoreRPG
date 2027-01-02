@@ -50,6 +50,7 @@ target_sources(
         src/temporal.cpp
         src/development.cpp
         src/demography_catalog.cpp
+        src/demography_checkpoint.cpp
         src/demography_budget.cpp
         src/demography_balance.cpp
         src/demography_view.cpp
